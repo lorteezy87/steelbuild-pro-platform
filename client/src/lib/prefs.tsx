@@ -163,8 +163,3 @@ export function usePrefs() {
 
   return { prefs, overrides, companyDefaults, update, reset, saving: pending.length > 0 || updateM.isPending || resetM.isPending, loaded, error: loadError };
 }
-
-/** Company defaults as a patch, for optimistic local resolution. */
-function companyDefaultsPatch(): PrefsPatch {
-  return companyDefaults as unknown as PrefsPatch;
-}

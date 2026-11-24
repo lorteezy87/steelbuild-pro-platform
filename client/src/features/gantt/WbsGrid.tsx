@@ -5,7 +5,7 @@ import { ChevronDown, ChevronRight, AlertTriangle, GripVertical, ExternalLink } 
 import { type ReactNode, type RefObject } from "react";
 import type { useWbsDrag } from "@/features/tasks/useWbsDrag";
 import { HEADER_HEIGHT, ROW_HEIGHT, type GanttTask, type TaskRow } from "./model";
-import { COLUMNS, canEditCell, isEditColumn, isTbd, type EditColumn, type GridColumn } from "./editing";
+import { COLUMNS, canEditCell, isEditColumn, isTbd, type GridColumn } from "./editing";
 import { RowContext, RowMenu, rowShortcut, type RowAction } from "./RowControls";
 import type { GridEditor } from "./useGridEditor";
 import { BlockedBadge } from "./Readiness";

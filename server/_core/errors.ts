@@ -15,12 +15,12 @@ export function forwardAsyncRouteErrors() {
   const proto = (Layer as any).prototype;
   if (proto[PATCHED]) return;
   proto[PATCHED] = true;
-  proto.handle_request = function handle(this: { handle: Function }, req: Request, res: Response, next: NextFunction) {
+  proto.handle_request = function handle(this: { handle: (...args: unknown[]) => unknown }, req: Request, res: Response, next: NextFunction) {
     const fn = this.handle;
     // Error handlers (four arguments) are skipped on the normal path, exactly as Express does.
     if (fn.length > 3) return next();
     try {
-      const result = fn(req, res, next);
+      const result = fn(req, res, next) as { then?: unknown } | undefined;
       if (result && typeof result.then === "function") {
         result.then(undefined, (error: unknown) => next(error ?? new Error("Route rejected without a reason")));
       }

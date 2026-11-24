@@ -1,6 +1,6 @@
 import { loadWorkspace, migrateModelHistory } from "./modelHistory";
 import { eq, inArray } from 'drizzle-orm';
-import { drawingRevisions,drawingSheets,modelJobs,modelReads } from '../../drizzle/schema';
+import { drawingRevisions,drawingSheets,modelReads } from '../../drizzle/schema';
 import { jobData,readData } from '../routers/model';
 import { MD, type SheetLite, type ReadRec } from '../../client/src/features/model/domain';
 import { buildWorkspaceCatalog } from '../../client/src/features/model/workspaceModel';

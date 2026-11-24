@@ -29,6 +29,8 @@ import { registerContentSecurityPolicy } from "./csp";
 import { finalErrorHandler, forwardAsyncRouteErrors, installProcessErrorHandlers } from "./errors";
 
 async function startServer() {
+  // Assigned once the HTTP server exists; the closures below read it before then.
+  // eslint-disable-next-line prefer-const
   let shutdown: ReturnType<typeof installGracefulShutdown> | undefined;
   // Before any route exists: a rejected async route becomes a 500 for that request, not a dead process.
   forwardAsyncRouteErrors();

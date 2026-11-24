@@ -14,7 +14,6 @@ import {
   fmtTons,
 } from "@/lib/format";
 import {
-  DEFAULT_PREFS,
   NOTIFY_EVENTS,
   type Prefs,
   type PrefsPatch,

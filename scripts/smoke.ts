@@ -1,4 +1,4 @@
-/* eslint-disable no-console */
+ 
 import "dotenv/config";
 import { eq, sql } from "drizzle-orm";
 import { users } from "../drizzle/schema";

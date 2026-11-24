@@ -1,4 +1,4 @@
-import { and,asc,eq,inArray,ne } from 'drizzle-orm';
+import { and,asc,inArray,ne } from 'drizzle-orm';
 import { dailyReportProgress,productionEvents,tasks } from '../../drizzle/schema';
 import type { ReportTx } from './dailyPosting';
 import { bad } from '../routers/_util';

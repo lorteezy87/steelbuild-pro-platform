@@ -23,7 +23,6 @@ import {
   correctedPiece,
 } from "./workspaceModel";
 import { PieceVerification } from "./PieceVerification";
-import { MD } from "./domain";
 import { View3D, PlanView, type CamView } from "./View3D";
 import type { ModelApi } from "./data";
 import { useImports } from "./imports/useImports";

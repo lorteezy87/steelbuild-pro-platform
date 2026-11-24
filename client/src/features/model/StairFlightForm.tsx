@@ -1,12 +1,11 @@
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { formatFeet, parseFeet, STAIR_FIELD_HELP, stairChecks, stairSheets, stairSteps, type GuideSheet, type StairFieldKey, type StairView } from "@shared/stairGuide";
+import { formatFeet, parseFeet, STAIR_FIELD_HELP, stairChecks, stairSheets, stairSteps, type GuideSheet, type StairFieldKey } from "@shared/stairGuide";
 import type { StairFlight } from "@shared/stairs";
 import { Check, FileSearch } from "lucide-react";
 import { useEffect, useId, useState, type ReactNode } from "react";
 
 type Patch = (change: Partial<StairFlight>) => void;
-const VIEW_NAME: Record<StairView, string> = { plan: "Plan", section: "Section / elevation", detail: "Details" };
 
 /** "Where to find it": the drawing view, what the callout looks like, and this job's sheets of that kind. */
 function Where({ field }: { field: StairFieldKey }) {

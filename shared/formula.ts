@@ -296,9 +296,9 @@ function evalNode(n: Node, ctx: FormulaContext): unknown {
         case "%":
           return num(b) === 0 ? null : num(a) % num(b);
         case "==":
-          return a == b; // eslint-disable-line eqeqeq
+          return a == b;  
         case "!=":
-          return a != b; // eslint-disable-line eqeqeq
+          return a != b;  
         case "<":
           return compareVals(a, b) < 0;
         case "<=":

@@ -13,7 +13,7 @@ vi.mock('../bootstrap',()=>({ensureBootstrap:async()=>{}}));
 vi.mock('../security/guard',()=>({requireJobModule:async()=>{},hasPriv:async()=>true}));
 const url=process.env.POSTING_TEST_MYSQL;
 (url?describe:describe.skip)('normalized history real tenant MySQL',()=>{
- let admin:Pool,pools:Pool[]=[];let tenants:Tenant[]=[];const oldShared=process.env.SHARED_HOSTING;
+ let admin:Pool;const pools:Pool[]=[];const tenants:Tenant[]=[];const oldShared=process.env.SHARED_HOSTING;
  const names=[0,1].map(i=>`keystone_history_test_${Date.now()}_${i}`);
  const caller=()=>modelRouter.createCaller({user:{id:7,name:'Reviewer',isActive:true,accessType:'full'},req:{}} as any);
  const action={kind:'stage' as const,stage:'erected' as const,done:true,date:'2026-11-09',note:'x'.repeat(2000),documents:[]};
@@ -39,7 +39,7 @@ const url=process.env.POSTING_TEST_MYSQL;
   expect((await rows(0,'SELECT data FROM model_jobs'))[0].data.workspace).toBeUndefined();
   expect(await rows(0,'SELECT id FROM model_workspace_events')).toHaveLength(4200);
   const first=await scoped(0,()=>caller().workspaceHistory({projectId:1}));expect(first.events).toHaveLength(100);
-  let all=[...first.events],afterId=first.nextCursor;
+  const all=[...first.events];let afterId=first.nextCursor;
   while(afterId!==null){const page=await scoped(0,()=>caller().workspaceHistory({projectId:1,afterId:afterId!,throughId:first.throughId}));all.push(...page.events);afterId=page.nextCursor;}
   expect(all).toHaveLength(4200);expect(all.slice(0,100).map(r=>r.event.author)).toEqual(Array.from({length:100},(_,n)=>`0:${n}`));
   expect((await scoped(1,()=>caller().workspaceHistory({projectId:1}))).events).toHaveLength(0);

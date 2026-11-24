@@ -9,7 +9,6 @@ import {
   unlockVault,
   lockOfflineVault,
   getOfflineVault,
-  getRecord,
   putRecord,
   listRecords,
   saveDraft,

@@ -688,7 +688,8 @@ export const modelRouter = router({
       const d = await db();
       return d.transaction(async tx => {
         await lockProject(tx, input.projectId);
-        const [current] = await tx
+        // Row lock only: the result is not read here.
+        await tx
           .select()
           .from(modelJobs)
           .where(eq(modelJobs.projectId, input.projectId))

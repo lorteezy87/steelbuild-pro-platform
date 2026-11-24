@@ -22,7 +22,7 @@ import { COOKIE_NAME } from '../shared/const';
 import { registerStorageProxy } from './_core/storageProxy';
 import { registerExportRoutes } from './exportRoutes';
 import { createApiV2Router } from './api/v2';
-import { ensureBootstrap,setSetting } from './bootstrap';
+import { ensureBootstrap } from './bootstrap';
 import { privateStoragePut } from './privateStorage';
 const enabled=process.env.POSTING_TEST_MYSQL==='mysql://root@127.0.0.1:33079';
 // Node's browser-compatible fetch may rewrite Host. Use actual HTTP authority for virtual-host tests.

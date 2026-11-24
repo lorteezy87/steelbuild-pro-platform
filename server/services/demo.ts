@@ -94,7 +94,7 @@ export async function loadDemoData(userId: number) {
   const eq1 = (await d.insert(equipment).values({ name: "65-ton RT crane (Grove RT765E)", type: "crane", capacity: "65 ton", ownership: "rented", vendorCompanyId: crane, hourlyRate: 185, standbyRate: 95 }).$returningId())[0].id;
   const eq2 = (await d.insert(equipment).values({ name: "60' boom lift", type: "lift", capacity: "60 ft", ownership: "owned", hourlyRate: 35, standbyRate: 0 }).$returningId())[0].id;
   const eq3 = (await d.insert(equipment).values({ name: "Engine-drive welder #2", type: "welder", ownership: "owned", hourlyRate: 18, standbyRate: 0 }).$returningId())[0].id;
-  const eq4 = (await d.insert(equipment).values({ name: "10K telehandler", type: "forklift", capacity: "10,000 lb", ownership: "rented", vendorCompanyId: crane, hourlyRate: 45, standbyRate: 20 }).$returningId())[0].id;
+  await d.insert(equipment).values({ name: "10K telehandler", type: "forklift", capacity: "10,000 lb", ownership: "rented", vendorCompanyId: crane, hourlyRate: 45, standbyRate: 20 });
 
   const roleId = (name: string) => roles.find(r => r.name === name)?.id ?? null;
   const person = async (name: string, role: string, title: string) =>

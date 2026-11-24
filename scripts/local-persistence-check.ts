@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { db } from '../server/db';
 import { projects, users } from '../drizzle/schema';

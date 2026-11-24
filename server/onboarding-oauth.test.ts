@@ -1,5 +1,5 @@
 import { describe,it,expect,vi,beforeEach } from 'vitest';
-import { encodeOAuthState, OAUTH_STATE_COOKIE, COOKIE_NAME } from '../shared/const';
+import { encodeOAuthState, OAUTH_STATE_COOKIE } from '../shared/const';
 const mocks=vi.hoisted(()=>({claim:vi.fn(),exchange:vi.fn(),info:vi.fn(),member:vi.fn(),upsert:vi.fn(),session:vi.fn()}));
 vi.mock('./services/invitations',()=>({INVITE_COOKIE:'__Host-keystone_invite',claimInvite:mocks.claim}));
 vi.mock('./tenancy',()=>({sharedHosting:()=>true,requireTenant:()=>({hosts:['alpha.example.test']})}));

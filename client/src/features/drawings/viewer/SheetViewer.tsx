@@ -640,7 +640,7 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
       });
       return true;
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
     [say, fit, applyView, zoomTo, flashIt, goDetail, onOpenSheet]
   );
 

@@ -15,7 +15,6 @@ import {
   BALL_IN_COURT,
   SET_KINDS,
   SHEET_ACTIONS,
-  SHEET_STATUSES,
   applyAction,
   issueEffect,
   issueSnapshot,

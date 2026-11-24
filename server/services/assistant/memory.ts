@@ -82,9 +82,9 @@ export async function loadMemory(ctx: Ctx, at: { projectId?: number | null; ques
     ]);
     const seen = new Set<number>();
     const rows: MemoryRow[] = [];
-    for (const r of [...prefs, ...watch, ...jobNotes, ...company, ...session]) if (!seen.has(r.id)) (seen.add(r.id), rows.push(r));
+    for (const r of [...prefs, ...watch, ...jobNotes, ...company, ...session]) if (!seen.has(r.id)) { seen.add(r.id); rows.push(r); }
     // Keyword hits can come from other jobs: each is permission-checked individually.
-    for (const r of hits) if (!seen.has(r.id) && rows.length < 28 && (await canRead(ctx, r))) (seen.add(r.id), rows.push(r));
+    for (const r of hits) if (!seen.has(r.id) && rows.length < 28 && (await canRead(ctx, r))) { seen.add(r.id); rows.push(r); }
     void touch(rows.map(r => r.id)).catch(() => {});
     return { ok: true as const, rows };
   } catch {

@@ -23,7 +23,6 @@ import {
   dashboards,
   projects,
   reports,
-  securityRoles,
   users,
   type DashboardWidget,
 } from "../../drizzle/schema";

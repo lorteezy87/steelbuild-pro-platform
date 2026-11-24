@@ -19,7 +19,7 @@ let id: number | undefined;
 const login = (email: string, password: string) => fetch('http://127.0.0.1:3108/api/local/login', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({email,password}) });
 try {
   ({id} = await c.admin.users.create({ name:'Disposable local audit', email, localPassword:password, accessType:'full' }));
-  let result = await login(email,password);
+  const result = await login(email,password);
   assert.equal(result.status,200);
   const cookie = result.headers.get('set-cookie')!.split(';')[0];
   await c.admin.users.update({id,email:`new-${email}`});

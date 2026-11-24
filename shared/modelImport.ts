@@ -230,8 +230,8 @@ export function importPieceFingerprint(
 /** Apply an import transform to a point in file coordinates (file units, file up-axis) → model feet. */
 export function applyImportTransform(t: ImportTransform, p: readonly [number, number, number]): [number, number, number] {
   const s = t.scale;
-  let x = p[0] * s,
-    y = p[1] * s,
+  const x = p[0] * s;
+  let y = p[1] * s,
     z = p[2] * s;
   if (t.upAxis === "y") {
     const yy = -z;

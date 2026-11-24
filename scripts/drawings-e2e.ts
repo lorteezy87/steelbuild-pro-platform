@@ -1,4 +1,4 @@
-/* eslint-disable no-console */
+ 
 /**
  * End-to-end check of the drawing register through the real tRPC router and database.
  * Run against a throwaway database: DATABASE_URL=... npx tsx scripts/drawings-e2e.ts

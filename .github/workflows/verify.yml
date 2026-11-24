@@ -18,6 +18,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: node scripts/check-source-paths.mjs
       - run: pnpm check
+      - run: pnpm lint
       - run: pnpm test
       - run: node --test scripts/memory-probe.test.mjs scripts/customer-load-wire.test.mjs
       - run: pnpm build
