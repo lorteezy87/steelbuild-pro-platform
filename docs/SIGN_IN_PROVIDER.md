@@ -32,6 +32,8 @@ Request the `openid`, `profile` and `email` scopes. The application must be a co
 
 A signed-in person's application ID is `oidc:<sub>`, where `<sub>` is the provider's subject for that user (for example `oidc:user_01ABC...`). A subject too long for the 64-character column is replaced by `oidc:` plus the first 59 hex characters of its SHA-256.
 
+On a host with no operator shell, the hosted bootstrap creates the company and lets one operator-named, provider-verified address claim the first administrator seat; see [HOSTED_BOOTSTRAP.md](HOSTED_BOOTSTRAP.md). Otherwise:
+
 Membership is never created by signing in. Provision the first administrator with `scripts/provision-tenant-member.ts`, giving the `oidc:<sub>` ID after verifying the person's identity; see `SHARED-AUTH-OPERATIONS.md`. After that, administrators invite teammates from Getting Started, and each invitation is claimed by signing in through the provider.
 
 ## How a sign-in runs

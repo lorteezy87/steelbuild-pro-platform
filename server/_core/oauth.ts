@@ -11,6 +11,7 @@ import * as db from "../db";
 import { getSessionCookieOptions } from "./cookies";
 import { sdk } from "./sdk";
 import { sharedHosting, requireTenant } from "../tenancy";
+import { claimFirstAdmin } from "../services/firstAdmin";
 import {
   OIDC_TX_COOKIE,
   OidcStateError,
@@ -140,6 +141,7 @@ export function registerOAuthRoutes(app: Express) {
           name: identity.name,
           // An address the provider has not verified is never stored or used to match a person.
           email: identity.emailVerified ? identity.email : undefined,
+          verifiedEmail: identity.emailVerified ? identity.email : null,
           loginMethod: identity.loginMethod,
         },
         OIDC_SESSION_MS
@@ -165,6 +167,8 @@ type SignedInIdentity = {
   openId: string;
   name: string | null;
   email: string | null | undefined;
+  /** Set only when the provider itself vouches for the address. */
+  verifiedEmail?: string | null;
   loginMethod: string | null;
 };
 
@@ -200,7 +204,10 @@ async function finishSignIn(
     return;
   }
   if (sharedHosting()) {
-    const member = await db.getUserByOpenId(identity.openId);
+    let member = await db.getUserByOpenId(identity.openId);
+    // A company created by the hosted bootstrap starts empty; see services/firstAdmin.ts.
+    if (!member && (await claimFirstAdmin(identity)))
+      member = await db.getUserByOpenId(identity.openId);
     if (!member?.isActive || member.accessType === "passive") {
       res.status(403).json({ error: "Active tenant membership required" });
       return;

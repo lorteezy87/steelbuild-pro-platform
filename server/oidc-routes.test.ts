@@ -7,10 +7,14 @@ const mocks = vi.hoisted(() => ({
   enabled: vi.fn(),
   begin: vi.fn(),
   complete: vi.fn(),
+  firstAdmin: vi.fn(),
 }));
 vi.mock("./services/invitations", () => ({
   INVITE_COOKIE: "__Host-keystone_invite",
   claimInvite: mocks.claim,
+}));
+vi.mock("./services/firstAdmin", () => ({
+  claimFirstAdmin: mocks.firstAdmin,
 }));
 vi.mock("./tenancy", () => ({
   sharedHosting: () => true,
@@ -72,6 +76,42 @@ describe("standards-based sign-in routes", () => {
     mocks.enabled.mockReturnValue(true);
     mocks.complete.mockResolvedValue(identity);
     mocks.session.mockResolvedValue("signed-session");
+    mocks.firstAdmin.mockResolvedValue(false);
+  });
+
+  it("lets the bootstrap's first administrator in, and only with a provider-verified address", async () => {
+    mocks.firstAdmin.mockResolvedValue(true);
+    mocks.member
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValue({ isActive: true, accessType: "full" });
+    const res = response();
+    await routes.get("/api/oidc/callback")(request(), res);
+    expect(mocks.firstAdmin).toHaveBeenCalledWith(
+      expect.objectContaining({
+        openId: "oidc:user_1",
+        verifiedEmail: "pat@example.test",
+      })
+    );
+    expect(res.redirect).toHaveBeenCalledWith(302, "/");
+    expect(mocks.session).toHaveBeenCalled();
+
+    vi.clearAllMocks();
+    mocks.enabled.mockReturnValue(true);
+    mocks.complete.mockResolvedValue({ ...identity, emailVerified: false });
+    mocks.member.mockResolvedValue(undefined);
+    mocks.firstAdmin.mockResolvedValue(false);
+    const refused = response();
+    await routes.get("/api/oidc/callback")(request(), refused);
+    expect(mocks.firstAdmin.mock.calls[0][0].verifiedEmail).toBeNull();
+    expect(refused.status).toHaveBeenCalledWith(403);
+    expect(mocks.session).not.toHaveBeenCalled();
+  });
+  it("never offers the first-administrator claim to an existing member", async () => {
+    mocks.member.mockResolvedValue({ isActive: false, accessType: "full" });
+    const res = response();
+    await routes.get("/api/oidc/callback")(request(), res);
+    expect(mocks.firstAdmin).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(403);
   });
 
   it("is absent for a company without a provider", async () => {

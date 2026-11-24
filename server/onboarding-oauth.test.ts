@@ -12,6 +12,9 @@ vi.mock("./services/invitations", () => ({
   INVITE_COOKIE: "__Host-keystone_invite",
   claimInvite: mocks.claim,
 }));
+vi.mock("./services/firstAdmin", () => ({
+  claimFirstAdmin: vi.fn(async () => false),
+}));
 vi.mock("./tenancy", () => ({
   sharedHosting: () => true,
   requireTenant: () => ({ hosts: ["alpha.example.test"] }),

@@ -31,6 +31,8 @@ const keys = new Set([
   "OIDC_ISSUER",
   "OIDC_CLIENT_ID",
   "OIDC_CLIENT_SECRET",
+  // One-time first-administrator claim for a company created by the hosted bootstrap.
+  "BOOTSTRAP_ADMIN_EMAIL",
   "MANUS_PROJECT_ID",
   "MANUS_JWT_SECRET",
   "MANUS_OAUTH_API_URL",

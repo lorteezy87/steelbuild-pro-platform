@@ -5,7 +5,14 @@
 # 3. Applies checked-in migrations (idempotent), then starts the production server.
 set -e
 
-if [ -z "$DATABASE_URL" ]; then
+# Shared hosting (several companies, one per hostname): each company has its own database, so there is
+# no single DATABASE_URL, and sign-in is the company's OpenID Connect provider, never local passwords.
+if [ "$SHARED_HOSTING" = "true" ]; then
+  LOCAL_MODE=false
+  export LOCAL_MODE
+  : "${TENANTS_CONFIG_FILE:=${LOCAL_DATA_DIR:-/data}/private/tenants.json}"
+  export TENANTS_CONFIG_FILE
+elif [ -z "$DATABASE_URL" ]; then
   echo "DATABASE_URL is not set" >&2
   exit 1
 fi
@@ -40,6 +47,13 @@ if [ "$(id -u)" = "0" ] && [ "$RUN_AS_ROOT" != "true" ]; then
   else
     echo "[start] WARNING: cannot drop root here (setpriv or user $APP_USER missing); staying root" >&2
   fi
+fi
+
+if [ "$SHARED_HOSTING" = "true" ]; then
+  # Creates the company named by BOOTSTRAP_COMPANY_ID if it is new, then migrates every company's schema.
+  # NOTE: the automatic pre-migration off-site backup below covers single-company mode only.
+  $AS_APP node dist/hosted-bootstrap.js
+  exec $AS_APP node dist/index.js
 fi
 
 # Waits for MySQL (about 2 minutes), then backs up off site only when a schema change is pending.
