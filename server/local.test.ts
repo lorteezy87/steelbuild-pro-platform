@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   checkPassword,
+  checkPasswordAsync,
   filePath,
   hashPassword,
+  hashPasswordAsync,
   storageSignature,
 } from "./local";
 import { getSessionCookieOptions } from "./_core/cookies";
@@ -16,6 +18,14 @@ describe("standalone local services", () => {
     expect(checkPassword(value, first)).toBe(true);
     expect(checkPassword("wrong password", first)).toBe(false);
     expect(checkPassword(value, "malformed")).toBe(false);
+  });
+  it("non-blocking hashing reads and writes the same format", async () => {
+    const value = "correct horse battery staple";
+    const hashed = await hashPasswordAsync(value);
+    expect(checkPassword(value, hashed)).toBe(true);
+    expect(await checkPasswordAsync(value, hashPassword(value))).toBe(true);
+    expect(await checkPasswordAsync("wrong password", hashed)).toBe(false);
+    expect(await checkPasswordAsync(value, "malformed")).toBe(false);
   });
   it.each([
     "../secret",

@@ -4,12 +4,16 @@ export const ENV = {
   get appId() {
     return process.env.LOCAL_MODE === "true"
       ? "steelbuild-local"
-      : (tenantEnvironment().MANUS_PROJECT_ID ?? "");
+      : (tenantEnvironment().APP_ID ??
+          tenantEnvironment().MANUS_PROJECT_ID ??
+          "");
   },
   get cookieSecret() {
     return process.env.LOCAL_MODE === "true"
       ? (process.env.LOCAL_SESSION_SECRET ?? "")
-      : (tenantEnvironment().MANUS_JWT_SECRET ?? "");
+      : (tenantEnvironment().SESSION_SECRET ??
+          tenantEnvironment().MANUS_JWT_SECRET ??
+          "");
   },
   get databaseUrl() {
     return sharedHosting()

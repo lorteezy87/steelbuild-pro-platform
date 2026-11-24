@@ -1,9 +1,11 @@
 import {
   randomBytes,
+  scrypt,
   scryptSync,
   timingSafeEqual,
   createHmac,
 } from "node:crypto";
+import { promisify } from "node:util";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Express } from "express";
@@ -59,6 +61,29 @@ export function checkPassword(password: string, encoded: string) {
   return timingSafeEqual(
     Buffer.from(hash, "hex"),
     scryptSync(password, salt, 64)
+  );
+}
+const scryptAsync = promisify(scrypt) as (
+  password: string,
+  salt: string,
+  keylen: number
+) => Promise<Buffer>;
+/**
+ * Same format as hashPassword, computed off the event loop. scrypt takes tens of milliseconds of CPU;
+ * the synchronous form stalls every other request on the server while one person signs in.
+ */
+export async function hashPasswordAsync(
+  password: string,
+  salt = randomBytes(16).toString("hex")
+) {
+  return `${salt}:${(await scryptAsync(password, salt, 64)).toString("hex")}`;
+}
+export async function checkPasswordAsync(password: string, encoded: string) {
+  const [salt, hash] = encoded.split(":");
+  if (!salt || !hash || hash.length !== 128) return false;
+  return timingSafeEqual(
+    Buffer.from(hash, "hex"),
+    await scryptAsync(password, salt, 64)
   );
 }
 export function storageSignature(key: string, expires: string) {
@@ -208,11 +233,9 @@ export async function prepareLocal(app: Express) {
       password.length < 12 ||
       password.length > 256
     )
-      return void res
-        .status(400)
-        .json({
-          error: "Enter a valid email and a password of 12–256 characters.",
-        });
+      return void res.status(400).json({
+        error: "Enter a valid email and a password of 12–256 characters.",
+      });
     const conn = await pool.getConnection().catch(() => null);
     if (!conn)
       return void res
@@ -245,11 +268,9 @@ export async function prepareLocal(app: Express) {
               .json({ error: "Setup code is missing or incorrect." });
         }
         if (typeof name !== "string" || !name.trim() || name.length > 200)
-          return void res
-            .status(400)
-            .json({
-              error: "Enter your name to create the local administrator.",
-            });
+          return void res.status(400).json({
+            error: "Enter your name to create the local administrator.",
+          });
         await conn.beginTransaction();
         const openId = `desktop:${randomBytes(16).toString("hex")}`;
         const [insert] = await conn.execute<any>(
@@ -258,7 +279,7 @@ export async function prepareLocal(app: Express) {
         );
         await conn.execute(
           "INSERT INTO local_credentials (userId,email,passwordHash) VALUES (?,?,?)",
-          [insert.insertId, email, hashPassword(password)]
+          [insert.insertId, email, await hashPasswordAsync(password)]
         );
         await conn.commit();
       }
@@ -269,16 +290,13 @@ export async function prepareLocal(app: Express) {
       const user = rows[0];
       if (
         !user ||
-        !checkPassword(password, user.passwordHash) ||
+        !(await checkPasswordAsync(password, user.passwordHash)) ||
         !user.isActive ||
         user.accessType === "passive"
       )
-        return void res
-          .status(401)
-          .json({
-            error:
-              "Email or password is incorrect, or the account is disabled.",
-          });
+        return void res.status(401).json({
+          error: "Email or password is incorrect, or the account is disabled.",
+        });
       const token = await sdk.createSessionToken(user.openId, {
         name: user.name,
         expiresInMs: 7 * 86400000,

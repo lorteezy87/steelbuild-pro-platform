@@ -80,11 +80,11 @@ CI (`.github/workflows/verify.yml`) runs type check, lint, tests and build on Li
 
 ## Deployment modes
 
-| Mode           | Use                                                                               | Login          | Guide                                                      |
-| -------------- | --------------------------------------------------------------------------------- | -------------- | ---------------------------------------------------------- |
-| Local          | One computer, loopback only                                                       | Password       | [docs/LOCAL_EDITION.md](docs/LOCAL_EDITION.md)             |
-| Self-hosted    | One company per deployment on a public HTTPS origin (current production, Railway) | Password       | [docs/RAILWAY_SELF_HOSTED.md](docs/RAILWAY_SELF_HOSTED.md) |
-| Shared hosting | Several companies on one server, one database and storage root per company        | OAuth provider | [docs/SHARED_HOSTING.md](docs/SHARED_HOSTING.md)           |
+| Mode           | Use                                                                               | Login                                                       | Guide                                                      |
+| -------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------- |
+| Local          | One computer, loopback only                                                       | Password                                                    | [docs/LOCAL_EDITION.md](docs/LOCAL_EDITION.md)             |
+| Self-hosted    | One company per deployment on a public HTTPS origin (current production, Railway) | Password                                                    | [docs/RAILWAY_SELF_HOSTED.md](docs/RAILWAY_SELF_HOSTED.md) |
+| Shared hosting | Several companies on one server, one database and storage root per company        | OpenID Connect provider ([setup](docs/SIGN_IN_PROVIDER.md)) | [docs/SHARED_HOSTING.md](docs/SHARED_HOSTING.md)           |
 
 The container image (`Dockerfile`) starts through `scripts/start-hosted.sh`, which drops root, takes an encrypted off-site backup when a migration is pending, applies migrations, then starts the server.
 

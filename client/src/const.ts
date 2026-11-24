@@ -17,6 +17,12 @@ export const startLogin = () => {
     window.location.replace("/?signin=1");
     return;
   }
+  // Standards-based sign-in: the server holds the one-time state and PKCE values and redirects to the
+  // company's provider, so nothing is minted in the browser.
+  if (window.__MANUS_CONFIG__?.oidc) {
+    window.location.assign("/api/auth/login");
+    return;
+  }
   const oauthPortalUrl = window.__MANUS_CONFIG__?.oauthPortalUrl;
   const appId = window.__MANUS_CONFIG__?.projectId;
   if (!oauthPortalUrl || !appId)

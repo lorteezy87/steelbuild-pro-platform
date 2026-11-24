@@ -24,6 +24,13 @@ export function runWithTenant<T>(tenant: Tenant, fn: () => T): T {
   return scope.run(tenant, fn);
 }
 const keys = new Set([
+  // Provider-neutral names. APP_ID and SESSION_SECRET replace MANUS_PROJECT_ID and MANUS_JWT_SECRET,
+  // which are still accepted so existing registries keep working.
+  "APP_ID",
+  "SESSION_SECRET",
+  "OIDC_ISSUER",
+  "OIDC_CLIENT_ID",
+  "OIDC_CLIENT_SECRET",
   "MANUS_PROJECT_ID",
   "MANUS_JWT_SECRET",
   "MANUS_OAUTH_API_URL",
@@ -131,16 +138,30 @@ export function validateTenants(input: unknown): Tenant[] {
       Object.values(env).some(v => typeof v !== "string")
     )
       throw new Error("Invalid company integration configuration");
+    const appId = env.APP_ID ?? env.MANUS_PROJECT_ID;
+    const sessionSecret = env.SESSION_SECRET ?? env.MANUS_JWT_SECRET;
     if (
-      !env.MANUS_PROJECT_ID ||
-      !env.MANUS_JWT_SECRET ||
-      env.MANUS_JWT_SECRET.length < 32 ||
-      secrets.has(env.MANUS_JWT_SECRET)
+      !appId ||
+      !sessionSecret ||
+      sessionSecret.length < 32 ||
+      secrets.has(sessionSecret)
     )
       throw new Error(
         "Each company requires a unique session secret of at least 32 characters and an auth application ID"
       );
-    secrets.add(env.MANUS_JWT_SECRET);
+    secrets.add(sessionSecret);
+    if (env.OIDC_ISSUER || env.OIDC_CLIENT_ID || env.OIDC_CLIENT_SECRET) {
+      if (!env.OIDC_ISSUER || !env.OIDC_CLIENT_ID || !env.OIDC_CLIENT_SECRET)
+        throw new Error(
+          "Standards-based sign-in requires OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET together"
+        );
+      // The client secret authenticates this company to its provider; it must never double as the
+      // key that signs this company's sessions.
+      if (env.OIDC_CLIENT_SECRET === sessionSecret)
+        throw new Error(
+          "The sign-in client secret and the session secret must be different values"
+        );
+    }
     if (env.MANUS_API_KEY) {
       if (integrationKeys.has(env.MANUS_API_KEY))
         throw new Error(
@@ -149,6 +170,7 @@ export function validateTenants(input: unknown): Tenant[] {
       integrationKeys.add(env.MANUS_API_KEY);
     }
     for (const k of [
+      "OIDC_ISSUER",
       "MANUS_OAUTH_API_URL",
       "MANUS_OAUTH_PORTAL_URL",
       "MANUS_API_URL",

@@ -31,7 +31,7 @@ import { loadDemoData } from "../services/demo";
 import { bad, defined, zDay, zId, zText } from "./_util";
 import { refreshItem, refreshItemsForProject } from "../services/wf";
 import type { OrgSettings } from "./ref";
-import { hashPassword } from "../local";
+import { hashPasswordAsync } from "../local";
 
 const accessType = z.enum(Object.keys(ACCESS_TYPES) as [string, ...string[]]);
 const privilege = z
@@ -126,7 +126,7 @@ export const adminRouter = router({
           .$returningId();
         if (input.localPassword) {
           await tx.execute(
-            sql`INSERT INTO local_credentials (userId,email,passwordHash) VALUES (${id},${input.email!.trim().toLowerCase()},${hashPassword(input.localPassword)})`
+            sql`INSERT INTO local_credentials (userId,email,passwordHash) VALUES (${id},${input.email!.trim().toLowerCase()},${await hashPasswordAsync(input.localPassword)})`
           );
           await tx
             .update(users)
@@ -185,7 +185,7 @@ export const adminRouter = router({
             );
             if ((conflict as unknown as unknown[]).length)
               bad("This email is already used by another local login");
-            const passwordHash = hashPassword(localPassword);
+            const passwordHash = await hashPasswordAsync(localPassword);
             await tx.execute(
               sql`INSERT INTO local_credentials (userId,email,passwordHash) VALUES (${id},${email},${passwordHash}) ON DUPLICATE KEY UPDATE email=${email},passwordHash=${passwordHash}`
             );

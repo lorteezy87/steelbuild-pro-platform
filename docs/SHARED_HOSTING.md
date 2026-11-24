@@ -8,6 +8,8 @@ The private operator registry maps an exact Host hostname to a company. Forwarde
 
 There is no platform-operator or support impersonation HTTP endpoint. OWNER_OPEN_ID and synthetic platform cron identities do not bypass membership in shared mode. Operator provisioning is an explicit offline command with operator/reason/identity-verification reference and transactional audit; see SHARED-AUTH-OPERATIONS.md. Email matching never creates or links a login in shared mode. Company admins can use /getting-started and copy-link invitations with explicit claimed-identity approval; new tenant infrastructure and initial administrator still require operator provisioning. Never grant standing support membership merely to diagnose an issue; support access is disabled by default.
 
+> Sign-in: new companies use a standard OpenID Connect provider configured with `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`, and the provider-neutral `APP_ID` and `SESSION_SECRET`. See [SIGN_IN_PROVIDER.md](SIGN_IN_PROVIDER.md). The `MANUS_*` names below are still accepted for existing registries.
+
 ## Configure a new shared host
 
 1. Build the source using pinned pnpm 10.18.0. Shared mode refuses the Vite development server and local password authentication. Billing is disabled; this change adds no billing provider, prices or charges.

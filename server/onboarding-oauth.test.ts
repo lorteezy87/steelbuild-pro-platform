@@ -57,8 +57,8 @@ describe("invitation OAuth boundary", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     registerOAuthRoutes({
-      get: (_path: string, fn: any) => {
-        callback = fn;
+      get: (path: string, fn: any) => {
+        if (path === "/api/oauth/callback") callback = fn;
       },
     } as any);
     mocks.exchange.mockResolvedValue({ accessToken: "provider-access" });
