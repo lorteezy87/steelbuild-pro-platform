@@ -1,4 +1,4 @@
-> Historical round-one operational report. Model history was subsequently normalized (MODEL_HISTORY_REPAIR.md); customer isolation and onboarding were added (SHARED_HOSTING.md). Consult MANUS_HANDOFF.md and the latest review for current verification. Known worker recovery paths are subsequently repaired in WORKER_RECOVERY_REPAIR.md; external delivery remains at-least-once.
+> Historical round-one operational report. Model history was subsequently normalized (MODEL_HISTORY_REPAIR.md); customer isolation and onboarding were added (SHARED_HOSTING.md). Consult archive/MANUS_HANDOFF.md and the latest review for current verification. Known worker recovery paths are subsequently repaired in WORKER_RECOVERY_REPAIR.md; external delivery remains at-least-once.
 
 # Operations and security repair record
 
