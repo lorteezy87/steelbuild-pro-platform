@@ -1,0 +1,26 @@
+[
+  {
+    "id": "alpha",
+    "hosts": ["alpha.example.com"],
+    "databaseUrl": "mysql://alpha_app:REPLACE_PRIVATE_PASSWORD@127.0.0.1:3306/keystonealpha",
+    "storageRoot": "/srv/private/keystone/alpha",
+    "env": {
+      "MANUS_PROJECT_ID": "REPLACE_PROVIDER_APP_ID",
+      "MANUS_JWT_SECRET": "REPLACE_ALPHA_WITH_RANDOM_32_BYTE_SECRET",
+      "MANUS_OAUTH_API_URL": "https://auth-provider.example.com",
+      "MANUS_OAUTH_PORTAL_URL": "https://login-provider.example.com"
+    }
+  },
+  {
+    "id": "beta",
+    "hosts": ["beta.example.com"],
+    "databaseUrl": "mysql://beta_app:REPLACE_PRIVATE_PASSWORD@127.0.0.1:3306/keystonebeta",
+    "storageRoot": "/srv/private/keystone/beta",
+    "env": {
+      "MANUS_PROJECT_ID": "REPLACE_PROVIDER_APP_ID",
+      "MANUS_JWT_SECRET": "REPLACE_BETA_WITH_RANDOM_32_BYTE_SECRET",
+      "MANUS_OAUTH_API_URL": "https://auth-provider.example.com",
+      "MANUS_OAUTH_PORTAL_URL": "https://login-provider.example.com"
+    }
+  }
+]

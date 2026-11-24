@@ -1,0 +1,39 @@
+# Offline field workspace
+
+Open `/field-offline` from a job's daily reports. This route loads before the normal online authentication gate, but displays no cached job details until the local vault is unlocked. Enrollment requires a currently authenticated account. Enter that account ID and a unique local passphrase of at least eight characters, create the vault, load available jobs and cache one selected job. Wait for “Offline shell ready for reload” before disconnecting. Use HTTPS or localhost; service workers and Web Crypto require a secure context.
+
+The production build emits `field-sw.js` through `scripts/offlinePlugin.ts`. Installation precaches the public application JavaScript/CSS and `/field-offline` shell. The worker never caches API responses, cookies, document downloads, uploaded photos or authenticated page data. The offline page is eagerly part of the entry bundle, so a new offline launch does not depend on loading an uncached lazy chunk. Development Vite mode is not the supported offline installation target: test the built server.
+
+## Supported workflow
+
+1. Cache a selected job online. The encrypted snapshot includes the job name, permitted reference choices, editable report list, task/equipment choices and organization timezone. Its age is shown. For editing an existing report, explicitly cache that report before disconnecting; caching only the job does not download all reports.
+2. Create or edit a local report: date, foreman, weather, temperature, work performed, safety/delay notes, crew regular/overtime hours and task, equipment operating/standby hours, manual sequence production and notes. New work dates follow the cached organization timezone. Model-linked quantities are excluded from manual payloads and preserved by the server.
+3. Add JPEG, PNG or WebP photos up to 8 MiB each. Each photo stores a client operation UUID, content hash and encrypted bytes. **Save offline draft** persists the form and photos; **Queue for sync** persists and freezes an immutable operation. These are explicit saves, not automatic keystroke capture. Unsaved form changes show a warning and trigger a browser leave warning.
+4. Reload or restart the browser offline, open `/field-offline`, and unlock using the same account ID/passphrase. The IndexedDB vault retains saved reports, photos and pending operations. The UI shows saved, pending, syncing, failed, conflict and synced states. A process interrupted during syncing is retried with its existing operation ID.
+5. Reconnect, sign in to the same account, unlock and select **Sync now**. Synchronization runs in the foreground while the page is open. It creates/updates draft reports, stores their returned ID/revision, then uploads pending photos. No automatic submission, approval or billing action occurs. Submit and approve through the online workflow after review.
+
+The model production UI can add immutable `production.capture` operations to this same encrypted vault through `enqueueProductionCapture`, after the job has been cached and vault unlocked. The foreground queue sends the same request UUID and expected report revision on retries. Conflicts remain visible for review in the current model/report; geometry and weights are revalidated by the server. This is not a fully offline 3D model viewer.
+
+## Persistence, identity and conflict rules
+
+- `client/src/features/offline/store.ts` uses IndexedDB with AES-GCM encryption and PBKDF2-SHA256 (210,000 iterations) for a non-extractable in-memory key. A random salt and encrypted verification value identify an enrolled vault. Origin and account ID are included in storage keys and authenticated encryption context. The passphrase and derived key are not persisted. Forgetting the passphrase cannot be recovered by the application.
+- Job snapshots, draft fields, photo bytes, model capture requests and conflict history are encrypted at rest. A numeric record version is compared inside an IndexedDB write transaction to reject stale multi-tab writes. Synchronization also uses the browser Web Locks API where available. The storage is not a defense against hostile scripts running on the same origin or an already-unlocked compromised device.
+- Logout locks in-memory vault access and broadcasts the lock to other app tabs. Account changes are checked on focus, periodically while online, and immediately before caching/sync. Unlock refuses a different currently signed-in account. Offline passphrase unlock is local authorization only; the server reauthenticates and reauthorizes all mutations.
+- A queued draft is immutable. Network failure or an ambiguous lost response never creates a fresh UUID or changes its payload. The server's durable receipt makes a repeated save/photo operation return its original result. A persisted save receipt allows a photo retry to skip the already-completed report save.
+- A revision conflict retains local payload, error and available server snapshot. **Resolve using local fields** requires a current editable server report, explicit confirmation, archives the conflict and creates a new operation based on the current revision. It does not merge quantities or overwrite automatically. A photo-stage conflict requires online review because the report save may already have succeeded.
+- A definitive `BAD_REQUEST` before a save receipt permits **Revise rejected input** with a new UUID. Permission failures and authentication failures retain data and require restored access/sign-in. Other failed/ambiguous operations remain frozen and retry the original request.
+- A synced report may be edited again; queuing that edit creates a new UUID using the returned report ID/revision. Uploaded photos keep their receipt IDs; only new photos upload.
+
+## Limits and recovery
+
+Browser storage can be full, evicted, cleared by the user or unavailable in private browsing. Persistence is requested but not guaranteed. Failed transactions are reported; the UI does not claim saved or synchronized until storage/server receipts succeed. Use **Export local recovery** for important unsynced work. Exported JSON includes cleartext report details and base64 photos and must be protected as field records. Importing a recovery file automatically is not supported; manual reconciliation is deliberate.
+
+Uploads retry bounded whole files, not resumable chunks. Keep the page open for foreground sync. There is no promise of background execution, offline submit/approval, automatic conflict merging, or offline loading of all online application routes. Cached references can become stale; the server may reject a removed task, disabled user, invalid equipment or revoked privilege. Such failures preserve the immutable local copy.
+
+The former plaintext localStorage draft writer in `ReportEditor.tsx` has been retired. That screen offers only legacy download and clear controls plus a link to the encrypted workspace. Existing plaintext copies are not silently erased or migrated. Clear them once recovered. The online editor now sends the report revision and displays linked production rows read-only.
+
+Billing remains disabled for the pilot. This feature creates draft field records and attachments; it does not activate billing, invoice processing or external integrations.
+
+## Verification
+
+`pnpm exec vitest run client/src/features/offline` exercises actual IndexedDB API behavior through fake-indexeddb: encryption unlock, account isolation, stale-tab rejection, lost save response retry, photo receipt resumption, conflict retention/no automatic replay, session mismatch refusal, and organization-date timezone boundaries. These tests are distinct from browser acceptance; root-level browser validation uses a real built application, local MySQL fixture and browser offline/reload/network interruption scenarios. See the final acceptance evidence for observed browser results rather than treating unit tests as proof of device behavior.

@@ -1,0 +1,10 @@
+{
+  "fixture": "Synthetic isolated MySQL only",
+  "reports": 20,
+  "concurrency": 5,
+  "durationMs": 229,
+  "timeEntries": 20,
+  "erectedTons": 20,
+  "erectedPieces": 20,
+  "scope": "Actual router and MySQL posting; authorization, bootstrap, notifications, webhooks and recompute mocked. Not full application load or capacity proof."
+}

@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["scripts/**/*.ts", "scripts/**/*.mts", "server/_core/types/*.d.ts", "client/src/*.d.ts"],
+  "exclude": ["node_modules", "dist"],
+  "compilerOptions": { "incremental": false, "tsBuildInfoFile": null }
+}

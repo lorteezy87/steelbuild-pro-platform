@@ -1,0 +1,16 @@
+{
+  "fixture": "Synthetic disposable MySQL database only; no customer data",
+  "results": {
+    "reportCounts": [
+      {
+        "status": "approved",
+        "count": 1
+      }
+    ],
+    "unexpectedTime": [],
+    "suspectRepeatedTime": [],
+    "postingStateMismatch": [],
+    "crossProjectProgress": [],
+    "sequenceDifferences": []
+  }
+}

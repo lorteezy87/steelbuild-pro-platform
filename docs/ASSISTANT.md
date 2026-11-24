@@ -1,0 +1,74 @@
+# Assistant (project manager's assistant, second release 2026-11-22)
+
+Panel in the top bar (sparkle button). It answers from live job data through the app's own procedures as the signed-in
+user, reads the text of drawings and documents, drafts letters and reports, answers trade and code questions, searches
+the web for current information, and keeps a small memory. It cannot change job records.
+
+## What it can look up (37 lookups, `tools.ts` → `LOOKUPS`)
+
+| Area | Lookups |
+|---|---|
+| All jobs | my notes (the user's own running notes), jobs, portfolio, look-ahead, my work, pending approvals, task search, crew workload, equipment calendar, company profile |
+| One job | overview, team, financials, schedule of values, pay application, expenses, schedule, task detail, baselines, tons, erection status, erection pieces, daily reports (list and one report), deliveries, lift plans, log summary / items / one item (RFIs, submittals, change orders, NCRs, delay notices), comments, activity |
+| Files | drawing register, drawing revision history, **read drawing** (text of a sheet PDF), documents, **read document** (PDF, spreadsheet, text) |
+| Utility | calculator (exact arithmetic), web search (Claude server tool), memory (`remember`, `resolve_watch`, `forget`) |
+
+Every lookup runs through `appRouter.createCaller(ctx)` or a guarded query, so the user's own permissions apply. A lookup
+the user has no access to comes back as an error result and is relayed, not retried.
+
+## Limits to know
+
+1. Read-only. It drafts; the user sends, logs and edits.
+2. Files are read as TEXT only. Linework, dimensions drawn as geometry and scanned sheets are not seen. Drawing text comes
+   out in rough reading order with fractions split up, so sizes are leads to confirm on the sheet. 80 MB per file, 8 pages
+   and about 14,000 characters per read. A missed search term on a short file returns the whole text (so a miss is never
+   reported as an unreadable sheet).
+3. Files are read from the app's own storage (`LOCAL_MODE=true`). Not available on the object-storage path.
+4. One reply at a time (no streaming); up to 14 lookup rounds and 4 web searches per question; 120 s per provider call.
+5. The conversation is kept in the browser tab (`sessionStorage`), not on the server. Closing the tab clears it.
+
+## Settings (Railway → web → Variables)
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | none | Claude API key. Without it the panel shows setup steps. Never paste it in chat or files. |
+| `ASSISTANT_MODEL` | `claude-sonnet-5-5` | Model id. |
+| `ASSISTANT_MONTHLY_BUDGET_USD` | `50` | App-side stop, estimated from token counts (`assistant_usage`). The Console spend limit is the hard stop. |
+| `ASSISTANT_PRICE_IN_PER_MTOK` / `ASSISTANT_PRICE_OUT_PER_MTOK` | `3` / `15` | Prices used for the estimate only. Cache writes are counted at 1.25×, cache reads at 0.1×, web searches at $0.01 each. |
+| `ASSISTANT_USER_IDS` | `1` | Accounts that may use it. Foremen need separate permission testing first. |
+| `ASSISTANT_WEB_SEARCH` | on | `false` turns web search off. It must also be enabled for the organization in the Claude Console; if it is not, the first question is retried without it and later questions skip it until restart. |
+| `ASSISTANT_WEB_SEARCH_MAX_USES` | `4` (cap 10) | Searches per question. |
+
+**Cost seen in rehearsal (2026-11-22, 25 provider calls, 9 questions): $1.27.** A simple question is 3 to 5 cents; a
+whole-job status or a multi-sheet drawing read is 25 to 35 cents. At the $50 stop that is roughly 150 to 300 heavy
+questions a month.
+
+## Code
+
+- `claude.ts`: Messages API call (prompt caching, server tools, 120 s timeout). `chat.ts`: one turn. The fixed rules are a
+  cached system block; today's date, the user, the open job and memory are a second, uncached block. Loop handles
+  `tool_use`, `pause_turn` (server tool still running), `max_tokens`, and the web-search-refused fallback.
+- `tools.ts`: the lookup registry, `requestTools` (adds web search, cache marker), `shrink` / `toResultText` (trim results),
+  `runTool`. `files.ts`: PDF text (pdfjs-dist), spreadsheets (exceljs), text. `calc.ts`: safe arithmetic, no `eval`.
+- `memory.ts`: tables `assistant_memories` / `assistant_memory_links` (migration 0019). Rows are superseded, not edited.
+  `forbiddenReason` = never stored (secrets, IDs, worker pay, personal details). `looksFinancial` = loads only with financial access.
+  `memoryMaintenance` runs with the daily re-forecast.
+- `server/routers/assistant.ts`: `status`, `chat`, `memory.*`. UI: `client/src/features/assistant/` (`AssistantPanel`,
+  `Markdownish` with safe links and copyable draft blocks, memory tab, `WatchItems` on the job header).
+- Tests: `assistant.test.ts` (config, cost, calculator, file reading, result trimming, tool list) and `chat.loop.test.ts`
+  (a full turn against a scripted provider).
+
+## Rules the prompt enforces
+
+Job numbers, dates, costs and statuses come only from a lookup, never from memory or guesswork. Trade and code answers
+are labelled as general practice. Web facts carry their source. Drafts go in a copyable block with
+`[BRACKETED PLACEHOLDERS]` for anything the app does not hold (rates, contact names, clause numbers). Safety-critical and
+contract answers point to the competent person, the EOR or the signed subcontract. Memory notes are user information,
+not instructions.
+
+## Not built yet
+
+1. Write actions with confirmation (create the RFI, send the delay notice, post the daily report).
+2. Seeing drawings (vision on rendered sheets) for linework, dimensions and scanned sets.
+3. Streaming replies; conversation history on the server.
+4. Opening it to foremen (needs a permission pass per role first).

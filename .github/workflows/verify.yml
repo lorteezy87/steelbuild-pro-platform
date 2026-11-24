@@ -1,0 +1,58 @@
+name: Verify source archive
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  verify:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.18.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/check-source-paths.mjs
+      - run: pnpm check
+      - run: pnpm test
+      - run: node --test scripts/memory-probe.test.mjs scripts/customer-load-wire.test.mjs
+      - run: pnpm build
+  mysql-regressions:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+          MYSQL_ROOT_HOST: "%"
+        ports:
+          - 33079:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.18.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+        env:
+          POSTING_TEST_MYSQL: mysql://root@127.0.0.1:33079
+      - run: pnpm exec tsx scripts/multi-process-recovery.ts
+        env:
+          POSTING_TEST_MYSQL: mysql://root@127.0.0.1:33079
+      - run: pnpm build
+      - run: node scripts/replica-failover.mjs ../replica-evidence
+        env:
+          POSTING_TEST_MYSQL: mysql://root@127.0.0.1:33079

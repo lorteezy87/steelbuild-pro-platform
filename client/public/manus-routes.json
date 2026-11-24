@@ -1,0 +1,192 @@
+{
+  "routes": [
+    {
+      "path": "/",
+      "title": "Portfolio"
+    },
+    {
+      "path": "/my-work",
+      "title": "My Work"
+    },
+    {
+      "path": "/jobs",
+      "title": "Jobs"
+    },
+    {
+      "path": "/jobs/:id",
+      "title": "Job Overview"
+    },
+    {
+      "path": "/jobs/:id/:tab",
+      "title": "Job"
+    },
+    {
+      "path": "/jobs/:id/:tab/:a",
+      "title": "Job Detail"
+    },
+    {
+      "path": "/jobs/:id/:tab/:a/:b",
+      "title": "Job Record"
+    },
+    {
+      "path": "/jobs/:id/drawings",
+      "title": "Drawings"
+    },
+    {
+      "path": "/jobs/:id/model",
+      "title": "Model"
+    },
+    {
+      "path": "/jobs/:id/daily/:reportId",
+      "title": "Daily Report"
+    },
+    {
+      "path": "/jobs/:id/logs/:appKey",
+      "title": "Job Log"
+    },
+    {
+      "path": "/jobs/:id/logs/:appKey/:itemId",
+      "title": "Log Item"
+    },
+    {
+      "path": "/logs",
+      "title": "Logs"
+    },
+    {
+      "path": "/logs/:appKey",
+      "title": "Log"
+    },
+    {
+      "path": "/logs/:appKey/:itemId",
+      "title": "Log Item"
+    },
+    {
+      "path": "/bids",
+      "title": "Bids"
+    },
+    {
+      "path": "/bids/:id",
+      "title": "Bid"
+    },
+    {
+      "path": "/resources",
+      "title": "Resources"
+    },
+    {
+      "path": "/timesheet",
+      "title": "Timesheet"
+    },
+    {
+      "path": "/expenses",
+      "title": "Expenses"
+    },
+    {
+      "path": "/approvals",
+      "title": "Approvals"
+    },
+    {
+      "path": "/reports",
+      "title": "Reports"
+    },
+    {
+      "path": "/reports/new",
+      "title": "New Report"
+    },
+    {
+      "path": "/reports/:id",
+      "title": "Report"
+    },
+    {
+      "path": "/dashboards",
+      "title": "Dashboards"
+    },
+    {
+      "path": "/dashboards/:id",
+      "title": "Dashboard"
+    },
+    {
+      "path": "/admin",
+      "title": "Admin"
+    },
+    {
+      "path": "/admin/company",
+      "title": "Admin \u00b7 Company profile & letterhead"
+    },
+    {
+      "path": "/admin/defaults",
+      "title": "Admin \u00b7 User defaults"
+    },
+    {
+      "path": "/admin/export",
+      "title": "Admin \u00b7 Data export & backup"
+    },
+    {
+      "path": "/admin/:section",
+      "title": "Admin"
+    },
+    {
+      "path": "/api-docs",
+      "title": "API Docs"
+    },
+    {
+      "path": "/account",
+      "title": "Account"
+    },
+    {
+      "path": "/lookahead",
+      "title": "3-week look-ahead"
+    },
+    {
+      "path": "/jobs/:id/lookahead",
+      "title": "Job look-ahead"
+    },
+    {
+      "path": "/equipment",
+      "title": "Crane & equipment calendar"
+    },
+    {
+      "path": "/reports/templates",
+      "title": "Report library"
+    },
+    {
+      "path": "/reports/snapshots/:id",
+      "title": "Report snapshot"
+    },
+    {
+      "path": "/dashboards/templates",
+      "title": "Dashboard templates"
+    },
+    {
+      "path": "/settings",
+      "title": "Settings"
+    },
+    {
+      "path": "/print/:kind/:id",
+      "title": "Print document"
+    },
+    {
+      "path": "/tools",
+      "title": "Tools"
+    },
+    {
+      "path": "/tools/calculator",
+      "title": "Feet-inch calculator"
+    },
+    {
+      "path": "/tools/weight",
+      "title": "Steel weight calculator"
+    },
+    {
+      "path": "/tools/lift-planner",
+      "title": "Lift planner"
+    },
+    {
+      "path": "/jobs/:id/lifts",
+      "title": "Lift plans"
+    },
+    {
+      "path": "/jobs/:id/lifts/:planId",
+      "title": "Lift plan"
+    }
+  ]
+}

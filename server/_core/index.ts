@@ -1,0 +1,111 @@
+import "dotenv/config";
+import express from "express";
+import compression from "compression";
+import { createServer } from "http";
+import { createExpressMiddleware } from "@trpc/server/adapters/express";
+import { registerOAuthRoutes } from "./oauth";
+import { publicPlatformScript } from "./publicConfig";
+import { appRouter } from "../routers";
+import { createContext } from "./context";
+import { serveStatic, setupVite } from "./vite";
+import { createApiV2Router } from "../api/v2";
+import { startJobs } from "../jobs";
+import { registerDrawingFiles } from "../drawingFiles";
+import { registerModelImportFiles } from "../modelImportFiles";
+import { registerExportRoutes } from "../exportRoutes";
+import { prepareLocal, isLocal, isSelfHosted } from '../local';
+import { runStartupAttach, runStartupImport, runStartupStairs } from '../services/exportImport';
+import { sharedHosting, tenantMiddleware } from '../tenancy';
+import { validateSharedHostingStartup } from '../tenantStartup';
+import { registerStorageProxy } from './storageProxy';
+import { sql } from "drizzle-orm";
+import { db } from "../db";
+import { backupStatus } from "../services/offsiteBackup";
+import { sessionAwareBodyParsers } from "./bodyLimit";
+import { registerReadiness } from "./readiness";
+import { sdk } from "./sdk";
+import { installGracefulShutdown } from "./shutdown";
+import { registerContentSecurityPolicy } from "./csp";
+import { finalErrorHandler, forwardAsyncRouteErrors, installProcessErrorHandlers } from "./errors";
+
+async function startServer() {
+  let shutdown: ReturnType<typeof installGracefulShutdown> | undefined;
+  // Before any route exists: a rejected async route becomes a 500 for that request, not a dead process.
+  forwardAsyncRouteErrors();
+  installProcessErrorHandlers({
+    onFatal: reason => (shutdown ? shutdown.shutdown(reason, 1) : process.exit(1)),
+  });
+  await validateSharedHostingStartup();
+  const app = express();
+  const server = createServer(app);
+  app.disable('x-powered-by');
+  // gzip/brotli for JSON, scripts and model text. Crews on cell data were downloading every response uncompressed.
+  app.use(compression({ threshold: 1024 }));
+  app.use(tenantMiddleware);
+  // Body parsing: 50 MB for signed-in sessions (uploads travel as JSON), 1 MB for everyone else.
+  app.use(sessionAwareBodyParsers(token => sdk.verifySession(token)));
+  await prepareLocal(app);
+  // Page Content-Security-Policy, enforced; CSP_REPORT_ONLY=true reports without blocking (see csp.ts).
+  if (isSelfHosted() && process.env.NODE_ENV !== "development") registerContentSecurityPolicy(app);
+  // One-time data import for self-hosted deployments (IMPORT_EXPORT_KEY); finishes before serving requests.
+  if (isSelfHosted()) {
+    await runStartupImport();
+    await runStartupAttach();
+    await runStartupStairs();
+  }
+  if (sharedHosting()) registerStorageProxy(app);
+  app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
+  // Shared hosting has one database per company, so readiness there is checked per company by the operator tools.
+  if (!sharedHosting()) registerReadiness(app, {
+    pingDatabase: async () => (await db()).execute(sql`select 1`),
+    backupHealth: () => backupStatus().health,
+    isClosing: () => shutdown?.isClosing() ?? false,
+  });
+  // While shutting down, ask clients to drop keep-alive so their next request reaches the new instance.
+  app.use((_req, res, next) => { if (shutdown?.isClosing()) res.set("Connection", "close"); next(); });
+  app.get("/api/platform/config.js", (_req, res) => {
+    res.set("Cache-Control", "no-store").type("application/javascript").send(publicPlatformScript());
+  });
+  if (!isLocal()) registerOAuthRoutes(app);
+  // Drawing files (PDF / page image) streamed same-origin for the sheet viewer
+  registerDrawingFiles(app);
+  registerModelImportFiles(app);
+  registerExportRoutes(app);
+  // REST API v2 (bearer tokens)
+  app.use("/api/v2", createApiV2Router());
+  // tRPC API
+  app.use(
+    "/api/trpc",
+    createExpressMiddleware({
+      router: appRouter,
+      createContext,
+      onError({error,path}) {
+        const cause=error.cause as {code?:unknown;cause?:{code?:unknown}}|undefined;
+        const value=cause?.cause?.code??cause?.code;
+        const databaseCode=typeof value==='string'&&/^[A-Z0-9_]{1,64}$/.test(value)?value:undefined;
+        console.warn(JSON.stringify({event:'request_failed',path,code:error.code,databaseCode}));
+      },
+    })
+  );
+  // An unknown API path is an error, not the app's HTML page with a 200.
+  app.use("/api", (_req, res) => void res.status(404).json({ error: "Not found" }));
+  // development mode uses Vite, production mode uses static files
+  if (process.env.NODE_ENV === "development") {
+    await setupVite(app, server);
+  } else {
+    serveStatic(app);
+  }
+  // Last: anything a route or parser passed to next(error).
+  app.use(finalErrorHandler());
+
+  const port = Number(process.env.PORT || "3000");
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invalid PORT");
+  server.on("error", error => { console.error("Server failed:", error.message); process.exit(1); });
+  server.listen(port, isLocal() && !isSelfHosted() ? '127.0.0.1' : "0.0.0.0", () => {
+    console.log(`Server listening on port ${port}`);
+    startJobs();
+  });
+  shutdown = installGracefulShutdown(server);
+}
+
+startServer().catch(error => { console.error(error); process.exit(1); });

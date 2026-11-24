@@ -1,0 +1,1 @@
+ALTER TABLE `tasks` ADD `datesTbd` boolean DEFAULT false NOT NULL;
