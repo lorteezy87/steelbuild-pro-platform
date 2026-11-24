@@ -33,3 +33,9 @@ pnpm-lock.yaml
 # OS files
 .DS_Store
 Thumbs.db
+
+# Generated migration snapshots and archived notes
+drizzle/meta/
+drizzle/migrations/
+docs/archive/
+client/public/
