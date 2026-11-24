@@ -3,7 +3,11 @@
  * (drop previews, pickers). No database or React imports here.
  */
 
-export type WbsNode = { id: number; parentId: number | null; sortOrder: number };
+export type WbsNode = {
+  id: number;
+  parentId: number | null;
+  sortOrder: number;
+};
 
 export type DropZone = "before" | "after" | "into";
 
@@ -16,7 +20,8 @@ export function childrenOf(nodes: WbsNode[]): Map<number | null, WbsNode[]> {
   const ids = new Set(nodes.map(n => n.id));
   const map = new Map<number | null, WbsNode[]>();
   for (const n of nodes) {
-    const parent = n.parentId != null && ids.has(n.parentId) ? n.parentId : null;
+    const parent =
+      n.parentId != null && ids.has(n.parentId) ? n.parentId : null;
     const list = map.get(parent) ?? [];
     list.push(n);
     map.set(parent, list);
@@ -62,7 +67,10 @@ export function descendantIds(nodes: WbsNode[], rootId: number): number[] {
  * Drop ids whose ancestor is also selected (moving the ancestor moves them),
  * keep only known ids, and return them in WBS order.
  */
-export function topLevelSelection(nodes: WbsNode[], ids: Iterable<number>): number[] {
+export function topLevelSelection(
+  nodes: WbsNode[],
+  ids: Iterable<number>
+): number[] {
   const wanted = new Set(ids);
   const byId = new Map(nodes.map(n => [n.id, n]));
   const keep = new Set<number>();
@@ -124,7 +132,8 @@ export function planMove(
   const moved = topLevelSelection(nodes, ids);
   if (!moved.length) return { ok: false, error: "Nothing to move" };
   const byId = new Map(nodes.map(n => [n.id, n]));
-  if (parentId != null && !byId.has(parentId)) return { ok: false, error: "Target sequence not found" };
+  if (parentId != null && !byId.has(parentId))
+    return { ok: false, error: "Target sequence not found" };
   const blocked = new Set<number>();
   for (const id of moved) {
     blocked.add(id);
@@ -140,7 +149,11 @@ export function planMove(
   if (beforeId != null) {
     // If the anchor itself is moving, anchor on the next sibling that stays.
     const start = siblings.indexOf(beforeId);
-    if (start < 0) return { ok: false, error: "Drop position is not inside the target sequence" };
+    if (start < 0)
+      return {
+        ok: false,
+        error: "Drop position is not inside the target sequence",
+      };
     const anchor = siblings.slice(start).find(id => !blocked.has(id));
     at = anchor != null ? remaining.indexOf(anchor) : remaining.length;
   }
@@ -170,18 +183,26 @@ export function resolveDrop(
   const target = byId.get(targetId);
   if (!target) return null;
   const kids = childrenOf(nodes);
-  const parent = target.parentId != null && byId.has(target.parentId) ? target.parentId : null;
+  const parent =
+    target.parentId != null && byId.has(target.parentId)
+      ? target.parentId
+      : null;
   if (zone === "into") return { parentId: target.id, beforeId: null };
   if (zone === "before") return { parentId: parent, beforeId: target.id };
   const own = kids.get(target.id);
-  if (own?.length && expanded(target.id)) return { parentId: target.id, beforeId: own[0].id };
+  if (own?.length && expanded(target.id))
+    return { parentId: target.id, beforeId: own[0].id };
   const sibs = kids.get(parent) ?? [];
   const next = sibs[sibs.findIndex(s => s.id === target.id) + 1];
   return { parentId: parent, beforeId: next?.id ?? null };
 }
 
 /** Which zone of a row the pointer is over. Middle half nests when allowed. */
-export function zoneFor(offsetY: number, height: number, canNest: boolean): DropZone {
+export function zoneFor(
+  offsetY: number,
+  height: number,
+  canNest: boolean
+): DropZone {
   const r = height > 0 ? offsetY / height : 0.5;
   if (canNest) return r < 0.25 ? "before" : r > 0.75 ? "after" : "into";
   return r < 0.5 ? "before" : "after";
@@ -202,7 +223,12 @@ export type ShiftTask = {
 export type ShiftDep = { predecessorId: number; successorId: number };
 export type ShiftUpdate = {
   id: number;
-  set: Partial<Pick<ShiftTask, "constraintType" | "constraintDate" | "startDate" | "finishDate">>;
+  set: Partial<
+    Pick<
+      ShiftTask,
+      "constraintType" | "constraintDate" | "startDate" | "finishDate"
+    >
+  >;
   /** Start the user should expect if nothing outside the selection holds it. */
   expectedStart: string | null;
 };
@@ -223,7 +249,9 @@ export function planShift(
   if (!n) return [];
   const moving = new Set(leaves.map(t => t.id));
   const drivenInside = new Set(
-    deps.filter(d => moving.has(d.predecessorId) && moving.has(d.successorId)).map(d => d.successorId)
+    deps
+      .filter(d => moving.has(d.predecessorId) && moving.has(d.successorId))
+      .map(d => d.successorId)
   );
   const out: ShiftUpdate[] = [];
   for (const t of leaves) {
@@ -232,7 +260,10 @@ export function planShift(
       if (!t.startDate) continue;
       out.push({
         id: t.id,
-        set: { startDate: expectedStart, finishDate: t.finishDate ? addWorkDays(t.finishDate, n) : null },
+        set: {
+          startDate: expectedStart,
+          finishDate: t.finishDate ? addWorkDays(t.finishDate, n) : null,
+        },
         expectedStart,
       });
       continue;
@@ -242,17 +273,29 @@ export function planShift(
         if (t.startDate) out.push({ id: t.id, set: {}, expectedStart });
         continue;
       }
-      out.push({ id: t.id, set: { constraintType: "snet", constraintDate: expectedStart }, expectedStart });
+      out.push({
+        id: t.id,
+        set: { constraintType: "snet", constraintDate: expectedStart },
+        expectedStart,
+      });
       continue;
     }
     if (t.constraintType === "snet") {
       const base = t.startDate ?? t.constraintDate;
       if (!base) continue;
-      out.push({ id: t.id, set: { constraintDate: addWorkDays(base, n) }, expectedStart: expectedStart ?? addWorkDays(base, n) });
+      out.push({
+        id: t.id,
+        set: { constraintDate: addWorkDays(base, n) },
+        expectedStart: expectedStart ?? addWorkDays(base, n),
+      });
       continue;
     }
     if (t.constraintDate) {
-      out.push({ id: t.id, set: { constraintDate: addWorkDays(t.constraintDate, n) }, expectedStart });
+      out.push({
+        id: t.id,
+        set: { constraintDate: addWorkDays(t.constraintDate, n) },
+        expectedStart,
+      });
     }
   }
   return out;
@@ -284,7 +327,9 @@ export function mergeAssignments(
   resources: (ResourceRef & { allocationPct?: number })[],
   mode: "add" | "remove" | "replace"
 ): AssignmentRow[] {
-  const norm = (r: ResourceRef & { allocationPct?: number }): AssignmentRow => ({
+  const norm = (
+    r: ResourceRef & { allocationPct?: number }
+  ): AssignmentRow => ({
     userId: r.userId ?? null,
     jobRoleId: r.jobRoleId ?? null,
     equipmentId: r.equipmentId ?? null,

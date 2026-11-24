@@ -27,7 +27,9 @@ function eventLink(event: Event, projectId: number): string {
     case "drawingSet":
       return `/jobs/${projectId}/drawings?set=${event.entityId}`;
     case "logItem":
-      return event.appKey ? `/jobs/${projectId}/logs/${event.appKey}/${event.entityId}` : `/jobs/${projectId}/logs`;
+      return event.appKey
+        ? `/jobs/${projectId}/logs/${event.appKey}/${event.entityId}`
+        : `/jobs/${projectId}/logs`;
     default:
       return `/jobs/${projectId}`;
   }

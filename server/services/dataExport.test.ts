@@ -112,11 +112,17 @@ describe("column selection and manifest", () => {
         Object.keys(getTableColumns(schema[group.table])),
         group.name
       ).toContain(orderKey);
-      expect(group.columns as readonly string[], group.name).toContain(orderKey);
+      expect(group.columns as readonly string[], group.name).toContain(
+        orderKey
+      );
       expect(pageSize).toBeGreaterThan(0);
     }
-    expect(exportPaging(EXPORT_GROUPS.find(g => g.name === "model_jobs")!)).toEqual({ orderKey: "projectId", pageSize: 5 });
-    expect(exportPaging(EXPORT_GROUPS.find(g => g.table === "projects")!)).toEqual({ orderKey: "id", pageSize: 500 });
+    expect(
+      exportPaging(EXPORT_GROUPS.find(g => g.name === "model_jobs")!)
+    ).toEqual({ orderKey: "projectId", pageSize: 5 });
+    expect(
+      exportPaging(EXPORT_GROUPS.find(g => g.table === "projects")!)
+    ).toEqual({ orderKey: "id", pageSize: 500 });
   });
 
   it("verifies every production group against the real schema without accessing a DB", () => {
@@ -195,10 +201,22 @@ describe("export transaction SQL", () => {
     const { MySqlSession } = await import("drizzle-orm/mysql-core/session");
     const { EXPORT_TRANSACTION } = await import("./dataExport");
     const dialect = new MySqlDialect();
-    const start = (MySqlSession.prototype as unknown as { getStartTransactionSQL(c: object): unknown }).getStartTransactionSQL(EXPORT_TRANSACTION);
-    const set = (MySqlSession.prototype as unknown as { getSetTransactionSQL(c: object): unknown }).getSetTransactionSQL(EXPORT_TRANSACTION);
-    expect(dialect.sqlToQuery(start as never).sql).toBe("start transaction with consistent snapshot");
+    const start = (
+      MySqlSession.prototype as unknown as {
+        getStartTransactionSQL(c: object): unknown;
+      }
+    ).getStartTransactionSQL(EXPORT_TRANSACTION);
+    const set = (
+      MySqlSession.prototype as unknown as {
+        getSetTransactionSQL(c: object): unknown;
+      }
+    ).getSetTransactionSQL(EXPORT_TRANSACTION);
+    expect(dialect.sqlToQuery(start as never).sql).toBe(
+      "start transaction with consistent snapshot"
+    );
     expect(dialect.sqlToQuery(start as never).sql).not.toMatch(/read only/i);
-    expect(dialect.sqlToQuery(set as never).sql).toBe("set transaction isolation level repeatable read");
+    expect(dialect.sqlToQuery(set as never).sql).toBe(
+      "set transaction isolation level repeatable read"
+    );
   });
 });

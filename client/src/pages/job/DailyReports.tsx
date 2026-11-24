@@ -33,7 +33,11 @@ export default function DailyReports() {
   const base = `/jobs/${projectId}/daily`;
   return (
     <>
-      <div className="px-5 pt-3"><a className="text-sm underline" href="/field-offline">Field offline · prepare drafts and photos for offline work</a></div>
+      <div className="px-5 pt-3">
+        <a className="text-sm underline" href="/field-offline">
+          Field offline · prepare drafts and photos for offline work
+        </a>
+      </div>
       <PageHeader
         title="Daily field reports"
         subtitle="Crew time, crane standby and erection progress. Submitted reports require approval before posting."

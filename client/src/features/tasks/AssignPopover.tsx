@@ -7,10 +7,19 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { useRefData } from "@/lib/ref";
 import { cn } from "@/lib/utils";
-import { childrenOf, leafIds, resourceKey, type WbsNode } from "@shared/taskOps";
+import {
+  childrenOf,
+  leafIds,
+  resourceKey,
+  type WbsNode,
+} from "@shared/taskOps";
 import { Check, HardHat, Truck, User, UserPlus, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import type { TaskOps } from "./useTaskOps";
@@ -48,7 +57,12 @@ export function rollupFor(
       else items.set(key, { key, ref: a, count: 1 });
     }
   }
-  return { leafIds: leaves, items: Array.from(items.values()), summary, byLeaf };
+  return {
+    leafIds: leaves,
+    items: Array.from(items.values()),
+    summary,
+    byLeaf,
+  };
 }
 
 /** One rollup per task id. Summary rows union their detail tasks' assignments. */
@@ -60,7 +74,10 @@ export function buildRollups(
   const out = new Map<number, Rollup>();
   for (const t of tasks) {
     const summary = kids.has(t.id);
-    out.set(t.id, rollupFor(byId, summary ? leafIds(tasks, [t.id]) : [t.id], summary));
+    out.set(
+      t.id,
+      rollupFor(byId, summary ? leafIds(tasks, [t.id]) : [t.id], summary)
+    );
   }
   return out;
 }
@@ -68,18 +85,42 @@ export function buildRollups(
 export function useAssignmentLabel() {
   const { userName, jobRoleName, equipmentName } = useRefData();
   return (a: Pick<AssignmentLike, "userId" | "jobRoleId" | "equipmentId">) => {
-    if (a.userId) return a.jobRoleId ? `${userName(a.userId)} (${jobRoleName(a.jobRoleId)})` : userName(a.userId);
+    if (a.userId)
+      return a.jobRoleId
+        ? `${userName(a.userId)} (${jobRoleName(a.jobRoleId)})`
+        : userName(a.userId);
     if (a.equipmentId) return equipmentName(a.equipmentId);
     return jobRoleName(a.jobRoleId);
   };
 }
 
-function KindIcon({ a, className }: { a: Pick<AssignmentLike, "userId" | "equipmentId">; className?: string }) {
+function KindIcon({
+  a,
+  className,
+}: {
+  a: Pick<AssignmentLike, "userId" | "equipmentId">;
+  className?: string;
+}) {
   const Icon = a.userId ? User : a.equipmentId ? Truck : HardHat;
-  return <Icon className={cn("size-3.5 shrink-0 text-muted-foreground", className)} aria-hidden />;
+  return (
+    <Icon
+      className={cn("size-3.5 shrink-0 text-muted-foreground", className)}
+      aria-hidden
+    />
+  );
 }
 
-function AllocInput({ value, disabled, onCommit, label }: { value: number; disabled?: boolean; onCommit: (v: number) => void; label: string }) {
+function AllocInput({
+  value,
+  disabled,
+  onCommit,
+  label,
+}: {
+  value: number;
+  disabled?: boolean;
+  onCommit: (v: number) => void;
+  label: string;
+}) {
   const [draft, setDraft] = useState(String(value));
   useEffect(() => setDraft(String(value)), [value]);
   const commit = () => {
@@ -146,17 +187,24 @@ export function AssignPopover({
   const users = (ref?.users ?? []).filter(u => u.isActive);
   const roles = (ref?.jobRoles ?? []).filter(r => r.isActive);
   const gear = (ref?.equipment ?? []).filter(e => e.isActive);
-  const roleName = (id: number | null) => roles.find(r => r.id === id)?.name ?? "";
+  const roleName = (id: number | null) =>
+    roles.find(r => r.id === id)?.name ?? "";
   const busy = ops.pending;
   type Match = (a: AssignmentLike) => boolean;
   /** Detail tasks that already carry the resource (any role/equipment tuple), and those tuples. */
   const coverage = (match: Match) => {
-    const covered = rollup.leafIds.filter(id => (rollup.byLeaf.get(id) ?? []).some(match));
+    const covered = rollup.leafIds.filter(id =>
+      (rollup.byLeaf.get(id) ?? []).some(match)
+    );
     const tuples = rollup.items.filter(i => match(i.ref)).map(i => i.ref);
     return { covered, tuples };
   };
 
-  async function pick(match: Match, resource: Partial<AssignmentLike>, name: string) {
+  async function pick(
+    match: Match,
+    resource: Partial<AssignmentLike>,
+    name: string
+  ) {
     const { covered, tuples } = coverage(match);
     if (total > 0 && covered.length === total) {
       // On every covered task already: click again removes it everywhere (all tuples).
@@ -165,15 +213,27 @@ export function AssignPopover({
     }
     const have = new Set(covered);
     const lacking = rollup.leafIds.filter(id => !have.has(id));
-    if (lacking.length) await ops.assign(lacking, "add", [{ ...resource, allocationPct: alloc }], name);
+    if (lacking.length)
+      await ops.assign(
+        lacking,
+        "add",
+        [{ ...resource, allocationPct: alloc }],
+        name
+      );
   }
 
   const status = (match: Match) => {
     const n = coverage(match).covered.length;
     return !n ? null : n === total ? (
-      <Check className="size-3.5 text-[var(--ks-accent-ink)]" aria-label="Assigned" />
+      <Check
+        className="size-3.5 text-[var(--ks-accent-ink)]"
+        aria-label="Assigned"
+      />
     ) : (
-      <span className="num text-[10.5px] text-muted-foreground" title={`On ${n} of ${total} tasks — click to add to the rest`}>
+      <span
+        className="num text-[10.5px] text-muted-foreground"
+        title={`On ${n} of ${total} tasks — click to add to the rest`}
+      >
         {n}/{total}
       </span>
     );
@@ -195,7 +255,8 @@ export function AssignPopover({
           </div>
           {!single && (
             <div className="text-[11px] text-muted-foreground">
-              Applies to {total} detail task{total === 1 ? "" : "s"}. Workload counts detail tasks only.
+              Applies to {total} detail task{total === 1 ? "" : "s"}. Workload
+              counts detail tasks only.
             </div>
           )}
         </div>
@@ -204,7 +265,10 @@ export function AssignPopover({
             {rollup.items.map(item => {
               const name = labelOf(item.ref);
               return (
-                <div key={item.key} className="flex items-center gap-2 py-0.5 text-[12px]">
+                <div
+                  key={item.key}
+                  className="flex items-center gap-2 py-0.5 text-[12px]"
+                >
                   <KindIcon a={item.ref} />
                   <span className="min-w-0 flex-1 truncate" title={name}>
                     {name}
@@ -214,10 +278,20 @@ export function AssignPopover({
                       label={`Allocation for ${name}`}
                       value={item.ref.allocationPct}
                       disabled={busy}
-                      onCommit={v => void ops.assign(taskIds, "add", [{ ...item.ref, allocationPct: v }], name)}
+                      onCommit={v =>
+                        void ops.assign(
+                          taskIds,
+                          "add",
+                          [{ ...item.ref, allocationPct: v }],
+                          name
+                        )
+                      }
                     />
                   ) : (
-                    <span className="num text-[10.5px] text-muted-foreground" title={`On ${item.count} of ${total} tasks`}>
+                    <span
+                      className="num text-[10.5px] text-muted-foreground"
+                      title={`On ${item.count} of ${total} tasks`}
+                    >
                       {item.count}/{total}
                     </span>
                   )}
@@ -227,7 +301,9 @@ export function AssignPopover({
                     aria-label={`Remove ${name}`}
                     title={single ? "Remove" : `Remove from all ${total} tasks`}
                     disabled={busy}
-                    onClick={() => void ops.assign(taskIds, "remove", [item.ref], name)}
+                    onClick={() =>
+                      void ops.assign(taskIds, "remove", [item.ref], name)
+                    }
                   >
                     <X className="size-3.5" />
                   </button>
@@ -240,7 +316,11 @@ export function AssignPopover({
           <CommandInput placeholder="Search people, crew roles, equipment…" />
           <div className="flex items-center gap-2 border-b border-[var(--ks-rule)] px-3 py-1.5 text-[11px] text-muted-foreground">
             New assignments at
-            <AllocInput label="Allocation for new assignments" value={alloc} onCommit={setAlloc} />
+            <AllocInput
+              label="Allocation for new assignments"
+              value={alloc}
+              onCommit={setAlloc}
+            />
             <span className="ml-auto" title="Crew roles: 100% per person">
               400% = 4-person crew
             </span>
@@ -261,7 +341,9 @@ export function AssignPopover({
                     >
                       <User className="size-3.5 text-muted-foreground" />
                       <span className="flex-1 truncate">{name}</span>
-                      <span className="truncate text-[10.5px] text-muted-foreground">{roleName(u.jobRoleId)}</span>
+                      <span className="truncate text-[10.5px] text-muted-foreground">
+                        {roleName(u.jobRoleId)}
+                      </span>
                       {status(match)}
                     </CommandItem>
                   );
@@ -271,13 +353,16 @@ export function AssignPopover({
             {roles.length > 0 && (
               <CommandGroup heading="Crew roles (unnamed demand)">
                 {roles.map(r => {
-                  const match = (a: AssignmentLike) => a.jobRoleId === r.id && !a.userId && !a.equipmentId;
+                  const match = (a: AssignmentLike) =>
+                    a.jobRoleId === r.id && !a.userId && !a.equipmentId;
                   return (
                     <CommandItem
                       key={`r${r.id}`}
                       value={`role ${r.name} r${r.id}`}
                       disabled={busy}
-                      onSelect={() => void pick(match, { jobRoleId: r.id }, r.name)}
+                      onSelect={() =>
+                        void pick(match, { jobRoleId: r.id }, r.name)
+                      }
                     >
                       <HardHat className="size-3.5 text-muted-foreground" />
                       <span className="flex-1 truncate">{r.name}</span>
@@ -290,17 +375,22 @@ export function AssignPopover({
             {gear.length > 0 && (
               <CommandGroup heading="Equipment">
                 {gear.map(e => {
-                  const match = (a: AssignmentLike) => a.equipmentId === e.id && !a.userId;
+                  const match = (a: AssignmentLike) =>
+                    a.equipmentId === e.id && !a.userId;
                   return (
                     <CommandItem
                       key={`e${e.id}`}
                       value={`equipment ${e.name} ${e.type} ${e.capacity ?? ""} e${e.id}`}
                       disabled={busy}
-                      onSelect={() => void pick(match, { equipmentId: e.id }, e.name)}
+                      onSelect={() =>
+                        void pick(match, { equipmentId: e.id }, e.name)
+                      }
                     >
                       <Truck className="size-3.5 text-muted-foreground" />
                       <span className="flex-1 truncate">{e.name}</span>
-                      <span className="truncate text-[10.5px] text-muted-foreground">{e.capacity ?? e.type}</span>
+                      <span className="truncate text-[10.5px] text-muted-foreground">
+                        {e.capacity ?? e.type}
+                      </span>
                       {status(match)}
                     </CommandItem>
                   );
@@ -316,7 +406,9 @@ export function AssignPopover({
               variant="ghost"
               className="h-7 text-[11.5px] text-[var(--ks-red-strong)]"
               disabled={busy}
-              onClick={() => void ops.assign(taskIds, "replace", [], "all resources")}
+              onClick={() =>
+                void ops.assign(taskIds, "replace", [], "all resources")
+              }
             >
               Clear all from {total} tasks
             </Button>
@@ -346,19 +438,49 @@ export function AssignCell({
   emptyLabel?: string;
 }) {
   const labelOf = useAssignmentLabel();
-  const r: Rollup = rollup ?? { leafIds: [taskId], items: [], summary: false, byLeaf: new Map() };
+  const r: Rollup = rollup ?? {
+    leafIds: [taskId],
+    items: [],
+    summary: false,
+    byLeaf: new Map(),
+  };
   const names = r.items.map(i => labelOf(i.ref));
-  const text = names.length ? (names.length > 2 ? `${names.slice(0, 2).join(", ")} +${names.length - 2}` : names.join(", ")) : r.summary ? "—" : emptyLabel;
-  const tip = r.items.map(i => `${labelOf(i.ref)} · ${r.summary ? `${i.count}/${r.leafIds.length} tasks` : `${i.ref.allocationPct}%`}`).join("\n");
+  const text = names.length
+    ? names.length > 2
+      ? `${names.slice(0, 2).join(", ")} +${names.length - 2}`
+      : names.join(", ")
+    : r.summary
+      ? "—"
+      : emptyLabel;
+  const tip = r.items
+    .map(
+      i =>
+        `${labelOf(i.ref)} · ${r.summary ? `${i.count}/${r.leafIds.length} tasks` : `${i.ref.allocationPct}%`}`
+    )
+    .join("\n");
   const body = (
-    <span className={cn("flex min-w-0 items-center gap-1", !names.length && "text-muted-foreground", r.summary && "italic text-[var(--ks-ink-2)]")}>
-      {editable && <UserPlus className="size-3 shrink-0 text-muted-foreground" aria-hidden />}
+    <span
+      className={cn(
+        "flex min-w-0 items-center gap-1",
+        !names.length && "text-muted-foreground",
+        r.summary && "italic text-[var(--ks-ink-2)]"
+      )}
+    >
+      {editable && (
+        <UserPlus
+          className="size-3 shrink-0 text-muted-foreground"
+          aria-hidden
+        />
+      )}
       <span className="truncate">{text}</span>
     </span>
   );
   if (!editable)
     return (
-      <span className={cn("block truncate text-[11px]", className)} title={tip || undefined}>
+      <span
+        className={cn("block truncate text-[11px]", className)}
+        title={tip || undefined}
+      >
         {body}
       </span>
     );
@@ -370,7 +492,13 @@ export function AssignCell({
           "block w-full min-w-0 rounded px-1 py-0.5 text-left text-[11px] hover:bg-[var(--ks-accent-soft)] focus-visible:outline-2 focus-visible:outline-[var(--ks-accent)]",
           className
         )}
-        title={tip ? `${tip}\nClick to change` : r.summary ? "Assign to every task in this sequence" : "Click to assign"}
+        title={
+          tip
+            ? `${tip}\nClick to change`
+            : r.summary
+              ? "Assign to every task in this sequence"
+              : "Click to assign"
+        }
         aria-label={`Assignments for ${title}: ${names.join(", ") || "none"}. Change`}
         onClick={e => e.stopPropagation()}
         onPointerDown={e => e.stopPropagation()}

@@ -49,11 +49,7 @@ export default function LookaheadWorkspace({
         subtitle="Align erection work, crew, deliveries and release holds before the field huddle."
         actions={
           <Button asChild variant="outline" disabled={!data}>
-            <a
-              href={printUrl}
-              target={PRINT_TAB}
-              aria-disabled={!data}
-            >
+            <a href={printUrl} target={PRINT_TAB} aria-disabled={!data}>
               <Printer className="size-4" /> Print / PDF
             </a>
           </Button>

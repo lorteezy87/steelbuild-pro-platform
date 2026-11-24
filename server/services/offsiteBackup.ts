@@ -41,17 +41,34 @@ export type BackupConfig = {
 
 /** Returns config when every required variable is present; null otherwise. Throws on malformed values. */
 export function backupConfig(env = process.env): BackupConfig | null {
-  const need = ["BACKUP_S3_ENDPOINT", "BACKUP_S3_BUCKET", "BACKUP_S3_ACCESS_KEY_ID", "BACKUP_S3_SECRET_ACCESS_KEY", "BACKUP_ENCRYPTION_KEY"];
+  const need = [
+    "BACKUP_S3_ENDPOINT",
+    "BACKUP_S3_BUCKET",
+    "BACKUP_S3_ACCESS_KEY_ID",
+    "BACKUP_S3_SECRET_ACCESS_KEY",
+    "BACKUP_ENCRYPTION_KEY",
+  ];
   if (need.every(n => !env[n])) return null;
   const missing = need.filter(n => !env[n]);
-  if (missing.length) throw new Error(`Off-site backup is partially configured; missing ${missing.join(", ")}`);
+  if (missing.length)
+    throw new Error(
+      `Off-site backup is partially configured; missing ${missing.join(", ")}`
+    );
   const key = Buffer.from(env.BACKUP_ENCRYPTION_KEY!, "base64");
-  if (key.length !== 32) throw new Error("BACKUP_ENCRYPTION_KEY must be 32 bytes, base64-encoded");
+  if (key.length !== 32)
+    throw new Error("BACKUP_ENCRYPTION_KEY must be 32 bytes, base64-encoded");
   const endpoint = new URL(env.BACKUP_S3_ENDPOINT!);
-  if (endpoint.protocol !== "https:" && !["127.0.0.1", "localhost"].includes(endpoint.hostname)) throw new Error("BACKUP_S3_ENDPOINT must use https");
+  if (
+    endpoint.protocol !== "https:" &&
+    !["127.0.0.1", "localhost"].includes(endpoint.hostname)
+  )
+    throw new Error("BACKUP_S3_ENDPOINT must use https");
   const intervalDays = Number(env.BACKUP_INTERVAL_DAYS ?? 7);
   const keep = Number(env.BACKUP_KEEP ?? 8);
-  if (!(intervalDays > 0) || !(Number.isInteger(keep) && keep >= 1)) throw new Error("BACKUP_INTERVAL_DAYS must be > 0 and BACKUP_KEEP an integer >= 1");
+  if (!(intervalDays > 0) || !(Number.isInteger(keep) && keep >= 1))
+    throw new Error(
+      "BACKUP_INTERVAL_DAYS must be > 0 and BACKUP_KEEP an integer >= 1"
+    );
   return {
     endpoint: endpoint.origin,
     bucket: env.BACKUP_S3_BUCKET!,
@@ -71,7 +88,10 @@ export function s3Client(c: BackupConfig) {
     // R2 and other S3-compatible stores: send plain bodies, not aws-chunked checksum framing.
     requestChecksumCalculation: "WHEN_REQUIRED",
     responseChecksumValidation: "WHEN_REQUIRED",
-    credentials: { accessKeyId: c.accessKeyId, secretAccessKey: c.secretAccessKey },
+    credentials: {
+      accessKeyId: c.accessKeyId,
+      secretAccessKey: c.secretAccessKey,
+    },
   });
 }
 
@@ -83,7 +103,8 @@ export async function dumpDatabase(databaseUrl: string, outFile: string) {
     supportBigNumbers: true,
     bigNumberStrings: true,
     // Keep JSON as its exact stored text instead of parsing into objects.
-    typeCast: (field, next) => (field.type === "JSON" ? field.string("utf8") : next()),
+    typeCast: (field, next) =>
+      field.type === "JSON" ? field.string("utf8") : next(),
   });
   const out = createWriteStream(outFile, { mode: 0o600 });
   const hash = createHash("sha256");
@@ -109,22 +130,39 @@ export async function dumpDatabase(databaseUrl: string, outFile: string) {
     ])
       await write(s + ";" + STATEMENT_SEPARATOR);
     for (const { name } of tables) {
-      const [[create]] = await conn.query<any[]>("SHOW CREATE TABLE ??", [name]);
-      await write(mysql.format("DROP TABLE IF EXISTS ??", [name]) + ";" + STATEMENT_SEPARATOR);
+      const [[create]] = await conn.query<any[]>("SHOW CREATE TABLE ??", [
+        name,
+      ]);
+      await write(
+        mysql.format("DROP TABLE IF EXISTS ??", [name]) +
+          ";" +
+          STATEMENT_SEPARATOR
+      );
       await write(create["Create Table"] + ";" + STATEMENT_SEPARATOR);
       const [pkRows] = await conn.query<any[]>(
         "SELECT COLUMN_NAME AS col FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND CONSTRAINT_NAME = 'PRIMARY' ORDER BY ORDINAL_POSITION",
         [name]
       );
-      if (!pkRows.length) throw new Error(`Table ${name} has no primary key; refusing an unstable paged dump`);
+      if (!pkRows.length)
+        throw new Error(
+          `Table ${name} has no primary key; refusing an unstable paged dump`
+        );
       const orderBy = pkRows.map((r: any) => mysql.escapeId(r.col)).join(", ");
       let count = 0;
       const pageSize = 500;
       for (let offset = 0; ; offset += pageSize) {
         // Primary-key order keeps pages stable inside the snapshot.
-        const [rows] = await conn.query<any[]>({ sql: `SELECT * FROM ?? ORDER BY ${orderBy} LIMIT ? OFFSET ?`, values: [name, pageSize, offset], rowsAsArray: true });
+        const [rows] = await conn.query<any[]>({
+          sql: `SELECT * FROM ?? ORDER BY ${orderBy} LIMIT ? OFFSET ?`,
+          values: [name, pageSize, offset],
+          rowsAsArray: true,
+        });
         if (!rows.length) break;
-        await write(mysql.format("INSERT INTO ?? VALUES ?", [name, rows]) + ";" + STATEMENT_SEPARATOR);
+        await write(
+          mysql.format("INSERT INTO ?? VALUES ?", [name, rows]) +
+            ";" +
+            STATEMENT_SEPARATOR
+        );
         count += rows.length;
         if (rows.length < pageSize) break;
       }
@@ -143,7 +181,9 @@ async function directorySummary(root: string) {
   let files = 0;
   let bytes = 0;
   const walk = async (dir: string): Promise<void> => {
-    for (const entry of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
+    for (const entry of await readdir(dir, { withFileTypes: true }).catch(
+      () => []
+    )) {
       const p = path.join(dir, entry.name);
       if (entry.isDirectory()) await walk(p);
       else if (entry.isFile()) {
@@ -178,34 +218,91 @@ function encryptor(key: Buffer) {
 }
 
 /** Builds the encrypted archive locally. Caller removes `workDir`. */
-export async function createArchive(opts: { databaseUrl: string; dataDir: string; key: Buffer; workDir: string; appVersion?: string }) {
+export async function createArchive(opts: {
+  databaseUrl: string;
+  dataDir: string;
+  key: Buffer;
+  workDir: string;
+  appVersion?: string;
+}) {
   const staging = path.join(opts.workDir, "staging");
   await rm(staging, { recursive: true, force: true });
-  await import("node:fs/promises").then(fs => fs.mkdir(staging, { recursive: true }));
+  await import("node:fs/promises").then(fs =>
+    fs.mkdir(staging, { recursive: true })
+  );
   const createdAt = new Date().toISOString();
-  const db = await dumpDatabase(opts.databaseUrl, path.join(staging, "database.sql"));
+  const db = await dumpDatabase(
+    opts.databaseUrl,
+    path.join(staging, "database.sql")
+  );
   const data = await directorySummary(opts.dataDir);
-  const manifest = { format: "SBBK1", createdAt, appVersion: opts.appVersion ?? null, database: db, data };
-  await writeFile(path.join(staging, "manifest.json"), JSON.stringify(manifest, null, 2), { mode: 0o600 });
-  const archive = path.join(opts.workDir, `backup-${createdAt.replace(/[:.]/g, "-")}.sbbk`);
-  const tar = spawn("tar", ["-cz", "-C", staging, "database.sql", "manifest.json", "-C", opts.dataDir, "--transform", "s,^\\./,data/,", "."], { stdio: ["ignore", "pipe", "pipe"] });
+  const manifest = {
+    format: "SBBK1",
+    createdAt,
+    appVersion: opts.appVersion ?? null,
+    database: db,
+    data,
+  };
+  await writeFile(
+    path.join(staging, "manifest.json"),
+    JSON.stringify(manifest, null, 2),
+    { mode: 0o600 }
+  );
+  const archive = path.join(
+    opts.workDir,
+    `backup-${createdAt.replace(/[:.]/g, "-")}.sbbk`
+  );
+  const tar = spawn(
+    "tar",
+    [
+      "-cz",
+      "-C",
+      staging,
+      "database.sql",
+      "manifest.json",
+      "-C",
+      opts.dataDir,
+      "--transform",
+      "s,^\\./,data/,",
+      ".",
+    ],
+    { stdio: ["ignore", "pipe", "pipe"] }
+  );
   let tarErr = "";
   tar.stderr.on("data", d => (tarErr += d));
   const tarDone = new Promise<void>((resolve, reject) => {
     tar.on("error", reject);
-    tar.on("close", code => (code === 0 ? resolve() : reject(new Error(`tar exited ${code}: ${tarErr.slice(0, 500)}`))));
+    tar.on("close", code =>
+      code === 0
+        ? resolve()
+        : reject(new Error(`tar exited ${code}: ${tarErr.slice(0, 500)}`))
+    );
   });
-  await Promise.all([pipeline(tar.stdout, encryptor(opts.key), createWriteStream(archive, { mode: 0o600 })), tarDone]);
+  await Promise.all([
+    pipeline(
+      tar.stdout,
+      encryptor(opts.key),
+      createWriteStream(archive, { mode: 0o600 })
+    ),
+    tarDone,
+  ]);
   return { archive, manifest, bytes: (await stat(archive)).size };
 }
 
-const isBackupObject = (o: _Object) => !!o.Key?.startsWith(PREFIX) && o.Key.endsWith(".sbbk");
+const isBackupObject = (o: _Object) =>
+  !!o.Key?.startsWith(PREFIX) && o.Key.endsWith(".sbbk");
 
 export async function listBackups(client: S3Client, bucket: string) {
   const objects: _Object[] = [];
   let token: string | undefined;
   do {
-    const page = await client.send(new ListObjectsV2Command({ Bucket: bucket, Prefix: PREFIX, ContinuationToken: token }));
+    const page = await client.send(
+      new ListObjectsV2Command({
+        Bucket: bucket,
+        Prefix: PREFIX,
+        ContinuationToken: token,
+      })
+    );
     objects.push(...(page.Contents ?? []).filter(isBackupObject));
     token = page.IsTruncated ? page.NextContinuationToken : undefined;
   } while (token);
@@ -214,10 +311,17 @@ export async function listBackups(client: S3Client, bucket: string) {
 }
 
 /** Creates, uploads and prunes one backup. Returns the uploaded object key. */
-export async function runOffsiteBackup(c: BackupConfig, opts: { databaseUrl: string; dataDir: string; appVersion?: string }) {
+export async function runOffsiteBackup(
+  c: BackupConfig,
+  opts: { databaseUrl: string; dataDir: string; appVersion?: string }
+) {
   const workDir = await mkdtemp(path.join(tmpdir(), "sbbk-"));
   try {
-    const { archive, manifest, bytes } = await createArchive({ ...opts, key: c.key, workDir });
+    const { archive, manifest, bytes } = await createArchive({
+      ...opts,
+      key: c.key,
+      workDir,
+    });
     const client = s3Client(c);
     const objectKey = PREFIX + path.basename(archive);
     await client.send(
@@ -227,13 +331,26 @@ export async function runOffsiteBackup(c: BackupConfig, opts: { databaseUrl: str
         Body: createReadStream(archive),
         ContentLength: bytes,
         ContentType: "application/octet-stream",
-        Metadata: { format: "sbbk1", tables: String(Object.keys(manifest.database.rowCounts).length), files: String(manifest.data.files) },
+        Metadata: {
+          format: "sbbk1",
+          tables: String(Object.keys(manifest.database.rowCounts).length),
+          files: String(manifest.data.files),
+        },
       })
     );
     const existing = await listBackups(client, c.bucket);
-    if (!existing.some(o => o.Key === objectKey)) throw new Error("Uploaded backup is not visible in the bucket listing");
-    for (const old of existing.slice(c.keep)) await client.send(new DeleteObjectCommand({ Bucket: c.bucket, Key: old.Key! }));
-    return { objectKey, bytes, manifest, pruned: Math.max(0, existing.length - c.keep) };
+    if (!existing.some(o => o.Key === objectKey))
+      throw new Error("Uploaded backup is not visible in the bucket listing");
+    for (const old of existing.slice(c.keep))
+      await client.send(
+        new DeleteObjectCommand({ Bucket: c.bucket, Key: old.Key! })
+      );
+    return {
+      objectKey,
+      bytes,
+      manifest,
+      pruned: Math.max(0, existing.length - c.keep),
+    };
   } finally {
     await rm(workDir, { recursive: true, force: true });
   }
@@ -243,8 +360,20 @@ let timer: NodeJS.Timeout | null = null;
 let inFlight = false;
 
 export type BackupHealth = "off" | "pending" | "ok" | "stale" | "failed";
-type BackupState = { configured: boolean; intervalDays: number; checkedAt: number | null; newestAt: number | null; lastError: string | null };
-const state: BackupState = { configured: false, intervalDays: 0, checkedAt: null, newestAt: null, lastError: null };
+type BackupState = {
+  configured: boolean;
+  intervalDays: number;
+  checkedAt: number | null;
+  newestAt: number | null;
+  lastError: string | null;
+};
+const state: BackupState = {
+  configured: false,
+  intervalDays: 0,
+  checkedAt: null,
+  newestAt: null,
+  lastError: null,
+};
 const DAY = 86_400_000;
 
 /**
@@ -255,13 +384,20 @@ export function backupHealth(s: BackupState, now = Date.now()): BackupHealth {
   if (!s.configured) return "off";
   if (s.lastError) return "failed";
   if (s.checkedAt === null) return "pending";
-  if (s.newestAt === null || now - s.newestAt > (s.intervalDays + 1) * DAY) return "stale";
+  if (s.newestAt === null || now - s.newestAt > (s.intervalDays + 1) * DAY)
+    return "stale";
   return "ok";
 }
-export const backupStatus = (now = Date.now()) => ({ health: backupHealth(state, now), newestAt: state.newestAt, lastError: state.lastError });
+export const backupStatus = (now = Date.now()) => ({
+  health: backupHealth(state, now),
+  newestAt: state.newestAt,
+  lastError: state.lastError,
+});
 
 /** Hourly check; runs a backup when the newest one in the bucket is older than the interval. */
-export function startOffsiteBackups(hooks: { onFailure?: (message: string) => unknown } = {}) {
+export function startOffsiteBackups(
+  hooks: { onFailure?: (message: string) => unknown } = {}
+) {
   if (timer) return;
   let c: BackupConfig | null;
   try {
@@ -271,7 +407,9 @@ export function startOffsiteBackups(hooks: { onFailure?: (message: string) => un
     return;
   }
   if (!c || !process.env.DATABASE_URL) {
-    console.warn("[backup] off-site backup not configured (BACKUP_S3_* / BACKUP_ENCRYPTION_KEY)");
+    console.warn(
+      "[backup] off-site backup not configured (BACKUP_S3_* / BACKUP_ENCRYPTION_KEY)"
+    );
     return;
   }
   const config = c;
@@ -283,15 +421,23 @@ export function startOffsiteBackups(hooks: { onFailure?: (message: string) => un
     inFlight = true;
     try {
       const [newest] = await listBackups(s3Client(config), config.bucket);
-      state.newestAt = newest?.LastModified ? newest.LastModified.getTime() : null;
-      const age = newest?.LastModified ? Date.now() - newest.LastModified.getTime() : Infinity;
+      state.newestAt = newest?.LastModified
+        ? newest.LastModified.getTime()
+        : null;
+      const age = newest?.LastModified
+        ? Date.now() - newest.LastModified.getTime()
+        : Infinity;
       if (age < config.intervalDays * 86_400_000) {
         state.checkedAt = Date.now();
         state.lastError = null;
         return;
       }
       const started = Date.now();
-      const r = await runOffsiteBackup(config, { databaseUrl: process.env.DATABASE_URL!, dataDir, appVersion: process.env.RAILWAY_DEPLOYMENT_ID });
+      const r = await runOffsiteBackup(config, {
+        databaseUrl: process.env.DATABASE_URL!,
+        dataDir,
+        appVersion: process.env.RAILWAY_DEPLOYMENT_ID,
+      });
       console.log(
         `[backup] uploaded ${r.objectKey} (${(r.bytes / 1_048_576).toFixed(1)} MB, ${Object.keys(r.manifest.database.rowCounts).length} tables, ${r.manifest.data.files} files) in ${Math.round((Date.now() - started) / 1000)}s; pruned ${r.pruned}`
       );
@@ -304,7 +450,12 @@ export function startOffsiteBackups(hooks: { onFailure?: (message: string) => un
       state.checkedAt = Date.now();
       state.lastError = message.slice(0, 300);
       // Tell an administrator; a failed alert must never mask the backup error or stop the next hourly attempt.
-      await Promise.resolve(hooks.onFailure?.(state.lastError)).catch(error => console.warn("[backup] could not record the failure alert:", error instanceof Error ? error.message : error));
+      await Promise.resolve(hooks.onFailure?.(state.lastError)).catch(error =>
+        console.warn(
+          "[backup] could not record the failure alert:",
+          error instanceof Error ? error.message : error
+        )
+      );
     } finally {
       inFlight = false;
     }
@@ -312,5 +463,7 @@ export function startOffsiteBackups(hooks: { onFailure?: (message: string) => un
   setTimeout(check, 120_000).unref();
   timer = setInterval(check, 3_600_000);
   timer.unref();
-  console.log(`[backup] off-site backup enabled: every ${config.intervalDays} day(s), keeping ${config.keep}`);
+  console.log(
+    `[backup] off-site backup enabled: every ${config.intervalDays} day(s), keeping ${config.keep}`
+  );
 }

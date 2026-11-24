@@ -160,9 +160,12 @@ export function read(geo: Geo, page?: number): ReadOut {
       return true;
     });
   };
-  const onPage = (x: number, y: number) => x >= 0 && x <= PW && y >= 0 && y <= PH;
+  const onPage = (x: number, y: number) =>
+    x >= 0 && x <= PW && y >= 0 && y <= PH;
   const text0: T[] = uniq(
-    raw.map(t => ({ ...t, s: t.s.trim() })).filter(t => t.s && onPage(t.x, t.y)),
+    raw
+      .map(t => ({ ...t, s: t.s.trim() }))
+      .filter(t => t.s && onPage(t.x, t.y)),
     t => t.s + "|" + t.x + "|" + t.y
   );
   const segs: G[] = uniq(segsRaw, g => g.join(","))
@@ -183,7 +186,8 @@ export function read(geo: Geo, page?: number): ReadOut {
     }))
     .filter(g => g.len > 0.5);
   const rad = (d: number) => (d * Math.PI) / 180;
-  const parallel = (a: number, b: number, tol = 0.035) => Math.abs(Math.sin(a - b)) < tol;
+  const parallel = (a: number, b: number, tol = 0.035) =>
+    Math.abs(Math.sin(a - b)) < tol;
   // a text item's frame: page point -> [u, v]; and back
   const frameOf = (t: T) => {
     const a = rad(t.rot),
@@ -195,18 +199,23 @@ export function read(geo: Geo, page?: number): ReadOut {
           dy = y - t.y;
         return [dx * c + dy * s, -dx * s + dy * c];
       },
-      from: (u: number, v: number): [number, number] => [t.x + u * c - v * s, t.y + u * s + v * c],
+      from: (u: number, v: number): [number, number] => [
+        t.x + u * c - v * s,
+        t.y + u * s + v * c,
+      ],
     };
   };
   // ---------- sizes written with stacked fractions: CAD writes "HSS8X6X" ¹ ₄ "(LSV)" or "HSS3-" ¹ ₂ "X3-" ¹ ₂ "X" ¹ ₄ as
   // separate items (the fraction digits smaller, the numerator raised). They are joined back into the one size they spell,
   // in place (text order, and so piece numbering, is kept), so the size reads whole and the digits don't pose as rows of
   // the label block. Only items that start a steel size and end where a fraction goes (X or -) are joined. ----------
-  const SIZE_HEAD = /^(?:(?:\d?L|HSS|W|S|M|HP|C|MC|WT|MT|ST|PIPE|PL|FB)\s?\d[\dX.\-/ ]*[X-]|PL|FB)$/i;
+  const SIZE_HEAD =
+    /^(?:(?:\d?L|HSS|W|S|M|HP|C|MC|WT|MT|ST|PIPE|PL|FB)\s?\d[\dX.\-/ ]*[X-]|PL|FB)$/i;
   const text: T[] = (() => {
     const used = new Set<T>(),
       joined = new Map<T, T>();
-    const small = (o: T, h: number) => /^\d{1,2}$/.test(o.s) && o.h < 0.95 * h && o.h > 0.4 * h;
+    const small = (o: T, h: number) =>
+      /^\d{1,2}$/.test(o.s) && o.h < 0.95 * h && o.h > 0.4 * h;
     for (const t of text0) {
       if (used.has(t) || !SIZE_HEAD.test(t.s)) continue;
       const F = frameOf(t),
@@ -221,7 +230,14 @@ export function read(geo: Geo, page?: number): ReadOut {
         let got = false;
         if (/[X-]$/i.test(s) || /^(?:PL|FB)$/i.test(s)) {
           const one = text0.find(
-            o => free(o) && !mine.has(o) && /^\d{1,2}\/\d{1,2}$/.test(o.s) && (([u, v]) => u > end - 1 && u < end + 0.6 * h && Math.abs(v) < 0.5 * h)(at(o))
+            o =>
+              free(o) &&
+              !mine.has(o) &&
+              /^\d{1,2}\/\d{1,2}$/.test(o.s) &&
+              (([u, v]) =>
+                u > end - 1 && u < end + 0.6 * h && Math.abs(v) < 0.5 * h)(
+                at(o)
+              )
           );
           if (one) {
             s += one.s;
@@ -229,7 +245,17 @@ export function read(geo: Geo, page?: number): ReadOut {
             mine.add(one);
             got = true;
           } else {
-            const num = text0.find(o => free(o) && !mine.has(o) && small(o, h) && (([u, v]) => u > end - 1 && u < end + 0.6 * h && v > -0.75 * h && v < 0.1 * h)(at(o)));
+            const num = text0.find(
+              o =>
+                free(o) &&
+                !mine.has(o) &&
+                small(o, h) &&
+                (([u, v]) =>
+                  u > end - 1 &&
+                  u < end + 0.6 * h &&
+                  v > -0.75 * h &&
+                  v < 0.1 * h)(at(o))
+            );
             const [nu, nv] = num ? at(num) : [0, 0];
             const den =
               num &&
@@ -239,7 +265,11 @@ export function read(geo: Geo, page?: number): ReadOut {
                   o !== num &&
                   !mine.has(o) &&
                   small(o, h) &&
-                  (([u, v]) => u > nu - 0.3 * h && u < nu + num.w + 0.5 * h && v > nv + 0.2 * h && v < 0.6 * h)(at(o))
+                  (([u, v]) =>
+                    u > nu - 0.3 * h &&
+                    u < nu + num.w + 0.5 * h &&
+                    v > nv + 0.2 * h &&
+                    v < 0.6 * h)(at(o))
               );
             if (num && den) {
               s += num.s + "/" + den.s;
@@ -262,7 +292,8 @@ export function read(geo: Geo, page?: number): ReadOut {
             !mine.has(o) &&
             Math.abs(o.h - h) < 0.2 * h &&
             /^(?:X|-|\(|\[)/i.test(o.s) &&
-            (([u, v]) => u > end - 1 && u < end + 0.6 * h && Math.abs(v) < 0.3 * h)(at(o))
+            (([u, v]) =>
+              u > end - 1 && u < end + 0.6 * h && Math.abs(v) < 0.3 * h)(at(o))
         );
         if (!next) break;
         mine.add(next);
@@ -295,7 +326,13 @@ export function read(geo: Geo, page?: number): ReadOut {
     let ft = +m[1] + (+m[2] + (m[3] ? +m[3] / +m[4] : 0)) / 12;
     if (!m[3]) {
       const f = text.find(
-        o => o !== t && Math.abs(o.rot - t.rot) < 1 && /^\d+\/\d+$/.test(o.s) && (([u, v]) => u > t.w - 1 && u < t.w + 8 && Math.abs(v) < t.h * 0.9)(F.to(o.x, o.y))
+        o =>
+          o !== t &&
+          Math.abs(o.rot - t.rot) < 1 &&
+          /^\d+\/\d+$/.test(o.s) &&
+          (([u, v]) => u > t.w - 1 && u < t.w + 8 && Math.abs(v) < t.h * 0.9)(
+            F.to(o.x, o.y)
+          )
       );
       if (f) {
         const [a, b] = f.s.split("/").map(Number);
@@ -305,7 +342,13 @@ export function read(geo: Geo, page?: number): ReadOut {
     if (ft < 3) continue;
     const uc = t.w / 2;
     const line = segs
-      .filter(g => !g.dash && g.lw < MARKUP_LW && parallel(g.ang, rad(t.rot)) && g.len > Math.max(3 * t.w, 40))
+      .filter(
+        g =>
+          !g.dash &&
+          g.lw < MARKUP_LW &&
+          parallel(g.ang, rad(t.rot)) &&
+          g.len > Math.max(3 * t.w, 40)
+      )
       .map(g => {
         const p = F.to(g.x0, g.y0),
           q = F.to(g.x1, g.y1);
@@ -320,8 +363,23 @@ export function read(geo: Geo, page?: number): ReadOut {
       .sort((p, q) => Math.abs(p.v) - Math.abs(q.v))[0];
     if (line) ratios.push({ s: t.s, ft, pt: line.g.len, r: line.g.len / ft });
   }
-  const agreed = ratios.filter(r => ratios.filter(q => Math.abs(q.r / r.r - 1) < 0.005).length >= 3);
-  const STD = [1 / 32, 1 / 16, 3 / 32, 1 / 8, 3 / 16, 1 / 4, 3 / 8, 1 / 2, 3 / 4, 1, 1.5, 3].map(i => i * 72); // inches per foot × 72
+  const agreed = ratios.filter(
+    r => ratios.filter(q => Math.abs(q.r / r.r - 1) < 0.005).length >= 3
+  );
+  const STD = [
+    1 / 32,
+    1 / 16,
+    3 / 32,
+    1 / 8,
+    3 / 16,
+    1 / 4,
+    3 / 8,
+    1 / 2,
+    3 / 4,
+    1,
+    1.5,
+    3,
+  ].map(i => i * 72); // inches per foot × 72
   const raw0 = med((agreed.length ? agreed : ratios).map(r => r.r)),
     snap = STD.find(v => raw0 && Math.abs(v / raw0 - 1) < 0.01);
   const ptPerFt = snap || raw0;
@@ -331,11 +389,17 @@ export function read(geo: Geo, page?: number): ReadOut {
     const tot = Math.round(f * 12 * 16) / 16,
       F = Math.floor(tot / 12),
       I = tot - F * 12;
-    return F + "'-" + (Number.isInteger(I) ? I : I.toFixed(2).replace(/\.?0+$/, "")) + '"';
+    return (
+      F +
+      "'-" +
+      (Number.isInteger(I) ? I : I.toFixed(2).replace(/\.?0+$/, "")) +
+      '"'
+    );
   };
 
   // ---------- grids: long center lines (long-short dashes) with a short name just past one of their ends (the bubble) ----------
-  const GRIDNAME = /^([A-Z]{1,2}_[A-Z0-9]{1,3}(\.\d)?|[A-Z]{1,2}(\.\d{1,2})?|[A-Z]?\d{1,2}(\.\d{1,2})?)$/;
+  const GRIDNAME =
+    /^([A-Z]{1,2}_[A-Z0-9]{1,3}(\.\d)?|[A-Z]{1,2}(\.\d{1,2})?|[A-Z]?\d{1,2}(\.\d{1,2})?)$/;
   const minGrid = 0.12 * Math.max(PW, PH);
   // a center line's dashes alternate long and short; hidden lines' dashes are all one length
   const centerPat = (p: string) => {
@@ -349,8 +413,16 @@ export function read(geo: Geo, page?: number): ReadOut {
   };
   // CAD may draw one grid line as many pieces: join the pieces on the same line into one extent
   const dashed = [] as Dashed[];
-  for (const g of segs.filter(g => g.dash && centerPat(g.pat)).sort((p, q) => q.len - p.len)) {
-    const L = dashed.find(l => parallel(l.ang, g.ang, 0.01) && Math.abs((g.x0 - l.ox) * Math.sin(l.ang) - (g.y0 - l.oy) * Math.cos(l.ang)) < 1.5);
+  for (const g of segs
+    .filter(g => g.dash && centerPat(g.pat))
+    .sort((p, q) => q.len - p.len)) {
+    const L = dashed.find(
+      l =>
+        parallel(l.ang, g.ang, 0.01) &&
+        Math.abs(
+          (g.x0 - l.ox) * Math.sin(l.ang) - (g.y0 - l.oy) * Math.cos(l.ang)
+        ) < 1.5
+    );
     if (!L) {
       dashed.push({ ox: g.x0, oy: g.y0, ang: g.ang, a: 0, b: g.len } as Dashed);
       continue;
@@ -366,8 +438,16 @@ export function read(geo: Geo, page?: number): ReadOut {
   // line, with gaps between them, is a dashed line too
   {
     const rows: { ox: number; oy: number; ang: number; pieces: G[] }[] = [];
-    for (const g of segs.filter(g => !g.dash && g.lw < 1 && g.len >= 3 && g.len <= 40)) {
-      const R = rows.find(l => parallel(l.ang, g.ang, 0.01) && Math.abs((g.x0 - l.ox) * Math.sin(l.ang) - (g.y0 - l.oy) * Math.cos(l.ang)) < 1);
+    for (const g of segs.filter(
+      g => !g.dash && g.lw < 1 && g.len >= 3 && g.len <= 40
+    )) {
+      const R = rows.find(
+        l =>
+          parallel(l.ang, g.ang, 0.01) &&
+          Math.abs(
+            (g.x0 - l.ox) * Math.sin(l.ang) - (g.y0 - l.oy) * Math.cos(l.ang)
+          ) < 1
+      );
       if (R) R.pieces.push(g);
       else rows.push({ ox: g.x0, oy: g.y0, ang: g.ang, pieces: [g] });
     }
@@ -375,11 +455,15 @@ export function read(geo: Geo, page?: number): ReadOut {
       if (R.pieces.length < 6) continue;
       const cx = Math.cos(R.ang),
         cy = Math.sin(R.ang),
-        ts = R.pieces.flatMap(g => [(g.x0 - R.ox) * cx + (g.y0 - R.oy) * cy, (g.x1 - R.ox) * cx + (g.y1 - R.oy) * cy]);
+        ts = R.pieces.flatMap(g => [
+          (g.x0 - R.ox) * cx + (g.y0 - R.oy) * cy,
+          (g.x1 - R.ox) * cx + (g.y1 - R.oy) * cy,
+        ]);
       const a = Math.min(...ts),
         b = Math.max(...ts),
         cover = R.pieces.reduce((s, g) => s + g.len, 0) / (b - a);
-      if (b - a > minGrid && cover > 0.4 && cover < 0.95) dashed.push({ ox: R.ox, oy: R.oy, ang: R.ang, a, b } as Dashed);
+      if (b - a > minGrid && cover > 0.4 && cover < 0.95)
+        dashed.push({ ox: R.ox, oy: R.oy, ang: R.ang, a, b } as Dashed);
     }
   }
   dashed.forEach(l => {
@@ -391,7 +475,8 @@ export function read(geo: Geo, page?: number): ReadOut {
     l.y1 = l.oy + l.b * cy;
     l.len = l.b - l.a;
   });
-  for (let i = dashed.length - 1; i >= 0; i--) if (dashed[i].len <= minGrid) dashed.splice(i, 1);
+  for (let i = dashed.length - 1; i >= 0; i--)
+    if (dashed[i].len <= minGrid) dashed.splice(i, 1);
   const gridHits: Record<string, Dashed[]> = {};
   for (const t of text) {
     if (!GRIDNAME.test(t.s) || t.h < 6) continue;
@@ -433,15 +518,28 @@ export function read(geo: Geo, page?: number): ReadOut {
       at: null,
     });
   }
-  const gdir = (g: { ang: number }): "H" | "V" | "A" => (Math.abs(Math.sin(g.ang)) < 0.01 ? "H" : Math.abs(Math.cos(g.ang)) < 0.01 ? "V" : "A");
+  const gdir = (g: { ang: number }): "H" | "V" | "A" =>
+    Math.abs(Math.sin(g.ang)) < 0.01
+      ? "H"
+      : Math.abs(Math.cos(g.ang)) < 0.01
+        ? "V"
+        : "A";
   grids.forEach(g => {
     g.dir = gdir(g);
-    g.at = g.dir === "H" ? (g.y0 + g.y1) / 2 : g.dir === "V" ? (g.x0 + g.x1) / 2 : null;
+    g.at =
+      g.dir === "H"
+        ? (g.y0 + g.y1) / 2
+        : g.dir === "V"
+          ? (g.x0 + g.x1) / 2
+          : null;
   });
-  grids.sort((p, q) => (p.dir < q.dir ? -1 : p.dir > q.dir ? 1 : (p.at ?? 0) - (q.at ?? 0)));
+  grids.sort((p, q) =>
+    p.dir < q.dir ? -1 : p.dir > q.dir ? 1 : (p.at ?? 0) - (q.at ?? 0)
+  );
 
   // ---------- members: a mark or size label, the text stacked with it, and the line just outside that block ----------
-  const JOIST = /^(T|J|K|LH|DLH|JG)\d{1,4}[A-Z]?$|^\d{1,2}(K|KCS|LH|DLH)\d{0,2}$/; // a mark (T12, J145) or a series designation (22K, 28LH05)
+  const JOIST =
+    /^(T|J|K|LH|DLH|JG)\d{1,4}[A-Z]?$|^\d{1,2}(K|KCS|LH|DLH)\d{0,2}$/; // a mark (T12, J145) or a series designation (22K, 28LH05)
   const GIRDER = /^\d{2}(G|BG|VG)\d{0,2}$/; // a joist girder designation (28G): drawn and carried like a beam
   // a size: the v4 forms first (unchanged), then angles, double angles, fractional HSS, pipe, plate/flat bar and tees. A
   // bracketed note may follow ("W16X31 [ 27 ]"), or a double angle's leg note (LLBB); free text may not ("W24x76 - ____ lbs"
@@ -452,7 +550,8 @@ export function read(geo: Geo, page?: number): ReadOut {
     "i"
   );
   const MARK2 = /^\d{0,3}[A-Z]{1,4}\d{1,5}[A-Z]?$/; // any piece-mark form, read only directly above a beam's size
-  const DESC_SKIP = /^(?:HSS|W|L|2L|C|MC|PIPE|PL|WT|TYP\.?|ABOVE|BELOW|SIM\.?|NOTE|EQ|DN|UP)$/;
+  const DESC_SKIP =
+    /^(?:HSS|W|L|2L|C|MC|PIPE|PL|WT|TYP\.?|ABOVE|BELOW|SIM\.?|NOTE|EQ|DN|UP)$/;
   const gridNames = new Set(grids.map(g => g.name));
   const MARK = /^\d{0,3}[A-Z]{1,3}\d{3,5}[A-Z]?(\(\?\))?$/;
   const solid = segs.filter(g => !g.dash && g.lw < MARKUP_LW);
@@ -461,14 +560,24 @@ export function read(geo: Geo, page?: number): ReadOut {
     const rx = a.x1 - a.x0,
       ry = a.y1 - a.y0,
       L2 = rx * rx + ry * ry;
-    const s = Math.max(0, Math.min(1, ((px - a.x0) * rx + (py - a.y0) * ry) / L2));
+    const s = Math.max(
+      0,
+      Math.min(1, ((px - a.x0) * rx + (py - a.y0) * ry) / L2)
+    );
     return Math.hypot(px - a.x0 - rx * s, py - a.y0 - ry * s);
   };
   const members: Member[] = [],
     unplaced: ReadUnplaced[] = [],
     columns: ReadColumn[] = [];
   // where segment g crosses the line through (px,py) along (dx,dy): the parameter along that line, or null
-  const hitAlong = (px: number, py: number, dx: number, dy: number, g: G, tol = 0) => {
+  const hitAlong = (
+    px: number,
+    py: number,
+    dx: number,
+    dy: number,
+    g: G,
+    tol = 0
+  ) => {
     const sx = g.x1 - g.x0,
       sy = g.y1 - g.y0,
       den = dx * sy - dy * sx;
@@ -485,7 +594,13 @@ export function read(geo: Geo, page?: number): ReadOut {
   // a span callout ("HSS3-1/2X3-1/2X1/4 (7 PLC'S)") written along a dimension line names the members the dimension crosses:
   // exactly n heavy lines (a doubled line is one member) crossing it, each running between the first heavy lines across it
   // on either side (its supports, past any CAD breaks). dim: whether such a dimension line is there at all.
-  const spanOf = (t: T, F: ReturnType<typeof frameOf>, top: number, bottom: number, n: number): { dim: boolean; why?: string; lines?: Line[]; lw?: number } => {
+  const spanOf = (
+    t: T,
+    F: ReturnType<typeof frameOf>,
+    top: number,
+    bottom: number,
+    n: number
+  ): { dim: boolean; why?: string; lines?: Line[]; lw?: number } => {
     const h = t.h,
       uc = t.w / 2,
       reach = ptPerFt ? 80 * ptPerFt : 1500;
@@ -501,7 +616,14 @@ export function read(geo: Geo, page?: number): ReadOut {
           b: Math.max(p[0], q[0]),
         };
       })
-      .filter(L => L.v > top - 0.6 * h - 2 && L.v < bottom + 0.8 * h + 2 && (L.v > 0 || L.v < -h) && L.a < uc && L.b > uc)
+      .filter(
+        L =>
+          L.v > top - 0.6 * h - 2 &&
+          L.v < bottom + 0.8 * h + 2 &&
+          (L.v > 0 || L.v < -h) &&
+          L.a < uc &&
+          L.b > uc
+      )
       .sort((p, q) => Math.abs(p.v) - Math.abs(q.v));
     for (const { g: d } of dims) {
       const dx = d.x1 - d.x0,
@@ -509,19 +631,27 @@ export function read(geo: Geo, page?: number): ReadOut {
       const hits = heavyLines
         .filter(g => Math.abs(Math.sin(g.ang - d.ang)) > 0.97)
         .map(g => ({ g, s: hitAlong(d.x0, d.y0, dx, dy, g) }))
-        .filter((x): x is { g: G; s: number } => x.s != null && x.s > -0.02 && x.s < 1.02)
+        .filter(
+          (x): x is { g: G; s: number } =>
+            x.s != null && x.s > -0.02 && x.s < 1.02
+        )
         .sort((p, q) => p.s - q.s);
       const groups: { g: G; s: number }[][] = [];
       for (const x of hits) {
         const last = groups[groups.length - 1];
-        if (last && (x.s - last[last.length - 1].s) * d.len <= Math.max(2, 0.6 * h)) last.push(x);
+        if (
+          last &&
+          (x.s - last[last.length - 1].s) * d.len <= Math.max(2, 0.6 * h)
+        )
+          last.push(x);
         else groups.push([x]);
       }
       if (!groups.length) continue;
       if (groups.length !== n)
         return {
           dim: true,
-          why: n + " places, but " + groups.length + " lines cross its dimension",
+          why:
+            n + " places, but " + groups.length + " lines cross its dimension",
         };
       const lines: Line[] = [];
       for (const grp of groups) {
@@ -535,14 +665,17 @@ export function read(geo: Geo, page?: number): ReadOut {
           .filter(g => Math.abs(Math.sin(g.ang - ref.ang)) > 0.5)
           .map(g => hitAlong(px, py, ux, uy, g))
           .filter((v): v is number => v != null);
-        const lo = ts.filter(v => v < -0.5 && v > -reach).sort((a, b) => b - a)[0],
+        const lo = ts
+            .filter(v => v < -0.5 && v > -reach)
+            .sort((a, b) => b - a)[0],
           hi = ts.filter(v => v > 0.5 && v < reach).sort((a, b) => a - b)[0];
         if (lo == null || hi == null)
           return {
             dim: true,
             why: n + " places: no support found on one side of a member",
           };
-        if (hi - lo < Math.max(40, ptPerFt ? 2 * ptPerFt : 0)) return { dim: true, why: n + " places: a member shorter than 2 ft" };
+        if (hi - lo < Math.max(40, ptPerFt ? 2 * ptPerFt : 0))
+          return { dim: true, why: n + " places: a member shorter than 2 ft" };
         lines.push({
           x0: px + ux * lo,
           y0: py + uy * lo,
@@ -556,7 +689,11 @@ export function read(geo: Geo, page?: number): ReadOut {
   };
   for (const t of text) {
     const sm = SIZE.exec(t.s);
-    const kind: Kind | null = JOIST.test(t.s) ? "joist" : sm || GIRDER.test(t.s) ? "beam" : null;
+    const kind: Kind | null = JOIST.test(t.s)
+      ? "joist"
+      : sm || GIRDER.test(t.s)
+        ? "beam"
+        : null;
     if (!kind) continue;
     const label = (sm ? sm[1] : t.s).toUpperCase().replace(/\s+/g, ""),
       F = frameOf(t),
@@ -566,23 +703,48 @@ export function read(geo: Geo, page?: number): ReadOut {
     const rows: { o: T; v: number; u: number }[] = [{ o: t, v: 0, u: 0 }];
     for (let pass = 0; pass < 2; pass++)
       for (const o of text) {
-        if (rows.some(r => r.o === o) || Math.abs(o.rot - t.rot) > 2 || rows.length >= 4) continue;
+        if (
+          rows.some(r => r.o === o) ||
+          Math.abs(o.rot - t.rot) > 2 ||
+          rows.length >= 4
+        )
+          continue;
         const [u, v] = F.to(o.x, o.y);
         if (u + o.w < -0.2 * w || u > 1.2 * w) continue;
-        if (rows.some(r => (Math.abs(v - r.v) < 1.35 * h && Math.abs(v - r.v) > 0.5 * h) || (Math.abs(v - r.v) <= 0.5 * h && u + o.w < 0 && u + o.w > -1.5 * h)))
+        if (
+          rows.some(
+            r =>
+              (Math.abs(v - r.v) < 1.35 * h && Math.abs(v - r.v) > 0.5 * h) ||
+              (Math.abs(v - r.v) <= 0.5 * h &&
+                u + o.w < 0 &&
+                u + o.w > -1.5 * h)
+          )
+        )
           rows.push({ o, v, u });
       }
     const top = Math.min(...rows.map(r => r.v)) - h,
       bottom = Math.max(...rows.map(r => r.v));
     const markRow =
-      rows.filter(r => r.o !== t && MARK.test(r.o.s)).sort((p, q) => Math.abs(p.v + h) - Math.abs(q.v + h))[0] ??
+      rows
+        .filter(r => r.o !== t && MARK.test(r.o.s))
+        .sort((p, q) => Math.abs(p.v + h) - Math.abs(q.v + h))[0] ??
       (kind === "beam"
         ? rows
-            .filter(r => r.o !== t && r.v < -0.55 * h && r.v > -1.45 * h && MARK2.test(r.o.s) && !SIZE.test(r.o.s) && !gridNames.has(r.o.s))
+            .filter(
+              r =>
+                r.o !== t &&
+                r.v < -0.55 * h &&
+                r.v > -1.45 * h &&
+                MARK2.test(r.o.s) &&
+                !SIZE.test(r.o.s) &&
+                !gridNames.has(r.o.s)
+            )
             .sort((p, q) => Math.abs(p.v + h) - Math.abs(q.v + h))[0]
         : undefined);
     // the row under the size describes the piece (FRAME, COLUMN, ANGLE_ASM): notes in brackets are not part of it
-    const descRow = rows.filter(r => r.o !== t && r.v > 0.5 * h && r.v < 1.45 * h).sort((p, q) => p.v - q.v)[0];
+    const descRow = rows
+      .filter(r => r.o !== t && r.v > 0.5 * h && r.v < 1.45 * h)
+      .sort((p, q) => p.v - q.v)[0];
     const descTxt = descRow
       ? descRow.o.s
           .replace(/\([^)]*\)|\[[^\]]*\]/g, " ")
@@ -591,21 +753,32 @@ export function read(geo: Geo, page?: number): ReadOut {
           .trim()
           .toUpperCase()
       : "";
-    const desc = kind === "beam" && /^[A-Z][A-Z .&/-]{1,31}$/.test(descTxt) && !DESC_SKIP.test(descTxt) ? descTxt : undefined;
+    const desc =
+      kind === "beam" &&
+      /^[A-Z][A-Z .&/-]{1,31}$/.test(descTxt) &&
+      !DESC_SKIP.test(descTxt)
+        ? descTxt
+        : undefined;
     const D1 = desc ? { desc } : {};
-    const count = [t, ...rows.map(r => r.o)].map(o => /\b(\d{1,3})\s*(?:PLC['’]?S|PLCS|PLACES|PL['’]S)\b/i.exec(o.s)).find(Boolean);
-    const pref = (g: G) => (kind === "beam" ? (g.lw > 1 ? 0 : 1) : g.lw <= 1 ? 0 : 1); // beams are drawn heavier than joists
+    const count = [t, ...rows.map(r => r.o)]
+      .map(o => /\b(\d{1,3})\s*(?:PLC['’]?S|PLCS|PLACES|PL['’]S)\b/i.exec(o.s))
+      .find(Boolean);
+    const pref = (g: G) =>
+      kind === "beam" ? (g.lw > 1 ? 0 : 1) : g.lw <= 1 ? 0 : 1; // beams are drawn heavier than joists
     const dist = (v: number) => (v < -h ? -h - v : v > 0 ? v : 0); // from the label's own letters
     const cands: { g: G; v: number; d: number }[] = [];
     for (const g of solid) {
-      if (!parallel(g.ang, rad(t.rot)) || g.len <= Math.max(40, 1.2 * w)) continue;
+      if (!parallel(g.ang, rad(t.rot)) || g.len <= Math.max(40, 1.2 * w))
+        continue;
       if (kind === "joist" && ptPerFt && g.len < 8 * ptPerFt) continue; // no joist spans less than about 8 ft
       const p = F.to(g.x0, g.y0),
         q = F.to(g.x1, g.y1),
         v = (p[1] + q[1]) / 2,
         uc = w / 2;
       if (Math.min(p[0], q[0]) > uc || Math.max(p[0], q[0]) < uc) continue;
-      const inWindow = (v > top - 0.6 * h - 2 && v < bottom + 0.8 * h + 2) || (v > -(h + 6) && v < 8);
+      const inWindow =
+        (v > top - 0.6 * h - 2 && v < bottom + 0.8 * h + 2) ||
+        (v > -(h + 6) && v < 8);
       if (!inWindow) continue;
       // a line through the letters is a weaker match than one just outside them, but some joist marks are drawn right
       // over their own line
@@ -629,7 +802,13 @@ export function read(geo: Geo, page?: number): ReadOut {
             const p = F.to(g.x0, g.y0),
               q = F.to(g.x1, g.y1),
               v = (p[1] + q[1]) / 2;
-            return Math.min(p[0], q[0]) <= w / 2 && Math.max(p[0], q[0]) >= w / 2 && v > -(h + 6) && v < 8 && Math.round(dist(v)) <= best;
+            return (
+              Math.min(p[0], q[0]) <= w / 2 &&
+              Math.max(p[0], q[0]) >= w / 2 &&
+              v > -(h + 6) &&
+              v < 8 &&
+              Math.round(dist(v)) <= best
+            );
           })()
       );
       if (hidden) {
@@ -645,7 +824,10 @@ export function read(geo: Geo, page?: number): ReadOut {
     const mark = markRow ? markRow.o.s : null;
     // a column's piece mark has C before its number (C1131, 502C2003), or its description says COLUMN or POST: a column
     // callout, not a beam on the line beside it
-    if ((mark && /^\d{0,3}C\d/.test(mark)) || (desc && /\b(COLUMN|POST)\b/.test(desc))) {
+    if (
+      (mark && /^\d{0,3}C\d/.test(mark)) ||
+      (desc && /\b(COLUMN|POST)\b/.test(desc))
+    ) {
       columns.push({
         mark: mark || "",
         label,
@@ -683,7 +865,9 @@ export function read(geo: Geo, page?: number): ReadOut {
         continue;
       }
     }
-    let c: { g: G } | undefined = cands.sort((p, q) => pref(p.g) - pref(q.g) || p.d - q.d || q.g.len - p.g.len)[0],
+    let c: { g: G } | undefined = cands.sort(
+        (p, q) => pref(p.g) - pref(q.g) || p.d - q.d || q.g.len - p.g.len
+      )[0],
       via: "leader" | null = null,
       tipAt: [number, number] | null = null;
     // a callout away from its member points at it with a leader: a thin line from the end of the label block to a
@@ -691,20 +875,39 @@ export function read(geo: Geo, page?: number): ReadOut {
     if (!c) {
       const ends = [F.from(-2, -h / 2), F.from(w + 2, -h / 2)];
       // an angle or plate callout's leader often starts at its mark, the top row
-      if (markRow) ends.push(F.from(markRow.u - 2, markRow.v - markRow.o.h / 2), F.from(markRow.u + markRow.o.w + 2, markRow.v - markRow.o.h / 2));
+      if (markRow)
+        ends.push(
+          F.from(markRow.u - 2, markRow.v - markRow.o.h / 2),
+          F.from(markRow.u + markRow.o.w + 2, markRow.v - markRow.o.h / 2)
+        );
       for (const [ex, ey] of ends) {
-        let leg = thinLines.find(g => Math.min(Math.hypot(g.x0 - ex, g.y0 - ey), Math.hypot(g.x1 - ex, g.y1 - ey)) < Math.max(4, 0.4 * h));
+        let leg = thinLines.find(
+          g =>
+            Math.min(
+              Math.hypot(g.x0 - ex, g.y0 - ey),
+              Math.hypot(g.x1 - ex, g.y1 - ey)
+            ) < Math.max(4, 0.4 * h)
+        );
         let tip: [number, number] | null = null,
           from: [number, number] = [ex, ey],
           lastAng = 0;
         for (let hop = 0; leg && hop < 2; hop++) {
           const far: [number, number] =
-            Math.hypot(leg.x0 - from[0], leg.y0 - from[1]) < Math.hypot(leg.x1 - from[0], leg.y1 - from[1]) ? [leg.x1, leg.y1] : [leg.x0, leg.y0];
+            Math.hypot(leg.x0 - from[0], leg.y0 - from[1]) <
+            Math.hypot(leg.x1 - from[0], leg.y1 - from[1])
+              ? [leg.x1, leg.y1]
+              : [leg.x0, leg.y0];
           tip = far;
           lastAng = leg.ang;
           const prev: G = leg;
           leg = thinLines.find(
-            g => g !== prev && !parallel(g.ang, prev.ang, 0.05) && Math.min(Math.hypot(g.x0 - far[0], g.y0 - far[1]), Math.hypot(g.x1 - far[0], g.y1 - far[1])) < 1.5
+            g =>
+              g !== prev &&
+              !parallel(g.ang, prev.ang, 0.05) &&
+              Math.min(
+                Math.hypot(g.x0 - far[0], g.y0 - far[1]),
+                Math.hypot(g.x1 - far[0], g.y1 - far[1])
+              ) < 1.5
           );
           from = far;
         }
@@ -714,11 +917,21 @@ export function read(geo: Geo, page?: number): ReadOut {
         const along = (g: G) => {
           const rx = g.x1 - g.x0,
             ry = g.y1 - g.y0;
-          return ((tp[0] - g.x0) * rx + (tp[1] - g.y0) * ry) / (rx * rx + ry * ry);
+          return (
+            ((tp[0] - g.x0) * rx + (tp[1] - g.y0) * ry) / (rx * rx + ry * ry)
+          );
         };
         // and a leader meets its member at an angle: a line running on along the leader's last leg is not the target
         const hit = solid
-          .filter(g => g.lw > 1 && g.len > 40 && ptSegG(tp[0], tp[1], g) < 4 && along(g) > 0.08 && along(g) < 0.92 && !parallel(g.ang, lastAng, 0.3))
+          .filter(
+            g =>
+              g.lw > 1 &&
+              g.len > 40 &&
+              ptSegG(tp[0], tp[1], g) < 4 &&
+              along(g) > 0.08 &&
+              along(g) < 0.92 &&
+              !parallel(g.ang, lastAng, 0.3)
+          )
           .sort((p, q) => q.len - p.len)[0];
         if (hit) {
           c = { g: hit };
@@ -740,7 +953,9 @@ export function read(geo: Geo, page?: number): ReadOut {
       });
       continue;
     }
-    const [sx, sy] = via ? [c.g.x0 + (c.g.x1 - c.g.x0) / 2, c.g.y0 + (c.g.y1 - c.g.y0) / 2] : F.from(w / 2, 0);
+    const [sx, sy] = via
+      ? [c.g.x0 + (c.g.x1 - c.g.x0) / 2, c.g.y0 + (c.g.y1 - c.g.y0) / 2]
+      : F.from(w / 2, 0);
     // v5: where the callout lands on its line, for the angle check after all members are read
     const placed: Member = {
       kind,
@@ -769,7 +984,11 @@ export function read(geo: Geo, page?: number): ReadOut {
         sx = g.x1 - g.x0,
         sy = g.y1 - g.y0,
         den = rx * sy - ry * sx;
-      if (Math.abs(den) < 1e-9 || Math.abs(Math.sin(Math.atan2(ry, rx) - g.ang)) < 0.5) return null;
+      if (
+        Math.abs(den) < 1e-9 ||
+        Math.abs(Math.sin(Math.atan2(ry, rx) - g.ang)) < 0.5
+      )
+        return null;
       const qx = g.x0 - m.x0,
         qy = g.y0 - m.y0,
         s = (qx * sy - qy * sx) / den,
@@ -779,8 +998,13 @@ export function read(geo: Geo, page?: number): ReadOut {
     for (const m of members) {
       if (m.kind !== "joist") continue;
       const L = Math.hypot(m.x1 - m.x0, m.y1 - m.y0),
-        sc = ((m.src.x - m.x0) * (m.x1 - m.x0) + (m.src.y - m.y0) * (m.y1 - m.y0)) / (L * L);
-      const ss = heavy.map(g => cross(m, g)).filter((s): s is number => s != null);
+        sc =
+          ((m.src.x - m.x0) * (m.x1 - m.x0) +
+            (m.src.y - m.y0) * (m.y1 - m.y0)) /
+          (L * L);
+      const ss = heavy
+        .map(g => cross(m, g))
+        .filter((s): s is number => s != null);
       const lo = ss.filter(s => s < sc).sort((a, b) => b - a)[0],
         hi = ss.filter(s => s > sc).sort((a, b) => a - b)[0];
       const ax = m.x0,
@@ -805,8 +1029,22 @@ export function read(geo: Geo, page?: number): ReadOut {
   for (let i = members.length - 1; i >= 0; i--) {
     const m = members[i];
     if (m.via !== "leader") continue;
-    const same = (o: Member) => o !== m && !o.via && Math.abs(o.x0 - m.x0) + Math.abs(o.y0 - m.y0) + Math.abs(o.x1 - m.x1) + Math.abs(o.y1 - m.y1) < 1;
-    const flip = (o: Member) => o !== m && !o.via && Math.abs(o.x0 - m.x1) + Math.abs(o.y0 - m.y1) + Math.abs(o.x1 - m.x0) + Math.abs(o.y1 - m.y0) < 1;
+    const same = (o: Member) =>
+      o !== m &&
+      !o.via &&
+      Math.abs(o.x0 - m.x0) +
+        Math.abs(o.y0 - m.y0) +
+        Math.abs(o.x1 - m.x1) +
+        Math.abs(o.y1 - m.y1) <
+        1;
+    const flip = (o: Member) =>
+      o !== m &&
+      !o.via &&
+      Math.abs(o.x0 - m.x1) +
+        Math.abs(o.y0 - m.y1) +
+        Math.abs(o.x1 - m.x0) +
+        Math.abs(o.y1 - m.y0) <
+        1;
     if (members.some(o => same(o) || flip(o))) {
       unplaced.push({
         label: m.label,
@@ -828,7 +1066,8 @@ export function read(geo: Geo, page?: number): ReadOut {
       GH = Math.ceil(PH / CELL) + 1,
       occ = new Uint8Array(GW * GH);
     const edge = 0.03 * Math.min(PW, PH),
-      nearEdge = (x: number, y: number) => x < edge || y < edge || x > PW - edge || y > PH - edge;
+      nearEdge = (x: number, y: number) =>
+        x < edge || y < edge || x > PW - edge || y > PH - edge;
     for (const g of segs) {
       if (nearEdge(g.x0, g.y0) && nearEdge(g.x1, g.y1)) continue; // the sheet border
       if (g.len > 0.5 * Math.min(PW, PH)) continue; // frame and title-block lines would join every view; the plan has plenty else
@@ -880,14 +1119,24 @@ export function read(geo: Geo, page?: number): ReadOut {
       const v = viewOf(m);
       count[v] = (count[v] || 0) + 1;
     });
-    const main = +(Object.entries(count).sort((a, b) => b[1] - a[1])[0]?.[0] as string);
+    const main = +(Object.entries(count).sort(
+      (a, b) => b[1] - a[1]
+    )[0]?.[0] as string);
     const TITLE = /\b(DETAIL|SECTION|ELEVATION)\b/i;
     const titled: Record<number, string> = {};
     for (const v of Object.keys(count).map(Number)) {
       if (v === main || v < 0) continue;
       const b = boxes[v],
         hgt = b.y1 - b.y0;
-      const t = text.find(t => TITLE.test(t.s) && t.h >= 9 && t.x > b.x0 - 60 && t.x < b.x1 + 60 && t.y > b.y1 - 0.15 * hgt && t.y < b.y1 + 120);
+      const t = text.find(
+        t =>
+          TITLE.test(t.s) &&
+          t.h >= 9 &&
+          t.x > b.x0 - 60 &&
+          t.x < b.x1 + 60 &&
+          t.y > b.y1 - 0.15 * hgt &&
+          t.y < b.y1 + 120
+      );
       if (t) titled[v] = t.s;
     }
     for (let i = members.length - 1; i >= 0; i--) {
@@ -909,7 +1158,9 @@ export function read(geo: Geo, page?: number): ReadOut {
   {
     const lenOf = (m: Member) => Math.hypot(m.x1 - m.x0, m.y1 - m.y0);
     const groups: Record<string, Member[]> = {};
-    for (const m of members) if (/^2?L/.test(m.label)) (groups[m.label + "|" + (m.mark ?? "")] ||= []).push(m);
+    for (const m of members)
+      if (/^2?L/.test(m.label))
+        (groups[m.label + "|" + (m.mark ?? "")] ||= []).push(m);
     for (const ms of Object.values(groups)) {
       if (ms.length < 3) continue;
       const ls = ms.map(lenOf).sort((p, q) => p - q),
@@ -925,14 +1176,21 @@ export function read(geo: Geo, page?: number): ReadOut {
         const ts = heavyLines
           .filter(g => Math.abs(Math.sin(g.ang - ang)) > 0.5)
           .map(g => hitAlong(m.x0, m.y0, ux, uy, g, 7))
-          .filter((v): v is number => v != null && v > 0.02 * len && v < 0.98 * len);
+          .filter(
+            (v): v is number => v != null && v > 0.02 * len && v < 0.98 * len
+          );
         const lo = ts.filter(v => v < at).sort((p, q) => q - p)[0],
           hi = ts.filter(v => v > at).sort((p, q) => p - q)[0];
         const a0 = lo ?? 0,
           a1 = hi ?? len;
         if ((lo != null || hi != null) && Math.abs(a1 - a0 - md) <= 0.15 * md) {
           const [x0, y0] = [m.x0, m.y0];
-          [m.x0, m.y0, m.x1, m.y1] = [x0 + ux * a0, y0 + uy * a0, x0 + ux * a1, y0 + uy * a1];
+          [m.x0, m.y0, m.x1, m.y1] = [
+            x0 + ux * a0,
+            y0 + uy * a0,
+            x0 + ux * a1,
+            y0 + uy * a1,
+          ];
         }
       }
     }
@@ -943,7 +1201,8 @@ export function read(geo: Geo, page?: number): ReadOut {
   {
     const L = (m: Member) => Math.hypot(m.x1 - m.x0, m.y1 - m.y0),
       mid = (m: Member) => [(m.x0 + m.x1) / 2, (m.y0 + m.y1) / 2];
-    const cx = members.reduce((s, m) => s + mid(m)[0], 0) / (members.length || 1),
+    const cx =
+        members.reduce((s, m) => s + mid(m)[0], 0) / (members.length || 1),
       cy = members.reduce((s, m) => s + mid(m)[1], 0) / (members.length || 1);
     const fromC = (m: Member) => Math.hypot(mid(m)[0] - cx, mid(m)[1] - cy),
       far = 0.25 * Math.max(PW, PH);
@@ -955,8 +1214,10 @@ export function read(geo: Geo, page?: number): ReadOut {
     for (const ms of Object.values(byMark))
       for (const a of ms)
         for (const b of ms) {
-          if (a === b || Math.max(L(a), L(b)) <= 1.1 * Math.min(L(a), L(b))) continue;
-          if (Math.hypot(mid(a)[0] - mid(b)[0], mid(a)[1] - mid(b)[1]) > far) away.add(fromC(a) > fromC(b) ? a : b);
+          if (a === b || Math.max(L(a), L(b)) <= 1.1 * Math.min(L(a), L(b)))
+            continue;
+          if (Math.hypot(mid(a)[0] - mid(b)[0], mid(a)[1] - mid(b)[1]) > far)
+            away.add(fromC(a) > fromC(b) ? a : b);
         }
     // v5: a piece at its mark's usual length is not a copy. When most pieces of a mark share one length, one misread piece
     // of another length (a label on a line that runs through two bays) must not send the rest of the mark away.
@@ -1001,15 +1262,26 @@ export function read(geo: Geo, page?: number): ReadOut {
     }
   }
   // endpoints in a fixed order (left to right, then top to bottom), so results compare across versions
-  for (const m of members) if (m.x1 < m.x0 - 0.05 || (Math.abs(m.x1 - m.x0) <= 0.05 && m.y1 < m.y0)) [m.x0, m.y0, m.x1, m.y1] = [m.x1, m.y1, m.x0, m.y0];
+  for (const m of members)
+    if (m.x1 < m.x0 - 0.05 || (Math.abs(m.x1 - m.x0) <= 0.05 && m.y1 < m.y0))
+      [m.x0, m.y0, m.x1, m.y1] = [m.x1, m.y1, m.x0, m.y0];
   // the same line claimed twice by one label (a mark repeated for clarity) is one member; two labels on one line are two
-  const dedup = uniq(members, m => (m.mark || m.label) + "|" + [m.x0, m.y0, m.x1, m.y1].map(v => v.toFixed(1)).join(","));
+  const dedup = uniq(
+    members,
+    m =>
+      (m.mark || m.label) +
+      "|" +
+      [m.x0, m.y0, m.x1, m.y1].map(v => v.toFixed(1)).join(",")
+  );
   // where each end lands: grid lines and beam lines crossing within 1 ft
   const ptSeg = (px: number, py: number, a: Line) => {
     const rx = a.x1 - a.x0,
       ry = a.y1 - a.y0,
       L2 = rx * rx + ry * ry;
-    const s = Math.max(0, Math.min(1, ((px - a.x0) * rx + (py - a.y0) * ry) / L2));
+    const s = Math.max(
+      0,
+      Math.min(1, ((px - a.x0) * rx + (py - a.y0) * ry) / L2)
+    );
     return Math.hypot(px - a.x0 - rx * s, py - a.y0 - ry * s);
   };
   const near = (x: number, y: number, m: Member) => {
@@ -1028,7 +1300,13 @@ export function read(geo: Geo, page?: number): ReadOut {
       )
       .map(g => g.name);
     const bs = dedup
-      .filter(b => b !== m && b.kind === "beam" && !parallel(Math.atan2(b.y1 - b.y0, b.x1 - b.x0), ang, 0.2) && ptSeg(x, y, b) < tol)
+      .filter(
+        b =>
+          b !== m &&
+          b.kind === "beam" &&
+          !parallel(Math.atan2(b.y1 - b.y0, b.x1 - b.x0), ang, 0.2) &&
+          ptSeg(x, y, b) < tol
+      )
       .map(b => "beam " + (b.mark || b.label));
     return [...gs, ...bs];
   };
@@ -1043,7 +1321,12 @@ export function read(geo: Geo, page?: number): ReadOut {
     m.lenFt = f != null ? +f.toFixed(3) : null;
     m.len = fmtFt(m.lenFt);
     const a = (Math.atan2(m.y1 - m.y0, m.x1 - m.x0) * 180) / Math.PI;
-    m.dir = Math.abs(Math.sin(rad(a))) < 0.01 ? "H" : Math.abs(Math.cos(rad(a))) < 0.01 ? "V" : "A" + a.toFixed(1);
+    m.dir =
+      Math.abs(Math.sin(rad(a))) < 0.01
+        ? "H"
+        : Math.abs(Math.cos(rad(a))) < 0.01
+          ? "V"
+          : "A" + a.toFixed(1);
     m.ends = [near(m.x0, m.y0, m), near(m.x1, m.y1, m)];
     const w = m.kind === "beam" ? wPerFt(m.label) : null;
     if (w && m.lenFt) m.liftLb = Math.round(w * m.lenFt);
@@ -1084,7 +1367,12 @@ export function read(geo: Geo, page?: number): ReadOut {
         ...(m.trimmed ? { trimmedFt: t != null ? +t.toFixed(2) : null } : {}),
         ...(m.via ? { via: m.via } : {}),
         ...(m.desc ? { desc: m.desc } : {}),
-        at: [+m.x0.toFixed(1), +m.y0.toFixed(1), +m.x1.toFixed(1), +m.y1.toFixed(1)] as [number, number, number, number],
+        at: [
+          +m.x0.toFixed(1),
+          +m.y0.toFixed(1),
+          +m.x1.toFixed(1),
+          +m.y1.toFixed(1),
+        ] as [number, number, number, number],
       };
     }),
     columns,

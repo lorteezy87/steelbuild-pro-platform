@@ -2,7 +2,20 @@
 import { getPrefs } from "./prefs";
 import { formatLength, weightFromTons } from "@shared/units";
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
 const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export function parseDay(day: string): Date {
@@ -21,7 +34,9 @@ export function addDays(day: string, n: number): string {
 }
 
 export function diffDays(a: string, b: string): number {
-  return Math.round((parseDay(b).getTime() - parseDay(a).getTime()) / 86_400_000);
+  return Math.round(
+    (parseDay(b).getTime() - parseDay(a).getTime()) / 86_400_000
+  );
 }
 
 export function weekStart(day: string): string {
@@ -32,7 +47,9 @@ export function weekStart(day: string): string {
 
 /** Calendar/display grouping only. Never use this for timesheet DB requests. */
 export function displayWeekStart(day: string): string {
-  return getPrefs().formats.weekStart === "mon" ? weekStart(day) : addDays(day, -parseDay(day).getUTCDay());
+  return getPrefs().formats.weekStart === "mon"
+    ? weekStart(day)
+    : addDays(day, -parseDay(day).getUTCDay());
 }
 
 export function dow(day: string): string {
@@ -40,7 +57,10 @@ export function dow(day: string): string {
 }
 
 /** "Nov 5" or "Nov 5, 2027" when not the current year. */
-export function fmtDate(day: string | null | undefined, opts: { year?: boolean } = {}): string {
+export function fmtDate(
+  day: string | null | undefined,
+  opts: { year?: boolean } = {}
+): string {
   if (!day) return "—";
   const d = parseDay(day);
   if (!Number.isFinite(d.getTime())) return "—";
@@ -68,8 +88,20 @@ export function fmtDateTime(ts: string | Date | null | undefined): string {
   if (!Number.isFinite(d.getTime())) return "—";
   const { timeZone, dateFormat } = getPrefs().formats;
   const zone = timeZone ? { timeZone } : {};
-  if (dateFormat === "auto") return d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", ...zone });
-  const parts = new Intl.DateTimeFormat("en-US", { year: "numeric", month: "2-digit", day: "2-digit", ...zone }).formatToParts(d);
+  if (dateFormat === "auto")
+    return d.toLocaleString(undefined, {
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      ...zone,
+    });
+  const parts = new Intl.DateTimeFormat("en-US", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    ...zone,
+  }).formatToParts(d);
   const p = (key: string) => parts.find(x => x.type === key)?.value ?? "";
   return `${fmtDate(`${p("year")}-${p("month")}-${p("day")}`)} · ${d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", ...zone })}`;
 }
@@ -86,15 +118,29 @@ export function fmtAgo(ts: string | Date | null | undefined): string {
   const days = Math.round(h / 24);
   if (days < 30) return `${days}d ago`;
   if (getPrefs().formats.dateFormat !== "auto") return fmtDateTime(d);
-  return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric", ...(getPrefs().formats.timeZone ? { timeZone: getPrefs().formats.timeZone } : {}) });
+  return d.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    ...(getPrefs().formats.timeZone
+      ? { timeZone: getPrefs().formats.timeZone }
+      : {}),
+  });
 }
 
-export function fmtMoney(n: number | null | undefined, opts: { cents?: boolean; compact?: boolean } = {}): string {
+export function fmtMoney(
+  n: number | null | undefined,
+  opts: { cents?: boolean; compact?: boolean } = {}
+): string {
   if (n == null || !Number.isFinite(n)) return "—";
-  if (getPrefs().formats.money === "k") return `${n < 0 ? "-" : ""}$${(Math.abs(n) / 1000).toLocaleString("en-US", { maximumFractionDigits: opts.cents ? 2 : 1 })}K`;
+  if (getPrefs().formats.money === "k")
+    return `${n < 0 ? "-" : ""}$${(Math.abs(n) / 1000).toLocaleString("en-US", { maximumFractionDigits: opts.cents ? 2 : 1 })}K`;
   if (opts.compact && Math.abs(n) >= 10_000) {
     const abs = Math.abs(n);
-    const v = abs >= 1_000_000 ? `${(abs / 1_000_000).toFixed(abs >= 10_000_000 ? 1 : 2)}M` : `${(abs / 1000).toFixed(abs >= 100_000 ? 0 : 1)}K`;
+    const v =
+      abs >= 1_000_000
+        ? `${(abs / 1_000_000).toFixed(abs >= 10_000_000 ? 1 : 2)}M`
+        : `${(abs / 1000).toFixed(abs >= 100_000 ? 0 : 1)}K`;
     return `${n < 0 ? "-" : ""}$${v}`;
   }
   return n.toLocaleString("en-US", {
@@ -107,7 +153,10 @@ export function fmtMoney(n: number | null | undefined, opts: { cents?: boolean; 
 
 export function fmtNum(n: number | null | undefined, digits = 0): string {
   if (n == null || !Number.isFinite(n)) return "—";
-  return n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return n.toLocaleString("en-US", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
 }
 
 export function fmtTons(n: number | null | undefined): string {
@@ -135,7 +184,9 @@ export function fmtPct(n: number | null | undefined, digits = 0): string {
 export function initials(name: string | null | undefined): string {
   if (!name) return "?";
   const parts = name.trim().split(/\s+/);
-  return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
+  return (
+    (parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")
+  ).toUpperCase();
 }
 
 /** Read a File as base64 (no data: prefix) for tRPC uploads. */
@@ -156,7 +207,11 @@ export function errMsg(e: unknown): string {
     const m = String((e as { message: unknown }).message);
     try {
       const parsed = JSON.parse(m);
-      if (Array.isArray(parsed)) return parsed.map((x: { message?: string }) => x.message).filter(Boolean).join("; ");
+      if (Array.isArray(parsed))
+        return parsed
+          .map((x: { message?: string }) => x.message)
+          .filter(Boolean)
+          .join("; ");
     } catch {
       /* not JSON */
     }

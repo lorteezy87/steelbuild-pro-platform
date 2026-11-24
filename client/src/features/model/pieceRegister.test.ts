@@ -30,20 +30,56 @@ const stage = (
 
 describe("piece list erection helpers", () => {
   it("reports the field work date of the latest completing erection event", () => {
-    let w = appendWorkspaceEvent({}, piece, stage("erected", true, "2026-11-03"), user, "2026-11-08T12:00:00.000Z");
-    w = appendWorkspaceEvent(w, piece, stage("bolted", true, "2026-11-04"), user, "2026-11-08T12:05:00.000Z");
+    let w = appendWorkspaceEvent(
+      {},
+      piece,
+      stage("erected", true, "2026-11-03"),
+      user,
+      "2026-11-08T12:00:00.000Z"
+    );
+    w = appendWorkspaceEvent(
+      w,
+      piece,
+      stage("bolted", true, "2026-11-04"),
+      user,
+      "2026-11-08T12:05:00.000Z"
+    );
     expect(isStageDone(w[piece.key], piece.fingerprint, "erected")).toBe(true);
-    expect(stageDate(w[piece.key], piece.fingerprint, "erected")).toBe("2026-11-03");
-    expect(stageDate(w[piece.key], piece.fingerprint, "bolted")).toBe("2026-11-04");
+    expect(stageDate(w[piece.key], piece.fingerprint, "erected")).toBe(
+      "2026-11-03"
+    );
+    expect(stageDate(w[piece.key], piece.fingerprint, "bolted")).toBe(
+      "2026-11-04"
+    );
   });
 
   it("treats an undone, re-erected or stale piece correctly", () => {
-    let w = appendWorkspaceEvent({}, piece, stage("erected", true, "2026-11-03"), user, "2026-11-08T12:00:00.000Z");
-    w = appendWorkspaceEvent(w, piece, stage("erected", false, "2026-11-05"), user, "2026-11-08T13:00:00.000Z");
+    let w = appendWorkspaceEvent(
+      {},
+      piece,
+      stage("erected", true, "2026-11-03"),
+      user,
+      "2026-11-08T12:00:00.000Z"
+    );
+    w = appendWorkspaceEvent(
+      w,
+      piece,
+      stage("erected", false, "2026-11-05"),
+      user,
+      "2026-11-08T13:00:00.000Z"
+    );
     expect(isStageDone(w[piece.key], piece.fingerprint, "erected")).toBe(false);
     expect(stageDate(w[piece.key], piece.fingerprint, "erected")).toBeNull();
-    w = appendWorkspaceEvent(w, piece, stage("erected", true, "2026-11-06"), user, "2026-11-08T14:00:00.000Z");
-    expect(stageDate(w[piece.key], piece.fingerprint, "erected")).toBe("2026-11-06");
+    w = appendWorkspaceEvent(
+      w,
+      piece,
+      stage("erected", true, "2026-11-06"),
+      user,
+      "2026-11-08T14:00:00.000Z"
+    );
+    expect(stageDate(w[piece.key], piece.fingerprint, "erected")).toBe(
+      "2026-11-06"
+    );
     // Geometry changed since recording: the record no longer counts as erected.
     expect(isStageDone(w[piece.key], "fp2", "erected")).toBe(false);
     expect(stageDate(w[piece.key], "fp2", "erected")).toBeNull();
@@ -51,13 +87,27 @@ describe("piece list erection helpers", () => {
   });
 
   it("filters erected and not-erected pieces and leaves other filters alone", () => {
-    const w = appendWorkspaceEvent({}, piece, stage("erected", true, "2026-11-03"), user, "2026-11-08T12:00:00.000Z");
-    expect(matchesErectionFilter("erected", w[piece.key], piece.fingerprint)).toBe(true);
-    expect(matchesErectionFilter("not-erected", w[piece.key], piece.fingerprint)).toBe(false);
+    const w = appendWorkspaceEvent(
+      {},
+      piece,
+      stage("erected", true, "2026-11-03"),
+      user,
+      "2026-11-08T12:00:00.000Z"
+    );
+    expect(
+      matchesErectionFilter("erected", w[piece.key], piece.fingerprint)
+    ).toBe(true);
+    expect(
+      matchesErectionFilter("not-erected", w[piece.key], piece.fingerprint)
+    ).toBe(false);
     expect(matchesErectionFilter("not-erected", undefined, "x")).toBe(true);
     expect(matchesErectionFilter("erected", undefined, "x")).toBe(false);
-    expect(matchesErectionFilter("all", w[piece.key], piece.fingerprint)).toBeNull();
-    expect(matchesErectionFilter("stale", w[piece.key], piece.fingerprint)).toBeNull();
+    expect(
+      matchesErectionFilter("all", w[piece.key], piece.fingerprint)
+    ).toBeNull();
+    expect(
+      matchesErectionFilter("stale", w[piece.key], piece.fingerprint)
+    ).toBeNull();
   });
 
   it("finds the list page that holds a piece", () => {

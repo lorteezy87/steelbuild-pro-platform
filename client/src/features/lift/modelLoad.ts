@@ -1,5 +1,10 @@
 import { hasLiftModelPosition, type LiftModelPiece } from "./modelPieces";
-import { defaultLift, type Lift, type LiftPiece, type LiftPlanData } from "@shared/lift";
+import {
+  defaultLift,
+  type Lift,
+  type LiftPiece,
+  type LiftPlanData,
+} from "@shared/lift";
 export function liftFromPieces(
   plan: LiftPlanData,
   pieces: LiftModelPiece[],

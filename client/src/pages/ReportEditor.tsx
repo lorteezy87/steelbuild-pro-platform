@@ -41,8 +41,18 @@ import {
   type ReportConfig,
 } from "@/features/reports/model";
 import { exportXlsx, type ReportRunParams } from "@/features/reports/model";
-import { RunParameters, paramsFromSearch, paramsQuery, reflectParams, runParametersReady } from "@/features/reports/RunParameters";
-import { ScheduleDialog, ScheduledSection, SnapshotHistory } from "@/features/reports/ScheduleControls";
+import {
+  RunParameters,
+  paramsFromSearch,
+  paramsQuery,
+  reflectParams,
+  runParametersReady,
+} from "@/features/reports/RunParameters";
+import {
+  ScheduleDialog,
+  ScheduledSection,
+  SnapshotHistory,
+} from "@/features/reports/ScheduleControls";
 
 export default function ReportEditor({ params }: { params?: { id?: string } }) {
   const id = params?.id ? Number(params.id) : undefined;
@@ -75,8 +85,11 @@ function Builder({ report }: { report?: RouterOutputs["reports"]["get"] }) {
   const [shared, setShared] = useState(report?.isShared ?? false);
   const [dirty, setDirty] = useState(false);
   const [runParams, setRunParams] = useState<ReportRunParams>(paramsFromSearch);
-  const [appliedParams, setAppliedParams] = useState<ReportRunParams>(paramsFromSearch);
-  const [runReady, setRunReady] = useState(() => runParametersReady(config, window.location.search));
+  const [appliedParams, setAppliedParams] =
+    useState<ReportRunParams>(paramsFromSearch);
+  const [runReady, setRunReady] = useState(() =>
+    runParametersReady(config, window.location.search)
+  );
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const sources = trpc.reports.sources.useQuery();
   const columns = trpc.reports.columns.useQuery({
@@ -95,7 +108,14 @@ function Builder({ report }: { report?: RouterOutputs["reports"]["get"] }) {
     }
   );
   const exportQuery = trpc.reports.run.useQuery(
-    { config: { ...previewConfig, output: previewConfig.output === "pivot" ? "pivot" : "table", limit: 15000 }, params: appliedParams },
+    {
+      config: {
+        ...previewConfig,
+        output: previewConfig.output === "pivot" ? "pivot" : "table",
+        limit: 15000,
+      },
+      params: appliedParams,
+    },
     { enabled: false, retry: false }
   );
   const [exporting, setExporting] = useState(false);
@@ -103,7 +123,9 @@ function Builder({ report }: { report?: RouterOutputs["reports"]["get"] }) {
     const timer = setTimeout(() => setPreviewConfig(config), 400);
     return () => clearTimeout(timer);
   }, [config]);
-  useEffect(() => { setRunReady(runParametersReady(config, window.location.search)); }, [config.params?.askJob, config.params?.askRange]);
+  useEffect(() => {
+    setRunReady(runParametersReady(config, window.location.search));
+  }, [config.params?.askJob, config.params?.askRange]);
   const update = (changes: Partial<ReportConfig>) => {
     setConfig(c => ({ ...c, ...changes }));
     setDirty(true);
@@ -131,12 +153,25 @@ function Builder({ report }: { report?: RouterOutputs["reports"]["get"] }) {
     (config.source !== "logs" || !!config.appKey) &&
     validMetric;
   const doXlsx = async () => {
-    if (!runReady || !preview.data || preview.isFetching || previewConfig !== config) return;
+    if (
+      !runReady ||
+      !preview.data ||
+      preview.isFetching ||
+      previewConfig !== config
+    )
+      return;
     setExporting(true);
-    try { await exportXlsx(preview.data, name || report?.name || "report"); } catch (e) { toast.error(errMsg(e)); } finally { setExporting(false); }
+    try {
+      await exportXlsx(preview.data, name || report?.name || "report");
+    } catch (e) {
+      toast.error(errMsg(e));
+    } finally {
+      setExporting(false);
+    }
   };
   const doExport = async () => {
-    if (!runReady || !ready || preview.isFetching || previewConfig !== config) return;
+    if (!runReady || !ready || preview.isFetching || previewConfig !== config)
+      return;
     setExporting(true);
     try {
       const response = await exportQuery.refetch();
@@ -180,14 +215,58 @@ function Builder({ report }: { report?: RouterOutputs["reports"]["get"] }) {
             <Button
               size="sm"
               variant="outline"
-              disabled={!ready || !runReady || exporting || preview.isFetching || previewConfig !== config}
+              disabled={
+                !ready ||
+                !runReady ||
+                exporting ||
+                preview.isFetching ||
+                previewConfig !== config
+              }
               onClick={() => void doExport()}
             >
               <Download className="size-3.5" />
               {exporting ? "Exporting…" : "CSV"}
             </Button>
-            <Button size="sm" variant="outline" disabled={!ready || !runReady || !preview.data || preview.isFetching || exporting || previewConfig !== config} onClick={() => void doXlsx()}>Excel</Button>
-            {report && <>{dirty || !runReady ? <Button size="sm" variant="outline" disabled>Print / PDF</Button> : <a href={`/print/report/${report.id}${paramsQuery(appliedParams)}`} target={PRINT_TAB}><Button size="sm" variant="outline">Print / PDF</Button></a>}<Button size="sm" variant="outline" onClick={() => setScheduleOpen(true)}>Schedule</Button></>}
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={
+                !ready ||
+                !runReady ||
+                !preview.data ||
+                preview.isFetching ||
+                exporting ||
+                previewConfig !== config
+              }
+              onClick={() => void doXlsx()}
+            >
+              Excel
+            </Button>
+            {report && (
+              <>
+                {dirty || !runReady ? (
+                  <Button size="sm" variant="outline" disabled>
+                    Print / PDF
+                  </Button>
+                ) : (
+                  <a
+                    href={`/print/report/${report.id}${paramsQuery(appliedParams)}`}
+                    target={PRINT_TAB}
+                  >
+                    <Button size="sm" variant="outline">
+                      Print / PDF
+                    </Button>
+                  </a>
+                )}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setScheduleOpen(true)}
+                >
+                  Schedule
+                </Button>
+              </>
+            )}
             {author && report && (
               <Button
                 size="sm"
@@ -304,12 +383,82 @@ function Builder({ report }: { report?: RouterOutputs["reports"]["get"] }) {
                 />
               </Field>
             </div>
-            {(config.output === "stacked" || config.output === "pivot" || config.output === "table") && <Field label={config.output === "table" ? "Second subtotal group (optional)" : "Series / matrix columns"}><SimpleSelect value={config.seriesBy} onChange={v => update({ seriesBy: v ?? undefined })} options={cols.map(c => ({ value: c.key, label: c.label }))} allowNone placeholder={config.output === "table" ? "No second group" : "Default date field"} /></Field>}
-            {config.output === "table" && <label className="flex min-h-12 items-center gap-2 text-sm"><Checkbox checked={!!config.subtotals} onCheckedChange={v => update({ subtotals: !!v })} />Group subtotals and grand total</label>}
-            {config.output === "kpi" && <div className="grid grid-cols-2 gap-3"><Field label="Target (optional)"><NumberInput value={config.kpi?.target} onChange={v => update({ kpi: { ...config.kpi, target: v ?? undefined } })} /></Field><Field label="Amber tolerance %"><NumberInput min={0} value={config.kpi?.amberPct ?? 10} onChange={v => update({ kpi: { ...config.kpi, amberPct: Math.min(100, Math.max(0, v ?? 10)) } })} /></Field><label className="col-span-2 flex min-h-12 items-center gap-2 text-sm"><Checkbox checked={config.kpi?.higherIsBetter !== false} onCheckedChange={v => update({ kpi: { ...config.kpi, higherIsBetter: !!v } })} />Higher is better</label></div>}
-            {(
+            {(config.output === "stacked" ||
+              config.output === "pivot" ||
+              config.output === "table") && (
+              <Field
+                label={
+                  config.output === "table"
+                    ? "Second subtotal group (optional)"
+                    : "Series / matrix columns"
+                }
+              >
+                <SimpleSelect
+                  value={config.seriesBy}
+                  onChange={v => update({ seriesBy: v ?? undefined })}
+                  options={cols.map(c => ({ value: c.key, label: c.label }))}
+                  allowNone
+                  placeholder={
+                    config.output === "table"
+                      ? "No second group"
+                      : "Default date field"
+                  }
+                />
+              </Field>
+            )}
+            {config.output === "table" && (
+              <label className="flex min-h-12 items-center gap-2 text-sm">
+                <Checkbox
+                  checked={!!config.subtotals}
+                  onCheckedChange={v => update({ subtotals: !!v })}
+                />
+                Group subtotals and grand total
+              </label>
+            )}
+            {config.output === "kpi" && (
               <div className="grid grid-cols-2 gap-3">
-                <Field label={config.output === "table" ? "Summary metric (optional field)" : "Metric"}>
+                <Field label="Target (optional)">
+                  <NumberInput
+                    value={config.kpi?.target}
+                    onChange={v =>
+                      update({ kpi: { ...config.kpi, target: v ?? undefined } })
+                    }
+                  />
+                </Field>
+                <Field label="Amber tolerance %">
+                  <NumberInput
+                    min={0}
+                    value={config.kpi?.amberPct ?? 10}
+                    onChange={v =>
+                      update({
+                        kpi: {
+                          ...config.kpi,
+                          amberPct: Math.min(100, Math.max(0, v ?? 10)),
+                        },
+                      })
+                    }
+                  />
+                </Field>
+                <label className="col-span-2 flex min-h-12 items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={config.kpi?.higherIsBetter !== false}
+                    onCheckedChange={v =>
+                      update({ kpi: { ...config.kpi, higherIsBetter: !!v } })
+                    }
+                  />
+                  Higher is better
+                </label>
+              </div>
+            )}
+            {
+              <div className="grid grid-cols-2 gap-3">
+                <Field
+                  label={
+                    config.output === "table"
+                      ? "Summary metric (optional field)"
+                      : "Metric"
+                  }
+                >
                   <SimpleSelect
                     value={config.metric?.agg ?? "count"}
                     onChange={v =>
@@ -352,7 +501,7 @@ function Builder({ report }: { report?: RouterOutputs["reports"]["get"] }) {
                   </Field>
                 )}
               </div>
-            )}
+            }
             {(config.output === "line" ||
               cols.find(c => c.key === config.seriesBy)?.type === "date" ||
               cols.find(c => c.key === config.groupBy)?.type === "date") && (
@@ -381,7 +530,44 @@ function Builder({ report }: { report?: RouterOutputs["reports"]["get"] }) {
                 date field is used.
               </p>
             )}
-            <div className="space-y-2 border-t border-[var(--ks-rule)] pt-3"><p className="text-xs font-medium">Prompt when run</p><label className="flex min-h-12 items-center gap-2 text-sm"><Checkbox checked={!!config.params?.askJob} onCheckedChange={v => update({ params: { ...config.params, askJob: !!v } })} />Ask for job</label><label className="flex min-h-12 items-center gap-2 text-sm"><Checkbox checked={!!config.params?.askRange} onCheckedChange={v => update({ params: { ...config.params, askRange: !!v } })} />Ask for date range</label>{config.params?.askRange && <Field label="Parameter date field"><SimpleSelect value={config.params.dateField} onChange={v => update({ params: { ...config.params, dateField: v ?? undefined } })} options={cols.filter(c => c.type === "date").map(c => ({ value: c.key, label: c.label }))} allowNone placeholder="Source default date" /></Field>}</div>
+            <div className="space-y-2 border-t border-[var(--ks-rule)] pt-3">
+              <p className="text-xs font-medium">Prompt when run</p>
+              <label className="flex min-h-12 items-center gap-2 text-sm">
+                <Checkbox
+                  checked={!!config.params?.askJob}
+                  onCheckedChange={v =>
+                    update({ params: { ...config.params, askJob: !!v } })
+                  }
+                />
+                Ask for job
+              </label>
+              <label className="flex min-h-12 items-center gap-2 text-sm">
+                <Checkbox
+                  checked={!!config.params?.askRange}
+                  onCheckedChange={v =>
+                    update({ params: { ...config.params, askRange: !!v } })
+                  }
+                />
+                Ask for date range
+              </label>
+              {config.params?.askRange && (
+                <Field label="Parameter date field">
+                  <SimpleSelect
+                    value={config.params.dateField}
+                    onChange={v =>
+                      update({
+                        params: { ...config.params, dateField: v ?? undefined },
+                      })
+                    }
+                    options={cols
+                      .filter(c => c.type === "date")
+                      .map(c => ({ value: c.key, label: c.label }))}
+                    allowNone
+                    placeholder="Source default date"
+                  />
+                </Field>
+              )}
+            </div>
           </Panel>
           <Panel
             title={`02 / columns (${config.columns.length}/40)`}
@@ -536,8 +722,39 @@ function Builder({ report }: { report?: RouterOutputs["reports"]["get"] }) {
           }
           className="2xl:sticky 2xl:top-3"
         >
-          {(config.params?.askJob || config.params?.askRange) && <div className="space-y-3 p-3"><RunParameters config={config} value={runParams} onChange={p => { setRunParams(p); setRunReady(false); }} /><Button size="sm" disabled={!!runParams.from && !!runParams.to && runParams.from > runParams.to} onClick={() => { setAppliedParams(runParams); reflectParams(runParams); setRunReady(true); }}>Run report</Button></div>}
-          {!runReady && (config.params?.askJob || config.params?.askRange) ? <EmptyState title="Choose run parameters" body="Choose a job and date range, then run the report. All visible jobs and all dates are also available." /> : !ready ? (
+          {(config.params?.askJob || config.params?.askRange) && (
+            <div className="space-y-3 p-3">
+              <RunParameters
+                config={config}
+                value={runParams}
+                onChange={p => {
+                  setRunParams(p);
+                  setRunReady(false);
+                }}
+              />
+              <Button
+                size="sm"
+                disabled={
+                  !!runParams.from &&
+                  !!runParams.to &&
+                  runParams.from > runParams.to
+                }
+                onClick={() => {
+                  setAppliedParams(runParams);
+                  reflectParams(runParams);
+                  setRunReady(true);
+                }}
+              >
+                Run report
+              </Button>
+            </div>
+          )}
+          {!runReady && (config.params?.askJob || config.params?.askRange) ? (
+            <EmptyState
+              title="Choose run parameters"
+              body="Choose a job and date range, then run the report. All visible jobs and all dates are also available."
+            />
+          ) : !ready ? (
             <EmptyState
               title="Complete the report definition"
               body="Choose columns, a log app if needed, and a numeric metric for charts."
@@ -553,8 +770,20 @@ function Builder({ report }: { report?: RouterOutputs["reports"]["get"] }) {
           )}
         </Panel>
       </div>
-      {report && <div className="space-y-4 px-5 pb-5"><ScheduledSection reportId={report.id} /><SnapshotHistory reportId={report.id} /></div>}
-      {report && scheduleOpen && <ScheduleDialog reportId={report.id} config={normalizeConfig(report.config)} name={report.name} onClose={() => setScheduleOpen(false)} />}
+      {report && (
+        <div className="space-y-4 px-5 pb-5">
+          <ScheduledSection reportId={report.id} />
+          <SnapshotHistory reportId={report.id} />
+        </div>
+      )}
+      {report && scheduleOpen && (
+        <ScheduleDialog
+          reportId={report.id}
+          config={normalizeConfig(report.config)}
+          name={report.name}
+          onClose={() => setScheduleOpen(false)}
+        />
+      )}
       <RecordDrawer
         open={!!saveMode}
         onOpenChange={open => {

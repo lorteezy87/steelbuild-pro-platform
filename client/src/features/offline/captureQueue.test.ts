@@ -94,13 +94,11 @@ describe("encrypted model production capture queue", () => {
     const v = await preparedVault();
     const input = payload();
     const item = await enqueueProductionCapture(input);
-    const capture = vi
-      .fn()
-      .mockRejectedValue(
-        Object.assign(new Error("Report revision is now 5"), {
-          data: { code: "CONFLICT" },
-        })
-      );
+    const capture = vi.fn().mockRejectedValue(
+      Object.assign(new Error("Report revision is now 5"), {
+        data: { code: "CONFLICT" },
+      })
+    );
     const result = await syncCapture(v, item.id, api(v, capture));
     expect(result?.status).toBe("conflict");
     expect(result?.error).toContain("revision is now 5");

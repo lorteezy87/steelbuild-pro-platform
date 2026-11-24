@@ -85,7 +85,12 @@ export default function Account() {
             </Field>
           </div>
           <p className="mt-5 text-xs text-muted-foreground">
-            <Link href="/settings" className="font-medium text-[var(--ks-accent-ink)] hover:underline">Edit your phone and title in Settings.</Link>{" "}
+            <Link
+              href="/settings"
+              className="font-medium text-[var(--ks-accent-ink)] hover:underline"
+            >
+              Edit your phone and title in Settings.
+            </Link>{" "}
             An organization admin manages your name, email, rates and access.
           </p>
         </Panel>

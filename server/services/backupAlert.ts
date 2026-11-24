@@ -10,10 +10,16 @@ const MARKER = "backup_failure_alerted_on";
  * outage that lasts all day (the check runs hourly) does not bury the inbox. Written directly rather than
  * through notification preferences: a missing backup is not something to opt out of.
  */
-export async function alertBackupFailure(message: string, today = new Date().toISOString().slice(0, 10)): Promise<number> {
+export async function alertBackupFailure(
+  message: string,
+  today = new Date().toISOString().slice(0, 10)
+): Promise<number> {
   if ((await getSetting<string | null>(MARKER, null)) === today) return 0;
   const d = await db();
-  const admins = await d.select({ id: users.id }).from(users).where(and(eq(users.role, "admin"), eq(users.isActive, true)));
+  const admins = await d
+    .select({ id: users.id })
+    .from(users)
+    .where(and(eq(users.role, "admin"), eq(users.isActive, true)));
   if (!admins.length) return 0;
   await d.insert(notifications).values(
     admins.map(({ id }) => ({

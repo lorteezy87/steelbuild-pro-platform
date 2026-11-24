@@ -66,7 +66,14 @@ export class SteelViewer {
   private zoomStep = 0.1;
   private pinchSpread = 0;
   private initialQuality = getPrefs().appearance.modelQuality;
-  private qualityRatio = () => this.initialQuality === "low" ? 1 : this.initialQuality === "balanced" ? Math.min(1.5, window.devicePixelRatio) : this.initialQuality === "high" ? 2 : window.devicePixelRatio;
+  private qualityRatio = () =>
+    this.initialQuality === "low"
+      ? 1
+      : this.initialQuality === "balanced"
+        ? Math.min(1.5, window.devicePixelRatio)
+        : this.initialQuality === "high"
+          ? 2
+          : window.devicePixelRatio;
   private hasOpenedImports = false;
   private labels: PieceLabels | null = null;
   private labelMode: LabelMode = "off";
@@ -101,7 +108,10 @@ export class SteelViewer {
     this.renderer.setClearColor(0x000000, 0);
     this.camera.up.set(0, 0, 1);
     // Registered before OrbitControls (capture phase) so this zoom replaces its wheel dolly entirely.
-    canvas.addEventListener("wheel", this.wheel, { capture: true, passive: false });
+    canvas.addEventListener("wheel", this.wheel, {
+      capture: true,
+      passive: false,
+    });
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
@@ -129,7 +139,8 @@ export class SteelViewer {
       this.renderer.dispose();
       throw error;
     }
-    if (labelHost) this.labels = new PieceLabels(labelHost, model, this.steel.pieceBounds);
+    if (labelHost)
+      this.labels = new PieceLabels(labelHost, model, this.steel.pieceBounds);
     const radius = Math.max(
       5,
       this.steel.bounds.getSize(new THREE.Vector3()).length() / 2
@@ -241,7 +252,12 @@ export class SteelViewer {
       this.settleTimer = window.setTimeout(this.invalidate, motion.settleAfter);
     try {
       this.renderer.render(this.steel.scene, this.camera);
-      if (this.labelMode !== "off") this.labels?.update(this.camera, this.viewportWidth, this.viewportHeight);
+      if (this.labelMode !== "off")
+        this.labels?.update(
+          this.camera,
+          this.viewportWidth,
+          this.viewportHeight
+        );
     } catch {
       this.noGL();
       return;
@@ -267,13 +283,16 @@ export class SteelViewer {
   }
   setImports(layers: NonNullable<ViewerProps["imports"]>) {
     this.steel.setImports(layers);
-    const radius = Math.max(5, this.steel.bounds.getSize(new THREE.Vector3()).length() / 2);
+    const radius = Math.max(
+      5,
+      this.steel.bounds.getSize(new THREE.Vector3()).length() / 2
+    );
     this.sceneRadius = radius;
     this.zoomStep = THREE.MathUtils.clamp(radius / 500, 0.06, 0.6);
-    this.controls.minDistance = Math.max(.15, radius / 1200);
+    this.controls.minDistance = Math.max(0.15, radius / 1200);
     this.controls.maxDistance = radius * 18;
     this.camera.far = Math.max(1000, radius * 50);
-    this.camera.near = Math.max(.01, radius / 10000);
+    this.camera.near = Math.max(0.01, radius / 10000);
     this.camera.updateProjectionMatrix();
     if (!this.hasOpenedImports && layers.some(layer => layer.visible)) {
       this.hasOpenedImports = true;
@@ -318,8 +337,9 @@ export class SteelViewer {
       view === "fit"
         ? this.camera.position.clone().sub(this.controls.target).normalize()
         : new THREE.Vector3(0.9, -1.25, 0.9).normalize();
-    if (view === "front") direction = new THREE.Vector3(0,-1,0.016).normalize();
-    if (view === "side") direction = new THREE.Vector3(1,0,0.016).normalize();
+    if (view === "front")
+      direction = new THREE.Vector3(0, -1, 0.016).normalize();
+    if (view === "side") direction = new THREE.Vector3(1, 0, 0.016).normalize();
     if (view === "top")
       direction = new THREE.Vector3(0, -0.0001, 1).normalize();
     if (direction.lengthSq() < 0.5)
@@ -366,7 +386,8 @@ export class SteelViewer {
     return ndc.unproject(this.camera).sub(this.camera.position).normalize();
   }
   private wheel = (e: WheelEvent) => {
-    if (this.stopped || !this.controls.enabled || !this.controls.enableZoom) return;
+    if (this.stopped || !this.controls.enabled || !this.controls.enableZoom)
+      return;
     // Pinch (ctrl+wheel) always zooms. A plain wheel scrolls the page when the page can scroll and the
     // model has not been clicked: the model no longer swallows page scrolling.
     if (!e.ctrlKey && !this.engaged && scrollableAncestor(this.canvas)) {
@@ -377,7 +398,8 @@ export class SteelViewer {
     }
     e.preventDefault();
     e.stopImmediatePropagation();
-    let delta = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 800 : 1);
+    let delta =
+      e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 800 : 1);
     // Trackpad pinch arrives as ctrl+wheel with small deltas.
     if (e.ctrlKey && Math.abs(delta) < 50) delta *= 6;
     const notches = THREE.MathUtils.clamp(-delta / 100, -6, 6);
@@ -421,10 +443,16 @@ export class SteelViewer {
     const k = 0.13;
     let travel: number;
     if (notches > 0)
-      travel = Math.max(depth * (1 - Math.exp(-k * notches)), this.zoomStep * notches);
+      travel = Math.max(
+        depth * (1 - Math.exp(-k * notches)),
+        this.zoomStep * notches
+      );
     else
       travel = -Math.min(
-        Math.max(depth * (Math.exp(-k * notches) - 1), this.zoomStep * -notches),
+        Math.max(
+          depth * (Math.exp(-k * notches) - 1),
+          this.zoomStep * -notches
+        ),
         Math.max(0, this.controls.maxDistance - depth)
       );
     const move = ray.clone().multiplyScalar(travel / cos);
@@ -443,7 +471,11 @@ export class SteelViewer {
   }
   private pinchCenter() {
     const [a, b] = [...this.pointers.values()];
-    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, spread: Math.hypot(a.x - b.x, a.y - b.y) };
+    return {
+      x: (a.x + b.x) / 2,
+      y: (a.y + b.y) / 2,
+      spread: Math.hypot(a.x - b.x, a.y - b.y),
+    };
   }
   private down = (e: PointerEvent) => {
     this.engaged = true;
@@ -469,7 +501,9 @@ export class SteelViewer {
         const view = this.camera.getWorldDirection(new THREE.Vector3()),
           hitDepth = hit.distance * this.cursorRay(c.x, c.y).dot(view);
         if (hitDepth > this.controls.minDistance * 1.5)
-          this.controls.target.copy(this.camera.position).addScaledVector(view, hitDepth);
+          this.controls.target
+            .copy(this.camera.position)
+            .addScaledVector(view, hitDepth);
       }
     }
     this.canvas.style.cursor = "grabbing";
@@ -556,7 +590,8 @@ export class SteelViewer {
     if (!this.hintEl) {
       const el = document.createElement("div");
       el.setAttribute("role", "status");
-      el.textContent = "Click the model to zoom with the scroll wheel · Ctrl + scroll zooms anytime";
+      el.textContent =
+        "Click the model to zoom with the scroll wheel · Ctrl + scroll zooms anytime";
       el.style.cssText =
         "position:absolute;left:50%;bottom:12px;transform:translateX(-50%);padding:6px 10px;border-radius:4px;" +
         "background:rgba(0,0,0,.72);color:#fff;font-size:12px;pointer-events:none;z-index:5;white-space:nowrap;transition:opacity .2s";
@@ -587,11 +622,16 @@ export class SteelViewer {
   };
   private keydown = (e: KeyboardEvent) => {
     const action = viewerKeyAction(e, isInFullscreenPanel(this.canvas));
-    if (action === "fit" || action === "top" || action === "3d") this.setView(action);
+    if (action === "fit" || action === "top" || action === "3d")
+      this.setView(action);
     else if (action === "clear") this.pick(null);
     else if (action === "zoomIn" || action === "zoomOut") {
       const rect = this.canvas.getBoundingClientRect();
-      this.zoomBy(action === "zoomIn" ? 2 : -2, rect.left + rect.width / 2, rect.top + rect.height / 2);
+      this.zoomBy(
+        action === "zoomIn" ? 2 : -2,
+        rect.left + rect.width / 2,
+        rect.top + rect.height / 2
+      );
     } else return;
     e.preventDefault();
   };
@@ -628,9 +668,18 @@ export class SteelViewer {
 function scrollableAncestor(el: HTMLElement): boolean {
   for (let n = el.parentElement; n; n = n.parentElement) {
     const cs = getComputedStyle(n);
-    if ((cs.overflowY === "auto" || cs.overflowY === "scroll") && n.scrollHeight > n.clientHeight + 1) return true;
+    if (
+      (cs.overflowY === "auto" || cs.overflowY === "scroll") &&
+      n.scrollHeight > n.clientHeight + 1
+    )
+      return true;
     // Pinned (sticky / fixed) or fullscreen: the model does not travel with the page, so the wheel is the model's.
-    if (cs.position === "sticky" || cs.position === "fixed" || n === document.fullscreenElement) return false;
+    if (
+      cs.position === "sticky" ||
+      cs.position === "fixed" ||
+      n === document.fullscreenElement
+    )
+      return false;
   }
   const doc = document.scrollingElement;
   return !!doc && doc.scrollHeight > doc.clientHeight + 1;
@@ -734,7 +783,11 @@ export default function Viewer3D(props: ViewerProps) {
         onContextMenu={e => e.preventDefault()}
         className="block h-full w-full cursor-grab touch-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ks-accent)]"
       />
-      <div ref={labelHost} className="sbp-piece-label-layer" aria-hidden="true" />
+      <div
+        ref={labelHost}
+        className="sbp-piece-label-layer"
+        aria-hidden="true"
+      />
       {building && (
         <div
           role="status"

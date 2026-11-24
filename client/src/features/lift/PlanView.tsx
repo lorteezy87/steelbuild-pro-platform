@@ -56,7 +56,10 @@ export function PlanView({
     [measuredHeight, setHeight] = useState(400),
     height = staticMode ? 420 : fullHeight ? measuredHeight : 400;
   const visible = viewOverlays(overlays, staticMode);
-  const positionedModel = useMemo(() => model.filter(hasLiftModelPosition), [model]);
+  const positionedModel = useMemo(
+    () => model.filter(hasLiftModelPosition),
+    [model]
+  );
   const bands = useMemo(() => capacityBands(plan, lift), [plan, lift]);
   const showModel = staticMode ? plan.showModel : visible.modelPieces;
   const [camera, setCamera] = useState<Camera>({
@@ -116,13 +119,17 @@ export function PlanView({
     if (!el) return;
     const measure = () => {
       if (el.clientWidth > 0) setWidth(Math.max(1, el.clientWidth));
-      if (fullHeight && el.clientHeight > 0) setHeight(Math.max(1, el.clientHeight));
+      if (fullHeight && el.clientHeight > 0)
+        setHeight(Math.max(1, el.clientHeight));
     };
     const ob = new ResizeObserver(measure);
     ob.observe(el);
     measure();
     window.addEventListener("resize", measure);
-    return () => { ob.disconnect(); window.removeEventListener("resize", measure); };
+    return () => {
+      ob.disconnect();
+      window.removeEventListener("resize", measure);
+    };
   }, [staticMode, fullHeight]);
   const cam = staticMode
     ? {
@@ -351,7 +358,8 @@ export function PlanView({
   const modelPath = useMemo(
     () =>
       showModel
-        ? positionedModel.filter(p => !p.imported)
+        ? positionedModel
+            .filter(p => !p.imported)
             .map(
               p =>
                 `M${sx(p.p0[0])},${sy(p.p0[1])}L${sx(p.p1[0])},${sy(p.p1[1])}`
@@ -385,10 +393,16 @@ export function PlanView({
     if (best) onTogglePiece(best);
   };
   return (
-    <div className={fullHeight ? "flex h-full min-h-0 min-w-0 flex-col" : "min-w-0"}>
+    <div
+      className={
+        fullHeight ? "flex h-full min-h-0 min-w-0 flex-col" : "min-w-0"
+      }
+    >
       {!staticMode && (
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-3 py-2">
-          <span className={`${fullHeight ? "hidden sm:inline" : ""} text-xs text-[var(--ks-muted)]`}>
+          <span
+            className={`${fullHeight ? "hidden sm:inline" : ""} text-xs text-[var(--ks-muted)]`}
+          >
             Drag handles · wheel / pinch zoom · arrows nudge{" "}
             {snap ? "· 1 ft snap" : ""}
           </span>
@@ -401,7 +415,10 @@ export function PlanView({
         aria-label="Lift plan, north up, dimensions in feet"
         tabIndex={staticMode ? undefined : 0}
         className={`w-full bg-[var(--ks-surface)] outline-offset-2 ${fullHeight ? "min-h-0 flex-1" : ""}`}
-        style={{ height: fullHeight ? 0 : height, touchAction: staticMode ? "auto" : "none" }}
+        style={{
+          height: fullHeight ? 0 : height,
+          touchAction: staticMode ? "auto" : "none",
+        }}
         viewBox={`0 0 ${width} ${height}`}
         onPointerDown={e => start(e, null)}
         onPointerMove={move}
@@ -428,73 +445,127 @@ export function PlanView({
           Plan view — load footprint is a point; drag crane, heading, pick, set
           and obstacles.
         </title>
-        {visible.grid && <g data-lift-overlay="grid" pointerEvents="none">
-        {gridX.map(x => (
-          <g key={`x${x}`}>
-            <line
-              x1={sx(x)}
-              y1={0}
-              x2={sx(x)}
-              y2={height}
-              stroke={color("rule")}
-            />
-            <text
-              x={sx(x) + 3}
-              y={height - 5}
-              fontSize={10}
-              fill={color("muted")}
-            >
-              {fmtNum(x, step < 1 ? 1 : 0)} ft
-            </text>
+        {visible.grid && (
+          <g data-lift-overlay="grid" pointerEvents="none">
+            {gridX.map(x => (
+              <g key={`x${x}`}>
+                <line
+                  x1={sx(x)}
+                  y1={0}
+                  x2={sx(x)}
+                  y2={height}
+                  stroke={color("rule")}
+                />
+                <text
+                  x={sx(x) + 3}
+                  y={height - 5}
+                  fontSize={10}
+                  fill={color("muted")}
+                >
+                  {fmtNum(x, step < 1 ? 1 : 0)} ft
+                </text>
+              </g>
+            ))}
+            {gridY.map(y => (
+              <g key={`y${y}`}>
+                <line
+                  x1={0}
+                  y1={sy(y)}
+                  x2={width}
+                  y2={sy(y)}
+                  stroke={color("rule")}
+                />
+                <text x={3} y={sy(y) - 3} fontSize={10} fill={color("muted")}>
+                  {fmtNum(y, step < 1 ? 1 : 0)} ft
+                </text>
+              </g>
+            ))}
+            {!staticMode && (
+              <g transform={`translate(20 ${height - 30})`}>
+                <path
+                  d={`M0 -4 V4 M0 0 H${step * cam.scale} M${step * cam.scale} -4 V4`}
+                  fill="none"
+                  stroke={color("ink")}
+                  strokeWidth={2}
+                />
+                <text x={0} y={-8} fontSize={12} fill={color("ink")}>
+                  {fmtLength(step)}
+                </text>
+              </g>
+            )}
           </g>
-        ))}
-        {gridY.map(y => (
-          <g key={`y${y}`}>
-            <line
-              x1={0}
-              y1={sy(y)}
-              x2={width}
-              y2={sy(y)}
-              stroke={color("rule")}
-            />
-            <text x={3} y={sy(y) - 3} fontSize={10} fill={color("muted")}>
-              {fmtNum(y, step < 1 ? 1 : 0)} ft
-            </text>
+        )}
+        {visible.criticalZone && (
+          <g data-lift-overlay="criticalZone" pointerEvents="none">
+            {bands
+              .filter(b => b.critical && b.radius > b.innerRadius)
+              .map(b => {
+                const ring = (r: number) =>
+                  `M${sx(c.x) - r * cam.scale},${sy(c.y)}a${r * cam.scale},${r * cam.scale} 0 1,0 ${2 * r * cam.scale},0a${r * cam.scale},${r * cam.scale} 0 1,0 ${-2 * r * cam.scale},0`;
+                return (
+                  <path
+                    key={b.radius}
+                    d={`${ring(b.radius)} ${ring(b.innerRadius)}`}
+                    fill={color("amber")}
+                    opacity={0.16}
+                    fillRule="evenodd"
+                  >
+                    <title>{`Critical-lift band: ${fmtLength(b.innerRadius)}–${fmtLength(b.radius)} · ${fmtNum(b.pct, 1)}% of chart; threshold ${plan.criticalPct}%`}</title>
+                  </path>
+                );
+              })}
           </g>
-        ))}
-        {!staticMode && <g transform={`translate(20 ${height - 30})`}>
-          <path d={`M0 -4 V4 M0 0 H${step * cam.scale} M${step * cam.scale} -4 V4`} fill="none" stroke={color("ink")} strokeWidth={2} />
-          <text x={0} y={-8} fontSize={12} fill={color("ink")}>{fmtLength(step)}</text>
-        </g>}
-        </g>}
-        {visible.criticalZone && <g data-lift-overlay="criticalZone" pointerEvents="none">
-          {bands.filter(b => b.critical && b.radius > b.innerRadius).map(b => {
-            const ring = (r: number) => `M${sx(c.x) - r * cam.scale},${sy(c.y)}a${r * cam.scale},${r * cam.scale} 0 1,0 ${2 * r * cam.scale},0a${r * cam.scale},${r * cam.scale} 0 1,0 ${-2 * r * cam.scale},0`;
-            return <path key={b.radius} d={`${ring(b.radius)} ${ring(b.innerRadius)}`} fill={color("amber")} opacity={0.16} fillRule="evenodd">
-              <title>{`Critical-lift band: ${fmtLength(b.innerRadius)}–${fmtLength(b.radius)} · ${fmtNum(b.pct, 1)}% of chart; threshold ${plan.criticalPct}%`}</title>
-            </path>;
-          })}
-        </g>}
-        {visible.chartRadii && <g data-lift-overlay="chartRadii" pointerEvents="none">{plan.crane.chart.radii.map(r => (
-          <circle
-            key={r}
-            cx={sx(c.x)}
-            cy={sy(c.y)}
-            r={r * cam.scale}
-            fill="none"
-            stroke={color("rule")}
-            strokeDasharray="3 5"
-          />
-        ))}</g>}
-        {visible.capacityRings && <g data-lift-overlay="capacityRings" pointerEvents="none">
-          {bands.map(b => <g key={b.radius}>
-            <circle cx={sx(c.x)} cy={sy(c.y)} r={b.radius * cam.scale} fill="none" stroke={color(b.capacity.grossLb == null ? "muted" : "accent")} strokeDasharray={b.capacity.grossLb == null ? "2 6" : "5 4"} />
-            {labelRadii.has(b.radius) && <text x={sx(c.x) + 5} y={sy(c.y + b.radius) - 3} fontSize={11} fill={color("ink")} paintOrder="stroke" stroke={color("surface")} strokeWidth={3}>
-              {fmtLength(b.radius)} · {b.capacity.grossLb == null ? "Not rated" : fmtTons(b.capacity.grossLb / 2000)}
-            </text>}
-            <title>{`${fmtLength(b.radius)} · ${b.capacity.grossLb == null ? "Not rated" : fmtTons(b.capacity.grossLb / 2000)}`}</title>
-          </g>)}
-        </g>}
+        )}
+        {visible.chartRadii && (
+          <g data-lift-overlay="chartRadii" pointerEvents="none">
+            {plan.crane.chart.radii.map(r => (
+              <circle
+                key={r}
+                cx={sx(c.x)}
+                cy={sy(c.y)}
+                r={r * cam.scale}
+                fill="none"
+                stroke={color("rule")}
+                strokeDasharray="3 5"
+              />
+            ))}
+          </g>
+        )}
+        {visible.capacityRings && (
+          <g data-lift-overlay="capacityRings" pointerEvents="none">
+            {bands.map(b => (
+              <g key={b.radius}>
+                <circle
+                  cx={sx(c.x)}
+                  cy={sy(c.y)}
+                  r={b.radius * cam.scale}
+                  fill="none"
+                  stroke={color(
+                    b.capacity.grossLb == null ? "muted" : "accent"
+                  )}
+                  strokeDasharray={b.capacity.grossLb == null ? "2 6" : "5 4"}
+                />
+                {labelRadii.has(b.radius) && (
+                  <text
+                    x={sx(c.x) + 5}
+                    y={sy(c.y + b.radius) - 3}
+                    fontSize={11}
+                    fill={color("ink")}
+                    paintOrder="stroke"
+                    stroke={color("surface")}
+                    strokeWidth={3}
+                  >
+                    {fmtLength(b.radius)} ·{" "}
+                    {b.capacity.grossLb == null
+                      ? "Not rated"
+                      : fmtTons(b.capacity.grossLb / 2000)}
+                  </text>
+                )}
+                <title>{`${fmtLength(b.radius)} · ${b.capacity.grossLb == null ? "Not rated" : fmtTons(b.capacity.grossLb / 2000)}`}</title>
+              </g>
+            ))}
+          </g>
+        )}
         <circle
           cx={sx(c.x)}
           cy={sy(c.y)}
@@ -521,13 +592,39 @@ export function PlanView({
             />
           </>
         )}
-        {showModel && !staticMode && positionedModel.filter(p => p.imported).map(p => <g key={p.key} data-lift-overlay="modelPieces"
-          onPointerDown={e => { e.stopPropagation(); if (!readOnly && lift) onTogglePiece?.(p); }}
-          style={{ cursor: readOnly ? "default" : "pointer" }}>
-          <circle cx={sx(p.p0[0])} cy={sy(p.p0[1])} r={24} fill="transparent" />
-          <circle cx={sx(p.p0[0])} cy={sy(p.p0[1])} r={5} fill={color(lift?.pieces.some(q => q.key === p.key) ? "orange" : "ink-2")} stroke={color("paper")} strokeWidth={1.5} />
-          <title>{`${p.mark}${p.lb != null ? ` · ${fmtTons(p.lb / 2000)}` : " · Weight unknown"} · IFC centre only, verify load dimensions`}</title>
-        </g>)}
+        {showModel &&
+          !staticMode &&
+          positionedModel
+            .filter(p => p.imported)
+            .map(p => (
+              <g
+                key={p.key}
+                data-lift-overlay="modelPieces"
+                onPointerDown={e => {
+                  e.stopPropagation();
+                  if (!readOnly && lift) onTogglePiece?.(p);
+                }}
+                style={{ cursor: readOnly ? "default" : "pointer" }}
+              >
+                <circle
+                  cx={sx(p.p0[0])}
+                  cy={sy(p.p0[1])}
+                  r={24}
+                  fill="transparent"
+                />
+                <circle
+                  cx={sx(p.p0[0])}
+                  cy={sy(p.p0[1])}
+                  r={5}
+                  fill={color(
+                    lift?.pieces.some(q => q.key === p.key) ? "orange" : "ink-2"
+                  )}
+                  stroke={color("paper")}
+                  strokeWidth={1.5}
+                />
+                <title>{`${p.mark}${p.lb != null ? ` · ${fmtTons(p.lb / 2000)}` : " · Weight unknown"} · IFC centre only, verify load dimensions`}</title>
+              </g>
+            ))}
         {showModel && lift && (
           <path
             d={positionedModel
@@ -550,25 +647,35 @@ export function PlanView({
           <g key={o.id}>
             {o.kind === "powerline" ? (
               <>
-                {visible.powerLineWorkZones && <line
-                  data-lift-overlay="powerLineWorkZones"
-                  x1={sx(o.a.x)} y1={sy(o.a.y)} x2={sx(o.b.x)} y2={sy(o.b.y)}
-                  stroke={color("amber")} strokeWidth={(o.kv > 350 ? 50 : 20) * 2 * cam.scale}
-                  opacity={0.09} strokeLinecap="round" pointerEvents="none"
-                ><title>{`${o.kv > 350 ? "50 ft" : "20 ft"} work-zone planning buffer · not authorization to lift`}</title></line>}
-                {visible.powerLineClearance &&
-                <line
-                  data-lift-overlay="powerLineClearance"
-                  x1={sx(o.a.x)}
-                  y1={sy(o.a.y)}
-                  x2={sx(o.b.x)}
-                  y2={sy(o.b.y)}
-                  stroke={color("red")}
-                  strokeWidth={(tableAClearanceFt(o.kv) ?? 0) * 2 * cam.scale}
-                  opacity={0.12}
-                  strokeLinecap="round"
-                />
-                }
+                {visible.powerLineWorkZones && (
+                  <line
+                    data-lift-overlay="powerLineWorkZones"
+                    x1={sx(o.a.x)}
+                    y1={sy(o.a.y)}
+                    x2={sx(o.b.x)}
+                    y2={sy(o.b.y)}
+                    stroke={color("amber")}
+                    strokeWidth={(o.kv > 350 ? 50 : 20) * 2 * cam.scale}
+                    opacity={0.09}
+                    strokeLinecap="round"
+                    pointerEvents="none"
+                  >
+                    <title>{`${o.kv > 350 ? "50 ft" : "20 ft"} work-zone planning buffer · not authorization to lift`}</title>
+                  </line>
+                )}
+                {visible.powerLineClearance && (
+                  <line
+                    data-lift-overlay="powerLineClearance"
+                    x1={sx(o.a.x)}
+                    y1={sy(o.a.y)}
+                    x2={sx(o.b.x)}
+                    y2={sy(o.b.y)}
+                    stroke={color("red")}
+                    strokeWidth={(tableAClearanceFt(o.kv) ?? 0) * 2 * cam.scale}
+                    opacity={0.12}
+                    strokeLinecap="round"
+                  />
+                )}
                 <line
                   x1={sx(o.a.x)}
                   y1={sy(o.a.y)}
@@ -591,22 +698,32 @@ export function PlanView({
                 onPointerDown={e => start(e, { kind: "obstacle", id: o.id })}
               />
             )}
-            {visible.obstacleLabels &&
-            <text
-              data-lift-overlay="obstacleLabels"
-              x={sx(o.a.x) + 8}
-              y={sy(o.a.y) - 10}
-              fill={color("ink-2")}
-              fontSize={11}
-              pointerEvents="none"
-            >
-              {o.label}
-              {o.kind === "powerline" ? ` · ${o.kv} kV` : ""}
-              {!staticMode && o.kind !== "zone" ? ` · h ${fmtLength(o.height)}` : ""}
-              {!staticMode && o.kind === "powerline" && visible.powerLineClearance ? ` · Table A ${tableAClearanceFt(o.kv) == null ? "utility / PE required" : fmtLength(tableAClearanceFt(o.kv))}` : ""}
-              {!staticMode && o.kind === "powerline" && visible.powerLineWorkZones ? ` · ${o.kv > 350 ? "50 ft" : "20 ft"} work zone` : ""}
-            </text>
-            }
+            {visible.obstacleLabels && (
+              <text
+                data-lift-overlay="obstacleLabels"
+                x={sx(o.a.x) + 8}
+                y={sy(o.a.y) - 10}
+                fill={color("ink-2")}
+                fontSize={11}
+                pointerEvents="none"
+              >
+                {o.label}
+                {o.kind === "powerline" ? ` · ${o.kv} kV` : ""}
+                {!staticMode && o.kind !== "zone"
+                  ? ` · h ${fmtLength(o.height)}`
+                  : ""}
+                {!staticMode &&
+                o.kind === "powerline" &&
+                visible.powerLineClearance
+                  ? ` · Table A ${tableAClearanceFt(o.kv) == null ? "utility / PE required" : fmtLength(tableAClearanceFt(o.kv))}`
+                  : ""}
+                {!staticMode &&
+                o.kind === "powerline" &&
+                visible.powerLineWorkZones
+                  ? ` · ${o.kv > 350 ? "50 ft" : "20 ft"} work zone`
+                  : ""}
+              </text>
+            )}
             {!staticMode && (
               <>
                 {handle(
@@ -644,17 +761,17 @@ export function PlanView({
         <g
           transform={`translate(${sx(c.x)} ${sy(c.y)}) rotate(${-plan.crane.heading})`}
         >
-          {visible.craneEnvelope &&
-          <rect
-            data-lift-overlay="craneEnvelope"
-            x={(-plan.crane.outriggerSpread.length * cam.scale) / 2}
-            y={(-plan.crane.outriggerSpread.width * cam.scale) / 2}
-            width={plan.crane.outriggerSpread.length * cam.scale}
-            height={plan.crane.outriggerSpread.width * cam.scale}
-            fill={color("accent-soft")}
-            stroke={color("accent")}
-          />
-          }
+          {visible.craneEnvelope && (
+            <rect
+              data-lift-overlay="craneEnvelope"
+              x={(-plan.crane.outriggerSpread.length * cam.scale) / 2}
+              y={(-plan.crane.outriggerSpread.width * cam.scale) / 2}
+              width={plan.crane.outriggerSpread.length * cam.scale}
+              height={plan.crane.outriggerSpread.width * cam.scale}
+              fill={color("accent-soft")}
+              stroke={color("accent")}
+            />
+          )}
           <rect
             x={-7 * cam.scale}
             y={-3 * cam.scale}
@@ -663,29 +780,32 @@ export function PlanView({
             fill={color("accent")}
           />
         </g>
-        {visible.craneEnvelope && <g data-lift-overlay="craneEnvelope" pointerEvents="none">
-        <circle
-          cx={sx(c.x)}
-          cy={sy(c.y)}
-          r={plan.crane.tailSwing * cam.scale}
-          fill="none"
-          stroke={color("orange")}
-          strokeDasharray="5 3"
-        />
-        <circle
-          cx={sx(c.x)}
-          cy={sy(c.y)}
-          r={craneEnvelopeRadius(plan.crane) * cam.scale}
-          fill="none"
-          stroke={color("orange")}
-          strokeDasharray="2 4"
-          pointerEvents="none"
-        >
-          <title>
-            Power-line equipment envelope: tail swing / outrigger half-diagonal
-          </title>
-        </circle>
-        </g>}
+        {visible.craneEnvelope && (
+          <g data-lift-overlay="craneEnvelope" pointerEvents="none">
+            <circle
+              cx={sx(c.x)}
+              cy={sy(c.y)}
+              r={plan.crane.tailSwing * cam.scale}
+              fill="none"
+              stroke={color("orange")}
+              strokeDasharray="5 3"
+            />
+            <circle
+              cx={sx(c.x)}
+              cy={sy(c.y)}
+              r={craneEnvelopeRadius(plan.crane) * cam.scale}
+              fill="none"
+              stroke={color("orange")}
+              strokeDasharray="2 4"
+              pointerEvents="none"
+            >
+              <title>
+                Power-line equipment envelope: tail swing / outrigger
+                half-diagonal
+              </title>
+            </circle>
+          </g>
+        )}
         <line
           x1={sx(c.x)}
           y1={sy(c.y)}
@@ -756,10 +876,29 @@ export function PlanView({
               stroke={color("ink")}
               pointerEvents="none"
             />
-            {!staticMode && visible.dimensions && <g data-lift-overlay="dimensions" pointerEvents="none">
-              <line x1={sx(c.x)} y1={sy(c.y)} x2={sx(pose.hook.x)} y2={sy(pose.hook.y)} stroke={color("muted")} strokeDasharray="3 3" />
-              <text x={(sx(c.x) + sx(pose.hook.x)) / 2 + 8} y={(sy(c.y) + sy(pose.hook.y)) / 2 - 8} fontSize={12} fill={color("ink")} paintOrder="stroke" stroke={color("surface")} strokeWidth={3}>R {fmtLength(pose.radius)}</text>
-            </g>}
+            {!staticMode && visible.dimensions && (
+              <g data-lift-overlay="dimensions" pointerEvents="none">
+                <line
+                  x1={sx(c.x)}
+                  y1={sy(c.y)}
+                  x2={sx(pose.hook.x)}
+                  y2={sy(pose.hook.y)}
+                  stroke={color("muted")}
+                  strokeDasharray="3 3"
+                />
+                <text
+                  x={(sx(c.x) + sx(pose.hook.x)) / 2 + 8}
+                  y={(sy(c.y) + sy(pose.hook.y)) / 2 - 8}
+                  fontSize={12}
+                  fill={color("ink")}
+                  paintOrder="stroke"
+                  stroke={color("surface")}
+                  strokeWidth={3}
+                >
+                  R {fmtLength(pose.radius)}
+                </text>
+              </g>
+            )}
           </>
         )}
         {handle(c, { kind: "crane" }, color("accent"), "Crane center")}
@@ -770,23 +909,29 @@ export function PlanView({
             color("accent"),
             "Carrier heading"
           )}
-        {visible.northArrow &&
-        <g transform={`translate(${width - 28} 35)`} fill={color("ink-2")}>
-          <path d="M0 -18 L-6 -4 L0 -8 L6 -4 Z" />
-          <line y1={-8} y2={12} stroke={color("ink-2")} />
-          <text x={0} y={-23} textAnchor="middle" fontSize={12}>
-            N
-          </text>
-        </g>
-        }
+        {visible.northArrow && (
+          <g transform={`translate(${width - 28} 35)`} fill={color("ink-2")}>
+            <path d="M0 -18 L-6 -4 L0 -8 L6 -4 Z" />
+            <line y1={-8} y2={12} stroke={color("ink-2")} />
+            <text x={0} y={-23} textAnchor="middle" fontSize={12}>
+              N
+            </text>
+          </g>
+        )}
       </svg>
       {!staticMode && showModel && model.length > 0 && (
-        <p className={`${fullHeight ? "hidden sm:block" : ""} shrink-0 px-3 py-2 text-xs text-[var(--ks-muted)]`}>
-          {fullHeight ? `${model.length} members · tap to select · IFC centres only` : <>
-            {model.length} model members · tap a member to include / remove it
-            from this lift. Orange = selected load. IFC dots are centres only;
-            members without centres are available in the Inspector.
-          </>}
+        <p
+          className={`${fullHeight ? "hidden sm:block" : ""} shrink-0 px-3 py-2 text-xs text-[var(--ks-muted)]`}
+        >
+          {fullHeight ? (
+            `${model.length} members · tap to select · IFC centres only`
+          ) : (
+            <>
+              {model.length} model members · tap a member to include / remove it
+              from this lift. Orange = selected load. IFC dots are centres only;
+              members without centres are available in the Inspector.
+            </>
+          )}
         </p>
       )}
     </div>

@@ -1,7 +1,10 @@
 /** Model filters, lazy 3D / Plan view, selection details, legends and placement notes. */
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFullscreen } from "@/hooks/useFullscreen";
-import { FullscreenButton, FullscreenViewerBar } from "@/components/ks/FullscreenButton";
+import {
+  FullscreenButton,
+  FullscreenViewerBar,
+} from "@/components/ks/FullscreenButton";
 import { X } from "lucide-react";
 import { SimpleSelect } from "@/components/ks/Controls";
 import { cn } from "@/lib/utils";
@@ -29,7 +32,15 @@ import {
 import { sequenceColor } from "./three/types";
 import { lenText } from "./lengthText";
 import { useImports } from "./imports/useImports";
-import { isStairKey, MODEL_SOURCES, modelSource, readModelSource, withStairs, writeModelSource, type ModelSource } from "./combinedModel";
+import {
+  isStairKey,
+  MODEL_SOURCES,
+  modelSource,
+  readModelSource,
+  withStairs,
+  writeModelSource,
+  type ModelSource,
+} from "./combinedModel";
 import { ImportedModelsPanel } from "./imports/ImportedModelsPanel";
 import { ImportProperties } from "./imports/ImportProperties";
 
@@ -75,29 +86,67 @@ export function Model3D({
   const fs = useFullscreen(fsRef);
   const imports = useImports(projectId);
   // The framing placed from plans, plus the flights entered in the Stair builder (set down beside the framing).
-  const framing = useMemo(() => MS.build(sheets, recs, cfg), [sheets, recs, cfg]);
+  const framing = useMemo(
+    () => MS.build(sheets, recs, cfg),
+    [sheets, recs, cfg]
+  );
   const flights = useMemo(() => cfg.stairs ?? [], [cfg.stairs]);
-  const sheetName = useCallback((id: number) => sheets.find(x => x.id === id)?.sheet, [sheets]);
-  const all = useMemo(() => withStairs(framing, framing, flights, {}, sheetName), [framing, flights, sheetName]);
+  const sheetName = useCallback(
+    (id: number) => sheets.find(x => x.id === id)?.sheet,
+    [sheets]
+  );
+  const all = useMemo(
+    () => withStairs(framing, framing, flights, {}, sheetName),
+    [framing, flights, sheetName]
+  );
   const built = useMemo(
     () =>
       lvl || seq || done
-        ? withStairs(MS.build(sheets, recs, cfg, { lvl, seq, done }), framing, flights, { lvl, seq, done }, sheetName)
+        ? withStairs(
+            MS.build(sheets, recs, cfg, { lvl, seq, done }),
+            framing,
+            flights,
+            { lvl, seq, done },
+            sheetName
+          )
         : all,
     [all, framing, flights, sheetName, sheets, recs, cfg, lvl, seq, done]
   );
   // A job can have a model built from its drawings and an uploaded IFC/GLB. They are two pictures of the same steel,
   // so one is shown at a time unless the user asks for both. The choice is remembered per job on this device.
-  const [sourceChoice, setSourceChoice] = useState<string | null>(() => readModelSource(projectId));
+  const [sourceChoice, setSourceChoice] = useState<string | null>(() =>
+    readModelSource(projectId)
+  );
   const hasBuilt = all.pieces.length + all.cols.length > 0;
   const hasUploaded = imports.rows.some(row => row.status === "ready");
-  const { source, canChoose } = modelSource(sourceChoice, hasBuilt, hasUploaded);
-  const m = useMemo(() => (source === "uploaded" ? { ...built, pieces: [], cols: [] } : built), [built, source]);
-  const layers = useMemo(() => (source === "built" ? [] : imports.layers), [imports.layers, source]);
+  const { source, canChoose } = modelSource(
+    sourceChoice,
+    hasBuilt,
+    hasUploaded
+  );
+  const m = useMemo(
+    () => (source === "uploaded" ? { ...built, pieces: [], cols: [] } : built),
+    [built, source]
+  );
+  const layers = useMemo(
+    () => (source === "built" ? [] : imports.layers),
+    [imports.layers, source]
+  );
   // An uploaded model that is switched on but not drawn yet is still being read in the browser.
-  const uploadLoading = source !== "built" && imports.rows.filter(row => row.status === "ready" && row.visible && !imports.errors[row.id]).length > imports.layers.length;
+  const uploadLoading =
+    source !== "built" &&
+    imports.rows.filter(
+      row => row.status === "ready" && row.visible && !imports.errors[row.id]
+    ).length > imports.layers.length;
   const available = useMemo(
-    () => new Set([...m.pieces.map(q => q.key), ...m.cols.map(c => c.key), ...layers.filter(l => l.visible).flatMap(l => l.parsed.pieceBounds.map(([key]) => key))]),
+    () =>
+      new Set([
+        ...m.pieces.map(q => q.key),
+        ...m.cols.map(c => c.key),
+        ...layers
+          .filter(l => l.visible)
+          .flatMap(l => l.parsed.pieceBounds.map(([key]) => key)),
+      ]),
     [m, layers]
   );
   const selected = useMemo(
@@ -107,15 +156,28 @@ export function Model3D({
   const sel = selected.length === 1 ? selected[0] : null;
   const pieceKeys = useMemo(() => {
     // Stair builder pieces are not read pieces: they have no review state to change in bulk.
-    const pieces = new Set(m.pieces.filter(q => !isStairKey(q.key)).map(q => q.key));
+    const pieces = new Set(
+      m.pieces.filter(q => !isStairKey(q.key)).map(q => q.key)
+    );
     return selected.filter(key => pieces.has(key));
   }, [m, selected]);
   const view = noGL ? "plan" : mode;
   const q = sel ? m.pieces.find(x => x.key === sel) || null : null;
   const c = sel && !q ? m.cols.find(x => x.key === sel) || null : null;
-  const importedPiece = sel && source !== "built" ? imports.pieces.find(p => p.key === sel) : undefined;
-  const importedNode = sel ? layers.find(l => l.visible && l.parsed.nodes[sel])?.parsed.nodes[sel] : null;
-  const empty = !m.pieces.length && !m.cols.length && !(source !== "built" && imports.rows.some(row => row.visible && row.status === "ready"));
+  const importedPiece =
+    sel && source !== "built"
+      ? imports.pieces.find(p => p.key === sel)
+      : undefined;
+  const importedNode = sel
+    ? layers.find(l => l.visible && l.parsed.nodes[sel])?.parsed.nodes[sel]
+    : null;
+  const empty =
+    !m.pieces.length &&
+    !m.cols.length &&
+    !(
+      source !== "built" &&
+      imports.rows.some(row => row.visible && row.status === "ready")
+    );
   const clear = useCallback(() => setSelection({ keys: [], multi: false }), []);
   const pick = useCallback(
     (key: string | null, additive = false) => {
@@ -157,9 +219,17 @@ export function Model3D({
   );
   return (
     <div className="flex flex-col gap-3 text-[var(--ks-ink)]">
-      <ImportedModelsPanel api={imports} canEdit={canEdit} initiallyOpen={importsInitiallyOpen} />
+      <ImportedModelsPanel
+        api={imports}
+        canEdit={canEdit}
+        initiallyOpen={importsInitiallyOpen}
+      />
       {canChoose && (
-        <div className="flex flex-wrap items-center gap-2 text-[13px]" role="radiogroup" aria-label="Model to view">
+        <div
+          className="flex flex-wrap items-center gap-2 text-[13px]"
+          role="radiogroup"
+          aria-label="Model to view"
+        >
           <span className="text-muted-foreground">Model to view</span>
           <div className="inline-flex overflow-hidden rounded-md border border-[var(--ks-rule)]">
             {MODEL_SOURCES.map(option => (
@@ -169,7 +239,12 @@ export function Model3D({
                 role="radio"
                 aria-checked={source === option.value}
                 title={option.hint}
-                className={cn("border-r border-[var(--ks-rule)] px-3 py-1.5 last:border-r-0", source === option.value ? "bg-[var(--ks-accent-soft)] font-medium text-[var(--ks-ink)]" : "text-muted-foreground hover:bg-[var(--ks-surface)]")}
+                className={cn(
+                  "border-r border-[var(--ks-rule)] px-3 py-1.5 last:border-r-0",
+                  source === option.value
+                    ? "bg-[var(--ks-accent-soft)] font-medium text-[var(--ks-ink)]"
+                    : "text-muted-foreground hover:bg-[var(--ks-surface)]"
+                )}
                 onClick={() => {
                   setSourceChoice(option.value as ModelSource);
                   writeModelSource(projectId, option.value as ModelSource);
@@ -181,7 +256,11 @@ export function Model3D({
             ))}
           </div>
           <span className="text-[12px] text-muted-foreground">
-            {source === "built" ? "The uploaded model is hidden." : source === "uploaded" ? "The model built from the drawings is hidden. Review and bulk actions apply to the built model." : "Both are overlaid."}
+            {source === "built"
+              ? "The uploaded model is hidden."
+              : source === "uploaded"
+                ? "The model built from the drawings is hidden. Review and bulk actions apply to the built model."
+                : "Both are overlaid."}
           </span>
         </div>
       )}
@@ -259,20 +338,47 @@ export function Model3D({
               {chip(false, "Angled", () => setCam({ v: "3d", n: Date.now() }))}
             </>
           )}
-          <FullscreenButton active={fs.active} onToggle={fs.toggle} className="h-[30px]" />
+          <FullscreenButton
+            active={fs.active}
+            onToggle={fs.toggle}
+            className="h-[30px]"
+          />
         </span>
       </div>
-      <div ref={fsRef} data-fs-bare className="relative h-[clamp(320px,calc(100vh-260px),1600px)] overflow-hidden rounded-lg border border-[var(--ks-rule)] bg-[var(--ks-paper)]">
+      <div
+        ref={fsRef}
+        data-fs-bare
+        className="relative h-[clamp(320px,calc(100vh-260px),1600px)] overflow-hidden rounded-lg border border-[var(--ks-rule)] bg-[var(--ks-paper)]"
+      >
         <FullscreenViewerBar
           active={fs.active}
           onExit={fs.exit}
           views={
             view === "3d" && !empty
               ? [
-                  { label: "Fit", onClick: () => setCam({ v: "fit", n: Date.now() }) },
-                  { label: "From above", onClick: () => setCam({ v: "top", n: Date.now() }) },
-                  { label: "Angled", onClick: () => setCam({ v: "3d", n: Date.now() }) },
-                  { label: "Marks: " + MODEL_LABEL_NAMES[labels], onClick: () => setLabels(labels === "off" ? "marks" : labels === "marks" ? "marks+size" : "off") },
+                  {
+                    label: "Fit",
+                    onClick: () => setCam({ v: "fit", n: Date.now() }),
+                  },
+                  {
+                    label: "From above",
+                    onClick: () => setCam({ v: "top", n: Date.now() }),
+                  },
+                  {
+                    label: "Angled",
+                    onClick: () => setCam({ v: "3d", n: Date.now() }),
+                  },
+                  {
+                    label: "Marks: " + MODEL_LABEL_NAMES[labels],
+                    onClick: () =>
+                      setLabels(
+                        labels === "off"
+                          ? "marks"
+                          : labels === "marks"
+                            ? "marks+size"
+                            : "off"
+                      ),
+                  },
                 ]
               : []
           }
@@ -280,12 +386,24 @@ export function Model3D({
         {empty ? (
           <div className="grid h-full place-items-center p-6 text-center text-[13px] text-muted-foreground">
             {source === "uploaded" && canChoose ? (
-              <p className="max-w-md">The uploaded model is switched off. Open Imported models above and tick Show model, or choose Built from drawings.</p>
+              <p className="max-w-md">
+                The uploaded model is switched off. Open Imported models above
+                and tick Show model, or choose Built from drawings.
+              </p>
             ) : m.unplaced.length ? (
               <div className="max-w-md space-y-3">
-                <p>Nothing is in the 3D model yet. Framing plans are built by the Auto builder. Stairs are built one flight at a time in the Stair builder, and show here as soon as a flight has its heights and size.</p>
+                <p>
+                  Nothing is in the 3D model yet. Framing plans are built by the
+                  Auto builder. Stairs are built one flight at a time in the
+                  Stair builder, and show here as soon as a flight has its
+                  heights and size.
+                </p>
                 {onOpenStairs && m.unplaced.some(u => /stair/i.test(u.why)) && (
-                  <button type="button" className="rounded-md border border-[var(--ks-accent)] bg-[var(--ks-accent-soft)] px-3 py-1.5 text-[13px] font-medium text-[var(--ks-ink)]" onClick={onOpenStairs}>
+                  <button
+                    type="button"
+                    className="rounded-md border border-[var(--ks-accent)] bg-[var(--ks-accent-soft)] px-3 py-1.5 text-[13px] font-medium text-[var(--ks-ink)]"
+                    onClick={onOpenStairs}
+                  >
                     Open the Stair builder
                   </button>
                 )}
@@ -296,28 +414,31 @@ export function Model3D({
           </div>
         ) : view === "3d" ? (
           <>
-          {uploadLoading && (
-            <p role="status" className="pointer-events-none absolute left-1/2 top-3 z-10 -translate-x-1/2 rounded-md border border-[var(--ks-rule)] bg-[var(--ks-paper)] px-3 py-1.5 text-[12.5px] text-muted-foreground shadow-sm">
-              Loading the uploaded model…
-            </p>
-          )}
-          <View3D
-            model={m}
-            imports={layers}
-            sel={sel}
-            selected={selected}
-            colorBy={colorBy}
-            labels={labels}
-            view={cam}
-            onPick={pick}
-            onNoGL={failGL}
-            label={
-              "3D model: " +
-              plural(m.pieces.length, "piece") +
-              ", " +
-              plural(m.cols.length, "column")
-            }
-          />
+            {uploadLoading && (
+              <p
+                role="status"
+                className="pointer-events-none absolute left-1/2 top-3 z-10 -translate-x-1/2 rounded-md border border-[var(--ks-rule)] bg-[var(--ks-paper)] px-3 py-1.5 text-[12.5px] text-muted-foreground shadow-sm"
+              >
+                Loading the uploaded model…
+              </p>
+            )}
+            <View3D
+              model={m}
+              imports={layers}
+              sel={sel}
+              selected={selected}
+              colorBy={colorBy}
+              labels={labels}
+              view={cam}
+              onPick={pick}
+              onNoGL={failGL}
+              label={
+                "3D model: " +
+                plural(m.pieces.length, "piece") +
+                ", " +
+                plural(m.cols.length, "column")
+              }
+            />
           </>
         ) : (
           <PlanView
@@ -329,8 +450,17 @@ export function Model3D({
           />
         )}
         {(importedPiece || importedNode) && (
-          <div data-fs-card className="absolute right-2.5 top-2.5 max-h-[calc(100%-30px)] w-[min(350px,calc(100%-20px))] overflow-auto">
-            <ImportProperties piece={importedPiece} nodeName={importedNode} projectId={projectId} canPlan={canEdit} onClose={clear} />
+          <div
+            data-fs-card
+            className="absolute right-2.5 top-2.5 max-h-[calc(100%-30px)] w-[min(350px,calc(100%-20px))] overflow-auto"
+          >
+            <ImportProperties
+              piece={importedPiece}
+              nodeName={importedNode}
+              projectId={projectId}
+              canPlan={canEdit}
+              onClose={clear}
+            />
           </div>
         )}
         {noGL && !empty && (
@@ -339,7 +469,8 @@ export function Model3D({
             data-fs-below-bar
             className="pointer-events-none absolute left-2.5 top-2.5 rounded-md border border-[var(--ks-rule)] bg-[var(--ks-paper)] px-2 py-1 text-[11px] text-muted-foreground"
           >
-            3D unavailable on this device · Drawing plan shown; imported geometry requires WebGL 2
+            3D unavailable on this device · Drawing plan shown; imported
+            geometry requires WebGL 2
           </span>
         )}
         {(q || c) && (
@@ -365,22 +496,51 @@ export function Model3D({
             </div>
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
               <dt className="text-muted-foreground">Mark</dt>
-              <dd className="num break-words">{(q || c)!.mark || <i className="text-muted-foreground">{q && isStairKey(q.key) ? "No mark entered" : "No mark on drawing"}</i>}</dd>
+              <dd className="num break-words">
+                {(q || c)!.mark || (
+                  <i className="text-muted-foreground">
+                    {q && isStairKey(q.key)
+                      ? "No mark entered"
+                      : "No mark on drawing"}
+                  </i>
+                )}
+              </dd>
               <dt className="text-muted-foreground">Size</dt>
-              <dd className="num break-words">{(q || c)!.size || (q && isStairKey(q.key) ? "Not sized (illustrative)" : "Unknown section")}</dd>
-              {(q || c)!.desc && <><dt className="text-muted-foreground">Description</dt><dd className="break-words">{(q || c)!.desc}</dd></>}
+              <dd className="num break-words">
+                {(q || c)!.size ||
+                  (q && isStairKey(q.key)
+                    ? "Not sized (illustrative)"
+                    : "Unknown section")}
+              </dd>
+              {(q || c)!.desc && (
+                <>
+                  <dt className="text-muted-foreground">Description</dt>
+                  <dd className="break-words">{(q || c)!.desc}</dd>
+                </>
+              )}
             </dl>
             {q ? (
               <>
                 <span>
-                  {(isStairKey(q.key) ? "Stair" : q.k === "joist" ? "Joist" : "Beam") +
+                  {(isStairKey(q.key)
+                    ? "Stair"
+                    : q.k === "joist"
+                      ? "Joist"
+                      : "Beam") +
                     " · " +
                     lenText(q.len) +
                     (q.lb != null ? " · " + MD.lb(q.lb) : "")}
                 </span>
                 <span>
                   {isStairKey(q.key)
-                    ? q.lvl + " · elevation " + elevText(Math.min(q.z, q.endZ ?? q.z)) + (q.endZ != null && q.endZ !== q.z ? " to " + elevText(Math.max(q.z, q.endZ)) : "") + " · source: " + q.sheet
+                    ? q.lvl +
+                      " · elevation " +
+                      elevText(Math.min(q.z, q.endZ ?? q.z)) +
+                      (q.endZ != null && q.endZ !== q.z
+                        ? " to " + elevText(Math.max(q.z, q.endZ))
+                        : "") +
+                      " · source: " +
+                      q.sheet
                     : (q.lvl || "No level") +
                       " · top of steel " +
                       (q.noElev ? "not set" : elevText(q.z)) +
@@ -397,13 +557,22 @@ export function Model3D({
                   <button
                     type="button"
                     className="self-start text-[var(--ks-accent-ink)] hover:underline"
-                    onClick={() => openSheet(q.sid, isStairKey(q.key) ? {} : { rev: q.rev, tab: "model" })}
+                    onClick={() =>
+                      openSheet(
+                        q.sid,
+                        isStairKey(q.key) ? {} : { rev: q.rev, tab: "model" }
+                      )
+                    }
                   >
                     Open in viewer
                   </button>
                 )}
                 {isStairKey(q.key) && onOpenStairs && (
-                  <button type="button" className="self-start text-[var(--ks-accent-ink)] hover:underline" onClick={onOpenStairs}>
+                  <button
+                    type="button"
+                    className="self-start text-[var(--ks-accent-ink)] hover:underline"
+                    onClick={onOpenStairs}
+                  >
                     Edit in the Stair builder
                   </button>
                 )}
@@ -530,8 +699,18 @@ export function Model3D({
       </Note>
       {source !== "uploaded" && all.stairLayers.length > 0 && (
         <Note>
-          Stairs from the Stair builder: {all.stairLayers.map(l => `${l.group} (${l.flights} flight${l.flights === 1 ? "" : "s"}, ${l.checked} checked)`).join(", ")}. Each stair is set down beside the framing, not at its place in the building. Stringers are sized as entered; treads, landings and rails are illustrative.
-          {all.stairsNotDrawn.length > 0 && ` ${all.stairsNotDrawn.length} flight${all.stairsNotDrawn.length === 1 ? " is" : "s are"} not drawn yet because heights or size are missing: ${all.stairsNotDrawn.slice(0, 4).join(", ")}${all.stairsNotDrawn.length > 4 ? `, and ${all.stairsNotDrawn.length - 4} more` : ""}.`}
+          Stairs from the Stair builder:{" "}
+          {all.stairLayers
+            .map(
+              l =>
+                `${l.group} (${l.flights} flight${l.flights === 1 ? "" : "s"}, ${l.checked} checked)`
+            )
+            .join(", ")}
+          . Each stair is set down beside the framing, not at its place in the
+          building. Stringers are sized as entered; treads, landings and rails
+          are illustrative.
+          {all.stairsNotDrawn.length > 0 &&
+            ` ${all.stairsNotDrawn.length} flight${all.stairsNotDrawn.length === 1 ? " is" : "s are"} not drawn yet because heights or size are missing: ${all.stairsNotDrawn.slice(0, 4).join(", ")}${all.stairsNotDrawn.length > 4 ? `, and ${all.stairsNotDrawn.length - 4} more` : ""}.`}
         </Note>
       )}
       {m.noElev.length > 0 && (
@@ -544,10 +723,18 @@ export function Model3D({
           <p>Not in the 3D model ({m.unplaced.length}):</p>
           <ul className="mt-0.5 space-y-0.5 pl-4">
             {Array.from(
-              m.unplaced.reduce((g, u) => g.set(u.why, [...(g.get(u.why) ?? []), u.sheet]), new Map<string, string[]>())
+              m.unplaced.reduce(
+                (g, u) => g.set(u.why, [...(g.get(u.why) ?? []), u.sheet]),
+                new Map<string, string[]>()
+              )
             ).map(([why, list]) => (
               <li key={why} className="list-disc">
-                <span className="text-foreground/80">{/stair sheet/i.test(why) && all.stairLayers.length ? "stair sheets (their pieces are not placed one by one; the stairs above come from the Stair builder)" : why}</span>: {Array.from(new Set(list)).join(", ")}
+                <span className="text-foreground/80">
+                  {/stair sheet/i.test(why) && all.stairLayers.length
+                    ? "stair sheets (their pieces are not placed one by one; the stairs above come from the Stair builder)"
+                    : why}
+                </span>
+                : {Array.from(new Set(list)).join(", ")}
               </li>
             ))}
           </ul>

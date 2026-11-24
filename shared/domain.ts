@@ -71,7 +71,14 @@ export const ACCESS_TYPE_CAPS: Record<AccessType, Privilege[] | "all"> = {
     "resource.view",
   ],
   timesheet: [],
-  app_only: ["project.view", "log.view", "log.create", "log.edit", "log.transition", "comment.create"],
+  app_only: [
+    "project.view",
+    "log.view",
+    "log.create",
+    "log.edit",
+    "log.transition",
+    "comment.create",
+  ],
   passive: [],
 };
 
@@ -119,7 +126,11 @@ export const PROJECT_STATES = {
   cancelled: "Cancelled",
 } as const;
 
-export const CONTRACT_TYPES = { lump_sum: "Lump Sum", unit_price: "Unit Price", tm: "T&M" } as const;
+export const CONTRACT_TYPES = {
+  lump_sum: "Lump Sum",
+  unit_price: "Unit Price",
+  tm: "T&M",
+} as const;
 
 export const PROGRESS_METHODS = {
   tonnage: "Tonnage (tons erected)",
@@ -128,14 +139,23 @@ export const PROGRESS_METHODS = {
   effort: "Effort-weighted",
 } as const;
 
-export const TASK_KINDS = { task: "Task", milestone: "Milestone", sequence: "Erection Sequence" } as const;
+export const TASK_KINDS = {
+  task: "Task",
+  milestone: "Milestone",
+  sequence: "Erection Sequence",
+} as const;
 export const TASK_STATUSES = {
   not_started: "Not Started",
   in_progress: "In Progress",
   blocked: "Blocked",
   done: "Done",
 } as const;
-export const PRIORITIES = { low: "Low", normal: "Normal", high: "High", critical: "Critical" } as const;
+export const PRIORITIES = {
+  low: "Low",
+  normal: "Normal",
+  high: "High",
+  critical: "Critical",
+} as const;
 export const CONSTRAINT_TYPES = {
   asap: "As Soon As Possible",
   snet: "Start No Earlier Than",
@@ -143,7 +163,12 @@ export const CONSTRAINT_TYPES = {
   mso: "Must Start On",
   mfo: "Must Finish On",
 } as const;
-export const DEP_TYPES = { FS: "Finish → Start", SS: "Start → Start", FF: "Finish → Finish", SF: "Start → Finish" } as const;
+export const DEP_TYPES = {
+  FS: "Finish → Start",
+  SS: "Start → Start",
+  FF: "Finish → Finish",
+  SF: "Start → Finish",
+} as const;
 
 export const DELIVERY_STATUSES = {
   scheduled: "Scheduled",
@@ -214,5 +239,13 @@ export const FIELD_TYPES = {
 } as const;
 export type FieldType = keyof typeof FIELD_TYPES;
 
-export const WEBHOOK_ENTITIES = ["project", "task", "timeEntry", "expense", "logItem", "delivery", "dailyReport"] as const;
+export const WEBHOOK_ENTITIES = [
+  "project",
+  "task",
+  "timeEntry",
+  "expense",
+  "logItem",
+  "delivery",
+  "dailyReport",
+] as const;
 export const WEBHOOK_ACTIONS = ["add", "update", "delete"] as const;

@@ -24,7 +24,13 @@ export default tseslint.config(
     rules: reactHooks.configs.recommended.rules,
   },
   {
-    files: ["server/**/*.ts", "shared/**/*.ts", "scripts/**/*.{ts,mjs}", "drizzle/**/*.ts", "*.{ts,js,mjs}"],
+    files: [
+      "server/**/*.ts",
+      "shared/**/*.ts",
+      "scripts/**/*.{ts,mjs}",
+      "drizzle/**/*.ts",
+      "*.{ts,js,mjs}",
+    ],
     languageOptions: { globals: globals.node },
   },
   {
@@ -39,10 +45,18 @@ export default tseslint.config(
       "no-useless-escape": "off",
       "no-empty": ["error", { allowEmptyCatch: true }],
       "no-constant-condition": ["error", { checkLoops: false }],
-      "@typescript-eslint/no-unused-expressions": ["error", { allowShortCircuit: true, allowTernary: true }],
+      "@typescript-eslint/no-unused-expressions": [
+        "error",
+        { allowShortCircuit: true, allowTernary: true },
+      ],
       "@typescript-eslint/no-unused-vars": [
         "error",
-        { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrors: "none", ignoreRestSiblings: true },
+        {
+          argsIgnorePattern: "^_",
+          varsIgnorePattern: "^_",
+          caughtErrors: "none",
+          ignoreRestSiblings: true,
+        },
       ],
     },
   },
@@ -53,5 +67,5 @@ export default tseslint.config(
       "@typescript-eslint/no-unsafe-function-type": "off",
       "@typescript-eslint/no-this-alias": "off",
     },
-  },
+  }
 );

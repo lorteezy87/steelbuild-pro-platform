@@ -25,7 +25,27 @@ type Tok =
 
 export class FormulaError extends Error {}
 
-const OPS = ["<=", ">=", "==", "!=", "&&", "||", "+", "-", "*", "/", "%", "<", ">", "!", "?", ":", "(", ")", ","];
+const OPS = [
+  "<=",
+  ">=",
+  "==",
+  "!=",
+  "&&",
+  "||",
+  "+",
+  "-",
+  "*",
+  "/",
+  "%",
+  "<",
+  ">",
+  "!",
+  "?",
+  ":",
+  "(",
+  ")",
+  ",",
+];
 
 function tokenize(src: string): Tok[] {
   const out: Tok[] = [];
@@ -172,7 +192,11 @@ function parse(src: string): Node {
   };
   const call = (): Node => {
     const t = peek();
-    if (t.t === "id" && toks[p + 1]?.t === "op" && (toks[p + 1] as { v: string }).v === "(") {
+    if (
+      t.t === "id" &&
+      toks[p + 1]?.t === "op" &&
+      (toks[p + 1] as { v: string }).v === "("
+    ) {
       p += 2;
       const args: Node[] = [];
       if (!isOp(")")) {
@@ -226,32 +250,44 @@ const toTime = (v: unknown): number | null => {
 
 export type FormulaContext = Record<string, unknown> & { today?: string };
 
-const FUNCS: Record<string, (args: unknown[], ctx: FormulaContext) => unknown> = {
-  round: ([x]) => Math.round(num(x)),
-  roundTo: ([x, n]) => {
-    const f = 10 ** num(n);
-    return Math.round(num(x) * f) / f;
-  },
-  ceil: ([x]) => Math.ceil(num(x)),
-  floor: ([x]) => Math.floor(num(x)),
-  abs: ([x]) => Math.abs(num(x)),
-  min: args => Math.min(...args.map(num)),
-  max: args => Math.max(...args.map(num)),
-  if: ([c, a, b]) => (c ? a : b),
-  isEmpty: ([x]) => x == null || x === "" || (Array.isArray(x) && x.length === 0),
-  contains: ([s, sub]) => String(s ?? "").toLowerCase().includes(String(sub ?? "").toLowerCase()),
-  concat: args => args.map(a => (a == null ? "" : String(a))).join(""),
-  today: (_a, ctx) => ctx.today ?? new Date().toISOString().slice(0, 10),
-  daysBetween: ([a, b]) => {
-    const ta = toTime(a);
-    const tb = toTime(b);
-    if (ta == null || tb == null) return null;
-    return Math.round((tb - ta) / dayMs);
-  },
-  formatCurrency: ([x]) =>
-    num(x).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }),
-  formatNumber: ([x, d]) => num(x).toLocaleString("en-US", { maximumFractionDigits: d == null ? 2 : num(d) }),
-};
+const FUNCS: Record<string, (args: unknown[], ctx: FormulaContext) => unknown> =
+  {
+    round: ([x]) => Math.round(num(x)),
+    roundTo: ([x, n]) => {
+      const f = 10 ** num(n);
+      return Math.round(num(x) * f) / f;
+    },
+    ceil: ([x]) => Math.ceil(num(x)),
+    floor: ([x]) => Math.floor(num(x)),
+    abs: ([x]) => Math.abs(num(x)),
+    min: args => Math.min(...args.map(num)),
+    max: args => Math.max(...args.map(num)),
+    if: ([c, a, b]) => (c ? a : b),
+    isEmpty: ([x]) =>
+      x == null || x === "" || (Array.isArray(x) && x.length === 0),
+    contains: ([s, sub]) =>
+      String(s ?? "")
+        .toLowerCase()
+        .includes(String(sub ?? "").toLowerCase()),
+    concat: args => args.map(a => (a == null ? "" : String(a))).join(""),
+    today: (_a, ctx) => ctx.today ?? new Date().toISOString().slice(0, 10),
+    daysBetween: ([a, b]) => {
+      const ta = toTime(a);
+      const tb = toTime(b);
+      if (ta == null || tb == null) return null;
+      return Math.round((tb - ta) / dayMs);
+    },
+    formatCurrency: ([x]) =>
+      num(x).toLocaleString("en-US", {
+        style: "currency",
+        currency: "USD",
+        maximumFractionDigits: 0,
+      }),
+    formatNumber: ([x, d]) =>
+      num(x).toLocaleString("en-US", {
+        maximumFractionDigits: d == null ? 2 : num(d),
+      }),
+  };
 
 function evalNode(n: Node, ctx: FormulaContext): unknown {
   switch (n.k) {
@@ -286,7 +322,9 @@ function evalNode(n: Node, ctx: FormulaContext): unknown {
       const b = evalNode(n.b, ctx);
       switch (n.op) {
         case "+":
-          return typeof a === "string" || typeof b === "string" ? `${a ?? ""}${b ?? ""}` : num(a) + num(b);
+          return typeof a === "string" || typeof b === "string"
+            ? `${a ?? ""}${b ?? ""}`
+            : num(a) + num(b);
         case "-":
           return num(a) - num(b);
         case "*":
@@ -296,9 +334,9 @@ function evalNode(n: Node, ctx: FormulaContext): unknown {
         case "%":
           return num(b) === 0 ? null : num(a) % num(b);
         case "==":
-          return a == b;  
+          return a == b;
         case "!=":
-          return a != b;  
+          return a != b;
         case "<":
           return compareVals(a, b) < 0;
         case "<=":
@@ -314,7 +352,8 @@ function evalNode(n: Node, ctx: FormulaContext): unknown {
 }
 
 function compareVals(a: unknown, b: unknown): number {
-  if (typeof a === "string" && typeof b === "string") return a < b ? -1 : a > b ? 1 : 0;
+  if (typeof a === "string" && typeof b === "string")
+    return a < b ? -1 : a > b ? 1 : 0;
   return num(a) - num(b);
 }
 

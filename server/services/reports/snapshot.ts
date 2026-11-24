@@ -13,27 +13,54 @@ export function capSnapshot(result: ReportResult): ReportResult {
   };
   let columns = cap(result.columns, SNAPSHOT_COLUMN_CAP)!;
   const totalColumn = result.columns.find(c => c.key === "total");
-  if (totalColumn && !columns.some(c => c.key === "total")) columns = [...columns.slice(0, -1), totalColumn];
+  if (totalColumn && !columns.some(c => c.key === "total"))
+    columns = [...columns.slice(0, -1), totalColumn];
   const keys = cap(result.stacked?.keys, SNAPSHOT_COLUMN_CAP);
-  const rowKeys = new Set([...columns.map(c => c.key), "id", "_projectId", "_revision", "_rowType", "_label"]);
-  const stackKeys = new Set(["label", "total", ...(keys ?? []).map(k => k.key)]);
-  const project = (row: Record<string, unknown>, allowed: Set<string>) => Object.fromEntries(Object.entries(row).filter(([k]) => allowed.has(k)));
+  const rowKeys = new Set([
+    ...columns.map(c => c.key),
+    "id",
+    "_projectId",
+    "_revision",
+    "_rowType",
+    "_label",
+  ]);
+  const stackKeys = new Set([
+    "label",
+    "total",
+    ...(keys ?? []).map(k => k.key),
+  ]);
+  const project = (row: Record<string, unknown>, allowed: Set<string>) =>
+    Object.fromEntries(Object.entries(row).filter(([k]) => allowed.has(k)));
   const out: ReportResult = {
     ...result,
     columns,
     rows: cap(result.rows, SNAPSHOT_ROW_CAP)!.map(row => project(row, rowKeys)),
     groups: cap(result.groups, SNAPSHOT_ROW_CAP),
     series: cap(result.series, SNAPSHOT_ROW_CAP),
-    stacked: result.stacked ? { keys: keys!, rows: cap(result.stacked.rows, SNAPSHOT_ROW_CAP)!.map(row => project(row, stackKeys)) } : undefined,
+    stacked: result.stacked
+      ? {
+          keys: keys!,
+          rows: cap(result.stacked.rows, SNAPSHOT_ROW_CAP)!.map(row =>
+            project(row, stackKeys)
+          ),
+        }
+      : undefined,
   };
   // Do not silently trim content within a cell: remove records instead, and mark partial.
   const size = () => Buffer.byteLength(JSON.stringify(out), "utf8");
   while (size() > SNAPSHOT_BYTE_CAP) {
     changed = true;
-    if (out.groups?.length) out.groups = out.groups.slice(0, Math.floor(out.groups.length / 2));
-    else if (out.rows.length) out.rows = out.rows.slice(0, Math.floor(out.rows.length / 2));
-    else if (out.stacked?.rows.length) out.stacked.rows = out.stacked.rows.slice(0, Math.floor(out.stacked.rows.length / 2));
-    else if (out.series?.length) out.series = out.series.slice(0, Math.floor(out.series.length / 2));
+    if (out.groups?.length)
+      out.groups = out.groups.slice(0, Math.floor(out.groups.length / 2));
+    else if (out.rows.length)
+      out.rows = out.rows.slice(0, Math.floor(out.rows.length / 2));
+    else if (out.stacked?.rows.length)
+      out.stacked.rows = out.stacked.rows.slice(
+        0,
+        Math.floor(out.stacked.rows.length / 2)
+      );
+    else if (out.series?.length)
+      out.series = out.series.slice(0, Math.floor(out.series.length / 2));
     else {
       // Defensive fallback for an unusually large dynamic column catalog/metadata.
       out.columns = [];

@@ -16,8 +16,16 @@ import {
  * Admins bypass. Without project.view no other job privilege applies.
  */
 
-export type RoleDef = { id: number; key: string; privileges: Map<string, "grant" | "deny"> };
-export type Assignment = { roleId: number; scopeType: string; scopeId: number | null };
+export type RoleDef = {
+  id: number;
+  key: string;
+  privileges: Map<string, "grant" | "deny">;
+};
+export type Assignment = {
+  roleId: number;
+  scopeType: string;
+  scopeId: number | null;
+};
 
 export type SecurityData = {
   userId: number;
@@ -34,11 +42,19 @@ export type SecurityData = {
 const GLOBAL_KEYS = new Set(Object.keys(GLOBAL_PRIVILEGES));
 const ALL_KEYS = Object.keys(ALL_PRIVILEGES) as Privilege[];
 
-export function applicableRoleIds(sec: SecurityData, projectId: number | null): number[] {
+export function applicableRoleIds(
+  sec: SecurityData,
+  projectId: number | null
+): number[] {
   const ids: number[] = [];
   for (const a of sec.assignments) {
     if (a.scopeType === "global") ids.push(a.roleId);
-    else if (projectId != null && a.scopeType === "project" && a.scopeId === projectId) ids.push(a.roleId);
+    else if (
+      projectId != null &&
+      a.scopeType === "project" &&
+      a.scopeId === projectId
+    )
+      ids.push(a.roleId);
     else if (
       projectId != null &&
       a.scopeType === "workspace" &&
@@ -48,13 +64,18 @@ export function applicableRoleIds(sec: SecurityData, projectId: number | null): 
       ids.push(a.roleId);
   }
   if (projectId != null) {
-    if (sec.pmProjectIds.has(projectId) && sec.autoRoleIds.pm) ids.push(sec.autoRoleIds.pm);
-    if (sec.assigneeProjectIds.has(projectId) && sec.autoRoleIds.assignee) ids.push(sec.autoRoleIds.assignee);
+    if (sec.pmProjectIds.has(projectId) && sec.autoRoleIds.pm)
+      ids.push(sec.autoRoleIds.pm);
+    if (sec.assigneeProjectIds.has(projectId) && sec.autoRoleIds.assignee)
+      ids.push(sec.autoRoleIds.assignee);
   }
   return ids;
 }
 
-export function effectivePrivileges(sec: SecurityData, projectId: number | null): Set<Privilege> {
+export function effectivePrivileges(
+  sec: SecurityData,
+  projectId: number | null
+): Set<Privilege> {
   if (sec.accessType === "passive") return new Set();
   if (sec.isAdmin) return new Set(ALL_KEYS);
 
@@ -89,7 +110,11 @@ export function effectivePrivileges(sec: SecurityData, projectId: number | null)
   return out;
 }
 
-export function can(sec: SecurityData, privilege: Privilege, projectId: number | null = null): boolean {
+export function can(
+  sec: SecurityData,
+  privilege: Privilege,
+  projectId: number | null = null
+): boolean {
   return effectivePrivileges(sec, projectId).has(privilege);
 }
 

@@ -12,19 +12,20 @@ Nick prefers direct, clipped answers: numbered, severity-coded, construction-PM 
 
 ## 1. System at a glance
 
-| Item | Value |
-|---|---|
-| Stack | React, tRPC, Express, Drizzle, MySQL 8; pnpm 10.18.0; Vite/esbuild; vitest |
-| Host | Railway project **steelbuild-pro** (`4123de6e-7a38-40c7-bcca-628d02380401`), env **production** |
-| Services | **web**: Dockerfile, service `ba92b901-f537-43cf-ba87-b4d489a372b3`, volume **web-volume** at `/data`, 5 GB. **MySQL**: volume **mysql-volume**, 5 GB |
-| Mode | Single-company self-hosted: `LOCAL_MODE=true` + `PUBLIC_ORIGIN` (password login). Multi-company (`SHARED_HOSTING`) is deferred because Nick has no second company yet |
-| Deploy source | CLI only (`railway up --service web --detach` from repo root). No GitHub repo is connected |
-| Start | `scripts/start-hosted.sh`: runs `drizzle-kit migrate` (retries ×24), then `dist/index.js` |
-| Schema | Migrations `0000`–`0017`, all applied |
-| Tests | 1,877 total, all passing at `8574c2e`. Unit: `npx vitest run`. DB suites also need `POSTING_TEST_MYSQL` and `WEBHOOK_MYSQL_TEST` pointed at a throwaway MySQL with root |
-| Replicas | Keep **1**. Login rate limit, jobs, and the session-secret file are per process/volume |
+| Item          | Value                                                                                                                                                                   |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stack         | React, tRPC, Express, Drizzle, MySQL 8; pnpm 10.18.0; Vite/esbuild; vitest                                                                                              |
+| Host          | Railway project **steelbuild-pro** (`4123de6e-7a38-40c7-bcca-628d02380401`), env **production**                                                                         |
+| Services      | **web**: Dockerfile, service `ba92b901-f537-43cf-ba87-b4d489a372b3`, volume **web-volume** at `/data`, 5 GB. **MySQL**: volume **mysql-volume**, 5 GB                   |
+| Mode          | Single-company self-hosted: `LOCAL_MODE=true` + `PUBLIC_ORIGIN` (password login). Multi-company (`SHARED_HOSTING`) is deferred because Nick has no second company yet   |
+| Deploy source | CLI only (`railway up --service web --detach` from repo root). No GitHub repo is connected                                                                              |
+| Start         | `scripts/start-hosted.sh`: runs `drizzle-kit migrate` (retries ×24), then `dist/index.js`                                                                               |
+| Schema        | Migrations `0000`–`0017`, all applied                                                                                                                                   |
+| Tests         | 1,877 total, all passing at `8574c2e`. Unit: `npx vitest run`. DB suites also need `POSTING_TEST_MYSQL` and `WEBHOOK_MYSQL_TEST` pointed at a throwaway MySQL with root |
+| Replicas      | Keep **1**. Login rate limit, jobs, and the session-secret file are per process/volume                                                                                  |
 
 Reference docs in this repo:
+
 - `docs/RAILWAY_SELF_HOSTED.md`: hosting, backup, restore.
 - `docs/ROUND7_REPAIR.md`, `docs/MODEL_HISTORY_REPAIR.md`: last repair rounds.
 
@@ -33,17 +34,20 @@ Reference docs in this repo:
 **Rule:** never paste secret values in chat or files. Nick enters R2 keys in Railway himself.
 
 **Where secrets live:**
+
 - All of them are in Railway → web → Variables.
 - **`BACKUP_ENCRYPTION_KEY`:** Nick holds a copy outside Railway. Without it, no backup can be restored.
 
 **Loading them into a shell without printing:** `. scripts/ops/railway-env.sh` (needs `railway login` and `railway link`).
 
 **Access limits:**
+
 - No public MySQL URL; the DB is reachable only from inside Railway.
 - SSH (port 22) is blocked from the agent container.
 - To inspect live data, restore the latest backup into a local MySQL (see §4).
 
 **Login:**
+
 - Admin is user id 1 (Nick).
 - `SETUP_TOKEN` only gates first-admin creation, which is already done.
 - Never reset Nick's password on live. On a local restored copy you may set a throwaway password; keep it local.
@@ -51,20 +55,24 @@ Reference docs in this repo:
 ## 3. Off-site backup (Cloudflare R2)
 
 **What runs:**
+
 - `server/services/offsiteBackup.ts`, started from `server/jobs/index.ts` when local mode is on and shared hosting is off.
 - Checks hourly; the first check is 2 minutes after boot.
 - Uploads when the newest backup is older than `BACKUP_INTERVAL_DAYS` (default 7).
 - Keeps `BACKUP_KEEP` backups (default 8).
 
 **Archive format:**
+
 - Stored as `steelbuild/backup-<ts>.sbbk` = `"SBBK1"` + 12-byte IV + AES-256-GCM(tar.gz) + 16-byte tag.
 - The tar holds `database.sql`, `manifest.json` (row counts and SHA-256) and `data/` (the `/data` volume).
 
 **Latest backup:** `2026-11-10T08:12Z`. Verified: decrypts and its checksum matches.
+
 - It is taken **before** tonight's carry-forward and Stair 2 work.
 - Next scheduled backup is ~2026-11-17. Nick was offered a forced backup now and has not answered.
 
 **Forcing a backup:**
+
 1. Set `BACKUP_INTERVAL_DAYS=0.001` (setting a variable triggers a deploy).
 2. Wait for the `[backup] uploaded` log line.
 3. `railway variable delete BACKUP_INTERVAL_DAYS --service web`.
@@ -87,30 +95,32 @@ To confirm live hasn't moved since the copy, compare `model_jobs.version` (it's 
 ## 5. One-time startup hooks (how data changes reach live)
 
 **Where they run:** `server/_core/index.ts`, when self-hosted, runs them before serving.
+
 - Each hook reads one encrypted package from R2 named by an env var.
 - Each is idempotent via a `settings` marker (hash of the package), so re-running is a no-op.
 
-| Env var | Function | Package contents |
-|---|---|---|
-| `IMPORT_EXPORT_KEY` | `runStartupImport` | App CSV export → full import. Refuses if any job exists (already used; do not reuse) |
-| `IMPORT_ATTACH_KEY` | `runStartupAttach` | `manifest.json` + `files/` (kinds below) |
+| Env var             | Function           | Package contents                                                                                                                                                                                         |
+| ------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `IMPORT_EXPORT_KEY` | `runStartupImport` | App CSV export → full import. Refuses if any job exists (already used; do not reuse)                                                                                                                     |
+| `IMPORT_ATTACH_KEY` | `runStartupAttach` | `manifest.json` + `files/` (kinds below)                                                                                                                                                                 |
 | `IMPORT_STAIRS_KEY` | `runStartupStairs` | `stairs.json` = `{projectId, flights:[…]}`. Merges by flight id: replaces matching flights and **appends them at the end**, removes empty "New flight" placeholders, validates with `stairFlightsSchema` |
 
 **Attach manifest kinds** (`server/services/exportImport.ts`). Every file entry needs `path` and `sha256`, and all files are verified before anything is written.
 
-| Kind | Fields | What it does |
-|---|---|---|
-| `drawing` | `revisionId`, `fileName`, `path`, `sha256` | Fills a revision **only if `fileKey IS NULL`** |
-| `model` | `importId`, `path`, `sha256` | Must match the recorded SHA-256; sets the import to ready |
-| `document` | `projectId`, `name`, `category`, `revision`, `fileName`, `mimeType`, `notes`, `userId`, `path`, `sha256` | Inserts documents + versions; skips if the name already exists |
-| `company_link` | `projectId`, `companyName`, `companyType`, `role` | Finds or creates the company; links it once per role |
-| `user_delete` | `userId`, `email` | Email must match; never user 1. Hard-deletes if nothing references the user, else deactivates |
-| `stair_rename` | `projectId`, `flightId`, `name`, `sourceAppend` | Changes the name and appends to the source only |
-| `carry_forward` | `projectId`, `userId`, `note` | Job-wide carry-forward with original milestone dates (§7) |
+| Kind            | Fields                                                                                                   | What it does                                                                                  |
+| --------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `drawing`       | `revisionId`, `fileName`, `path`, `sha256`                                                               | Fills a revision **only if `fileKey IS NULL`**                                                |
+| `model`         | `importId`, `path`, `sha256`                                                                             | Must match the recorded SHA-256; sets the import to ready                                     |
+| `document`      | `projectId`, `name`, `category`, `revision`, `fileName`, `mimeType`, `notes`, `userId`, `path`, `sha256` | Inserts documents + versions; skips if the name already exists                                |
+| `company_link`  | `projectId`, `companyName`, `companyType`, `role`                                                        | Finds or creates the company; links it once per role                                          |
+| `user_delete`   | `userId`, `email`                                                                                        | Email must match; never user 1. Hard-deletes if nothing references the user, else deactivates |
+| `stair_rename`  | `projectId`, `flightId`, `name`, `sourceAppend`                                                          | Changes the name and appends to the source only                                               |
+| `carry_forward` | `projectId`, `userId`, `note`                                                                            | Job-wide carry-forward with original milestone dates (§7)                                     |
 
 Document categories (`shared/domain.ts`) include `erection_drawings`, `correspondence` and `other`.
 
 **Ship procedure:**
+
 1. Build the package directory.
 2. `node scripts/ops/pack-upload-import.mjs <dir> imports/<name>.sbbk`
 3. `railway variables --service web --set IMPORT_ATTACH_KEY=imports/<name>.sbbk`. This triggers a deploy; use `--skip-deploys` when following with `railway up`.
@@ -127,16 +137,17 @@ Document categories (`shared/domain.ts`) include `erection_drawings`, `correspon
 
 **Jobs**
 
-| Job | Id | Notes |
-|---|---|---|
-| 25-014 Madison Rose Elementary | 1 | GC McCarthy Construction; fabricator McCarthy Self-Perform Steel; detailer SOL |
+| Job                                | Id     | Notes                                                                                                                   |
+| ---------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------- |
+| 25-014 Madison Rose Elementary     | 1      | GC McCarthy Construction; fabricator McCarthy Self-Perform Steel; detailer SOL                                          |
 | 26-004 CAMI (UA, downtown Phoenix) | 330001 | GC McCarthy; fabricator McCarthy Self-Perform; detailer HIQ Design Inc.; architect SmithGroup; EOR Martin White Griffis |
-| 26-006 TSMC Shade Structure | 300001 | GC **Okland Construction**; fabricator S&H Steel; detailer SOL. TSMC IFC model attached |
-| 26-000 Shop | 270001 | — |
+| 26-006 TSMC Shade Structure        | 300001 | GC **Okland Construction**; fabricator S&H Steel; detailer SOL. TSMC IFC model attached                                 |
+| 26-000 Shop                        | 270001 | —                                                                                                                       |
 
 CTS Lonestar is deferred ("can wait"); its zip is not imported.
 
 **Drawings and documents**
+
 - Madison/TSMC: 224 revisions have PDFs.
 - CAMI: 33 revisions have PDFs, plus **E3201–E3214 Rev 0** attached 11/10 (Stair 2).
 - Documents: the 45 originals, plus Madison crane/lift plans and CAMI Stair 2 items (below).
@@ -154,14 +165,14 @@ CTS Lonestar is deferred ("can wait"); its zip is not imported.
 - **Stair 1:** 14 flights, verified against the shop drawings. Landing offset is +2.96 for all flights; an earlier table had the sign wrong on even flights, now fixed.
 - **Stair 2:** 14 flights, all verified 11/10 against E3201–E3214 Rev 0 and the E3209 section: risers, rise, treads and elevations. Plan position and landing sizes are approximate (±6").
 
-| Flights | Run | Marks |
-|---|---|---|
-| 1–6 | L1 → L3 | ST3014, ST3021, ST3016, ST3022, **ST3009** ⚠, ST3019 |
-| 7–14 | L3 → L7 | ST3017 (lower) / ST3020 (upper); ST3023 on the top flight |
+| Flights | Run     | Marks                                                     |
+| ------- | ------- | --------------------------------------------------------- |
+| 1–6     | L1 → L3 | ST3014, ST3021, ST3016, ST3022, **ST3009** ⚠, ST3019     |
+| 7–14    | L3 → L7 | ST3017 (lower) / ST3020 (upper); ST3023 on the top flight |
 
-  - ⚠ **ST3009:** E3203 plan says 9 equal treads = 8'-3"; E3209 section says 8T = 7'-4". The model uses the section; flagged to Nick to count treads at delivery.
-  - Flights 13–14: E3207 has conflicting UP/DOWN labels; noted in the flight source.
-  - Rails/cables on Stair 2 are ON HOLD except the cane rail.
+- ⚠ **ST3009:** E3203 plan says 9 equal treads = 8'-3"; E3209 section says 8T = 7'-4". The model uses the section; flagged to Nick to count treads at delivery.
+- Flights 13–14: E3207 has conflicting UP/DOWN labels; noted in the flight source.
+- Rails/cables on Stair 2 are ON HOLD except the cane rail.
 - **Stair 3:** 3 flights, verified. Top elevation is 16'-2 1/4" per E3302 section A.
 - **Stair builder vs. tracking:**
   - Stair-builder flights produce `manual:` pieces, which have **no** erection records.
@@ -173,6 +184,7 @@ CTS Lonestar is deferred ("can wait"); its zip is not imported.
 **History storage:** tables `model_workspace_pieces` (state, with `events:[]`), `model_workspace_events` (append-only) and `model_workspace_receipts` (migration 0013).
 
 **Bulk path:** `model.workspaceEvent` with `bulk:true` (`server/routers/model.ts`).
+
 - Up to 500 pieces and up to 4 extra stages per call.
 - Lenient mode: skips pieces with a mismatched fingerprint or an out-of-date record, returning them in `skipped`.
 - Milestones already in the requested state count as `unchanged` and write no event.
@@ -180,11 +192,13 @@ CTS Lonestar is deferred ("can wait"); its zip is not imported.
 - The strict contract still applies to non-bulk saves. A receipt replay returns `{version}` only.
 
 **Client** (`client/src/features/model/VerificationWorkspace.tsx`):
+
 - Bulk panel with milestone chips and presets.
 - "Select all matching", shift-click ranges, chunked saves, and a persistent result banner.
 - `data.ts` uses `keepPreviousData`, which fixed the "not saving" remount.
 
 **Carry-forward fix (`8574c2e`):**
+
 - Carried milestones now keep their **original field date**: the latest genuine stage event per stage, ignoring copies whose note starts `Carried forward from the previous`.
 - Helpers: `originalStageDates` and `carriedStage` in `server/services/modelHistory.ts`.
 - `jobCatalog()` was extracted from `workspaceEvent` and is exported from the router.
@@ -210,17 +224,18 @@ CTS Lonestar is deferred ("can wait"); its zip is not imported.
 
 ## 9. Open items (waiting on Nick)
 
-| # | Severity | Item |
-|---|---|---|
-| 1 | 🟡 | Madison revisions not yet received: **E3301 R2, E3302 R1, D9 R2, E6301 R1, EP6002 R1**. Attach as new revisions; check the revision workflow first, because the `drawing` kind only fills empty file keys |
-| 2 | 🟡 | **NCR #017** (Madison), not received |
-| 3 | 🟡 | **Labor rates** in Resources: Nick enters them or sends them to load |
-| 4 | 🟡 | Forced backup to capture the 11/10 carry-forward and Stair 2 work: offered, no answer (weekly run ~11/17 otherwise) |
-| 5 | ⚪ | Optional: Gallery Storefront and Courtyard CAMI drawings via Drawings → Import |
-| 6 | ⚪ | CTS Lonestar job import, deferred by Nick |
-| 7 | ⚪ | Railway Config-as-Code is deprecated 2026-12-01. We don't use `railway.json` (removed), so no action |
+| #   | Severity | Item                                                                                                                                                                                                      |
+| --- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | 🟡       | Madison revisions not yet received: **E3301 R2, E3302 R1, D9 R2, E6301 R1, EP6002 R1**. Attach as new revisions; check the revision workflow first, because the `drawing` kind only fills empty file keys |
+| 2   | 🟡       | **NCR #017** (Madison), not received                                                                                                                                                                      |
+| 3   | 🟡       | **Labor rates** in Resources: Nick enters them or sends them to load                                                                                                                                      |
+| 4   | 🟡       | Forced backup to capture the 11/10 carry-forward and Stair 2 work: offered, no answer (weekly run ~11/17 otherwise)                                                                                       |
+| 5   | ⚪       | Optional: Gallery Storefront and Courtyard CAMI drawings via Drawings → Import                                                                                                                            |
+| 6   | ⚪       | CTS Lonestar job import, deferred by Nick                                                                                                                                                                 |
+| 7   | ⚪       | Railway Config-as-Code is deprecated 2026-12-01. We don't use `railway.json` (removed), so no action                                                                                                      |
 
 Field flags already given to Nick, for reference only:
+
 - **ST3009** tread count.
 - **Stair 2 rails on hold.**
 - **Door 372-2:** confirm hinge/door supply and field-weld scope, and price it as a change if it adds scope.
@@ -299,19 +314,19 @@ On top of the §12 hardening tree (source zip `75ad8d9`). No schema change. Live
 
 **What changed**
 
-| # | Severity | Change | Where |
-|---|---|---|---|
-| 1 | 🔴 | A database outage no longer signs everyone out. Before: any error while checking the session (MySQL not answering) was reported as "please sign in", and the browser replaced the screen with the sign-in page, losing whatever was being typed. Now tRPC answers 503 with a plain message and the screen stays. A missing or bad session still gets 401 | `server/_core/context.ts`, `shared/const.ts` |
-| 2 | 🔴 | A tab left open across a deploy recovers by itself. Before: a missing `/assets/*` script was answered with the app page and a 200, so the next screen opened showed "An unexpected error occurred". Now a missing asset is a 404, and the browser reloads once to pick up the new build (never offline, never on `/field-offline`, at most once a minute) | `server/_core/staticFiles.ts`, `client/src/lib/staleBuild.ts` |
-| 3 | 🟠 | Backup before a schema change. The start script takes an off-site backup when, and only when, this boot has migrations to apply, and refuses to migrate if that backup fails. `MIGRATE_WITHOUT_BACKUP=true` overrides for one deploy. No backup configured: warns and migrates as before | `server/services/preMigrationBackup.ts`, `server/cli/preMigrationBackup.ts`, `scripts/start-hosted.sh` |
-| 4 | 🟠 | The container no longer runs as root. The start script hands `/data` to the `node` user and drops privileges with `setpriv`. If anything about that fails it stays root and logs a `[start] WARNING`. `RUN_AS_ROOT=true` skips it | `scripts/start-hosted.sh`, `Dockerfile` |
-| 5 | 🟠 | Error safety net. A rejected `async` Express route becomes a 500 for that request instead of an unhandled rejection that ends the process; a last error handler answers without stack traces; unhandled rejections are logged; an uncaught exception finishes requests in progress and exits 1. Latent risk: no crash was reproduced with the old code | `server/_core/errors.ts`, `server/_core/shutdown.ts` |
-| 6 | 🟡 | Responses are compressed (brotli/gzip). Hashed assets are cached for a year; the page, service worker and other unhashed files are revalidated on every load | `server/_core/index.ts`, `server/_core/staticFiles.ts` |
-| 7 | 🟡 | Two fewer SQL statements per API call: the "last seen" stamp is refreshed every 5 minutes, not on every request | `server/_core/sdk.ts` |
-| 8 | 🟡 | Full Content-Security-Policy, stage one: sent as **Report-Only** on pages. Nothing is blocked. Each distinct violation is logged once as `csp_violation`. zod's `new Function` compilation is turned off in the browser so the policy needs no `unsafe-eval` | `server/_core/csp.ts`, `client/src/lib/zodConfig.ts` |
-| 9 | 🟡 | "Load demo data" works again (crew role was named "Apprentice", the preset is "Apprentice Ironworker", so labor had no rate). It now checks the rates before writing anything | `server/services/demo.ts` |
-| 10 | ⚪ | `pnpm check` also type-checks `scripts/` (`tsconfig.scripts.json`). 19 errors fixed there, including `scripts/smoke.ts` (removed `reports.dashboards` → `boards.list` / `boards.get`) and `scripts/workspace-qa.ts` (missing `requestId`) | `package.json`, `scripts/` |
-| 11 | ⚪ | `TZ=UTC` pinned in the image | `Dockerfile` |
+| #   | Severity | Change                                                                                                                                                                                                                                                                                                                                                    | Where                                                                                                  |
+| --- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| 1   | 🔴       | A database outage no longer signs everyone out. Before: any error while checking the session (MySQL not answering) was reported as "please sign in", and the browser replaced the screen with the sign-in page, losing whatever was being typed. Now tRPC answers 503 with a plain message and the screen stays. A missing or bad session still gets 401  | `server/_core/context.ts`, `shared/const.ts`                                                           |
+| 2   | 🔴       | A tab left open across a deploy recovers by itself. Before: a missing `/assets/*` script was answered with the app page and a 200, so the next screen opened showed "An unexpected error occurred". Now a missing asset is a 404, and the browser reloads once to pick up the new build (never offline, never on `/field-offline`, at most once a minute) | `server/_core/staticFiles.ts`, `client/src/lib/staleBuild.ts`                                          |
+| 3   | 🟠       | Backup before a schema change. The start script takes an off-site backup when, and only when, this boot has migrations to apply, and refuses to migrate if that backup fails. `MIGRATE_WITHOUT_BACKUP=true` overrides for one deploy. No backup configured: warns and migrates as before                                                                  | `server/services/preMigrationBackup.ts`, `server/cli/preMigrationBackup.ts`, `scripts/start-hosted.sh` |
+| 4   | 🟠       | The container no longer runs as root. The start script hands `/data` to the `node` user and drops privileges with `setpriv`. If anything about that fails it stays root and logs a `[start] WARNING`. `RUN_AS_ROOT=true` skips it                                                                                                                         | `scripts/start-hosted.sh`, `Dockerfile`                                                                |
+| 5   | 🟠       | Error safety net. A rejected `async` Express route becomes a 500 for that request instead of an unhandled rejection that ends the process; a last error handler answers without stack traces; unhandled rejections are logged; an uncaught exception finishes requests in progress and exits 1. Latent risk: no crash was reproduced with the old code    | `server/_core/errors.ts`, `server/_core/shutdown.ts`                                                   |
+| 6   | 🟡       | Responses are compressed (brotli/gzip). Hashed assets are cached for a year; the page, service worker and other unhashed files are revalidated on every load                                                                                                                                                                                              | `server/_core/index.ts`, `server/_core/staticFiles.ts`                                                 |
+| 7   | 🟡       | Two fewer SQL statements per API call: the "last seen" stamp is refreshed every 5 minutes, not on every request                                                                                                                                                                                                                                           | `server/_core/sdk.ts`                                                                                  |
+| 8   | 🟡       | Full Content-Security-Policy, stage one: sent as **Report-Only** on pages. Nothing is blocked. Each distinct violation is logged once as `csp_violation`. zod's `new Function` compilation is turned off in the browser so the policy needs no `unsafe-eval`                                                                                              | `server/_core/csp.ts`, `client/src/lib/zodConfig.ts`                                                   |
+| 9   | 🟡       | "Load demo data" works again (crew role was named "Apprentice", the preset is "Apprentice Ironworker", so labor had no rate). It now checks the rates before writing anything                                                                                                                                                                             | `server/services/demo.ts`                                                                              |
+| 10  | ⚪       | `pnpm check` also type-checks `scripts/` (`tsconfig.scripts.json`). 19 errors fixed there, including `scripts/smoke.ts` (removed `reports.dashboards` → `boards.list` / `boards.get`) and `scripts/workspace-qa.ts` (missing `requestId`)                                                                                                                 | `package.json`, `scripts/`                                                                             |
+| 11  | ⚪       | `TZ=UTC` pinned in the image                                                                                                                                                                                                                                                                                                                              | `Dockerfile`                                                                                           |
 
 New dependency: `compression` (+ `@types/compression`). `pnpm audit --prod`: 0 critical, 0 high.
 
@@ -364,11 +379,11 @@ On top of §13. No schema change. Live is Railway deployment `f316df34`; rollbac
 
 **What changed**
 
-| # | Severity | Change | Where |
-|---|---|---|---|
-| 1 | 🟠 | The page Content-Security-Policy is now **enforced** (was Report-Only). Violations are still logged as `csp_violation`. `CSP_REPORT_ONLY=true` on web switches back to reporting without blocking, no code change | `server/_core/csp.ts` |
-| 2 | 🟡 | Fonts ship with the app (`@fontsource/inter`, `@fontsource/ibm-plex-mono`, Latin subset). The page loads nothing from another host: fonts work offline in the field and the policy allows no outside origin | `client/src/main.tsx`, `client/index.html` |
-| 3 | 🟡 | Drawing, model, stored-file and export routes answer 503 (not 401) when the session cannot be checked because the database is not answering | `server/_core/authFailure.ts` and the four routes |
+| #   | Severity | Change                                                                                                                                                                                                            | Where                                             |
+| --- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| 1   | 🟠       | The page Content-Security-Policy is now **enforced** (was Report-Only). Violations are still logged as `csp_violation`. `CSP_REPORT_ONLY=true` on web switches back to reporting without blocking, no code change | `server/_core/csp.ts`                             |
+| 2   | 🟡       | Fonts ship with the app (`@fontsource/inter`, `@fontsource/ibm-plex-mono`, Latin subset). The page loads nothing from another host: fonts work offline in the field and the policy allows no outside origin       | `client/src/main.tsx`, `client/index.html`        |
+| 3   | 🟡       | Drawing, model, stored-file and export routes answer 503 (not 401) when the session cannot be checked because the database is not answering                                                                       | `server/_core/authFailure.ts` and the four routes |
 
 **Evidence (rehearsed on a restored copy of live data, §4, production build)**
 
@@ -547,13 +562,13 @@ On top of §18. No schema change. Two optional fields were added to a stair flig
 
 On top of §19. No schema change. First pass of the UI/UX work Nick asked for (audit, phone/field use, job navigation, polish). Measured on a 390 px phone screen with CAMI.
 
-| # | Severity | Before | Now | Where |
-|---|---|---|---|---|
-| 1 | 🔴 | The job header (buttons, title, facts strip, tabs) used about 300 px on every tab; on Sequences & Tasks the list started below the fold | Facts strip shows on Overview only; other tabs get one line (schedule health, finish vs due). Pin and Reforecast are icon buttons on a phone. Task list starts about 340 px down instead of off screen | `client/src/pages/job/JobLayout.tsx` |
-| 2 | 🔴 | 17 job tabs in a row that scrolls sideways with no cue; the open tab could be off screen | The open tab is scrolled into view, edges fade where there is more, and a section picker (grid icon, native list) jumps to any tab. Same behaviour on every tab strip (Model sub-tabs) | `client/src/components/ks/ScrollTabs.tsx`, `Layout.tsx` |
-| 3 | 🟠 | Task filters took a full phone screen | Folded behind a Filters button on a phone; unchanged on desktop | `client/src/pages/job/Tasks.tsx` |
-| 4 | 🟠 | KPI cards one per row on a phone | Two per row, tighter type: five job KPIs fit on the first screen | `Layout.tsx` (`Kpi`), `Overview.tsx`, `Portfolio.tsx` |
-| 5 | 🟡 | Tick boxes on phone screens were stretched to 14 × 48 px by the tap-target rule | Normal 14 × 14 box with a larger invisible tap area | `client/src/index.css` |
+| #   | Severity | Before                                                                                                                                  | Now                                                                                                                                                                                                    | Where                                                   |
+| --- | -------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| 1   | 🔴       | The job header (buttons, title, facts strip, tabs) used about 300 px on every tab; on Sequences & Tasks the list started below the fold | Facts strip shows on Overview only; other tabs get one line (schedule health, finish vs due). Pin and Reforecast are icon buttons on a phone. Task list starts about 340 px down instead of off screen | `client/src/pages/job/JobLayout.tsx`                    |
+| 2   | 🔴       | 17 job tabs in a row that scrolls sideways with no cue; the open tab could be off screen                                                | The open tab is scrolled into view, edges fade where there is more, and a section picker (grid icon, native list) jumps to any tab. Same behaviour on every tab strip (Model sub-tabs)                 | `client/src/components/ks/ScrollTabs.tsx`, `Layout.tsx` |
+| 3   | 🟠       | Task filters took a full phone screen                                                                                                   | Folded behind a Filters button on a phone; unchanged on desktop                                                                                                                                        | `client/src/pages/job/Tasks.tsx`                        |
+| 4   | 🟠       | KPI cards one per row on a phone                                                                                                        | Two per row, tighter type: five job KPIs fit on the first screen                                                                                                                                       | `Layout.tsx` (`Kpi`), `Overview.tsx`, `Portfolio.tsx`   |
+| 5   | 🟡       | Tick boxes on phone screens were stretched to 14 × 48 px by the tap-target rule                                                         | Normal 14 × 14 box with a larger invisible tap area                                                                                                                                                    | `client/src/index.css`                                  |
 
 **Evidence:** 2,038 tests pass (3 skipped). In headless Chrome on a copy of live data: phone screenshots before and after; section picker navigates and the open tab is in view; filters fold/unfold; tick box toggles; desktop job header, filters and labels unchanged; 121 desktop screens clean. Copy deleted.
 

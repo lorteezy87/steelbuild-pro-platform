@@ -1,5 +1,10 @@
 import { INVITE_COOKIE, claimInvite } from "../services/invitations";
-import { COOKIE_NAME, ONE_YEAR_MS, OAUTH_STATE_COOKIE, decodeOAuthState } from "@shared/const";
+import {
+  COOKIE_NAME,
+  ONE_YEAR_MS,
+  OAUTH_STATE_COOKIE,
+  decodeOAuthState,
+} from "@shared/const";
 import { parse as parseCookieHeader } from "cookie";
 import type { Express, Request, Response } from "express";
 import * as db from "../db";
@@ -30,19 +35,34 @@ export function registerOAuthRoutes(app: Express) {
       try {
         const redirect = new URL(redirectUri);
         const host = req.headers.host?.toLowerCase();
-        if (redirect.protocol !== "https:" || redirect.host.toLowerCase() !== host ||
-            !requireTenant().hosts.includes(redirect.hostname.toLowerCase()) ||
-            redirect.pathname !== "/api/oauth/callback" || redirect.username || redirect.password) {
-          res.status(403).json({ error: "invalid tenant redirect" }); return;
+        if (
+          redirect.protocol !== "https:" ||
+          redirect.host.toLowerCase() !== host ||
+          !requireTenant().hosts.includes(redirect.hostname.toLowerCase()) ||
+          redirect.pathname !== "/api/oauth/callback" ||
+          redirect.username ||
+          redirect.password
+        ) {
+          res.status(403).json({ error: "invalid tenant redirect" });
+          return;
         }
-      } catch { res.status(403).json({ error: "invalid tenant redirect" }); return; }
+      } catch {
+        res.status(403).json({ error: "invalid tenant redirect" });
+        return;
+      }
     }
-    const expectedNonce = parseCookieHeader(req.headers.cookie ?? "")[OAUTH_STATE_COOKIE];
+    const expectedNonce = parseCookieHeader(req.headers.cookie ?? "")[
+      OAUTH_STATE_COOKIE
+    ];
     if (!nonce || nonce !== expectedNonce) {
       res.status(403).json({ error: "invalid oauth state" });
       return;
     }
-    res.clearCookie(OAUTH_STATE_COOKIE, { path: "/", secure: true, sameSite: "none" });
+    res.clearCookie(OAUTH_STATE_COOKIE, {
+      path: "/",
+      secure: true,
+      sameSite: "none",
+    });
 
     try {
       const tokenResponse = await sdk.exchangeCodeForToken(code, state);
@@ -53,18 +73,32 @@ export function registerOAuthRoutes(app: Express) {
         return;
       }
 
-      const inviteToken = parseCookieHeader(req.headers.cookie ?? "")[INVITE_COOKIE];
+      const inviteToken = parseCookieHeader(req.headers.cookie ?? "")[
+        INVITE_COOKIE
+      ];
       if (sharedHosting() && inviteToken) {
-        res.clearCookie(INVITE_COOKIE, { path: "/", secure: true, httpOnly: true, sameSite: "lax" });
-        try { await claimInvite(inviteToken, userInfo); }
-        catch { res.status(403).json({ error: "Invitation is invalid, expired, or already used" }); return; }
+        res.clearCookie(INVITE_COOKIE, {
+          path: "/",
+          secure: true,
+          httpOnly: true,
+          sameSite: "lax",
+        });
+        try {
+          await claimInvite(inviteToken, userInfo);
+        } catch {
+          res
+            .status(403)
+            .json({ error: "Invitation is invalid, expired, or already used" });
+          return;
+        }
         res.redirect(302, "/join?claimed=1");
         return;
       }
       if (sharedHosting()) {
         const member = await db.getUserByOpenId(userInfo.openId);
         if (!member?.isActive || member.accessType === "passive") {
-          res.status(403).json({ error: "Active tenant membership required" }); return;
+          res.status(403).json({ error: "Active tenant membership required" });
+          return;
         }
       }
       await db.upsertUser({
@@ -81,13 +115,18 @@ export function registerOAuthRoutes(app: Express) {
       });
 
       const cookieOptions = getSessionCookieOptions(req);
-      res.cookie(COOKIE_NAME, sessionToken, { ...cookieOptions, maxAge: ONE_YEAR_MS });
+      res.cookie(COOKIE_NAME, sessionToken, {
+        ...cookieOptions,
+        maxAge: ONE_YEAR_MS,
+      });
 
       res.redirect(302, "/");
     } catch (error) {
-      console.error("[OAuth] Callback failed", error instanceof Error ? error.message : "unknown error");
+      console.error(
+        "[OAuth] Callback failed",
+        error instanceof Error ? error.message : "unknown error"
+      );
       res.status(500).json({ error: "OAuth callback failed" });
     }
   });
 }
-

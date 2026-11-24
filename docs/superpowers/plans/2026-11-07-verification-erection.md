@@ -11,8 +11,8 @@ Review focus: no stale checked status after geometry/revision changes; no forged
 
 Ledger: existing extracted app has no Git; preserve previous ZIP baseline. Ruling: corrections apply to the new workspace view/export while originals remain editable in existing builders, which prevents silent changes to saved source models. Ruling: stage records are independent (bolted/welded may not both apply). Explicitly label generated parts as illustrative, not fabricator marks. No additional approval needed for requested implementation.
 
-
 Completion ledger:
+
 - Tasks 1–2: measurement/journal/catalog tests, server-owned-history preservation RED→GREEN; server permission, ownership, stale fingerprint/version and forged-history rejection passed. Isolated QA router tested 1,621 pieces, review→correction clearing, stage/undo, photo attachment and preservation. QA-only baseline restored by the fixture.
 - Task 3: browser selected CAMI Stair 3 tread, recorded/undid erected, calibrated a synthetic 10-foot QA line and measured the same endpoints, saved evidence/check, changed depth 3→4 inches and observed check reset, reloaded retained correction/detail/calibration/history, bulk-marked three other treads delivered, and exported 1,621-row CSV with three delivered flags. No claim of measured engineering accuracy.
 - Fresh review: verification_erection_review found one important issue: draft attachment replacement at same revision did not invalidate checks. Added attachment identities to shared evidence, client/server sheet adapters, catalog fingerprints and current-check validation; reproduced RED→GREEN. Earlier evidence can no longer retain Checked status on a replacement PDF. No deferred findings.

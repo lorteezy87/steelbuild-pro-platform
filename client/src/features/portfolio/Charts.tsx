@@ -16,7 +16,12 @@ import { EmptyState } from "@/components/ks/Layout";
 import { fmtDate, fmtNum } from "@/lib/format";
 import { useThemeTokens } from "@/hooks/useThemeTokens";
 
-const CHART_TOKENS = ["--ks-rule-soft", "--ks-muted", "--ks-accent-ink", "--chart-2"] as const;
+const CHART_TOKENS = [
+  "--ks-rule-soft",
+  "--ks-muted",
+  "--ks-accent-ink",
+  "--chart-2",
+] as const;
 
 type Portfolio = RouterOutputs["dashboard"]["portfolio"];
 const tooltipStyle = {
@@ -55,13 +60,24 @@ export function TonsChart({ data }: { data: Portfolio["tons"] }) {
             tick={{ fontSize: 11, fill: colors["--ks-muted"] }}
             minTickGap={30}
           />
-          <YAxis width={55} tick={{ fontSize: 11, fill: colors["--ks-muted"] }} />
+          <YAxis
+            width={55}
+            tick={{ fontSize: 11, fill: colors["--ks-muted"] }}
+          />
           <Tooltip
             labelFormatter={v => `Week of ${fmtDate(String(v))}`}
             formatter={(v: number) => `${fmtNum(v, 1)} t`}
-            contentStyle={tooltipStyle} labelStyle={{ color: "var(--ks-ink)" }} itemStyle={{ color: "var(--ks-ink-2)" }} cursor={{ fill: "var(--ks-gray-soft)", stroke: "var(--ks-muted)" }}
+            contentStyle={tooltipStyle}
+            labelStyle={{ color: "var(--ks-ink)" }}
+            itemStyle={{ color: "var(--ks-ink-2)" }}
+            cursor={{ fill: "var(--ks-gray-soft)", stroke: "var(--ks-muted)" }}
           />
-          <Legend wrapperStyle={{ fontSize: 11 }} formatter={value => <span className="text-[var(--ks-ink-2)]">{value}</span>} />
+          <Legend
+            wrapperStyle={{ fontSize: 11 }}
+            formatter={value => (
+              <span className="text-[var(--ks-ink-2)]">{value}</span>
+            )}
+          />
           <Line
             dataKey="planned"
             name="Planned"
@@ -93,9 +109,20 @@ export function RfiChart({ data }: { data: Portfolio["rfiAging"] }) {
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ left: -20, right: 8, top: 10 }}>
           <CartesianGrid stroke={colors["--ks-rule-soft"]} vertical={false} />
-          <XAxis dataKey="bucket" tick={{ fontSize: 11, fill: colors["--ks-muted"] }} />
-          <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: colors["--ks-muted"] }} />
-          <Tooltip contentStyle={tooltipStyle} labelStyle={{ color: "var(--ks-ink)" }} itemStyle={{ color: "var(--ks-ink-2)" }} cursor={{ fill: "var(--ks-gray-soft)", stroke: "var(--ks-muted)" }} />
+          <XAxis
+            dataKey="bucket"
+            tick={{ fontSize: 11, fill: colors["--ks-muted"] }}
+          />
+          <YAxis
+            allowDecimals={false}
+            tick={{ fontSize: 11, fill: colors["--ks-muted"] }}
+          />
+          <Tooltip
+            contentStyle={tooltipStyle}
+            labelStyle={{ color: "var(--ks-ink)" }}
+            itemStyle={{ color: "var(--ks-ink-2)" }}
+            cursor={{ fill: "var(--ks-gray-soft)", stroke: "var(--ks-muted)" }}
+          />
           <Bar
             dataKey="count"
             name="Open RFIs"
@@ -134,7 +161,10 @@ export function CrewChart({ data }: { data: Portfolio["crewHours"]["byJob"] }) {
           margin={{ top: 8, bottom: 0, right: 15 }}
         >
           <CartesianGrid stroke={colors["--ks-rule-soft"]} horizontal={false} />
-          <XAxis type="number" tick={{ fontSize: 11, fill: colors["--ks-muted"] }} />
+          <XAxis
+            type="number"
+            tick={{ fontSize: 11, fill: colors["--ks-muted"] }}
+          />
           <YAxis
             type="category"
             dataKey="label"
@@ -142,7 +172,10 @@ export function CrewChart({ data }: { data: Portfolio["crewHours"]["byJob"] }) {
             tick={{ fontSize: 11, fill: colors["--ks-muted"] }}
           />
           <Tooltip
-            contentStyle={tooltipStyle} labelStyle={{ color: "var(--ks-ink)" }} itemStyle={{ color: "var(--ks-ink-2)" }} cursor={{ fill: "var(--ks-gray-soft)", stroke: "var(--ks-muted)" }}
+            contentStyle={tooltipStyle}
+            labelStyle={{ color: "var(--ks-ink)" }}
+            itemStyle={{ color: "var(--ks-ink-2)" }}
+            cursor={{ fill: "var(--ks-gray-soft)", stroke: "var(--ks-muted)" }}
             formatter={(v: number) => `${fmtNum(v, 1)} h`}
           />
           <Bar

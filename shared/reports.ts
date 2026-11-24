@@ -15,7 +15,14 @@ import {
   TASK_STATUSES,
 } from "./domain";
 
-export type ColType = "text" | "number" | "currency" | "date" | "enum" | "boolean" | "percent";
+export type ColType =
+  | "text"
+  | "number"
+  | "currency"
+  | "date"
+  | "enum"
+  | "boolean"
+  | "percent";
 export type ColumnDef = {
   key: string;
   label: string;
@@ -23,16 +30,48 @@ export type ColumnDef = {
   financial?: boolean;
   options?: Record<string, string>;
 };
-export type SourceKey = "jobs" | "tasks" | "time" | "expenses" | "logs" | "deliveries" | "progress" | "weeklyTons" | "drawings" | "crew" | "equipment" | "bids";
-export type SourceDef = { key: SourceKey; label: string; columns: ColumnDef[]; defaultColumns: string[]; defaultDateColumn?: string };
+export type SourceKey =
+  | "jobs"
+  | "tasks"
+  | "time"
+  | "expenses"
+  | "logs"
+  | "deliveries"
+  | "progress"
+  | "weeklyTons"
+  | "drawings"
+  | "crew"
+  | "equipment"
+  | "bids";
+export type SourceDef = {
+  key: SourceKey;
+  label: string;
+  columns: ColumnDef[];
+  defaultColumns: string[];
+  defaultDateColumn?: string;
+};
 
-const c = (key: string, label: string, type: ColType, extra: Partial<ColumnDef> = {}): ColumnDef => ({ key, label, type, ...extra });
+const c = (
+  key: string,
+  label: string,
+  type: ColType,
+  extra: Partial<ColumnDef> = {}
+): ColumnDef => ({ key, label, type, ...extra });
 
 export const REPORT_SOURCES: Record<SourceKey, SourceDef> = {
   jobs: {
     key: "jobs",
     label: "Jobs",
-    defaultColumns: ["code", "name", "state", "managerName", "percentComplete", "scheduleHealth", "costHealth", "deadline"],
+    defaultColumns: [
+      "code",
+      "name",
+      "state",
+      "managerName",
+      "percentComplete",
+      "scheduleHealth",
+      "costHealth",
+      "deadline",
+    ],
     columns: [
       c("code", "Job #", "text"),
       c("name", "Job", "text"),
@@ -48,7 +87,9 @@ export const REPORT_SOURCES: Record<SourceKey, SourceDef> = {
       c("plannedFinish", "Planned Finish", "date"),
       c("projectedFinish", "Projected Finish", "date"),
       c("percentComplete", "% Complete", "percent"),
-      c("scheduleHealth", "Schedule Health", "enum", { options: SCHEDULE_HEALTH }),
+      c("scheduleHealth", "Schedule Health", "enum", {
+        options: SCHEDULE_HEALTH,
+      }),
       c("costHealth", "Cost Health", "enum", { options: COST_HEALTH }),
       c("contractType", "Contract Type", "enum", { options: CONTRACT_TYPES }),
       c("contractValue", "Contract Value", "currency", { financial: true }),
@@ -57,8 +98,12 @@ export const REPORT_SOURCES: Record<SourceKey, SourceDef> = {
       c("projectedCost", "Projected Cost", "currency", { financial: true }),
       c("plannedValue", "PV", "currency", { financial: true }),
       c("earnedValue", "EV", "currency", { financial: true }),
-      c("margin", "Margin % (contract less actual cost)", "percent", { financial: true }),
-      c("budgetVariance", "Budget less actual cost", "currency", { financial: true }),
+      c("margin", "Margin % (contract less actual cost)", "percent", {
+        financial: true,
+      }),
+      c("budgetVariance", "Budget less actual cost", "currency", {
+        financial: true,
+      }),
       c("totalTons", "Total Tons", "number"),
       c("erectedTons", "Erected Tons", "number"),
       c("totalPieces", "Total Pieces", "number"),
@@ -67,7 +112,16 @@ export const REPORT_SOURCES: Record<SourceKey, SourceDef> = {
   tasks: {
     key: "tasks",
     label: "Tasks & Sequences",
-    defaultColumns: ["projectCode", "wbs", "name", "status", "startDate", "finishDate", "percentComplete", "scheduleHealth"],
+    defaultColumns: [
+      "projectCode",
+      "wbs",
+      "name",
+      "status",
+      "startDate",
+      "finishDate",
+      "percentComplete",
+      "scheduleHealth",
+    ],
     columns: [
       c("projectCode", "Job #", "text"),
       c("projectName", "Job", "text"),
@@ -99,7 +153,15 @@ export const REPORT_SOURCES: Record<SourceKey, SourceDef> = {
   time: {
     key: "time",
     label: "Time Entries",
-    defaultColumns: ["entryDate", "userName", "projectCode", "taskName", "timeCode", "hours", "state"],
+    defaultColumns: [
+      "entryDate",
+      "userName",
+      "projectCode",
+      "taskName",
+      "timeCode",
+      "hours",
+      "state",
+    ],
     columns: [
       c("entryDate", "Date", "date"),
       c("userName", "Person", "text"),
@@ -110,7 +172,13 @@ export const REPORT_SOURCES: Record<SourceKey, SourceDef> = {
       c("timeCode", "Time Code", "text"),
       c("hours", "Hours", "number"),
       c("state", "State", "enum", { options: ENTRY_STATES }),
-      c("source", "Source", "enum", { options: { timesheet: "Timesheet", daily_report: "Daily Report", api: "API" } }),
+      c("source", "Source", "enum", {
+        options: {
+          timesheet: "Timesheet",
+          daily_report: "Daily Report",
+          api: "API",
+        },
+      }),
       c("costAmount", "Cost", "currency", { financial: true }),
       c("billAmount", "Bill", "currency", { financial: true }),
       c("notes", "Notes", "text"),
@@ -119,7 +187,15 @@ export const REPORT_SOURCES: Record<SourceKey, SourceDef> = {
   expenses: {
     key: "expenses",
     label: "Expenses",
-    defaultColumns: ["expenseDate", "userName", "projectCode", "expenseCode", "vendor", "amount", "state"],
+    defaultColumns: [
+      "expenseDate",
+      "userName",
+      "projectCode",
+      "expenseCode",
+      "vendor",
+      "amount",
+      "state",
+    ],
     columns: [
       c("expenseDate", "Date", "date"),
       c("userName", "Person", "text"),
@@ -136,27 +212,44 @@ export const REPORT_SOURCES: Record<SourceKey, SourceDef> = {
   logs: {
     key: "logs",
     label: "Log Items",
-    defaultColumns: ["label", "title", "projectCode", "state", "assigneeName", "dueDate", "ageDays", "slaStatus"],
+    defaultColumns: [
+      "label",
+      "title",
+      "projectCode",
+      "state",
+      "assigneeName",
+      "dueDate",
+      "ageDays",
+      "slaStatus",
+    ],
     columns: [
       c("label", "#", "text"),
       c("title", "Title", "text"),
       c("projectCode", "Job #", "text"),
       c("projectName", "Job", "text"),
       c("state", "State", "text"),
-      c("stateCategory", "Open / Closed", "enum", { options: { start: "New", active: "Open", end: "Closed" } }),
+      c("stateCategory", "Open / Closed", "enum", {
+        options: { start: "New", active: "Open", end: "Closed" },
+      }),
       c("priority", "Priority", "enum", { options: PRIORITIES }),
       c("assigneeName", "Assignee", "text"),
-      c("responsibleParty", "Responsible Party", "enum", { options: RESPONSIBLE_PARTIES }),
+      c("responsibleParty", "Responsible Party", "enum", {
+        options: RESPONSIBLE_PARTIES,
+      }),
       c("dueDate", "Due", "date"),
       c("createdDate", "Created", "date"),
       c("ageDays", "Age (days)", "number"),
-      c("slaStatus", "SLA", "enum", { options: { ok: "On Time", at_risk: "At Risk", delayed: "Delayed" } }),
+      c("slaStatus", "SLA", "enum", {
+        options: { ok: "On Time", at_risk: "At Risk", delayed: "Delayed" },
+      }),
       c("costImpact", "Cost Impact", "currency", { financial: true }),
       c("scheduleImpactDays", "Schedule Impact (d)", "number"),
       c("score", "Score", "number"),
       c("approvedAmount", "Approved amount", "currency", { financial: true }),
       c("recoveredAmount", "Recovered amount", "currency", { financial: true }),
-      c("outstandingAmount", "Outstanding amount", "currency", { financial: true }),
+      c("outstandingAmount", "Outstanding amount", "currency", {
+        financial: true,
+      }),
       c("noticeDate", "Notice sent", "date"),
       c("noticeCompliant", "Notice within job window", "boolean"),
     ],
@@ -164,7 +257,17 @@ export const REPORT_SOURCES: Record<SourceKey, SourceDef> = {
   deliveries: {
     key: "deliveries",
     label: "Fabricator Deliveries",
-    defaultColumns: ["projectCode", "loadNumber", "sequence", "needDate", "promisedDate", "receivedDate", "tons", "status", "risk"],
+    defaultColumns: [
+      "projectCode",
+      "loadNumber",
+      "sequence",
+      "needDate",
+      "promisedDate",
+      "receivedDate",
+      "tons",
+      "status",
+      "risk",
+    ],
     columns: [
       c("projectCode", "Job #", "text"),
       c("projectName", "Job", "text"),
@@ -179,7 +282,14 @@ export const REPORT_SOURCES: Record<SourceKey, SourceDef> = {
       c("pieces", "Pieces", "number"),
       c("ticketNumber", "Ticket #", "text"),
       c("status", "Status", "enum", { options: DELIVERY_STATUSES }),
-      c("risk", "Risk", "enum", { options: { ok: "OK", at_risk: "At Risk", late: "Late", received: "Received" } }),
+      c("risk", "Risk", "enum", {
+        options: {
+          ok: "OK",
+          at_risk: "At Risk",
+          late: "Late",
+          received: "Received",
+        },
+      }),
       c("onTimePct", "On-time % (received loads)", "percent"),
     ],
   },
@@ -198,29 +308,167 @@ export const REPORT_SOURCES: Record<SourceKey, SourceDef> = {
     ],
   },
   weeklyTons: {
-    key: "weeklyTons", label: "Weekly tons — plan vs actual", defaultDateColumn: "week",
-    defaultColumns: ["projectCode", "week", "measure", "tons", "cumulativeTons"],
-    columns: [c("projectCode", "Job #", "text"), c("projectName", "Job", "text"), c("week", "Week starting Monday", "date"), c("measure", "Series", "enum", { options: { planned: "Planned tons", actual: "Actual tons" } }), c("tons", "Weekly tons", "number"), c("cumulativeTons", "Cumulative tons (all time)", "number")],
+    key: "weeklyTons",
+    label: "Weekly tons — plan vs actual",
+    defaultDateColumn: "week",
+    defaultColumns: [
+      "projectCode",
+      "week",
+      "measure",
+      "tons",
+      "cumulativeTons",
+    ],
+    columns: [
+      c("projectCode", "Job #", "text"),
+      c("projectName", "Job", "text"),
+      c("week", "Week starting Monday", "date"),
+      c("measure", "Series", "enum", {
+        options: { planned: "Planned tons", actual: "Actual tons" },
+      }),
+      c("tons", "Weekly tons", "number"),
+      c("cumulativeTons", "Cumulative tons (all time)", "number"),
+    ],
   },
   drawings: {
-    key: "drawings", label: "Drawing sheets / revisions", defaultDateColumn: "sentDate",
-    defaultColumns: ["projectCode", "sheetNumber", "title", "setName", "discipline", "currentRev", "revision", "reviewStatus", "approvalStatus", "sentDate", "returnedDate"],
-    columns: [c("projectCode", "Job #", "text"), c("projectName", "Job", "text"), c("sheetNumber", "Sheet #", "text"), c("title", "Title", "text"), c("setName", "Set", "text"), c("discipline", "Discipline (sheet prefix)", "text"), c("currentRev", "Current issued revision", "number"), c("revision", "Revision", "number"), c("isLatest", "Latest revision", "boolean"), c("reviewStatus", "Review status", "enum", { options: { DET: "Detailing", REV: "In review", RR: "Revise and resubmit", HOLD: "On hold", REL: "Released" } }), c("approvalStatus", "Revision approval", "enum", { options: { draft: "Draft", checked: "Signed off", issued: "Issued", superseded: "Superseded" } }), c("ballInCourt", "Ball in court", "text"), c("sentDate", "Sent", "date"), c("returnedDate", "Returned", "date"), c("revDate", "Revision date", "date"), c("issuedAt", "Issued", "date"), c("ageDays", "Review age (days)", "number")],
+    key: "drawings",
+    label: "Drawing sheets / revisions",
+    defaultDateColumn: "sentDate",
+    defaultColumns: [
+      "projectCode",
+      "sheetNumber",
+      "title",
+      "setName",
+      "discipline",
+      "currentRev",
+      "revision",
+      "reviewStatus",
+      "approvalStatus",
+      "sentDate",
+      "returnedDate",
+    ],
+    columns: [
+      c("projectCode", "Job #", "text"),
+      c("projectName", "Job", "text"),
+      c("sheetNumber", "Sheet #", "text"),
+      c("title", "Title", "text"),
+      c("setName", "Set", "text"),
+      c("discipline", "Discipline (sheet prefix)", "text"),
+      c("currentRev", "Current issued revision", "number"),
+      c("revision", "Revision", "number"),
+      c("isLatest", "Latest revision", "boolean"),
+      c("reviewStatus", "Review status", "enum", {
+        options: {
+          DET: "Detailing",
+          REV: "In review",
+          RR: "Revise and resubmit",
+          HOLD: "On hold",
+          REL: "Released",
+        },
+      }),
+      c("approvalStatus", "Revision approval", "enum", {
+        options: {
+          draft: "Draft",
+          checked: "Signed off",
+          issued: "Issued",
+          superseded: "Superseded",
+        },
+      }),
+      c("ballInCourt", "Ball in court", "text"),
+      c("sentDate", "Sent", "date"),
+      c("returnedDate", "Returned", "date"),
+      c("revDate", "Revision date", "date"),
+      c("issuedAt", "Issued", "date"),
+      c("ageDays", "Review age (days)", "number"),
+    ],
   },
   crew: {
-    key: "crew", label: "Daily report crew lines", defaultDateColumn: "reportDate",
-    defaultColumns: ["reportDate", "projectCode", "workerName", "craft", "taskName", "stHours", "otHours", "hours", "costAmount", "status"],
-    columns: [c("reportDate", "Date", "date"), c("projectCode", "Job #", "text"), c("projectName", "Job", "text"), c("workerName", "Person", "text"), c("craft", "Craft", "text"), c("taskName", "Task", "text"), c("stHours", "Straight-time hours", "number"), c("otHours", "Overtime hours", "number"), c("hours", "Total hours", "number"), c("costAmount", "Labor cost", "currency", { financial: true }), c("costRate", "Cost rate ($/hr)", "currency", { financial: true }), c("costBasis", "Cost basis", "text", { financial: true }), c("status", "Report status", "text")],
+    key: "crew",
+    label: "Daily report crew lines",
+    defaultDateColumn: "reportDate",
+    defaultColumns: [
+      "reportDate",
+      "projectCode",
+      "workerName",
+      "craft",
+      "taskName",
+      "stHours",
+      "otHours",
+      "hours",
+      "costAmount",
+      "status",
+    ],
+    columns: [
+      c("reportDate", "Date", "date"),
+      c("projectCode", "Job #", "text"),
+      c("projectName", "Job", "text"),
+      c("workerName", "Person", "text"),
+      c("craft", "Craft", "text"),
+      c("taskName", "Task", "text"),
+      c("stHours", "Straight-time hours", "number"),
+      c("otHours", "Overtime hours", "number"),
+      c("hours", "Total hours", "number"),
+      c("costAmount", "Labor cost", "currency", { financial: true }),
+      c("costRate", "Cost rate ($/hr)", "currency", { financial: true }),
+      c("costBasis", "Cost basis", "text", { financial: true }),
+      c("status", "Report status", "text"),
+    ],
   },
   equipment: {
-    key: "equipment", label: "Daily report equipment lines", defaultDateColumn: "reportDate",
-    defaultColumns: ["reportDate", "projectCode", "equipmentName", "operatingHours", "standbyHours", "cost", "status"],
-    columns: [c("reportDate", "Date", "date"), c("projectCode", "Job #", "text"), c("projectName", "Job", "text"), c("equipmentName", "Equipment", "text"), c("operatingHours", "Operating hours", "number"), c("standbyHours", "Standby hours", "number"), c("hours", "Total hours", "number"), c("cost", "Equipment cost", "currency", { financial: true }), c("status", "Report status", "text")],
+    key: "equipment",
+    label: "Daily report equipment lines",
+    defaultDateColumn: "reportDate",
+    defaultColumns: [
+      "reportDate",
+      "projectCode",
+      "equipmentName",
+      "operatingHours",
+      "standbyHours",
+      "cost",
+      "status",
+    ],
+    columns: [
+      c("reportDate", "Date", "date"),
+      c("projectCode", "Job #", "text"),
+      c("projectName", "Job", "text"),
+      c("equipmentName", "Equipment", "text"),
+      c("operatingHours", "Operating hours", "number"),
+      c("standbyHours", "Standby hours", "number"),
+      c("hours", "Total hours", "number"),
+      c("cost", "Equipment cost", "currency", { financial: true }),
+      c("status", "Report status", "text"),
+    ],
   },
   bids: {
-    key: "bids", label: "Bid pipeline", defaultDateColumn: "dueDate",
-    defaultColumns: ["label", "title", "state", "gcName", "dueDate", "tons", "value", "score", "winRate"],
-    columns: [c("label", "Bid #", "text"), c("title", "Bid", "text"), c("state", "Stage", "text"), c("stateCategory", "Open / closed", "enum", { options: { start: "New", active: "Open", end: "Closed" } }), c("gcName", "GC", "text"), c("dueDate", "Bid due", "date"), c("createdDate", "Created", "date"), c("tons", "Estimated tons", "number"), c("value", "Bid value", "currency", { financial: true }), c("score", "Score", "number"), c("winRate", "Win rate % (decided bids)", "percent"), c("assigneeName", "Assignee", "text")],
+    key: "bids",
+    label: "Bid pipeline",
+    defaultDateColumn: "dueDate",
+    defaultColumns: [
+      "label",
+      "title",
+      "state",
+      "gcName",
+      "dueDate",
+      "tons",
+      "value",
+      "score",
+      "winRate",
+    ],
+    columns: [
+      c("label", "Bid #", "text"),
+      c("title", "Bid", "text"),
+      c("state", "Stage", "text"),
+      c("stateCategory", "Open / closed", "enum", {
+        options: { start: "New", active: "Open", end: "Closed" },
+      }),
+      c("gcName", "GC", "text"),
+      c("dueDate", "Bid due", "date"),
+      c("createdDate", "Created", "date"),
+      c("tons", "Estimated tons", "number"),
+      c("value", "Bid value", "currency", { financial: true }),
+      c("score", "Score", "number"),
+      c("winRate", "Win rate % (decided bids)", "percent"),
+      c("assigneeName", "Assignee", "text"),
+    ],
   },
 };
 

@@ -14,13 +14,13 @@ Project management for structural steel erection contractors. One application co
 
 ## Stack
 
-| Layer | Technology |
-| --- | --- |
-| Client | React 19, Vite 7, Tailwind 4, Radix UI, wouter, TanStack Query |
-| API | Express 4, tRPC 11, zod |
-| Data | MySQL 8, Drizzle ORM, checked-in SQL migrations (`drizzle/`) |
-| 3D / documents | three.js, web-ifc, pdf.js, pdf-lib, ExcelJS |
-| Tests | Vitest; Playwright scripts for browser acceptance |
+| Layer          | Technology                                                     |
+| -------------- | -------------------------------------------------------------- |
+| Client         | React 19, Vite 7, Tailwind 4, Radix UI, wouter, TanStack Query |
+| API            | Express 4, tRPC 11, zod                                        |
+| Data           | MySQL 8, Drizzle ORM, checked-in SQL migrations (`drizzle/`)   |
+| 3D / documents | three.js, web-ifc, pdf.js, pdf-lib, ExcelJS                    |
+| Tests          | Vitest; Playwright scripts for browser acceptance              |
 
 ```
 client/src/   React app (pages/, features/, components/)
@@ -56,17 +56,17 @@ On Windows with WSL, `pnpm setup:local` creates the database, account and `.env`
 
 ## Commands
 
-| Command | Purpose |
-| --- | --- |
-| `pnpm dev` | Development server |
-| `pnpm build` / `pnpm start` | Production build and server (`dist/`) |
-| `pnpm check` | TypeScript, strict, app and scripts |
-| `pnpm lint` | ESLint |
-| `pnpm test` | Unit and integration tests |
-| `pnpm format` | Prettier |
-| `pnpm db:migrate` | Apply checked-in migrations |
-| `pnpm db:push` | Generate a new migration from `drizzle/schema.ts`, then apply |
-| `pnpm backup:local` | Local database and uploads backup |
+| Command                     | Purpose                                                       |
+| --------------------------- | ------------------------------------------------------------- |
+| `pnpm dev`                  | Development server                                            |
+| `pnpm build` / `pnpm start` | Production build and server (`dist/`)                         |
+| `pnpm check`                | TypeScript, strict, app and scripts                           |
+| `pnpm lint`                 | ESLint                                                        |
+| `pnpm test`                 | Unit and integration tests                                    |
+| `pnpm format`               | Prettier                                                      |
+| `pnpm db:migrate`           | Apply checked-in migrations                                   |
+| `pnpm db:push`              | Generate a new migration from `drizzle/schema.ts`, then apply |
+| `pnpm backup:local`         | Local database and uploads backup                             |
 
 ### Database-backed tests
 
@@ -80,11 +80,11 @@ CI (`.github/workflows/verify.yml`) runs type check, lint, tests and build on Li
 
 ## Deployment modes
 
-| Mode | Use | Login | Guide |
-| --- | --- | --- | --- |
-| Local | One computer, loopback only | Password | [docs/LOCAL_EDITION.md](docs/LOCAL_EDITION.md) |
-| Self-hosted | One company per deployment on a public HTTPS origin (current production, Railway) | Password | [docs/RAILWAY_SELF_HOSTED.md](docs/RAILWAY_SELF_HOSTED.md) |
-| Shared hosting | Several companies on one server, one database and storage root per company | OAuth provider | [docs/SHARED_HOSTING.md](docs/SHARED_HOSTING.md) |
+| Mode           | Use                                                                               | Login          | Guide                                                      |
+| -------------- | --------------------------------------------------------------------------------- | -------------- | ---------------------------------------------------------- |
+| Local          | One computer, loopback only                                                       | Password       | [docs/LOCAL_EDITION.md](docs/LOCAL_EDITION.md)             |
+| Self-hosted    | One company per deployment on a public HTTPS origin (current production, Railway) | Password       | [docs/RAILWAY_SELF_HOSTED.md](docs/RAILWAY_SELF_HOSTED.md) |
+| Shared hosting | Several companies on one server, one database and storage root per company        | OAuth provider | [docs/SHARED_HOSTING.md](docs/SHARED_HOSTING.md)           |
 
 The container image (`Dockerfile`) starts through `scripts/start-hosted.sh`, which drops root, takes an encrypted off-site backup when a migration is pending, applies migrations, then starts the server.
 

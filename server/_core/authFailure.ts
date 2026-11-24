@@ -1,6 +1,7 @@
 import { HttpError } from "@shared/_core/errors";
 
-export const UNAVAILABLE_TEXT = "The server is not responding right now. Try again in a moment.";
+export const UNAVAILABLE_TEXT =
+  "The server is not responding right now. Try again in a moment.";
 
 /**
  * Why a sign-in check failed, for the plain HTTP routes (stored files, drawings, models, export).

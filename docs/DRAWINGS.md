@@ -6,17 +6,17 @@ This is an **erection-only document-control register**. Fabrication and detailin
 
 ## Files
 
-| Area | File |
-| --- | --- |
-| Rules (pure, shared by client and server) | `shared/drawings.ts` — tested in `server/drawings.test.ts` |
-| Tables | `drizzle/schema.ts` (`drawing_sets`, `drawing_sheets`, `drawing_revisions`, `drawing_set_issues`; `drawing_title_blocks`, `drawing_marks`, `drawing_scales`, `model_reads`, `model_jobs`); migrations `drizzle/0004_drawing_register.sql`, `drizzle/0005_drawing_viewer_model.sql` |
-| API | `server/routers/drawings.ts` (`drawings`), `server/routers/model.ts` (`model`), mounted in `server/routers.ts` |
-| PDF core (browser) | `client/src/features/drawings/pdf.ts` — pdf.js 4.10.38 + pdf-lib 1.17.1 (npm, bundled): page rendering, title-block crops and text, one-page splits, page line work for the framing reader |
-| Import | `client/src/features/drawings/ImportDialog.tsx`; rules in `importModel.ts` (tested in `importModel.test.ts`) |
-| Viewer | `client/src/features/drawings/viewer/*`; plugin contract `viewer/plugin.ts` |
-| Model (framing, 3D) | `client/src/features/model/*` |
-| UI | `client/src/pages/job/Drawings.tsx`, `client/src/features/drawings/*` |
-| End-to-end check | `scripts/drawings-e2e.ts` (needs a throwaway database; see below) |
+| Area                                      | File                                                                                                                                                                                                                                                                               |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rules (pure, shared by client and server) | `shared/drawings.ts` — tested in `server/drawings.test.ts`                                                                                                                                                                                                                         |
+| Tables                                    | `drizzle/schema.ts` (`drawing_sets`, `drawing_sheets`, `drawing_revisions`, `drawing_set_issues`; `drawing_title_blocks`, `drawing_marks`, `drawing_scales`, `model_reads`, `model_jobs`); migrations `drizzle/0004_drawing_register.sql`, `drizzle/0005_drawing_viewer_model.sql` |
+| API                                       | `server/routers/drawings.ts` (`drawings`), `server/routers/model.ts` (`model`), mounted in `server/routers.ts`                                                                                                                                                                     |
+| PDF core (browser)                        | `client/src/features/drawings/pdf.ts` — pdf.js 4.10.38 + pdf-lib 1.17.1 (npm, bundled): page rendering, title-block crops and text, one-page splits, page line work for the framing reader                                                                                         |
+| Import                                    | `client/src/features/drawings/ImportDialog.tsx`; rules in `importModel.ts` (tested in `importModel.test.ts`)                                                                                                                                                                       |
+| Viewer                                    | `client/src/features/drawings/viewer/*`; plugin contract `viewer/plugin.ts`                                                                                                                                                                                                        |
+| Model (framing, 3D)                       | `client/src/features/model/*`                                                                                                                                                                                                                                                      |
+| UI                                        | `client/src/pages/job/Drawings.tsx`, `client/src/features/drawings/*`                                                                                                                                                                                                              |
+| End-to-end check                          | `scripts/drawings-e2e.ts` (needs a throwaway database; see below)                                                                                                                                                                                                                  |
 
 ## Import (combined PDFs, title blocks)
 
@@ -95,12 +95,12 @@ Bulk verification (2026-11-06): `npx tsc --noEmit` passed; `pnpm test` passed 31
 
 ## Privileges
 
-| Action | Privilege |
-| --- | --- |
-| View | `project.view` (Full / Team Member tiers; not Logs-only) |
-| Sheets, revisions, sign-off, issue revision, holds, import | `document.upload` |
-| Drawing sets, recording set issues | `project.edit` |
-| Renumber or delete a sheet already sent on a set issue | `project.edit` |
+| Action                                                     | Privilege                                                |
+| ---------------------------------------------------------- | -------------------------------------------------------- |
+| View                                                       | `project.view` (Full / Team Member tiers; not Logs-only) |
+| Sheets, revisions, sign-off, issue revision, holds, import | `document.upload`                                        |
+| Drawing sets, recording set issues                         | `project.edit`                                           |
+| Renumber or delete a sheet already sent on a set issue     | `project.edit`                                           |
 
 ## Deploying
 

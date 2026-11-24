@@ -53,7 +53,8 @@ export function useTaskOps({
   const bulkMove = trpc.tasks.bulkMove.useMutation();
   const bulkAssign = trpc.tasks.bulkAssign.useMutation();
   const shiftDates = trpc.tasks.shiftDates.useMutation();
-  const pending = bulkMove.isPending || bulkAssign.isPending || shiftDates.isPending;
+  const pending =
+    bulkMove.isPending || bulkAssign.isPending || shiftDates.isPending;
 
   const label = (id: number) => {
     const t = byId.get(id);
@@ -61,7 +62,11 @@ export function useTaskOps({
   };
 
   /** Returns false when the move is a no-op or invalid (nothing sent). */
-  function moveTasks(ids: number[], parentId: number | null, beforeId: number | null): boolean {
+  function moveTasks(
+    ids: number[],
+    parentId: number | null,
+    beforeId: number | null
+  ): boolean {
     const plan = planMove(tasks, ids, parentId, beforeId);
     if (!plan.ok) {
       if (plan.error !== "Already in that position") toast.error(plan.error);
@@ -70,13 +75,23 @@ export function useTaskOps({
     const parent = parentId != null ? byId.get(parentId) : null;
     const links =
       parentId != null
-        ? dependencies.filter(d => d.predecessorId === parentId || d.successorId === parentId).length
+        ? dependencies.filter(
+            d => d.predecessorId === parentId || d.successorId === parentId
+          ).length
         : 0;
-    const what = plan.moved.length === 1 ? label(plan.moved[0]) : plural(plan.moved.length, "task");
+    const what =
+      plan.moved.length === 1
+        ? label(plan.moved[0])
+        : plural(plan.moved.length, "task");
     const where = parent ? `into "${parent.name}"` : "to the top level";
     const run = async () => {
       try {
-        const res = await bulkMove.mutateAsync({ projectId, ids: plan.moved, parentId, beforeId });
+        const res = await bulkMove.mutateAsync({
+          projectId,
+          ids: plan.moved,
+          parentId,
+          beforeId,
+        });
         await onChanged();
         toast.success(`Moved ${what} ${where}.`, {
           description: res.removedLinks
@@ -92,10 +107,10 @@ export function useTaskOps({
         title: `Turn "${parent.name}" into a summary?`,
         body: (
           <>
-            Moving {what} under it makes it a summary row. Summary dates roll up from
-            their detail tasks and can't carry logic, so its{" "}
-            <b>{plural(links, "dependency link")}</b> will be removed. Re-link the
-            detail tasks afterward if the sequence logic still applies.
+            Moving {what} under it makes it a summary row. Summary dates roll up
+            from their detail tasks and can't carry logic, so its{" "}
+            <b>{plural(links, "dependency link")}</b> will be removed. Re-link
+            the detail tasks afterward if the sequence logic still applies.
           </>
         ),
         action: "Move and remove links",
@@ -105,7 +120,12 @@ export function useTaskOps({
     return true;
   }
 
-  async function assign(taskIds: number[], mode: "add" | "remove" | "replace", resources: AssignResource[], name?: string) {
+  async function assign(
+    taskIds: number[],
+    mode: "add" | "remove" | "replace",
+    resources: AssignResource[],
+    name?: string
+  ) {
     try {
       const res = await bulkAssign.mutateAsync({
         projectId,
@@ -124,9 +144,16 @@ export function useTaskOps({
         return res;
       }
       const who = name ?? plural(resources.length, "resource");
-      const scope = res.changed === 1 && taskIds.length === 1 ? label(taskIds[0]) : plural(res.changed, "task");
+      const scope =
+        res.changed === 1 && taskIds.length === 1
+          ? label(taskIds[0])
+          : plural(res.changed, "task");
       toast.success(
-        mode === "remove" ? `Removed ${who} from ${scope}.` : mode === "replace" ? `Updated crew on ${scope}.` : `Assigned ${who} to ${scope}.`
+        mode === "remove"
+          ? `Removed ${who} from ${scope}.`
+          : mode === "replace"
+            ? `Updated crew on ${scope}.`
+            : `Assigned ${who} to ${scope}.`
       );
       return res;
     } catch (error) {
@@ -140,12 +167,19 @@ export function useTaskOps({
       const res = await shiftDates.mutateAsync({ projectId, ids, workDays });
       await onChanged();
       const notes = [
-        res.held ? `${plural(res.held, "task")} held by logic outside the selection${res.heldNames.length ? `: ${res.heldNames.join(", ")}` : ""}.` : "",
-        res.skippedStarted ? `${plural(res.skippedStarted, "started task")} kept actual dates.` : "",
+        res.held
+          ? `${plural(res.held, "task")} held by logic outside the selection${res.heldNames.length ? `: ${res.heldNames.join(", ")}` : ""}.`
+          : "",
+        res.skippedStarted
+          ? `${plural(res.skippedStarted, "started task")} kept actual dates.`
+          : "",
       ].filter(Boolean);
       const msg = `Shifted ${plural(res.shifted, "task")} ${workDays > 0 ? "+" : ""}${workDays} work day${Math.abs(workDays) === 1 ? "" : "s"}.`;
       if (res.held) toast.warning(msg, { description: notes.join(" ") });
-      else toast.success(msg, { description: notes.join(" ") || "Schedule recalculated." });
+      else
+        toast.success(msg, {
+          description: notes.join(" ") || "Schedule recalculated.",
+        });
       return res;
     } catch (error) {
       toast.error(errMsg(error));
@@ -154,12 +188,17 @@ export function useTaskOps({
   }
 
   const dialog = (
-    <AlertDialog open={!!confirm} onOpenChange={open => !open && setConfirm(null)}>
+    <AlertDialog
+      open={!!confirm}
+      onOpenChange={open => !open && setConfirm(null)}
+    >
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{confirm?.title}</AlertDialogTitle>
           <AlertDialogDescription asChild>
-            <div className="text-[13px] leading-relaxed text-muted-foreground">{confirm?.body}</div>
+            <div className="text-[13px] leading-relaxed text-muted-foreground">
+              {confirm?.body}
+            </div>
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

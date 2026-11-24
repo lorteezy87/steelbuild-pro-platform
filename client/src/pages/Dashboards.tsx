@@ -61,7 +61,9 @@ export default function Dashboards() {
         actions={
           <>
             <Link href="/dashboards/templates">
-              <Button size="sm" variant="outline">New from template</Button>
+              <Button size="sm" variant="outline">
+                New from template
+              </Button>
             </Link>
             <Link href="/reports">
               <Button size="sm" variant="outline">
@@ -124,7 +126,11 @@ export default function Dashboards() {
                         >
                           {b.name}
                         </Link>
-                        {prefs.home.startPage === `/dashboards/${b.id}` && <span className="ml-2"><Pill>Home</Pill></span>}
+                        {prefs.home.startPage === `/dashboards/${b.id}` && (
+                          <span className="ml-2">
+                            <Pill>Home</Pill>
+                          </span>
+                        )}
                         {b.mine && (
                           <span className="ml-2 text-xs text-muted-foreground">
                             Mine
@@ -133,9 +139,17 @@ export default function Dashboards() {
                       </td>
                       <td>{b.ownerName ?? "—"}</td>
                       <td>
-                        <Pill>{b.isShared ? b.shareRoleIds?.length ? "Selected roles" : "Everyone" : "Private"}</Pill>
+                        <Pill>
+                          {b.isShared
+                            ? b.shareRoleIds?.length
+                              ? "Selected roles"
+                              : "Everyone"
+                            : "Private"}
+                        </Pill>
                       </td>
-                      <td className="right num">{b.widgets.length} / {DASHBOARD_WIDGET_CAP}</td>
+                      <td className="right num">
+                        {b.widgets.length} / {DASHBOARD_WIDGET_CAP}
+                      </td>
                       <td className="num text-xs">
                         {fmtDateTime(b.updatedAt)}
                       </td>

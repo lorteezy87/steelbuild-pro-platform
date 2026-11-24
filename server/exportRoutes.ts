@@ -19,7 +19,9 @@ export function registerExportRoutes(app: Express): void {
       user = await sdk.authenticateRequest(req);
     } catch (error) {
       const status = authFailureStatus(error);
-      return void res.status(status).send(status === 401 ? "Sign in to export data." : UNAVAILABLE_TEXT);
+      return void res
+        .status(status)
+        .send(status === 401 ? "Sign in to export data." : UNAVAILABLE_TEXT);
     }
     if (!user.isActive || user.accessType === "passive")
       return void res.status(403).send("Your account does not have access.");

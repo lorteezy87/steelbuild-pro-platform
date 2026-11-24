@@ -14,7 +14,7 @@ import {
   workspaces,
 } from "../../drizzle/schema";
 import { protectedProcedure, publicProcedure, router } from "../_core/trpc";
-import { sharedHosting } from '../tenancy';
+import { sharedHosting } from "../tenancy";
 import { getSetting } from "../bootstrap";
 import { db } from "../db";
 import { can } from "../security/access";
@@ -196,8 +196,8 @@ export const refRouter = router({
     };
   }),
 
-  orgName: publicProcedure.query(async ({ctx}) => {
-    if(sharedHosting()&&!ctx.user)return 'SteelBuild Pro';
+  orgName: publicProcedure.query(async ({ ctx }) => {
+    if (sharedHosting() && !ctx.user) return "SteelBuild Pro";
     const org = await getSetting<OrgSettings | null>("org", null);
     return org?.name ?? "SteelBuild Pro";
   }),

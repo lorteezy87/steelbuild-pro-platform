@@ -1,38 +1,64 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { checkPassword, filePath, hashPassword, storageSignature } from './local';
-import { getSessionCookieOptions } from './_core/cookies';
-import { publicPlatformConfig } from './_core/publicConfig';
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  checkPassword,
+  filePath,
+  hashPassword,
+  storageSignature,
+} from "./local";
+import { getSessionCookieOptions } from "./_core/cookies";
+import { publicPlatformConfig } from "./_core/publicConfig";
 afterEach(() => vi.unstubAllEnvs());
-describe('standalone local services', () => {
-  it('salts password hashes and rejects wrong passwords', () => {
-    const value = 'test password with twelve characters';
+describe("standalone local services", () => {
+  it("salts password hashes and rejects wrong passwords", () => {
+    const value = "test password with twelve characters";
     const first = hashPassword(value);
     expect(first).not.toEqual(hashPassword(value));
     expect(checkPassword(value, first)).toBe(true);
-    expect(checkPassword('wrong password', first)).toBe(false);
-    expect(checkPassword(value, 'malformed')).toBe(false);
+    expect(checkPassword("wrong password", first)).toBe(false);
+    expect(checkPassword(value, "malformed")).toBe(false);
   });
-  it.each(['../secret', 'a/../../secret', 'a\\secret', '/secret', 'C:/secret', 'a//b', ''])('rejects unsafe storage path %s', key => {
+  it.each([
+    "../secret",
+    "a/../../secret",
+    "a\\secret",
+    "/secret",
+    "C:/secret",
+    "a//b",
+    "",
+  ])("rejects unsafe storage path %s", key => {
     expect(() => filePath(key)).toThrow();
   });
-  it('keeps normal uploads beneath the local data directory', () => {
-    vi.stubEnv('LOCAL_DATA_DIR', 'local-data');
-    expect(filePath('jobs/1/file.pdf').replaceAll('\\', '/')).toMatch(/local-data\/uploads\/jobs\/1\/file.pdf$/);
+  it("keeps normal uploads beneath the local data directory", () => {
+    vi.stubEnv("LOCAL_DATA_DIR", "local-data");
+    expect(filePath("jobs/1/file.pdf").replaceAll("\\", "/")).toMatch(
+      /local-data\/uploads\/jobs\/1\/file.pdf$/
+    );
   });
-  it('binds download signatures to the key and expiry', () => {
-    vi.stubEnv('LOCAL_SESSION_SECRET', 'test-secret-only');
-    expect(storageSignature('a', '1')).not.toEqual(storageSignature('b', '1'));
-    expect(storageSignature('a', '1')).not.toEqual(storageSignature('a', '2'));
+  it("binds download signatures to the key and expiry", () => {
+    vi.stubEnv("LOCAL_SESSION_SECRET", "test-secret-only");
+    expect(storageSignature("a", "1")).not.toEqual(storageSignature("b", "1"));
+    expect(storageSignature("a", "1")).not.toEqual(storageSignature("a", "2"));
   });
-  it('uses HTTP-only strict cookies for localhost and retains hosted cookie settings', () => {
-    vi.stubEnv('LOCAL_MODE', 'true');
-    expect(getSessionCookieOptions({} as never)).toMatchObject({ httpOnly: true, sameSite: 'strict', secure: false });
-    vi.stubEnv('LOCAL_MODE', 'false');
-    expect(getSessionCookieOptions({} as never)).toMatchObject({ httpOnly: true, sameSite: 'none', secure: true });
+  it("uses HTTP-only strict cookies for localhost and retains hosted cookie settings", () => {
+    vi.stubEnv("LOCAL_MODE", "true");
+    expect(getSessionCookieOptions({} as never)).toMatchObject({
+      httpOnly: true,
+      sameSite: "strict",
+      secure: false,
+    });
+    vi.stubEnv("LOCAL_MODE", "false");
+    expect(getSessionCookieOptions({} as never)).toMatchObject({
+      httpOnly: true,
+      sameSite: "none",
+      secure: true,
+    });
   });
-  it('exposes local mode without local secrets', () => {
-    const config = publicPlatformConfig({ LOCAL_MODE: 'true', LOCAL_SESSION_SECRET: 'private' });
+  it("exposes local mode without local secrets", () => {
+    const config = publicPlatformConfig({
+      LOCAL_MODE: "true",
+      LOCAL_SESSION_SECRET: "private",
+    });
     expect(config.localMode).toBe(true);
-    expect(JSON.stringify(config)).not.toContain('private');
+    expect(JSON.stringify(config)).not.toContain("private");
   });
 });

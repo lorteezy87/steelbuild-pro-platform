@@ -16,6 +16,4 @@ Use only the disposable local MySQL server at mysql://root@127.0.0.1:33079. The 
 
 The suite exercises 20 racing claimants, attempt persistence before mocked transport, live-claim manual-reset rejection, expired lease reclaim, stale acknowledgement fencing, actual client-connection destruction, crash after receiver acceptance before acknowledgement with stable delivery ID, five consecutive crashed claims and dead-letter recovery, explicit terminal reset, retry backoff, and expired-owner rejection even before another worker claims. Standard test runs skip the integration suite unless explicitly enabled. Target tests use mocked DNS/HTTPS.
 
-
 Queue tests additionally prove the four-active/100-waiting bound, nonblocking post-commit scheduling, rollback exclusion, tenant preservation and closed-transaction detachment. The real-MySQL queue overflow test retains 16 excess deliveries as pending and subsequently completes them through the poller using mock transport only.
-

@@ -2,7 +2,16 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { MCol, MPiece, Shape as MemberShape } from "../space";
 
-export type SectionKind = "I" | "C" | "L" | "2L" | "HSS" | "tube" | "plate" | "T" | "box";
+export type SectionKind =
+  | "I"
+  | "C"
+  | "L"
+  | "2L"
+  | "HSS"
+  | "tube"
+  | "plate"
+  | "T"
+  | "box";
 export const sectionKind = (size: string, shape: MemberShape): SectionKind => {
   const s = size.toUpperCase().replace(/\s/g, "");
   if (shape.unknown) return "box";
@@ -42,7 +51,8 @@ export function sectionProfile(
   size: string,
   nominal: MemberShape
 ): THREE.Shape | THREE.Shape[] {
-  const positive = (n: number | undefined, fallback: number) => n && n > 0 && Number.isFinite(n) ? n : fallback;
+  const positive = (n: number | undefined, fallback: number) =>
+    n && n > 0 && Number.isFinite(n) ? n : fallback;
   const d = Math.max(0.001, positive(nominal.d, 8) / 12),
     b = Math.max(0.001, positive(nominal.b, 6) / 12);
   const kind = sectionKind(size, nominal);
@@ -51,11 +61,20 @@ export function sectionProfile(
   const p = new THREE.Shape();
   if (kind === "2L") {
     // Two independent solids: vertical backs face each other across a 3/8-inch clear gap.
-    const gap = 0.375 / 12, leg = Math.max(tw * 1.1, (b - gap) / 2);
+    const gap = 0.375 / 12,
+      leg = Math.max(tw * 1.1, (b - gap) / 2);
     const angle = (side: number) => {
-      const a = new THREE.Shape(), back = side * gap / 2, tip = side * (gap / 2 + leg), inside = back + side * tw;
-      a.moveTo(back, 0); a.lineTo(tip, 0); a.lineTo(tip, -tf);
-      a.lineTo(inside, -tf); a.lineTo(inside, -d); a.lineTo(back, -d); a.closePath();
+      const a = new THREE.Shape(),
+        back = (side * gap) / 2,
+        tip = side * (gap / 2 + leg),
+        inside = back + side * tw;
+      a.moveTo(back, 0);
+      a.lineTo(tip, 0);
+      a.lineTo(tip, -tf);
+      a.lineTo(inside, -tf);
+      a.lineTo(inside, -d);
+      a.lineTo(back, -d);
+      a.closePath();
       return a;
     };
     return [angle(-1), angle(1)];
@@ -98,11 +117,17 @@ export function sectionProfile(
     p.lineTo(-b / 2 + tw, -d);
     p.lineTo(-b / 2, -d);
   } else if (kind === "T") {
-    p.moveTo(-b / 2, 0); p.lineTo(b / 2, 0); p.lineTo(b / 2, -tf);
-    p.lineTo(tw / 2, -tf); p.lineTo(tw / 2, -d);
-    p.lineTo(-tw / 2, -d); p.lineTo(-tw / 2, -tf); p.lineTo(-b / 2, -tf);
+    p.moveTo(-b / 2, 0);
+    p.lineTo(b / 2, 0);
+    p.lineTo(b / 2, -tf);
+    p.lineTo(tw / 2, -tf);
+    p.lineTo(tw / 2, -d);
+    p.lineTo(-tw / 2, -d);
+    p.lineTo(-tw / 2, -tf);
+    p.lineTo(-b / 2, -tf);
   } else if (kind === "tube") {
-    const radius = d / 2, wall = Math.min(radius * 0.8, positive(nominal.tw, d * 12 * 0.06) / 12);
+    const radius = d / 2,
+      wall = Math.min(radius * 0.8, positive(nominal.tw, d * 12 * 0.06) / 12);
     p.absarc(0, -radius, radius, 0, Math.PI * 2, false);
     const hole = new THREE.Path();
     hole.absarc(0, -radius, radius - wall, 0, Math.PI * 2, true);
@@ -121,7 +146,10 @@ export function sectionProfile(
     );
     p.holes.push(hole);
   } else if (kind === "plate") {
-    p.moveTo(-b / 2, 0); p.lineTo(b / 2, 0); p.lineTo(b / 2, -d); p.lineTo(-b / 2, -d);
+    p.moveTo(-b / 2, 0);
+    p.lineTo(b / 2, 0);
+    p.lineTo(b / 2, -d);
+    p.lineTo(-b / 2, -d);
   } else {
     roundedRect(p, -b / 2, -d, b, d, Math.min(b, d) * 0.035);
   }
@@ -192,13 +220,21 @@ export class MemberGeometry {
     return result;
   }
   piece(q: MPiece): THREE.BufferGeometry | null {
-    const dx = q.p1[0] - q.p0[0], dy = q.p1[1] - q.p0[1];
-    const dz = (q.endZ ?? q.z) - q.z, length = Math.hypot(dx,dy,dz), horizontal = Math.hypot(dx,dy);
+    const dx = q.p1[0] - q.p0[0],
+      dy = q.p1[1] - q.p0[1];
+    const dz = (q.endZ ?? q.z) - q.z,
+      length = Math.hypot(dx, dy, dz),
+      horizontal = Math.hypot(dx, dy);
     if (length < 0.01) return null;
-    const axis = new THREE.Vector3(dx,dy,dz).normalize();
-    const across = horizontal > 1e-8 ? new THREE.Vector3(-dy/horizontal,dx/horizontal,0) : new THREE.Vector3(1,0,0);
-    const up = new THREE.Vector3().crossVectors(axis,across).normalize();
-    const transform = new THREE.Matrix4().makeBasis(across,up,axis).setPosition(q.p0[0],q.p0[1],q.z);
+    const axis = new THREE.Vector3(dx, dy, dz).normalize();
+    const across =
+      horizontal > 1e-8
+        ? new THREE.Vector3(-dy / horizontal, dx / horizontal, 0)
+        : new THREE.Vector3(1, 0, 0);
+    const up = new THREE.Vector3().crossVectors(axis, across).normalize();
+    const transform = new THREE.Matrix4()
+      .makeBasis(across, up, axis)
+      .setPosition(q.p0[0], q.p0[1], q.z);
     if (q.shape.t !== "joist")
       return this.profile(q.size, q.shape)
         .clone()

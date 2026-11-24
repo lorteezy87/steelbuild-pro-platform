@@ -20,8 +20,18 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { REPORT_SOURCES, type SourceKey } from "@shared/reports";
 import { ReportResult } from "@/features/reports/ReportResult";
-import { exportCsv, exportXlsx, normalizeConfig, type ReportRunParams } from "@/features/reports/model";
-import { RunParameters, paramsFromSearch, paramsQuery, reflectParams } from "@/features/reports/RunParameters";
+import {
+  exportCsv,
+  exportXlsx,
+  normalizeConfig,
+  type ReportRunParams,
+} from "@/features/reports/model";
+import {
+  RunParameters,
+  paramsFromSearch,
+  paramsQuery,
+  reflectParams,
+} from "@/features/reports/RunParameters";
 import { ScheduledSection } from "@/features/reports/ScheduleControls";
 
 export default function Reports() {
@@ -30,10 +40,15 @@ export default function Reports() {
   const q = trpc.reports.list.useQuery();
   const [tab, setTab] = useState("all");
   const [search, setSearch] = useState("");
-  const [runId, setRunId] = useState<number | null>(() => Number(new URLSearchParams(window.location.search).get("run")) || null);
+  const [runId, setRunId] = useState<number | null>(
+    () => Number(new URLSearchParams(window.location.search).get("run")) || null
+  );
   const [runParams, setRunParams] = useState<ReportRunParams>(paramsFromSearch);
-  const [appliedParams, setAppliedParams] = useState<ReportRunParams>(paramsFromSearch);
-  const [runReady, setRunReady] = useState(() => !!new URLSearchParams(window.location.search).get("run"));
+  const [appliedParams, setAppliedParams] =
+    useState<ReportRunParams>(paramsFromSearch);
+  const [runReady, setRunReady] = useState(
+    () => !!new URLSearchParams(window.location.search).get("run")
+  );
   const [exporting, setExporting] = useState(false);
   const selected = q.data?.find(r => r.id === runId);
   const run = trpc.reports.runSaved.useQuery(
@@ -73,7 +88,11 @@ export default function Reports() {
         subtitle="Saved views of jobs, field production and commercial exposure."
         actions={
           <>
-            <Link href="/reports/templates"><Button variant="outline" size="sm">Templates</Button></Link>
+            <Link href="/reports/templates">
+              <Button variant="outline" size="sm">
+                Templates
+              </Button>
+            </Link>
             <Link href="/dashboards">
               <Button variant="outline" size="sm">
                 Dashboards
@@ -196,9 +215,20 @@ export default function Reports() {
                             variant="outline"
                             size="sm"
                             onClick={() => {
-                              setRunId(r.id); setRunParams({}); setAppliedParams({});
-                              setRunReady(!(r.config.params?.askJob || r.config.params?.askRange));
-                              window.history.replaceState(window.history.state, "", `/reports?run=${r.id}`);
+                              setRunId(r.id);
+                              setRunParams({});
+                              setAppliedParams({});
+                              setRunReady(
+                                !(
+                                  r.config.params?.askJob ||
+                                  r.config.params?.askRange
+                                )
+                              );
+                              window.history.replaceState(
+                                window.history.state,
+                                "",
+                                `/reports?run=${r.id}`
+                              );
                             }}
                           >
                             <Play className="size-3.5" />
@@ -236,14 +266,15 @@ export default function Reports() {
         eyebrow="Saved report / live run"
         title={selected?.name ?? run.data?.report.name ?? "Running report…"}
         actions={
-          runReady && run.data && (
+          runReady &&
+          run.data && (
             <>
               <Link href={`/reports/${run.data.report.id}`}>
                 <Button size="sm" variant="outline">
                   Open builder
                 </Button>
               </Link>
-              {(
+              {
                 <Button
                   size="sm"
                   variant="outline"
@@ -253,9 +284,33 @@ export default function Reports() {
                 >
                   Export CSV
                 </Button>
-              )}
-              <Button size="sm" variant="outline" disabled={exporting} onClick={async () => { if (!run.data) return; setExporting(true); try { await exportXlsx(run.data.result, run.data.report.name); } catch (e) { toast.error(errMsg(e)); } finally { setExporting(false); } }}>Excel</Button>
-              <a href={`/print/report/${run.data.report.id}${paramsQuery(appliedParams)}`} target={PRINT_TAB}><Button size="sm" variant="outline">Print / PDF</Button></a>
+              }
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={exporting}
+                onClick={async () => {
+                  if (!run.data) return;
+                  setExporting(true);
+                  try {
+                    await exportXlsx(run.data.result, run.data.report.name);
+                  } catch (e) {
+                    toast.error(errMsg(e));
+                  } finally {
+                    setExporting(false);
+                  }
+                }}
+              >
+                Excel
+              </Button>
+              <a
+                href={`/print/report/${run.data.report.id}${paramsQuery(appliedParams)}`}
+                target={PRINT_TAB}
+              >
+                <Button size="sm" variant="outline">
+                  Print / PDF
+                </Button>
+              </a>
               <Button
                 size="sm"
                 variant="outline"
@@ -268,8 +323,41 @@ export default function Reports() {
           )
         }
       >
-        {selected && (selected.config.params?.askJob || selected.config.params?.askRange) && <div className="space-y-3 pb-4"><RunParameters key={selected.id} config={normalizeConfig(selected.config)} value={runParams} onChange={p => { setRunParams(p); setRunReady(false); }} /><Button disabled={!!runParams.from && !!runParams.to && runParams.from > runParams.to} onClick={() => { setAppliedParams(runParams); reflectParams(runParams); setRunReady(true); }}>Run report</Button></div>}
-        {!runReady ? <EmptyState title="Choose run parameters" body="Select a job and date range, then run the report." /> : run.isLoading ? (
+        {selected &&
+          (selected.config.params?.askJob ||
+            selected.config.params?.askRange) && (
+            <div className="space-y-3 pb-4">
+              <RunParameters
+                key={selected.id}
+                config={normalizeConfig(selected.config)}
+                value={runParams}
+                onChange={p => {
+                  setRunParams(p);
+                  setRunReady(false);
+                }}
+              />
+              <Button
+                disabled={
+                  !!runParams.from &&
+                  !!runParams.to &&
+                  runParams.from > runParams.to
+                }
+                onClick={() => {
+                  setAppliedParams(runParams);
+                  reflectParams(runParams);
+                  setRunReady(true);
+                }}
+              >
+                Run report
+              </Button>
+            </div>
+          )}
+        {!runReady ? (
+          <EmptyState
+            title="Choose run parameters"
+            body="Select a job and date range, then run the report."
+          />
+        ) : run.isLoading ? (
           <Loading />
         ) : run.error ? (
           <ErrorState error={run.error} />

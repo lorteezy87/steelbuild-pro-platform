@@ -15,7 +15,8 @@ type Env = {
 };
 
 export function shouldReloadForStaleBuild(env: Env): boolean {
-  if (!env.online || env.path.startsWith("/field-offline") || !env.storage) return false;
+  if (!env.online || env.path.startsWith("/field-offline") || !env.storage)
+    return false;
   try {
     const last = Number(env.storage.getItem(STALE_BUILD_KEY) || 0);
     if (env.now - last < ONCE_PER_MS) return false;
@@ -30,8 +31,20 @@ export function shouldReloadForStaleBuild(env: Env): boolean {
 export function installStaleBuildReload(win: Window = window) {
   win.addEventListener("vite:preloadError", event => {
     let storage: Storage | null = null;
-    try { storage = win.sessionStorage; } catch { storage = null; }
-    if (!shouldReloadForStaleBuild({ online: win.navigator.onLine, path: win.location.pathname, now: Date.now(), storage })) return;
+    try {
+      storage = win.sessionStorage;
+    } catch {
+      storage = null;
+    }
+    if (
+      !shouldReloadForStaleBuild({
+        online: win.navigator.onLine,
+        path: win.location.pathname,
+        now: Date.now(),
+        storage,
+      })
+    )
+      return;
     // Handled here; without this the error also reaches the error screen for a moment before the reload.
     event.preventDefault();
     win.location.reload();

@@ -1,8 +1,17 @@
 import { ProductionCapture } from "./ProductionCapture";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { LocateFixed, PanelRightClose, PanelRightOpen } from "lucide-react";
 import { useFullscreen } from "@/hooks/useFullscreen";
-import { FullscreenButton, FullscreenViewerBar } from "@/components/ks/FullscreenButton";
+import {
+  FullscreenButton,
+  FullscreenViewerBar,
+} from "@/components/ks/FullscreenButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
@@ -55,8 +64,14 @@ export function VerificationWorkspace({ api }: { api: ModelApi }) {
   const fsRef = useRef<HTMLDivElement>(null);
   const fs = useFullscreen(fsRef);
   const imports = useImports(api.projectId);
-  const imported = trpc.modelImports.pieces.useQuery({ projectId: api.projectId }, { retry: false });
-  const importedPieces = useMemo(() => imported.error ? [] : imported.data?.pieces ?? [], [imported.data, imported.error]);
+  const imported = trpc.modelImports.pieces.useQuery(
+    { projectId: api.projectId },
+    { retry: false }
+  );
+  const importedPieces = useMemo(
+    () => (imported.error ? [] : (imported.data?.pieces ?? [])),
+    [imported.data, imported.error]
+  );
   const catalog = useMemo(
     () => buildWorkspaceCatalog(api.sheets, api.recs, api.cfg, importedPieces),
     [api.sheets, api.recs, api.cfg, importedPieces]
@@ -83,7 +98,10 @@ export function VerificationWorkspace({ api }: { api: ModelApi }) {
   const listRef = useRef<HTMLDivElement>(null);
   const [bulkStages, setBulkStages] = useState<Stage[]>(["erected"]),
     [bulkBusy, setBulkBusy] = useState(false),
-    [bulkResult, setBulkResult] = useState<{ ok: boolean; text: string } | null>(null),
+    [bulkResult, setBulkResult] = useState<{
+      ok: boolean;
+      text: string;
+    } | null>(null),
     [carryForward, setCarryForward] = useState(false),
     [bulkDone, setBulkDone] = useState(true),
     [bulkDate, setBulkDate] = useState(() =>
@@ -92,9 +110,10 @@ export function VerificationWorkspace({ api }: { api: ModelApi }) {
     [bulkNote, setBulkNote] = useState("");
   const update = trpc.model.workspaceEvent.useMutation();
   const historyUtils = trpc.useUtils();
-  const pendingRequest=useRef<{payload:string;id:string}|null>(null);
+  const pendingRequest = useRef<{ payload: string; id: string } | null>(null);
   const bulkRequestIds = useRef(new Map<string, string>());
-  const lastChecked = useRef<string | null>(null), shiftRange = useRef(false);
+  const lastChecked = useRef<string | null>(null),
+    shiftRange = useRef(false);
   const checkedSet = useMemo(() => new Set(checked), [checked]);
   const scopes = [...new Set(catalog.map(p => p.scope))];
   const actualScope = scopes.includes(scope) ? scope : (scopes[0] ?? "");
@@ -144,14 +163,48 @@ export function VerificationWorkspace({ api }: { api: ModelApi }) {
     ]
   );
   const importLayers = useMemo(() => {
-    const stageColors = colorStage === "none" ? undefined : new Map(catalog.filter(p => p.imported).map(p => [p.key, sequenceColor(recordCurrent(workspace[p.key], p.fingerprint) && workspace[p.key].stages[colorStage] ? "Complete" : "Not recorded", ["Not recorded", "Complete"])]));
+    const stageColors =
+      colorStage === "none"
+        ? undefined
+        : new Map(
+            catalog
+              .filter(p => p.imported)
+              .map(p => [
+                p.key,
+                sequenceColor(
+                  recordCurrent(workspace[p.key], p.fingerprint) &&
+                    workspace[p.key].stages[colorStage]
+                    ? "Complete"
+                    : "Not recorded",
+                  ["Not recorded", "Complete"]
+                ),
+              ])
+          );
     const keys = new Set(filtered.filter(p => p.imported).map(p => p.key));
     return imports.layers.map(layer => {
       const reference = layer.parsed.elements.length === 0;
-      return { ...layer, stageColors, visible: layer.visible && (reference || actualScope === "Imported model"), keys: reference ? undefined : keys };
+      return {
+        ...layer,
+        stageColors,
+        visible:
+          layer.visible && (reference || actualScope === "Imported model"),
+        keys: reference ? undefined : keys,
+      };
     });
-  }, [imports.layers, catalog, api.cfg.workspace, actualScope, search, filter, colorStage]);
-  const importedNode = selected ? imports.layers.find(layer => layer.parsed.nodes[selected])?.parsed.nodes[selected] : null;
+  }, [
+    imports.layers,
+    catalog,
+    api.cfg.workspace,
+    actualScope,
+    search,
+    filter,
+    colorStage,
+  ]);
+  const importedNode = selected
+    ? imports.layers.find(layer => layer.parsed.nodes[selected])?.parsed.nodes[
+        selected
+      ]
+    : null;
   const archived = Object.entries(workspace).filter(
     ([key]) => !catalog.some(p => p.key === key)
   );
@@ -182,8 +235,14 @@ export function VerificationWorkspace({ api }: { api: ModelApi }) {
       toast.error("Select at least one current piece.");
       return false;
     }
-    const payload=JSON.stringify({projectId:api.projectId,version:api.job.data?.settings.version,pieces,action:parsed.data});
-    if(pendingRequest.current?.payload!==payload) pendingRequest.current={payload,id:crypto.randomUUID()};
+    const payload = JSON.stringify({
+      projectId: api.projectId,
+      version: api.job.data?.settings.version,
+      pieces,
+      action: parsed.data,
+    });
+    if (pendingRequest.current?.payload !== payload)
+      pendingRequest.current = { payload, id: crypto.randomUUID() };
     try {
       try {
         await update.mutateAsync({
@@ -198,7 +257,9 @@ export function VerificationWorkspace({ api }: { api: ModelApi }) {
         // current version and retry once. Piece fingerprints are still verified by the server.
         const msg = errMsg(e);
         if (!/changed these settings/i.test(msg)) throw e;
-        const fresh = await historyUtils.model.job.fetch({ projectId: api.projectId });
+        const fresh = await historyUtils.model.job.fetch({
+          projectId: api.projectId,
+        });
         await update.mutateAsync({
           projectId: api.projectId,
           requestId: crypto.randomUUID(),
@@ -207,7 +268,7 @@ export function VerificationWorkspace({ api }: { api: ModelApi }) {
           action: parsed.data,
         });
       }
-      pendingRequest.current=null;
+      pendingRequest.current = null;
       await api.refresh();
       toast.success("Workspace update saved.");
       return true;
@@ -225,24 +286,57 @@ export function VerificationWorkspace({ api }: { api: ModelApi }) {
   const saveBulk = async () => {
     if (bulkBusy || !api.canEdit) return;
     const stages = STAGES.filter(s => bulkStages.includes(s));
-    if (!stages.length) { toast.error("Pick at least one milestone."); return; }
-    const actions = stages.map(stage => workspaceActionSchema.safeParse({ kind: "stage", stage, done: bulkDone, date: bulkDate, note: bulkNote, documents: [] }));
+    if (!stages.length) {
+      toast.error("Pick at least one milestone.");
+      return;
+    }
+    const actions = stages.map(stage =>
+      workspaceActionSchema.safeParse({
+        kind: "stage",
+        stage,
+        done: bulkDone,
+        date: bulkDate,
+        note: bulkNote,
+        documents: [],
+      })
+    );
     const bad = actions.find(a => !a.success);
-    if (bad && !bad.success) { toast.error(bad.error.issues[0].message); return; }
-    const parsed = actions.map(a => (a.success ? a.data : null)).filter((a): a is WorkspaceAction => !!a);
+    if (bad && !bad.success) {
+      toast.error(bad.error.issues[0].message);
+      return;
+    }
+    const parsed = actions
+      .map(a => (a.success ? a.data : null))
+      .filter((a): a is WorkspaceAction => !!a);
     const byKey = new Map(catalog.map(p => [p.key, p]));
-    const pieces = checked.map(k => byKey.get(k)).filter((p): p is (typeof catalog)[number] => !!p).map(p => ({ key: p.key, fingerprint: p.fingerprint }));
-    if (!pieces.length) { toast.error("Select at least one current piece."); return; }
-    setBulkBusy(true); setBulkResult(null);
-    let applied = 0, unchanged = 0;
-    const skipped: string[] = [], failed: string[] = [];
+    const pieces = checked
+      .map(k => byKey.get(k))
+      .filter((p): p is (typeof catalog)[number] => !!p)
+      .map(p => ({ key: p.key, fingerprint: p.fingerprint }));
+    if (!pieces.length) {
+      toast.error("Select at least one current piece.");
+      return;
+    }
+    setBulkBusy(true);
+    setBulkResult(null);
+    let applied = 0,
+      unchanged = 0;
+    const skipped: string[] = [],
+      failed: string[] = [];
     let lastError = "";
     try {
       for (let i = 0; i < pieces.length; i += 500) {
         const chunk = pieces.slice(i, i + 500);
-        const payload = JSON.stringify({ projectId: api.projectId, chunk, parsed });
+        const payload = JSON.stringify({
+          projectId: api.projectId,
+          chunk,
+          parsed,
+        });
         let requestId = bulkRequestIds.current.get(payload);
-        if (!requestId) { requestId = crypto.randomUUID(); bulkRequestIds.current.set(payload, requestId); }
+        if (!requestId) {
+          requestId = crypto.randomUUID();
+          bulkRequestIds.current.set(payload, requestId);
+        }
         let attempt = 0;
         for (;;) {
           try {
@@ -263,7 +357,10 @@ export function VerificationWorkspace({ api }: { api: ModelApi }) {
             break;
           } catch (e) {
             lastError = errMsg(e);
-            if (++attempt >= 2) { failed.push(...chunk.map(p => p.key)); break; }
+            if (++attempt >= 2) {
+              failed.push(...chunk.map(p => p.key));
+              break;
+            }
             await new Promise(res => setTimeout(res, 1500)); // same request ID: safe to retry
           }
         }
@@ -276,13 +373,25 @@ export function VerificationWorkspace({ api }: { api: ModelApi }) {
     const parts = [
       `${applied} milestone update${applied === 1 ? "" : "s"} saved (${bulkDone ? "" : "undo "}${label})`,
       unchanged ? `${unchanged} already set` : "",
-      skipped.length ? `${skipped.length} piece${skipped.length === 1 ? "" : "s"} skipped — out of date (drawing re-issued or geometry changed). They are still selected: review them, or tick “Carry forward” if the drawings did not really change` : "",
-      failed.length ? `${failed.length} piece${failed.length === 1 ? "" : "s"} NOT saved: ${lastError}` : "",
+      skipped.length
+        ? `${skipped.length} piece${skipped.length === 1 ? "" : "s"} skipped — out of date (drawing re-issued or geometry changed). They are still selected: review them, or tick “Carry forward” if the drawings did not really change`
+        : "",
+      failed.length
+        ? `${failed.length} piece${failed.length === 1 ? "" : "s"} NOT saved: ${lastError}`
+        : "",
     ].filter(Boolean);
     const ok = !failed.length;
     setBulkResult({ ok, text: parts.join(" · ") });
-    if (ok) { toast.success(parts[0]); setChecked(skipped); setCarryForward(false); }
-    else { toast.error("Some pieces were not saved — they are still selected. Try again."); setChecked([...failed, ...skipped]); }
+    if (ok) {
+      toast.success(parts[0]);
+      setChecked(skipped);
+      setCarryForward(false);
+    } else {
+      toast.error(
+        "Some pieces were not saved — they are still selected. Try again."
+      );
+      setChecked([...failed, ...skipped]);
+    }
   };
   const download = (name: string, content: string, type: string) => {
     const a = document.createElement("a");
@@ -378,7 +487,8 @@ export function VerificationWorkspace({ api }: { api: ModelApi }) {
       `tr[data-row-key="${CSS.escape(selected)}"]`
     );
     if (!row) return;
-    const head = box.querySelector("thead")?.getBoundingClientRect().height ?? 0;
+    const head =
+      box.querySelector("thead")?.getBoundingClientRect().height ?? 0;
     const b = box.getBoundingClientRect(),
       r = row.getBoundingClientRect();
     if (r.top < b.top + head || r.bottom > b.bottom)
@@ -388,12 +498,18 @@ export function VerificationWorkspace({ api }: { api: ModelApi }) {
   const quickFilters = [
     { value: "all", label: "All", n: scoped.length },
     { value: "erected", label: "Erected", n: erectedCount },
-    { value: "not-erected", label: "Not erected", n: scoped.length - erectedCount },
+    {
+      value: "not-erected",
+      label: "Not erected",
+      n: scoped.length - erectedCount,
+    },
   ];
   const pageCount = Math.max(1, Math.ceil(filtered.length / REGISTER_PAGE));
   // Bulk milestone bar: inside the piece list, directly under its toolbar, so it stays next to the checked rows.
   const togglePieceStage = (st: Stage) =>
-    setBulkStages(cur => (cur.includes(st) ? cur.filter(x => x !== st) : [...cur, st]));
+    setBulkStages(cur =>
+      cur.includes(st) ? cur.filter(x => x !== st) : [...cur, st]
+    );
   const presets: { label: string; stages: Stage[] }[] = [
     { label: "Delivered + Erected", stages: ["delivered", "erected"] },
     { label: "Erected + Bolted", stages: ["erected", "bolted"] },
@@ -409,7 +525,11 @@ export function VerificationWorkspace({ api }: { api: ModelApi }) {
     >
       {!!checked.length && (
         <>
-          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Milestones to record">
+          <div
+            className="flex flex-wrap items-center gap-1"
+            role="group"
+            aria-label="Milestones to record"
+          >
             <span className="mr-1 font-medium">Milestones:</span>
             {STAGES.map(st => (
               <Button
@@ -427,20 +547,44 @@ export function VerificationWorkspace({ api }: { api: ModelApi }) {
             ))}
             <span className="mx-1 text-muted-foreground">|</span>
             {presets.map(pr => (
-              <Button key={pr.label} type="button" size="sm" variant="ghost" className="h-8" disabled={bulkBusy} onClick={() => setBulkStages(pr.stages)}>
+              <Button
+                key={pr.label}
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="h-8"
+                disabled={bulkBusy}
+                onClick={() => setBulkStages(pr.stages)}
+              >
                 {pr.label}
               </Button>
             ))}
           </div>
           {(() => {
             const byKey = new Map(catalog.map(p => [p.key, p]));
-            const outdated = checked.filter(k => { const p = byKey.get(k); return !!p && stale(p); }).length;
+            const outdated = checked.filter(k => {
+              const p = byKey.get(k);
+              return !!p && stale(p);
+            }).length;
             return outdated > 0 ? (
               <label className="flex items-start gap-2 rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1">
-                <input type="checkbox" className="mt-0.5" checked={carryForward} disabled={bulkBusy} onChange={e => setCarryForward(e.target.checked)} />
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={carryForward}
+                  disabled={bulkBusy}
+                  onChange={e => setCarryForward(e.target.checked)}
+                />
                 <span>
-                  <b>{outdated} selected piece{outdated === 1 ? " is" : "s are"} out of date</b> — their drawing was re-issued or re-attached since milestones were recorded.
-                  Tick to <b>carry forward</b> their existing milestones (only if the piece did not actually change). Each carry-forward is logged in the piece history. Unticked, they are skipped.
+                  <b>
+                    {outdated} selected piece{outdated === 1 ? " is" : "s are"}{" "}
+                    out of date
+                  </b>{" "}
+                  — their drawing was re-issued or re-attached since milestones
+                  were recorded. Tick to <b>carry forward</b> their existing
+                  milestones (only if the piece did not actually change). Each
+                  carry-forward is logged in the piece history. Unticked, they
+                  are skipped.
                 </span>
               </label>
             ) : null;
@@ -479,7 +623,9 @@ export function VerificationWorkspace({ api }: { api: ModelApi }) {
               disabled={!api.canEdit || bulkBusy || !bulkStages.length}
               onClick={() => void saveBulk()}
             >
-              {bulkBusy ? "Saving…" : `Save ${bulkStages.length || ""} milestone${bulkStages.length === 1 ? "" : "s"} to ${checked.length} ${checked.length === 1 ? "piece" : "pieces"}`}
+              {bulkBusy
+                ? "Saving…"
+                : `Save ${bulkStages.length || ""} milestone${bulkStages.length === 1 ? "" : "s"} to ${checked.length} ${checked.length === 1 ? "piece" : "pieces"}`}
             </Button>
           </div>
         </>
@@ -487,10 +633,24 @@ export function VerificationWorkspace({ api }: { api: ModelApi }) {
       {bulkResult && (
         <div
           role={bulkResult.ok ? "status" : "alert"}
-          className={"flex items-start gap-2 rounded border px-2 py-1 " + (bulkResult.ok ? "border-green-600/40 bg-green-600/10" : "border-red-600/40 bg-red-600/10")}
+          className={
+            "flex items-start gap-2 rounded border px-2 py-1 " +
+            (bulkResult.ok
+              ? "border-green-600/40 bg-green-600/10"
+              : "border-red-600/40 bg-red-600/10")
+          }
         >
-          <span className="flex-1">{bulkResult.ok ? "✓ " : "⚠ "}{bulkResult.text}</span>
-          <button type="button" className="text-muted-foreground underline" onClick={() => setBulkResult(null)}>Dismiss</button>
+          <span className="flex-1">
+            {bulkResult.ok ? "✓ " : "⚠ "}
+            {bulkResult.text}
+          </span>
+          <button
+            type="button"
+            className="text-muted-foreground underline"
+            onClick={() => setBulkResult(null)}
+          >
+            Dismiss
+          </button>
         </div>
       )}
     </div>
@@ -502,7 +662,11 @@ export function VerificationWorkspace({ api }: { api: ModelApi }) {
       data-list={layout}
     >
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b p-2">
-        <div role="group" aria-label="Erection filter" className="flex flex-wrap gap-1">
+        <div
+          role="group"
+          aria-label="Erection filter"
+          className="flex flex-wrap gap-1"
+        >
           {quickFilters.map(q => (
             <Button
               key={q.value}
@@ -597,16 +761,27 @@ export function VerificationWorkspace({ api }: { api: ModelApi }) {
                         checked={checkedSet.has(p.key)}
                         title="Shift-click to select or clear a range"
                         disabled={bulkBusy}
-                        onClick={e => { shiftRange.current = (e as React.MouseEvent).shiftKey; }}
+                        onClick={e => {
+                          shiftRange.current = (e as React.MouseEvent).shiftKey;
+                        }}
                         onChange={e => {
-                          const on = e.target.checked, anchor = lastChecked.current;
+                          const on = e.target.checked,
+                            anchor = lastChecked.current;
                           lastChecked.current = p.key;
                           setChecked(keys => {
                             const next = new Set(keys);
                             const order = filtered.map(x => x.key);
-                            const a = anchor ? order.indexOf(anchor) : -1, b = order.indexOf(p.key);
-                            const range = shiftRange.current && a >= 0 && b >= 0 ? order.slice(Math.min(a, b), Math.max(a, b) + 1) : [p.key];
-                            for (const k of range) on ? next.add(k) : next.delete(k);
+                            const a = anchor ? order.indexOf(anchor) : -1,
+                              b = order.indexOf(p.key);
+                            const range =
+                              shiftRange.current && a >= 0 && b >= 0
+                                ? order.slice(
+                                    Math.min(a, b),
+                                    Math.max(a, b) + 1
+                                  )
+                                : [p.key];
+                            for (const k of range)
+                              on ? next.add(k) : next.delete(k);
                             return [...next];
                           });
                         }}
@@ -623,7 +798,11 @@ export function VerificationWorkspace({ api }: { api: ModelApi }) {
                         </button>
                         <span className="shrink-0 text-muted-foreground">
                           {p.category}
-                          {p.imported ? " · IFC" : !p.geometry ? " · unplaced" : ""}
+                          {p.imported
+                            ? " · IFC"
+                            : !p.geometry
+                              ? " · unplaced"
+                              : ""}
                         </span>
                       </div>
                     </td>
@@ -668,7 +847,10 @@ export function VerificationWorkspace({ api }: { api: ModelApi }) {
               })}
             {!filtered.length && (
               <tr>
-                <td colSpan={5} className="p-4 text-center text-muted-foreground">
+                <td
+                  colSpan={5}
+                  className="p-4 text-center text-muted-foreground"
+                >
                   No pieces match this filter.
                 </td>
               </tr>
@@ -724,14 +906,39 @@ export function VerificationWorkspace({ api }: { api: ModelApi }) {
           </Button>
           <Button
             variant="outline"
-            onClick={() => { void (async()=>{
-              const events=[];let afterId=0;let throughId:number|undefined;
-              do {const page=await historyUtils.model.workspaceHistory.fetch({projectId:api.projectId,afterId,throughId});
-                throughId=page.throughId;events.push(...page.events);
-                if(page.nextCursor===null) break;afterId=page.nextCursor;
-              }while(true);
-              download("model-workspace-history.json",JSON.stringify({projectId:api.projectId,exported:new Date().toISOString(),throughId,workspace,events},null,2),"application/json");
-            })().catch(e=>toast.error(errMsg(e))); }}
+            onClick={() => {
+              void (async () => {
+                const events = [];
+                let afterId = 0;
+                let throughId: number | undefined;
+                do {
+                  const page = await historyUtils.model.workspaceHistory.fetch({
+                    projectId: api.projectId,
+                    afterId,
+                    throughId,
+                  });
+                  throughId = page.throughId;
+                  events.push(...page.events);
+                  if (page.nextCursor === null) break;
+                  afterId = page.nextCursor;
+                } while (true);
+                download(
+                  "model-workspace-history.json",
+                  JSON.stringify(
+                    {
+                      projectId: api.projectId,
+                      exported: new Date().toISOString(),
+                      throughId,
+                      workspace,
+                      events,
+                    },
+                    null,
+                    2
+                  ),
+                  "application/json"
+                );
+              })().catch(e => toast.error(errMsg(e)));
+            }}
           >
             Export full history
           </Button>
@@ -739,15 +946,16 @@ export function VerificationWorkspace({ api }: { api: ModelApi }) {
       </div>
       <p className="rounded border border-amber-500/40 bg-amber-500/5 p-3 text-sm">
         Verification and erection are separate. A checked dimension does not
-        certify a whole component. Generated stair treads, rails and supports are
-        illustrative components, not fabricator piece marks. Counts represent
-        model pieces, not tonnage. Workspace corrections preserve the original
-        builders.
+        certify a whole component. Generated stair treads, rails and supports
+        are illustrative components, not fabricator piece marks. Counts
+        represent model pieces, not tonnage. Workspace corrections preserve the
+        original builders.
       </p>
-      {!catalog.length && !imports.rows.some(row => row.visible && row.status === "ready") ? (
+      {!catalog.length &&
+      !imports.rows.some(row => row.visible && row.status === "ready") ? (
         <p className="rounded border p-5">
-          No model pieces yet. Read framing drawings, save manual stairs, or
-          run the Auto builder first.
+          No model pieces yet. Read framing drawings, save manual stairs, or run
+          the Auto builder first.
         </p>
       ) : (
         <>
@@ -842,7 +1050,19 @@ export function VerificationWorkspace({ api }: { api: ModelApi }) {
             </span>
           </div>
           <ImportedModelsPanel api={imports} canEdit={api.canEdit} />
-          <ProductionCapture projectId={api.projectId} pieces={catalog.filter(p => (checked.length ? checked : selected ? [selected] : []).includes(p.key)).map(p => ({key:p.key,fingerprint:p.fingerprint}))} />
+          <ProductionCapture
+            projectId={api.projectId}
+            pieces={catalog
+              .filter(p =>
+                (checked.length
+                  ? checked
+                  : selected
+                    ? [selected]
+                    : []
+                ).includes(p.key)
+              )
+              .map(p => ({ key: p.key, fingerprint: p.fingerprint }))}
+          />
           <div className="grid gap-4 xl:grid-cols-2 items-start">
             <div className="ks-verif-left" data-list={layout}>
               <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -880,20 +1100,32 @@ export function VerificationWorkspace({ api }: { api: ModelApi }) {
                   ) : (
                     <PanelRightClose className="mr-1 h-4 w-4" />
                   )}
-                  {listLayout === "below" ? "List beside model" : "List below model"}
+                  {listLayout === "below"
+                    ? "List beside model"
+                    : "List below model"}
                 </Button>
                 <FullscreenButton active={fs.active} onToggle={fs.toggle} />
               </div>
-              <div ref={fsRef} data-fs-bare className="ks-verif-viewer relative h-[clamp(320px,calc(100vh-260px),1600px)] shrink-0 rounded border overflow-hidden">
+              <div
+                ref={fsRef}
+                data-fs-bare
+                className="ks-verif-viewer relative h-[clamp(320px,calc(100vh-260px),1600px)] shrink-0 rounded border overflow-hidden"
+              >
                 <FullscreenViewerBar
                   active={fs.active}
                   onExit={fs.exit}
-                  views={(["fit", "top", "front", "side", "3d"] as const).map(v => ({
-                label: v === "3d" ? "Perspective" : v[0].toUpperCase() + v.slice(1),
-                onClick: () => setCam({ v, n: Date.now() }),
-              }))}
+                  views={(["fit", "top", "front", "side", "3d"] as const).map(
+                    v => ({
+                      label:
+                        v === "3d"
+                          ? "Perspective"
+                          : v[0].toUpperCase() + v.slice(1),
+                      onClick: () => setCam({ v, n: Date.now() }),
+                    })
+                  )}
                 />
-                {!model.pieces.length && !importLayers.some(layer => layer.visible) ? (
+                {!model.pieces.length &&
+                !importLayers.some(layer => layer.visible) ? (
                   <p className="p-5">
                     No placed geometry for this filter. Use the piece list.
                   </p>
@@ -917,7 +1149,15 @@ export function VerificationWorkspace({ api }: { api: ModelApi }) {
             </div>
             <div className="min-w-0 space-y-3">
               {layout === "beside" && register}
-              {(selectedPiece?.imported || importedNode) && <ImportProperties piece={selectedPiece?.imported} nodeName={importedNode} projectId={api.projectId} canPlan={api.canEdit} onClose={() => select(null)} />}
+              {(selectedPiece?.imported || importedNode) && (
+                <ImportProperties
+                  piece={selectedPiece?.imported}
+                  nodeName={importedNode}
+                  projectId={api.projectId}
+                  canPlan={api.canEdit}
+                  onClose={() => select(null)}
+                />
+              )}
               {selectedPiece ? (
                 <PieceVerification
                   key={selectedPiece.key + selectedPiece.fingerprint}

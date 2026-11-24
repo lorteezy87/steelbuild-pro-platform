@@ -233,7 +233,12 @@ export function TaskForm({
             <input
               type="checkbox"
               checked={!!draft.datesTbd}
-              disabled={!canEdit || summary || !!draft.actualStart || draft.percentComplete > 0}
+              disabled={
+                !canEdit ||
+                summary ||
+                !!draft.actualStart ||
+                draft.percentComplete > 0
+              }
               onChange={event => set("datesTbd", event.target.checked)}
             />
             Not known yet (left out of the schedule)

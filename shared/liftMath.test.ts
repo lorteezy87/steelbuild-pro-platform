@@ -380,16 +380,150 @@ describe("checks and issuance", () => {
 });
 
 describe("additional site and clearance regressions", () => {
-  it("zero-area supplied mats fail closed", () => { const p = clean(); p.site.maxOutriggerLoadLb = 20000; p.site.matWidthFt = 0; expect(issueBlockers(p).join(" ")).toContain("Invalid mat size"); });
-  it("pressure exactly at allowable is not a failure", () => { const p = clean(); p.site.maxOutriggerLoadLb = 16000; p.site.allowableBearingPsf = 1000; expect(evaluatePlan(p).checks.find(c => c.id === "bearing")?.level).toBe("pass"); });
-  it("known reaction but missing allowable is information", () => { const p = clean(); p.site.maxOutriggerLoadLb = 16000; expect(evaluatePlan(p).checks.find(c => c.id === "bearing")?.level).toBe("info"); });
-  it("wind equal to limit does not fail", () => { const p = clean(); p.site.windMph = 20; expect(evaluatePlan(p).checks.find(c => c.id === "wind")?.level).toBe("pass"); });
-  it("hoisting envelope includes line below travel elevation", () => { const p = clean(); p.lifts[0].setElevation = 30; p.obstacles = [{ kind: "powerline", id: "p", label: "Low line", a: { x: 30, y: -2 }, b: { x: 30, y: 2 }, height: 5, kv: 50 }]; expect(evaluateLift(p, p.lifts[0]).checks.some(c => c.title === "Power-line clearance violation" && c.level === "fail")).toBe(true); });
-  it("tail footprint overlap warns", () => { const p = clean(); p.obstacles = [{ kind: "structure", id: "s", label: "Tail obstruction", a: { x: -6, y: -6 }, b: { x: -4, y: -4 }, height: 10 }]; expect(evaluateLift(p, p.lifts[0]).checks.some(c => c.title === "Tail swing obstruction" && c.level === "warn")).toBe(true); });
-  it("zone along the swing warns", () => { const p = clean(); p.obstacles = [{ kind: "zone", id: "s", label: "Personnel zone", a: { x: 19, y: 19 }, b: { x: 24, y: 24 } }]; expect(evaluateLift(p, p.lifts[0]).checks.some(c => c.title === "Load path crosses zone" && c.level === "warn")).toBe(true); });
-  it("boom closer than 3 ft but not intersecting warns", () => { const p = clean(); const tip = boomGeometry(p.crane, 100, p.lifts[0].pick).tip!; p.obstacles = [{ kind: "structure", id: "s", label: "Near boom", a: { x: 30, y: -1 }, b: { x: 31, y: 1 }, height: tip.z - 2 }]; expect(evaluateLift(p, p.lifts[0]).checks.some(c => c.title === "Boom near structure" && c.level === "warn")).toBe(true); });
-  it("overhead travel-height requirement can fail independently of pick", () => { const p = clean(); p.obstacles = [{ kind: "structure", id: "s", label: "High building", a: { x: 19, y: 19 }, b: { x: 24, y: 24 }, height: 90 }]; expect(evaluateLift(p, p.lifts[0]).checks.some(c => c.title === "Travel hook height insufficient" && c.level === "fail")).toBe(true); });
-  it("radial sampling has at least one interval per foot", () => { const p = clean(); p.lifts[0].pick = { x: 10, y: 0 }; p.lifts[0].set = { x: 100, y: 0 }; const path = swingPath(p, p.lifts[0]); expect(path.length).toBeGreaterThanOrEqual(91); expect(path.every((s, i) => !i || Math.abs(s.radius - path[i - 1].radius) <= 1 + 1e-9)).toBe(true); });
-  it("governing lift is the highest percent of its chart", () => { const p = clean(); const second = structuredClone(p.lifts[0]); second.id = "second"; second.loadLb = 6000; p.lifts.push(second); expect(evaluatePlan(p).governingLift?.liftId).toBe("second"); });
-  it("blank cells on an intermediate conservative radius fail", () => { const p = clean(); p.lifts[0].boomLength = 110; p.lifts[0].set = { x: 0, y: 40 }; expect(issueBlockers(p).join(" ")).toContain("Not rated"); });
+  it("zero-area supplied mats fail closed", () => {
+    const p = clean();
+    p.site.maxOutriggerLoadLb = 20000;
+    p.site.matWidthFt = 0;
+    expect(issueBlockers(p).join(" ")).toContain("Invalid mat size");
+  });
+  it("pressure exactly at allowable is not a failure", () => {
+    const p = clean();
+    p.site.maxOutriggerLoadLb = 16000;
+    p.site.allowableBearingPsf = 1000;
+    expect(evaluatePlan(p).checks.find(c => c.id === "bearing")?.level).toBe(
+      "pass"
+    );
+  });
+  it("known reaction but missing allowable is information", () => {
+    const p = clean();
+    p.site.maxOutriggerLoadLb = 16000;
+    expect(evaluatePlan(p).checks.find(c => c.id === "bearing")?.level).toBe(
+      "info"
+    );
+  });
+  it("wind equal to limit does not fail", () => {
+    const p = clean();
+    p.site.windMph = 20;
+    expect(evaluatePlan(p).checks.find(c => c.id === "wind")?.level).toBe(
+      "pass"
+    );
+  });
+  it("hoisting envelope includes line below travel elevation", () => {
+    const p = clean();
+    p.lifts[0].setElevation = 30;
+    p.obstacles = [
+      {
+        kind: "powerline",
+        id: "p",
+        label: "Low line",
+        a: { x: 30, y: -2 },
+        b: { x: 30, y: 2 },
+        height: 5,
+        kv: 50,
+      },
+    ];
+    expect(
+      evaluateLift(p, p.lifts[0]).checks.some(
+        c => c.title === "Power-line clearance violation" && c.level === "fail"
+      )
+    ).toBe(true);
+  });
+  it("tail footprint overlap warns", () => {
+    const p = clean();
+    p.obstacles = [
+      {
+        kind: "structure",
+        id: "s",
+        label: "Tail obstruction",
+        a: { x: -6, y: -6 },
+        b: { x: -4, y: -4 },
+        height: 10,
+      },
+    ];
+    expect(
+      evaluateLift(p, p.lifts[0]).checks.some(
+        c => c.title === "Tail swing obstruction" && c.level === "warn"
+      )
+    ).toBe(true);
+  });
+  it("zone along the swing warns", () => {
+    const p = clean();
+    p.obstacles = [
+      {
+        kind: "zone",
+        id: "s",
+        label: "Personnel zone",
+        a: { x: 19, y: 19 },
+        b: { x: 24, y: 24 },
+      },
+    ];
+    expect(
+      evaluateLift(p, p.lifts[0]).checks.some(
+        c => c.title === "Load path crosses zone" && c.level === "warn"
+      )
+    ).toBe(true);
+  });
+  it("boom closer than 3 ft but not intersecting warns", () => {
+    const p = clean();
+    const tip = boomGeometry(p.crane, 100, p.lifts[0].pick).tip!;
+    p.obstacles = [
+      {
+        kind: "structure",
+        id: "s",
+        label: "Near boom",
+        a: { x: 30, y: -1 },
+        b: { x: 31, y: 1 },
+        height: tip.z - 2,
+      },
+    ];
+    expect(
+      evaluateLift(p, p.lifts[0]).checks.some(
+        c => c.title === "Boom near structure" && c.level === "warn"
+      )
+    ).toBe(true);
+  });
+  it("overhead travel-height requirement can fail independently of pick", () => {
+    const p = clean();
+    p.obstacles = [
+      {
+        kind: "structure",
+        id: "s",
+        label: "High building",
+        a: { x: 19, y: 19 },
+        b: { x: 24, y: 24 },
+        height: 90,
+      },
+    ];
+    expect(
+      evaluateLift(p, p.lifts[0]).checks.some(
+        c => c.title === "Travel hook height insufficient" && c.level === "fail"
+      )
+    ).toBe(true);
+  });
+  it("radial sampling has at least one interval per foot", () => {
+    const p = clean();
+    p.lifts[0].pick = { x: 10, y: 0 };
+    p.lifts[0].set = { x: 100, y: 0 };
+    const path = swingPath(p, p.lifts[0]);
+    expect(path.length).toBeGreaterThanOrEqual(91);
+    expect(
+      path.every(
+        (s, i) => !i || Math.abs(s.radius - path[i - 1].radius) <= 1 + 1e-9
+      )
+    ).toBe(true);
+  });
+  it("governing lift is the highest percent of its chart", () => {
+    const p = clean();
+    const second = structuredClone(p.lifts[0]);
+    second.id = "second";
+    second.loadLb = 6000;
+    p.lifts.push(second);
+    expect(evaluatePlan(p).governingLift?.liftId).toBe("second");
+  });
+  it("blank cells on an intermediate conservative radius fail", () => {
+    const p = clean();
+    p.lifts[0].boomLength = 110;
+    p.lifts[0].set = { x: 0, y: 40 };
+    expect(issueBlockers(p).join(" ")).toContain("Not rated");
+  });
 });

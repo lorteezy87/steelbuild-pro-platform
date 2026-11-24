@@ -37,9 +37,23 @@ export function PieceVerification({
   busy: boolean;
   onSave: (action: WorkspaceAction) => Promise<boolean>;
 }) {
-  const historyUtils=trpc.useUtils();
-  const [historyCursor,setHistoryCursor]=useState(0);
-  const history=useQuery({queryKey:["pieceHistory",api.projectId,piece.key,api.job.data?.settings.version,historyCursor],queryFn:()=>historyUtils.model.workspaceHistory.fetch({projectId:api.projectId,pieceKey:piece.key,afterId:historyCursor})});
+  const historyUtils = trpc.useUtils();
+  const [historyCursor, setHistoryCursor] = useState(0);
+  const history = useQuery({
+    queryKey: [
+      "pieceHistory",
+      api.projectId,
+      piece.key,
+      api.job.data?.settings.version,
+      historyCursor,
+    ],
+    queryFn: () =>
+      historyUtils.model.workspaceHistory.fetch({
+        projectId: api.projectId,
+        pieceKey: piece.key,
+        afterId: historyCursor,
+      }),
+  });
   const current = recordCurrent(record, piece.fingerprint),
     p = piece.geometry
       ? correctedPiece(piece.geometry, current ? record?.correction : undefined)
@@ -143,7 +157,13 @@ export function PieceVerification({
           </div>
         )}
         {current && record?.review && (
-          <p className={evidenceStale ? "text-amber-700 dark:text-amber-400" : "text-green-700 dark:text-green-400"}>
+          <p
+            className={
+              evidenceStale
+                ? "text-amber-700 dark:text-amber-400"
+                : "text-green-700 dark:text-green-400"
+            }
+          >
             {evidenceStale
               ? "Evidence attachment or revision changed — check again."
               : "Selected dimensions checked"}{" "}
@@ -428,10 +448,21 @@ export function PieceVerification({
         </summary>
         {history.isLoading && <p role="status">Loading history…</p>}
         {history.error && <p role="alert">{errMsg(history.error)}</p>}
-        {historyCursor>0 && <Button variant="outline" onClick={()=>setHistoryCursor(0)}>First page</Button>}
-        {history.data?.nextCursor && <Button variant="outline" onClick={()=>setHistoryCursor(history.data!.nextCursor!)}>Next history page</Button>}
+        {historyCursor > 0 && (
+          <Button variant="outline" onClick={() => setHistoryCursor(0)}>
+            First page
+          </Button>
+        )}
+        {history.data?.nextCursor && (
+          <Button
+            variant="outline"
+            onClick={() => setHistoryCursor(history.data!.nextCursor!)}
+          >
+            Next history page
+          </Button>
+        )}
         <div className="max-h-80 overflow-auto space-y-3 mt-2">
-          {(history.data?.events??[]).map(({event}, i) => (
+          {(history.data?.events ?? []).map(({ event }, i) => (
             <article key={i} className="border-b pb-2 text-xs">
               <b>
                 {event.action.kind === "stage"

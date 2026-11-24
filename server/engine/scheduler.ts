@@ -161,7 +161,9 @@ export function schedule(
 
   // Topological order of leaves (Kahn).
   const leaves = tasks.filter(t => !isSummary(t.id));
-  const indeg = new Map<number, number>(leaves.map(t => [t.id, preds.get(t.id)?.length ?? 0]));
+  const indeg = new Map<number, number>(
+    leaves.map(t => [t.id, preds.get(t.id)?.length ?? 0])
+  );
   const queue = leaves.filter(t => indeg.get(t.id) === 0).map(t => t.id);
   const order: number[] = [];
   while (queue.length) {
@@ -193,7 +195,9 @@ export function schedule(
         ef = es;
         dur = 0;
       } else {
-        const fin = t.finishDate ? cal.toIndex(t.finishDate, "backward") : es + dur - 1;
+        const fin = t.finishDate
+          ? cal.toIndex(t.finishDate, "backward")
+          : es + dur - 1;
         ef = Math.max(es, fin);
         dur = ef - es + 1;
       }
@@ -230,19 +234,34 @@ export function schedule(
       // Readiness gates hold the start until the work day after their forecast date.
       if (t.holdUntil && !t.actualStart) {
         const gate = cal.toIndex(t.holdUntil, "backward") + 1;
-        if (gate > es) { es = gate; driver = `gate:${t.holdRef ?? 0}`; }
+        if (gate > es) {
+          es = gate;
+          driver = `gate:${t.holdRef ?? 0}`;
+        }
       }
 
       const cType = (t.constraintType || "asap") as ConstraintType;
       if (t.constraintDate) {
         const cStart = cal.toIndex(t.constraintDate, "forward");
         const cFinish = cal.toIndex(t.constraintDate, "backward");
-        if (cType === "snet" && cStart > es) { es = cStart; driver = "snet"; }
-        if (cType === "mso") { es = cStart; driver = "mso"; }
-        if (cType === "mfo") { es = dur === 0 ? cFinish : cFinish - dur + 1; driver = "mfo"; }
+        if (cType === "snet" && cStart > es) {
+          es = cStart;
+          driver = "snet";
+        }
+        if (cType === "mso") {
+          es = cStart;
+          driver = "mso";
+        }
+        if (cType === "mfo") {
+          es = dur === 0 ? cFinish : cFinish - dur + 1;
+          driver = "mfo";
+        }
       }
 
-      if (t.actualStart) { es = cal.toIndex(t.actualStart, "forward"); driver = "actual"; }
+      if (t.actualStart) {
+        es = cal.toIndex(t.actualStart, "forward");
+        driver = "actual";
+      }
       ef = dur === 0 ? es : es + dur - 1;
       if (t.actualFinish && t.percentComplete >= 100) {
         ef = Math.max(es, cal.toIndex(t.actualFinish, "backward"));
@@ -261,7 +280,8 @@ export function schedule(
 
   // Backward pass.
   let projectFinish = startIdx;
-  for (const n of Array.from(nodes.values())) projectFinish = Math.max(projectFinish, n.ef);
+  for (const n of Array.from(nodes.values()))
+    projectFinish = Math.max(projectFinish, n.ef);
   for (let i = order.length - 1; i >= 0; i--) {
     const n = nodes.get(order[i])!;
     let lf = projectFinish;
@@ -314,8 +334,12 @@ export function schedule(
     if (!kids?.length) return out.get(id) ?? null;
     const rs = kids.map(rollup).filter((x): x is SchedOutput => x !== null);
     if (!rs.length) return null;
-    const s = rs.reduce((a, b) => (a.startDate < b.startDate ? a : b)).startDate;
-    const f = rs.reduce((a, b) => (a.finishDate > b.finishDate ? a : b)).finishDate;
+    const s = rs.reduce((a, b) =>
+      a.startDate < b.startDate ? a : b
+    ).startDate;
+    const f = rs.reduce((a, b) =>
+      a.finishDate > b.finishDate ? a : b
+    ).finishDate;
     const r: SchedOutput = {
       id,
       startDate: s,
@@ -331,7 +355,8 @@ export function schedule(
     return r;
   };
   for (const t of tasks) {
-    if ((t.parentId == null || !byId.has(t.parentId)) && !t.external) rollup(t.id);
+    if ((t.parentId == null || !byId.has(t.parentId)) && !t.external)
+      rollup(t.id);
   }
   return out;
 }

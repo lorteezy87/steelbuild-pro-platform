@@ -1,5 +1,10 @@
 import { EmptyState, Loading } from "@/components/ks/Layout";
-import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from "react";
+import {
+  lazy,
+  Suspense,
+  type ComponentType,
+  type LazyExoticComponent,
+} from "react";
 
 /**
  * /print/:kind/:id — printable documents rendered outside the app shell.
@@ -12,7 +17,10 @@ import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from "re
  *   dashboard/:dashboardId       dashboard
  *   report/:reportId             saved report (query: run-time params)
  */
-const KINDS: Record<string, LazyExoticComponent<ComponentType<{ id: string }>>> = {
+const KINDS: Record<
+  string,
+  LazyExoticComponent<ComponentType<{ id: string }>>
+> = {
   daily: lazy(() => import("@/features/print/DailyReportPrint")),
   log: lazy(() => import("@/features/print/LogPrint")),
   lookahead: lazy(() => import("@/features/print/LookaheadPrint")),
@@ -21,11 +29,24 @@ const KINDS: Record<string, LazyExoticComponent<ComponentType<{ id: string }>>> 
   lift: lazy(() => import("@/features/print/LiftPrint")),
 };
 
-export default function Print({ params }: { params: { kind: string; id: string } }) {
+export default function Print({
+  params,
+}: {
+  params: { kind: string; id: string };
+}) {
   const Doc = KINDS[params.kind];
-  if (!Doc) return <EmptyState className="m-6" title="Unknown document" body="This print link is not valid." />;
+  if (!Doc)
+    return (
+      <EmptyState
+        className="m-6"
+        title="Unknown document"
+        body="This print link is not valid."
+      />
+    );
   return (
-    <Suspense fallback={<Loading label="Preparing document…" className="h-dvh" />}>
+    <Suspense
+      fallback={<Loading label="Preparing document…" className="h-dvh" />}
+    >
       <Doc id={params.id} />
     </Suspense>
   );

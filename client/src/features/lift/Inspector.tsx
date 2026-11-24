@@ -181,7 +181,11 @@ export function Inspector({
                 value={l.name}
                 onChange={name => updateLift({ name })}
               />
-              <ModelPiecesList model={model} lift={l} onToggle={onTogglePiece} />
+              <ModelPiecesList
+                model={model}
+                lift={l}
+                onToggle={onTogglePiece}
+              />
               <div className="grid grid-cols-2 gap-3">
                 <Num
                   label={
@@ -256,8 +260,10 @@ export function Inspector({
                   {piece.estimateLb != null && piece.lb == null && (
                     <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--ks-muted)]">
                       <span>
-                        Model estimate {Math.round(piece.estimateLb).toLocaleString()} lb (size × length from the
-                        drawing read, not counted). Enter the verified weight from the shop drawing or ticket.
+                        Model estimate{" "}
+                        {Math.round(piece.estimateLb).toLocaleString()} lb (size
+                        × length from the drawing read, not counted). Enter the
+                        verified weight from the shop drawing or ticket.
                       </span>
                       <SmallButton
                         onClick={() => {
@@ -266,11 +272,15 @@ export function Inspector({
                           );
                           updateLift({
                             pieces,
-                            loadLb: pieces.reduce((sum, p) => sum + (p.lb ?? 0), 0),
+                            loadLb: pieces.reduce(
+                              (sum, p) => sum + (p.lb ?? 0),
+                              0
+                            ),
                           });
                         }}
                       >
-                        I verified it: use {Math.round(piece.estimateLb).toLocaleString()} lb
+                        I verified it: use{" "}
+                        {Math.round(piece.estimateLb).toLocaleString()} lb
                       </SmallButton>
                     </div>
                   )}

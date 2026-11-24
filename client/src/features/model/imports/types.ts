@@ -1,9 +1,16 @@
-import type { ImportElement, ImportMeta, ImportTransform } from "@shared/modelImport";
+import type {
+  ImportElement,
+  ImportMeta,
+  ImportTransform,
+} from "@shared/modelImport";
 import type { GeometryData, Bounds } from "../three/buildBatches";
 import type { FaceRange } from "../three/picking";
 import type { Object3D } from "three";
 
-export type ImportBatch = GeometryData & { color: [number, number, number, number]; ranges: FaceRange[] };
+export type ImportBatch = GeometryData & {
+  color: [number, number, number, number];
+  ranges: FaceRange[];
+};
 export type ParsedImport = {
   batches: ImportBatch[];
   elements: ImportElement[];
@@ -25,5 +32,11 @@ export type ImportLayer = {
   keys?: ReadonlySet<string>;
   stageColors?: ReadonlyMap<string, string>;
 };
-export type ImportProgress = { stage: "uploading" | "reading" | "indexing" | "saving"; percent: number };
-export type IfcWorkerResponse = { progress: ImportProgress } | { result: ParsedImport } | { error: string };
+export type ImportProgress = {
+  stage: "uploading" | "reading" | "indexing" | "saving";
+  percent: number;
+};
+export type IfcWorkerResponse =
+  | { progress: ImportProgress }
+  | { result: ParsedImport }
+  | { error: string };

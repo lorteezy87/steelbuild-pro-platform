@@ -34,22 +34,22 @@ The synthetic model contains exactly 2,000 members: 1,400 W beams in four sizes,
 
 Build and selection numbers are medians of three measured repetitions after a warm-up. Selection templates are warmed to match the original scene's retained profile cache. Raycasts use 600 deterministic mixed hit/miss/angled rays after an equal 600-ray warm-up; p95 is the sorted 95th percentile. The worker measurement compiles and executes the actual browser worker module through a Node worker-thread adapter, with real transferable buffers. Temporary worker files are removed automatically.
 
-| Metric | Before | After |
-| --- | ---: | ---: |
-| Total model vertices | 1,156,800 | 938,400 |
-| Total model triangles | 385,600 | 312,800 |
-| Steel batches | 12 | 11 |
-| All model batches | 15 | 14 |
-| Main-thread batch build/setup | 557.52 ms | 8.03 ms |
-| Worker geometry + BVH build | — | 669.30 ms |
-| Worker build/transfer round trip, excluding startup | — | 688.54 ms |
-| Worker startup, Node adapter | — | 74.17 ms |
-| Synchronous geometry + BVH build (fallback) | 557.52 ms | 622.78 ms |
-| Raycast average | 3.9134 ms | 0.0170 ms |
-| Raycast p95 | 6.6967 ms | 0.0306 ms |
-| Selection overlay, 1 member | 0.85 ms | 0.73 ms |
-| Selection overlay, 100 members | 97.58 ms | 1.94 ms |
-| Selection overlay, 500 members | 549.64 ms | 7.21 ms |
+| Metric                                              |    Before |     After |
+| --------------------------------------------------- | --------: | --------: |
+| Total model vertices                                | 1,156,800 |   938,400 |
+| Total model triangles                               |   385,600 |   312,800 |
+| Steel batches                                       |        12 |        11 |
+| All model batches                                   |        15 |        14 |
+| Main-thread batch build/setup                       | 557.52 ms |   8.03 ms |
+| Worker geometry + BVH build                         |         — | 669.30 ms |
+| Worker build/transfer round trip, excluding startup |         — | 688.54 ms |
+| Worker startup, Node adapter                        |         — |  74.17 ms |
+| Synchronous geometry + BVH build (fallback)         | 557.52 ms | 622.78 ms |
+| Raycast average                                     | 3.9134 ms | 0.0170 ms |
+| Raycast p95                                         | 6.6967 ms | 0.0306 ms |
+| Selection overlay, 1 member                         |   0.85 ms |   0.73 ms |
+| Selection overlay, 100 members                      |  97.58 ms |   1.94 ms |
+| Selection overlay, 500 members                      | 549.64 ms |   7.21 ms |
 
 Removing caps alone (`--no-bvh --legacy-overlays`) reduced the model by 72,800 triangles (18.88%), with a 491.43 ms batch build. Its average raycast remained 3.95 ms: triangle reduction alone does not solve picking. The BVH is responsible for the approximately 231× average-raycast improvement. Worker generation increases total CPU work relative to the old builder because it also constructs acceleration structures; it removes the large UI-thread build stall rather than claiming a faster total load. Main-thread setup includes input structured-clone posting, attribute/tree wrapping, static mesh transforms and range/bounds indexing, not WebGL renderer/PMREM setup, shader compilation or GPU uploads.
 

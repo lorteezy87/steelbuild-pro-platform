@@ -119,18 +119,23 @@ export function shiftPreview(
 ): Map<number, { start: string; finish: string }> {
   const kids = new Map<number, GanttTask[]>();
   for (const t of tasks)
-    if (t.parentId != null) kids.set(t.parentId, [...(kids.get(t.parentId) ?? []), t]);
+    if (t.parentId != null)
+      kids.set(t.parentId, [...(kids.get(t.parentId) ?? []), t]);
   const byId = new Map(tasks.map(t => [t.id, t]));
   const out = new Map<number, { start: string; finish: string }>();
   const seen = new Set<number>();
-  const visit = (id: number): { start: string | null; finish: string | null } => {
+  const visit = (
+    id: number
+  ): { start: string | null; finish: string | null } => {
     const t = byId.get(id);
     if (!t || seen.has(id)) return { start: null, finish: null };
     seen.add(id);
     const children = kids.get(id) ?? [];
     if (!children.length) {
-      if (!t.startDate || !t.finishDate) return { start: t.startDate, finish: t.finishDate };
-      const started = !!t.actualStart || t.status === "done" || t.percentComplete >= 100;
+      if (!t.startDate || !t.finishDate)
+        return { start: t.startDate, finish: t.finishDate };
+      const started =
+        !!t.actualStart || t.status === "done" || t.percentComplete >= 100;
       const r =
         started || n === 0
           ? { start: t.startDate, finish: t.finishDate }
@@ -256,16 +261,37 @@ export function dependencyPath(
  * The upper band of the time scale: one span per month (per year at month zoom), clipped to the visible days.
  * Lets a week or day column read as "17" under "November 2026" instead of repeating the month in every column.
  */
-export function rulerSpans(first: string, days: number, zoom: Zoom, fromIndex: number, toIndex: number) {
+export function rulerSpans(
+  first: string,
+  days: number,
+  zoom: Zoom,
+  fromIndex: number,
+  toIndex: number
+) {
   const spans: { index: number; length: number; label: string }[] = [];
   const byYear = zoom === "month";
   let index = Math.max(0, fromIndex - (byYear ? 370 : 32));
   const end = Math.min(days, toIndex + (byYear ? 370 : 32));
   while (index < end) {
     const date = parseDay(addDays(first, index));
-    const next = byYear ? Date.UTC(date.getUTCFullYear() + 1, 0, 1) : Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1);
-    const length = Math.min(days - index, Math.round((next - date.getTime()) / 86_400_000));
-    spans.push({ index, length, label: byYear ? String(date.getUTCFullYear()) : date.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" }) });
+    const next = byYear
+      ? Date.UTC(date.getUTCFullYear() + 1, 0, 1)
+      : Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1);
+    const length = Math.min(
+      days - index,
+      Math.round((next - date.getTime()) / 86_400_000)
+    );
+    spans.push({
+      index,
+      length,
+      label: byYear
+        ? String(date.getUTCFullYear())
+        : date.toLocaleDateString("en-US", {
+            month: "long",
+            year: "numeric",
+            timeZone: "UTC",
+          }),
+    });
     index += length;
   }
   return spans;

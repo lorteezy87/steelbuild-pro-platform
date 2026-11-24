@@ -26,7 +26,11 @@ import { PROJECT_STATES } from "@shared/domain";
 import { VIEW_COLUMNS } from "@shared/views";
 import { useSavedViews } from "@/features/views/useSavedViews";
 import { SavedViewsBar } from "@/features/views/SavedViewsBar";
-import { groupedOrder, ViewCells, ViewGroupHeader } from "@/features/views/ViewTable";
+import {
+  groupedOrder,
+  ViewCells,
+  ViewGroupHeader,
+} from "@/features/views/ViewTable";
 
 type Job = RouterOutputs["projects"]["list"][number];
 type Sort =
@@ -78,12 +82,26 @@ export default function Jobs() {
   const company = (j: Job, role: string) =>
     companyName(j.companies.find(c => c.role === role)?.companyId);
   const view = useSavedViews("jobs", {
-    filters: { states, workspace, search }, controlledSort: true,
+    filters: { states, workspace, search },
+    controlledSort: true,
     sort: { field: sort, dir: descending ? "desc" : "asc" },
-    apply: c => { setStates(c.filters.states as string[]); setWorkspace(c.filters.workspace as string | null); setSearch(c.filters.search as string); setSort((c.sort?.field ?? "code") as Sort); setDescending(c.sort?.dir === "desc"); },
+    apply: c => {
+      setStates(c.filters.states as string[]);
+      setWorkspace(c.filters.workspace as string | null);
+      setSearch(c.filters.search as string);
+      setSort((c.sort?.field ?? "code") as Sort);
+      setDescending(c.sort?.dir === "desc");
+    },
   });
   const columnIds = VIEW_COLUMNS.jobs.map(c => c.id);
-  const groupValue = (j: Job, field: string) => field === "manager" ? userName(j.managerId) : field === "gc" || field === "fabricator" ? company(j, field) : field === "state" ? PROJECT_STATES[j.state as keyof typeof PROJECT_STATES] ?? j.state : (j as unknown as Record<string, unknown>)[field];
+  const groupValue = (j: Job, field: string) =>
+    field === "manager"
+      ? userName(j.managerId)
+      : field === "gc" || field === "fabricator"
+        ? company(j, field)
+        : field === "state"
+          ? (PROJECT_STATES[j.state as keyof typeof PROJECT_STATES] ?? j.state)
+          : (j as unknown as Record<string, unknown>)[field];
   const rows = useMemo(() => {
     const key = (j: Job): string | number =>
       sort === "manager"
@@ -93,15 +111,21 @@ export default function Jobs() {
           : sort === "tons"
             ? j.erectedTons
             : (j[sort] ?? "");
-    return groupedOrder([...(q.data ?? [])].sort((a, b) => {
-      const av = key(a),
-        bv = key(b);
-      const result =
-        typeof av === "number" && typeof bv === "number"
-          ? av - bv
-          : String(av).localeCompare(String(bv), undefined, { numeric: true });
-      return (descending ? -result : result) || a.id - b.id;
-    }), view.config, groupValue);
+    return groupedOrder(
+      [...(q.data ?? [])].sort((a, b) => {
+        const av = key(a),
+          bv = key(b);
+        const result =
+          typeof av === "number" && typeof bv === "number"
+            ? av - bv
+            : String(av).localeCompare(String(bv), undefined, {
+                numeric: true,
+              });
+        return (descending ? -result : result) || a.id - b.id;
+      }),
+      view.config,
+      groupValue
+    );
   }, [q.data, sort, descending, userName, companyName, view.config.groupBy]);
   function header(key: Sort, label: string) {
     return (
@@ -159,7 +183,9 @@ export default function Jobs() {
             size="sm"
             variant={states.includes(key) ? "secondary" : "outline"}
             className={
-              states.includes(key) ? "ring-1 ring-inset ring-[var(--ks-accent-ink)]" : ""
+              states.includes(key)
+                ? "ring-1 ring-inset ring-[var(--ks-accent-ink)]"
+                : ""
             }
             aria-pressed={states.includes(key)}
             onClick={() =>
@@ -211,100 +237,109 @@ export default function Jobs() {
             <thead>
               <tr>
                 <ViewCells ids={columnIds} columns={view.config.columns}>
-                <th>{header("code", "Job #")}</th>
-                <th>{header("name", "Job")}</th>
-                <th>{header("projectType", "Type")}</th>
-                <th>{header("state", "State")}</th>
-                <th>{header("manager", "PM")}</th>
-                <th>{header("gc", "GC")}</th>
-                <th>{header("fabricator", "Fabricator")}</th>
-                <th>{header("percentComplete", "Complete")}</th>
-                <th>{header("tons", "Erected / planned")}</th>
-                <th>{header("scheduleHealth", "Schedule")}</th>
-                <th>{header("costHealth", "Cost")}</th>
-                <th>{header("deadline", "Deadline")}</th>
-                <th>{header("projectedFinish", "Proj. finish")}</th>
-                <th>{header("openLogs", "Open logs")}</th>
-                <th>{header("delayedLogs", "Delayed logs")}</th>
-                <th>{header("lateDeliveries", "Late loads")}</th>
+                  <th>{header("code", "Job #")}</th>
+                  <th>{header("name", "Job")}</th>
+                  <th>{header("projectType", "Type")}</th>
+                  <th>{header("state", "State")}</th>
+                  <th>{header("manager", "PM")}</th>
+                  <th>{header("gc", "GC")}</th>
+                  <th>{header("fabricator", "Fabricator")}</th>
+                  <th>{header("percentComplete", "Complete")}</th>
+                  <th>{header("tons", "Erected / planned")}</th>
+                  <th>{header("scheduleHealth", "Schedule")}</th>
+                  <th>{header("costHealth", "Cost")}</th>
+                  <th>{header("deadline", "Deadline")}</th>
+                  <th>{header("projectedFinish", "Proj. finish")}</th>
+                  <th>{header("openLogs", "Open logs")}</th>
+                  <th>{header("delayedLogs", "Delayed logs")}</th>
+                  <th>{header("lateDeliveries", "Late loads")}</th>
                 </ViewCells>
               </tr>
             </thead>
             <tbody>
               {rows.map((j, rowIndex) => (
                 <Fragment key={j.id}>
-                <ViewGroupHeader rows={rows} index={rowIndex} groupBy={view.config.groupBy} get={groupValue} colSpan={view.config.columns.length} />
-                <tr
-                  key={j.id}
-                  className="cursor-pointer"
-                  tabIndex={0}
-                  onClick={() => navigate(`/jobs/${j.id}`)}
-                  onKeyDown={e =>
-                    e.key === "Enter" && navigate(`/jobs/${j.id}`)
-                  }
-                >
-                  <ViewCells ids={columnIds} columns={view.config.columns}>
-                  <td className="num font-medium">{j.code}</td>
-                  <td className="min-w-56 font-semibold">{j.name}</td>
-                  <td>{j.projectType || "—"}</td>
-                  <td>
-                    <Pill
-                      tone={
-                        j.state === "active"
-                          ? "green"
-                          : j.state === "on_hold"
-                            ? "amber"
-                            : j.state === "completed"
-                              ? "blue"
-                              : "gray"
-                      }
-                    >
-                      {PROJECT_STATES[j.state as keyof typeof PROJECT_STATES] ??
-                        j.state}
-                    </Pill>
-                  </td>
-                  <td>{userName(j.managerId)}</td>
-                  <td>{company(j, "gc")}</td>
-                  <td>{company(j, "fabricator")}</td>
-                  <td className="min-w-28">
-                    <div className="num mb-1 text-right">
-                      {fmtPct(j.percentComplete)}
-                    </div>
-                    <ProgressBar value={j.percentComplete} />
-                  </td>
-                  <td className="num whitespace-nowrap">
-                    {fmtTons(j.erectedTons)} /{" "}
-                    {fmtTons(j.totalTons || j.plannedTons)}
-                  </td>
-                  <td>
-                    <ScheduleHealth value={j.scheduleHealth} />
-                  </td>
-                  <td>
-                    {j.canFinancials ? (
-                      <CostHealth value={j.costHealth} />
-                    ) : (
-                      <span className="text-muted-foreground">Restricted</span>
-                    )}
-                  </td>
-                  <td className="num">{fmtDateShort(j.deadline)}</td>
-                  <td
-                    className={`num ${j.deadline && j.projectedFinish && j.projectedFinish > j.deadline ? "hazard text-[var(--ks-red-strong)]" : ""}`}
+                  <ViewGroupHeader
+                    rows={rows}
+                    index={rowIndex}
+                    groupBy={view.config.groupBy}
+                    get={groupValue}
+                    colSpan={view.config.columns.length}
+                  />
+                  <tr
+                    key={j.id}
+                    className="cursor-pointer"
+                    tabIndex={0}
+                    onClick={() => navigate(`/jobs/${j.id}`)}
+                    onKeyDown={e =>
+                      e.key === "Enter" && navigate(`/jobs/${j.id}`)
+                    }
                   >
-                    {fmtDateShort(j.projectedFinish)}
-                  </td>
-                  <td className="right num">{j.openLogs}</td>
-                  <td
-                    className={`right num ${j.delayedLogs ? "hazard text-[var(--ks-red-strong)]" : ""}`}
-                  >
-                    {j.delayedLogs}
-                  </td>
-                  <td
-                    className={`right num ${j.lateDeliveries ? "hazard text-[var(--ks-red-strong)]" : ""}`}
-                  >
-                    {j.lateDeliveries}
-                  </td>
-                  </ViewCells>
-                </tr>
+                    <ViewCells ids={columnIds} columns={view.config.columns}>
+                      <td className="num font-medium">{j.code}</td>
+                      <td className="min-w-56 font-semibold">{j.name}</td>
+                      <td>{j.projectType || "—"}</td>
+                      <td>
+                        <Pill
+                          tone={
+                            j.state === "active"
+                              ? "green"
+                              : j.state === "on_hold"
+                                ? "amber"
+                                : j.state === "completed"
+                                  ? "blue"
+                                  : "gray"
+                          }
+                        >
+                          {PROJECT_STATES[
+                            j.state as keyof typeof PROJECT_STATES
+                          ] ?? j.state}
+                        </Pill>
+                      </td>
+                      <td>{userName(j.managerId)}</td>
+                      <td>{company(j, "gc")}</td>
+                      <td>{company(j, "fabricator")}</td>
+                      <td className="min-w-28">
+                        <div className="num mb-1 text-right">
+                          {fmtPct(j.percentComplete)}
+                        </div>
+                        <ProgressBar value={j.percentComplete} />
+                      </td>
+                      <td className="num whitespace-nowrap">
+                        {fmtTons(j.erectedTons)} /{" "}
+                        {fmtTons(j.totalTons || j.plannedTons)}
+                      </td>
+                      <td>
+                        <ScheduleHealth value={j.scheduleHealth} />
+                      </td>
+                      <td>
+                        {j.canFinancials ? (
+                          <CostHealth value={j.costHealth} />
+                        ) : (
+                          <span className="text-muted-foreground">
+                            Restricted
+                          </span>
+                        )}
+                      </td>
+                      <td className="num">{fmtDateShort(j.deadline)}</td>
+                      <td
+                        className={`num ${j.deadline && j.projectedFinish && j.projectedFinish > j.deadline ? "hazard text-[var(--ks-red-strong)]" : ""}`}
+                      >
+                        {fmtDateShort(j.projectedFinish)}
+                      </td>
+                      <td className="right num">{j.openLogs}</td>
+                      <td
+                        className={`right num ${j.delayedLogs ? "hazard text-[var(--ks-red-strong)]" : ""}`}
+                      >
+                        {j.delayedLogs}
+                      </td>
+                      <td
+                        className={`right num ${j.lateDeliveries ? "hazard text-[var(--ks-red-strong)]" : ""}`}
+                      >
+                        {j.lateDeliveries}
+                      </td>
+                    </ViewCells>
+                  </tr>
                 </Fragment>
               ))}
             </tbody>

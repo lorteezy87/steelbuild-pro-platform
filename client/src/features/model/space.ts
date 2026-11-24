@@ -7,22 +7,44 @@
  * This app has no piece-mark daily-log stages, so pieces are coloured by their review state (needs review, accepted or
  * fixed, added by hand) instead of the furthest logged erection stage, and progress counts review, not erection.
  */
-import { MD, elevText, type Kind, type Line4, type PieceState, type ReadRec, type Row, type Settings, type SheetLite } from "./domain";
-import { ROLE_TEXT, notPlacedByTitle, viewOf, type AutoPlan, type AutoRead, type AutoView } from "@shared/autoModel";
+import {
+  MD,
+  elevText,
+  type Kind,
+  type Line4,
+  type PieceState,
+  type ReadRec,
+  type Row,
+  type Settings,
+  type SheetLite,
+} from "./domain";
+import {
+  ROLE_TEXT,
+  notPlacedByTitle,
+  viewOf,
+  type AutoPlan,
+  type AutoRead,
+  type AutoView,
+} from "@shared/autoModel";
 
 /** Feet from an elevation as drawings write it: 13'-6", (+) 13'-6, -2'-0", 13'-6 1/2", or plain decimal feet (13.5). */
 const FT = (s: unknown): number | null => {
   const t = String(s == null ? "" : s).trim();
   if (!t) return null;
   if (/^[+-]?\d+(\.\d+)?$/.test(t)) return +t;
-  const m = /(\(\s*[+-]\s*\)|[+-])?\s*(\d{1,4})\s*'\s*-?\s*(?:(\d{1,2})(?:\s+(\d{1,2})\s*\/\s*(\d{1,2}))?)?/.exec(t);
+  const m =
+    /(\(\s*[+-]\s*\)|[+-])?\s*(\d{1,4})\s*'\s*-?\s*(?:(\d{1,2})(?:\s+(\d{1,2})\s*\/\s*(\d{1,2}))?)?/.exec(
+      t
+    );
   if (!m) return null;
-  const v = +m[2] + ((m[3] ? +m[3] : 0) + (m[4] && +m[5] ? +m[4] / +m[5] : 0)) / 12;
+  const v =
+    +m[2] + ((m[3] ? +m[3] : 0) + (m[4] && +m[5] ? +m[4] / +m[5] : 0)) / 12;
   return Math.round((m[1] && m[1].includes("-") ? -v : v) * 10000) / 10000;
 };
 // A top-of-steel note: T.O.STEEL EL. 13'-6" (U.N.O.), T.O.S. EL.= (+) 13'-6, TOS EL. 28'-9, T.O.STEEL EL.(+)= 13'-8''. The
 // note that defines the abbreviation ("T.O.STEEL INDICATES TOP OF STEEL") has no number and is not one. 1: sign, 2: value.
-const TOS = /\bT\.?\s*O\.?\s*(?:STEEL|STL|S)\b\.?\s*(?:EL(?:EV)?\.?)?\s*[=:]?\s*(\(\s*[+\-\u00b1]\s*\)|[+\-\u00b1])?\s*[=:]?\s*(\d{1,4}\s*'\s*-?\s*(?:\d{1,2}(?:\s+\d{1,2}\s*\/\s*\d{1,2})?)?)/i;
+const TOS =
+  /\bT\.?\s*O\.?\s*(?:STEEL|STL|S)\b\.?\s*(?:EL(?:EV)?\.?)?\s*[=:]?\s*(\(\s*[+\-\u00b1]\s*\)|[+\-\u00b1])?\s*[=:]?\s*(\d{1,4}\s*'\s*-?\s*(?:\d{1,2}(?:\s+\d{1,2}\s*\/\s*\d{1,2})?)?)/i;
 /** The elevation in a top-of-steel note, feet, or null. */
 const tosValue = (s: string): number | null => {
   const m = TOS.exec(s || "");
@@ -32,7 +54,12 @@ const tosValue = (s: string): number | null => {
 };
 /** Why a read without grid lines is not in the model until the Auto builder has placed it. */
 const NO_GRIDS = "no grid lines read — run the Auto builder to place it";
-const autoWhy = (a: AutoRead) => (a.role !== "plan" && a.role !== "other" ? ROLE_TEXT[a.role] : a.views.some(v => v.kind === "plan") ? NO_GRIDS : "no plan view found on the page");
+const autoWhy = (a: AutoRead) =>
+  a.role !== "plan" && a.role !== "other"
+    ? ROLE_TEXT[a.role]
+    : a.views.some(v => v.kind === "plan")
+      ? NO_GRIDS
+      : "no plan view found on the page";
 const UNO = /\bU\.?\s*N\.?\s*O\b|\bTYP/i;
 
 /** What a piece is coloured by: its review state; columns (no review of their own) have their own colour. */
@@ -46,7 +73,14 @@ export const TONES: [Tone, string, string, string][] = [
 ];
 export const SEL_COLOR = ["--ks-orange", "#e8590c"] as const;
 
-export type Shape = { t: "I" | "box" | "joist"; d: number; b: number; tf?: number; tw?: number; unknown?: boolean };
+export type Shape = {
+  t: "I" | "box" | "joist";
+  d: number;
+  b: number;
+  tf?: number;
+  tw?: number;
+  unknown?: boolean;
+};
 export type MPiece = {
   key: string;
   rid: string;
@@ -129,7 +163,8 @@ export const MS = {
     const hits: { v: number; uno: boolean }[] = [];
     (text || []).forEach(t => {
       const v = tosValue(t.s || "");
-      if (v != null && Math.abs(v) < 2000) hits.push({ v, uno: UNO.test(t.s || "") });
+      if (v != null && Math.abs(v) < 2000)
+        hits.push({ v, uno: UNO.test(t.s || "") });
     });
     const pool = hits.some(h => h.uno) ? hits.filter(h => h.uno) : hits;
     if (!pool.length) return null;
@@ -141,8 +176,10 @@ export const MS = {
   levelOf: (title: string | null | undefined) => {
     const t = String(title || "").toUpperCase();
     let m: RegExpExecArray | null;
-    if ((m = /\bLEVEL[\s.#-]*(\d{1,2}|[A-Z])\b/.exec(t))) return "Level " + m[1];
-    if ((m = /\b(\d{1,2})(?:ST|ND|RD|TH)\s+(?:FLOOR|LEVEL)\b/.exec(t))) return "Level " + m[1];
+    if ((m = /\bLEVEL[\s.#-]*(\d{1,2}|[A-Z])\b/.exec(t)))
+      return "Level " + m[1];
+    if ((m = /\b(\d{1,2})(?:ST|ND|RD|TH)\s+(?:FLOOR|LEVEL)\b/.exec(t)))
+      return "Level " + m[1];
     if (/\bROOF\b/.test(t)) return "Roof";
     if (/\bMEZZ(?:ANINE)?\b/.test(t)) return "Mezzanine";
     if (/\bCANOPY\b/.test(t)) return "Canopy";
@@ -153,13 +190,27 @@ export const MS = {
   levelFields: (
     text: { s?: string }[] | null | undefined,
     title: string,
-    old?: { lvl: string; lvlBy: string; tos: number | null; tosBy: string } | null
-  ): { lvl: string; lvlBy: "" | "read" | "hand"; tos: number | null; tosBy: "" | "read" | "hand" } => {
+    old?: {
+      lvl: string;
+      lvlBy: string;
+      tos: number | null;
+      tosBy: string;
+    } | null
+  ): {
+    lvl: string;
+    lvlBy: "" | "read" | "hand";
+    tos: number | null;
+    tosBy: "" | "read" | "hand";
+  } => {
     const tos = MS.tosOf(text),
       lvl = MS.levelOf(title);
     return {
-      ...(old && old.lvlBy === "hand" ? { lvl: old.lvl, lvlBy: "hand" as const } : { lvl, lvlBy: lvl ? ("read" as const) : ("" as const) }),
-      ...(old && old.tosBy === "hand" ? { tos: old.tos, tosBy: "hand" as const } : { tos, tosBy: tos != null ? ("read" as const) : ("" as const) }),
+      ...(old && old.lvlBy === "hand"
+        ? { lvl: old.lvl, lvlBy: "hand" as const }
+        : { lvl, lvlBy: lvl ? ("read" as const) : ("" as const) }),
+      ...(old && old.tosBy === "hand"
+        ? { tos: old.tos, tosBy: "hand" as const }
+        : { tos, tosBy: tos != null ? ("read" as const) : ("" as const) }),
     };
   },
 
@@ -168,7 +219,12 @@ export const MS = {
    * Where a read's grid lines cross, in plan feet (page y runs down, plan y up): 'A_19|A_G' → [x, y]. Lines closer than
    * 20° to parallel don't make a crossing; crossings far outside the sheet are ignored.
    */
-  crossings: (r: { grids: { n: string; a: readonly number[] }[]; ppf: number; w?: number; h?: number }) => {
+  crossings: (r: {
+    grids: { n: string; a: readonly number[] }[];
+    ppf: number;
+    w?: number;
+    h?: number;
+  }) => {
     const out = new Map<string, [number, number]>(),
       g = (r.grids || []).filter(q => q.n && q.a),
       ppf = r.ppf;
@@ -184,12 +240,30 @@ export const MS = {
           den = dx1 * dy2 - dy1 * dx2;
         const l1 = Math.hypot(dx1, dy1),
           l2 = Math.hypot(dx2, dy2);
-        if (!l1 || !l2 || Math.abs(den) / (l1 * l2) < Math.sin((20 * Math.PI) / 180)) continue;
+        if (
+          !l1 ||
+          !l2 ||
+          Math.abs(den) / (l1 * l2) < Math.sin((20 * Math.PI) / 180)
+        )
+          continue;
         const t = ((x3 - x1) * dy2 - (y3 - y1) * dx2) / den,
           X = x1 + t * dx1,
           Y = y1 + t * dy1;
-        if (r.w && r.h && (X < -r.w * 0.25 || X > r.w * 1.25 || Y < -r.h * 0.25 || Y > r.h * 1.25)) continue;
-        const k = [String(g[i].n).trim().toUpperCase(), String(g[j].n).trim().toUpperCase()].sort().join("|");
+        if (
+          r.w &&
+          r.h &&
+          (X < -r.w * 0.25 ||
+            X > r.w * 1.25 ||
+            Y < -r.h * 0.25 ||
+            Y > r.h * 1.25)
+        )
+          continue;
+        const k = [
+          String(g[i].n).trim().toUpperCase(),
+          String(g[j].n).trim().toUpperCase(),
+        ]
+          .sort()
+          .join("|");
         if (!out.has(k)) out.set(k, [X / ppf, -Y / ppf]);
       }
     return out;
@@ -211,13 +285,24 @@ export const MS = {
       byAuto: ReadPair[] = [];
     reads.forEach(({ x, r }) => {
       const not = notPlacedByTitle(x.title);
-      if (not) return void unplaced.push({ rid: r.key, sheet: x.sheet, why: not });
-      if (!(r.ppf > 0)) return void unplaced.push({ rid: r.key, sheet: x.sheet, why: "no scale" });
+      if (not)
+        return void unplaced.push({ rid: r.key, sheet: x.sheet, why: not });
+      if (!(r.ppf > 0))
+        return void unplaced.push({
+          rid: r.key,
+          sheet: x.sheet,
+          why: "no scale",
+        });
       const c = MS.crossings(r);
       if (c.size < 1) {
         const a = autoOf.get(r.key);
-        if (a && a.views.some(v => v.dx != null && v.dy != null && v.g != null)) return void byAuto.push({ x, r });
-        return void unplaced.push({ rid: r.key, sheet: x.sheet, why: a ? autoWhy(a) : NO_GRIDS });
+        if (a && a.views.some(v => v.dx != null && v.dy != null && v.g != null))
+          return void byAuto.push({ x, r });
+        return void unplaced.push({
+          rid: r.key,
+          sheet: x.sheet,
+          why: a ? autoWhy(a) : NO_GRIDS,
+        });
       }
       cr.set(r.key, c);
       ok.push({ x, r });
@@ -234,11 +319,18 @@ export const MS = {
       );
       let best: { n: number; g: number; dx: number; dy: number } | null = null;
       offs.forEach(o => {
-        const near = offs.filter(q => q[2] === o[2] && Math.hypot(q[0] - o[0], q[1] - o[1]) < 1),
+        const near = offs.filter(
+            q => q[2] === o[2] && Math.hypot(q[0] - o[0], q[1] - o[1]) < 1
+          ),
           keys = new Set(near.map(q => q[3]));
         const r3 = (v: number) => Math.round(v * 1000) / 1000;
         if (keys.size >= 2 && (!best || keys.size > best.n))
-          best = { n: keys.size, g: o[2], dx: r3(near.reduce((a, q) => a + q[0], 0) / near.length), dy: r3(near.reduce((a, q) => a + q[1], 0) / near.length) };
+          best = {
+            n: keys.size,
+            g: o[2],
+            dx: r3(near.reduce((a, q) => a + q[0], 0) / near.length),
+            dy: r3(near.reduce((a, q) => a + q[1], 0) / near.length),
+          };
       });
       return best as { n: number; g: number; dx: number; dy: number } | null;
     };
@@ -248,7 +340,13 @@ export const MS = {
       // a new group starts from the read with the most crossings
       const seed = left
         .slice()
-        .sort((a, b) => cr.get(b.r.key)!.size - cr.get(a.r.key)!.size || String(a.x.sheet).localeCompare(String(b.x.sheet), undefined, { numeric: true }))[0];
+        .sort(
+          (a, b) =>
+            cr.get(b.r.key)!.size - cr.get(a.r.key)!.size ||
+            String(a.x.sheet).localeCompare(String(b.x.sheet), undefined, {
+              numeric: true,
+            })
+        )[0];
       at.set(seed.r.key, { dx: 0, dy: 0, g });
       left = left.filter(o => o !== seed);
       for (let grew = true; grew; ) {
@@ -264,8 +362,20 @@ export const MS = {
       g++;
     }
     const views = new Map<string, AutoView[]>();
-    byAuto.forEach(({ r }) => views.set(r.key, autoOf.get(r.key)!.views.map(v => (v.g != null ? { ...v, g: v.g + g } : v))));
-    return { at, views, groups: g + (byAuto.length ? auto!.groups : 0), unplaced };
+    byAuto.forEach(({ r }) =>
+      views.set(
+        r.key,
+        autoOf
+          .get(r.key)!
+          .views.map(v => (v.g != null ? { ...v, g: v.g + g } : v))
+      )
+    );
+    return {
+      at,
+      views,
+      groups: g + (byAuto.length ? auto!.groups : 0),
+      unplaced,
+    };
   },
 
   // ---------- the pieces in 3D ----------
@@ -279,13 +389,16 @@ export const MS = {
       .toUpperCase()
       .replace(/\s+/g, "");
     // Local helpers keep the worker's geometry graph free of space/domain runtime imports.
-    const dimension = "(?:\\d+-\\d+/\\d+|\\d+/\\d+|(?:\\d+(?:\\.\\d+)?|\\.\\d+))";
+    const dimension =
+      "(?:\\d+-\\d+/\\d+|\\d+/\\d+|(?:\\d+(?:\\.\\d+)?|\\.\\d+))";
     const value = (text: string): number => {
       const mixed = /^(?:(\d+)-)?(\d+)\/(\d+)$/.exec(text);
       return mixed ? +(mixed[1] || 0) + +mixed[2] / +mixed[3] : Number(text);
     };
     const dims = (prefix: string, count: number) => {
-      const match = new RegExp(`^(?:${prefix})${Array(count).fill(`(${dimension})`).join("X")}$`).exec(s);
+      const match = new RegExp(
+        `^(?:${prefix})${Array(count).fill(`(${dimension})`).join("X")}$`
+      ).exec(s);
       if (!match) return null;
       const numbers = match.slice(1).map(value);
       return numbers.every(n => n > 0 && Number.isFinite(n)) ? numbers : null;
@@ -297,58 +410,133 @@ export const MS = {
     let dimensions = dims("W|S|M|HP", 2);
     if (dimensions) {
       const [d, lb] = dimensions,
-        b = lb / d >= 3 ? Math.min(d * 1.02, Math.max(Math.sqrt(lb), d * 0.9)) : Math.max(3.5, Math.min(d * 0.75, Math.sqrt(lb)));
-      return { t: "I", d, b, tf: Math.max(0.3, Math.min(1.5, lb / (b * 9))), tw: Math.max(0.25, Math.min(1, lb / (d * 9))) };
+        b =
+          lb / d >= 3
+            ? Math.min(d * 1.02, Math.max(Math.sqrt(lb), d * 0.9))
+            : Math.max(3.5, Math.min(d * 0.75, Math.sqrt(lb)));
+      return {
+        t: "I",
+        d,
+        b,
+        tf: Math.max(0.3, Math.min(1.5, lb / (b * 9))),
+        tw: Math.max(0.25, Math.min(1, lb / (d * 9))),
+      };
     }
-    if ((dimensions = dims("C|MC", 2))) return { t: "I", d: dimensions[0], b: Math.max(2, dimensions[0] * 0.3), tf: 0.4, tw: 0.3 };
+    if ((dimensions = dims("C|MC", 2)))
+      return {
+        t: "I",
+        d: dimensions[0],
+        b: Math.max(2, dimensions[0] * 0.3),
+        tf: 0.4,
+        tw: 0.3,
+      };
     if ((dimensions = dims("WT|MT|ST", 2))) {
-      const [d, lb] = dimensions, b = Math.max(d * 0.6, Math.min(d, Math.sqrt(lb)));
-      return { t: "box", d, b, tf: Math.min(d / 3, Math.max(0.2, lb / (b * 9))), tw: Math.min(b / 3, Math.max(0.2, lb / (d * 9))) };
+      const [d, lb] = dimensions,
+        b = Math.max(d * 0.6, Math.min(d, Math.sqrt(lb)));
+      return {
+        t: "box",
+        d,
+        b,
+        tf: Math.min(d / 3, Math.max(0.2, lb / (b * 9))),
+        tw: Math.min(b / 3, Math.max(0.2, lb / (d * 9))),
+      };
     }
     if ((dimensions = dims("HSS", 3))) {
       const [d, b, wall] = dimensions;
-      if (wall < Math.min(d, b) / 2) return { t: "box", d, b, tf: wall, tw: wall };
+      if (wall < Math.min(d, b) / 2)
+        return { t: "box", d, b, tf: wall, tw: wall };
     }
     if ((dimensions = dims("HSS", 2))) {
       const [d, wall] = dimensions;
       if (wall < d / 2) return { t: "box", d, b: d, tf: wall, tw: wall };
     }
     // reads by reader v4 dropped a split wall fraction ("HSS6X6X"): keep the tube's outline with a nominal 1/4 in wall
-    const legacyTube = new RegExp(`^HSS(${dimension})X(${dimension})X$`).exec(s);
+    const legacyTube = new RegExp(`^HSS(${dimension})X(${dimension})X$`).exec(
+      s
+    );
     if (legacyTube) {
       const d = value(legacyTube[1]),
         b = value(legacyTube[2]);
-      if (d > 0 && b > 0 && Number.isFinite(d) && Number.isFinite(b)) return { t: "box", d, b, tf: Math.min(0.25, Math.min(d, b) / 4), tw: Math.min(0.25, Math.min(d, b) / 4) };
+      if (d > 0 && b > 0 && Number.isFinite(d) && Number.isFinite(b))
+        return {
+          t: "box",
+          d,
+          b,
+          tf: Math.min(0.25, Math.min(d, b) / 4),
+          tw: Math.min(0.25, Math.min(d, b) / 4),
+        };
     }
     if ((dimensions = dims("L|2L", 3))) {
       const [d, leg, wall] = dimensions;
-      if (wall < Math.min(d, leg)) return { t: "box", d, b: s.startsWith("2L") ? leg * 2 + 0.375 : leg, tf: wall, tw: wall };
+      if (wall < Math.min(d, leg))
+        return {
+          t: "box",
+          d,
+          b: s.startsWith("2L") ? leg * 2 + 0.375 : leg,
+          tf: wall,
+          tw: wall,
+        };
     }
     // a plate callout may give its length too ("PL1/2X6X12"): the section is the first two; the member sets the length
-    if ((dimensions = dims("PL|FB", 2) ?? dims("PL|FB", 3))) return { t: "box", d: dimensions[0], b: dimensions[1] };
+    if ((dimensions = dims("PL|FB", 2) ?? dims("PL|FB", 3)))
+      return { t: "box", d: dimensions[0], b: dimensions[1] };
     const pipe = new RegExp(`^PIPE(${dimension})(STD|XXS|XS)$`).exec(s);
     if (pipe) {
-      const odByNps: Record<string, number> = { "0.5": 0.84, "0.75": 1.05, "1": 1.315, "1.25": 1.66, "1.5": 1.9, "2": 2.375, "2.5": 2.875, "3": 3.5, "3.5": 4, "4": 4.5, "5": 5.563, "6": 6.625, "8": 8.625, "10": 10.75, "12": 12.75 };
+      const odByNps: Record<string, number> = {
+        "0.5": 0.84,
+        "0.75": 1.05,
+        "1": 1.315,
+        "1.25": 1.66,
+        "1.5": 1.9,
+        "2": 2.375,
+        "2.5": 2.875,
+        "3": 3.5,
+        "3.5": 4,
+        "4": 4.5,
+        "5": 5.563,
+        "6": 6.625,
+        "8": 8.625,
+        "10": 10.75,
+        "12": 12.75,
+      };
       const d = odByNps[String(value(pipe[1]))];
-      if (d) { const wall = d * (pipe[2] === "XXS" ? 0.16 : pipe[2] === "XS" ? 0.08 : 0.06); return { t: "box", d, b: d, tf: wall, tw: wall }; }
+      if (d) {
+        const wall =
+          d * (pipe[2] === "XXS" ? 0.16 : pipe[2] === "XS" ? 0.08 : 0.06);
+        return { t: "box", d, b: d, tf: wall, tw: wall };
+      }
     }
     return { t: "box", d: 8, b: 6, unknown: true };
   },
-  tone: (st: PieceState): Tone => (st === "auto" ? "auto" : st === "add" ? "add" : "ok"),
+  tone: (st: PieceState): Tone =>
+    st === "auto" ? "auto" : st === "add" ? "add" : "ok",
   /**
    * The project's model: every live piece of the reads that could be placed, at its read's top-of-steel elevation (0
    * and flagged when the read has none); columns from the column marks, at the grid crossing nearest their label,
    * from the elevation below (the next lower read's, else the project's base, else 12 ft down) up to the read's.
    * Groups after the first sit side by side, 30 ft apart. f: { lvl, seq, done } filters (all when unset).
    */
-  build: (sheets: SheetLite[], recs: ReadRec[], cfg: Settings, f?: { lvl?: string; seq?: string; done?: boolean }): Model => {
+  build: (
+    sheets: SheetLite[],
+    recs: ReadRec[],
+    cfg: Settings,
+    f?: { lvl?: string; seq?: string; done?: boolean }
+  ): Model => {
     const flt = f || {},
       { reads } = MD.reads(sheets, recs),
       pl = MS.place(reads, cfg.auto);
-    const placed = reads.filter(({ r }) => pl.at.has(r.key) || pl.views.has(r.key)),
+    const placed = reads.filter(
+        ({ r }) => pl.at.has(r.key) || pl.views.has(r.key)
+      ),
       byGrid = placed.filter(({ r }) => pl.at.has(r.key));
     const tosOf = (r: ReadRec) => (r.tos != null ? r.tos : 0),
-      elevs = [...new Set(byGrid.filter(({ r }) => r.tos != null).map(({ r }) => r.tos as number))].sort((a, b) => a - b);
+      elevs = [
+        ...new Set(
+          byGrid
+            .filter(({ r }) => r.tos != null)
+            .map(({ r }) => r.tos as number)
+        ),
+      ].sort((a, b) => a - b);
     const pieces: MPiece[] = [],
       cols: MCol[] = [],
       seen = new Set<string>();
@@ -363,14 +551,25 @@ export const MS = {
       const seq = String(x.seq || "").trim(),
         lvl = r.lvl || "";
       if ((flt.lvl && flt.lvl !== lvl) || (flt.seq && flt.seq !== seq)) return;
-      const on = (v: AutoView) => (u: number, w: number): [number, number] => [u / r.ppf + (v.dx as number), -w / r.ppf + (v.dy as number)],
-        placedView = (i: number) => (i >= 0 && vs[i].dx != null && vs[i].dy != null && vs[i].g != null ? vs[i] : null),
+      const on =
+          (v: AutoView) =>
+          (u: number, w: number): [number, number] => [
+            u / r.ppf + (v.dx as number),
+            -w / r.ppf + (v.dy as number),
+          ],
+        placedView = (i: number) =>
+          i >= 0 && vs[i].dx != null && vs[i].dy != null && vs[i].g != null
+            ? vs[i]
+            : null,
         ends: { u: number; w: number; vi: number; used: boolean }[] = [];
       r.pcs.filter(MD.live).forEach(q => {
         const vi = viewOf(vs, (q.a[0] + q.a[2]) / 2, (q.a[1] + q.a[3]) / 2),
           v = placedView(vi);
         if (!v) return;
-        ends.push({ u: q.a[0], w: q.a[1], vi, used: false }, { u: q.a[2], w: q.a[3], vi, used: false });
+        ends.push(
+          { u: q.a[0], w: q.a[1], vi, used: false },
+          { u: q.a[2], w: q.a[3], vi, used: false }
+        );
         if (flt.done && !MD.accepted(q)) return;
         const P = on(v),
           top = v.tos ?? r.tos,
@@ -418,18 +617,35 @@ export const MS = {
         });
         if (!best) return;
         const b0 = best as { u: number; w: number },
-          rival = ends.some(e => e.vi === vi && !e.used && Math.hypot(e.u - b0.u, e.w - b0.w) > r.ppf && Math.hypot(e.u - c.x, e.w - c.y) < 1.5 * bd);
+          rival = ends.some(
+            e =>
+              e.vi === vi &&
+              !e.used &&
+              Math.hypot(e.u - b0.u, e.w - b0.w) > r.ppf &&
+              Math.hypot(e.u - c.x, e.w - c.y) < 1.5 * bd
+          );
         if (rival) return;
         // the ends that meet there (a frame end and the edge members framing into it) are taken together
         ends.forEach(e => {
-          if (e.vi === vi && Math.hypot(e.u - b0.u, e.w - b0.w) <= r.ppf) e.used = true;
+          if (e.vi === vi && Math.hypot(e.u - b0.u, e.w - b0.w) <= r.ppf)
+            e.used = true;
         });
         const xy = on(v)(b0.u, b0.w),
           top = v.tos ?? r.tos ?? 0,
-          key = (c.mark || c.size) + "@" + xy.map(t => Math.round(t)).join(",") + "@" + Math.round(top);
+          key =
+            (c.mark || c.size) +
+            "@" +
+            xy.map(t => Math.round(t)).join(",") +
+            "@" +
+            Math.round(top);
         if (seen.has(key)) return;
         seen.add(key);
-        const bottom = cfg.base != null && cfg.base < top ? cfg.base : autoBase != null && autoBase < top ? autoBase : null;
+        const bottom =
+          cfg.base != null && cfg.base < top
+            ? cfg.base
+            : autoBase != null && autoBase < top
+              ? autoBase
+              : null;
         cols.push({
           key: "c:" + key,
           rid: r.key,
@@ -454,7 +670,10 @@ export const MS = {
       const vs = pl.views.get(r.key);
       if (vs) return byViews(x, r, vs);
       const p = pl.at.get(r.key)!,
-        P = (u: number, v: number): [number, number] => [u / r.ppf + p.dx, -v / r.ppf + p.dy],
+        P = (u: number, v: number): [number, number] => [
+          u / r.ppf + p.dx,
+          -v / r.ppf + p.dy,
+        ],
         seq = String(x.seq || "").trim(),
         lvl = r.lvl || "";
       if ((flt.lvl && flt.lvl !== lvl) || (flt.seq && flt.seq !== seq)) return;
@@ -504,11 +723,21 @@ export const MS = {
         const b0 = best as [number, number];
         const xy: [number, number] = [b0[0] + p.dx, b0[1] + p.dy],
           top = tosOf(r),
-          key = (c.mark || c.size) + "@" + xy.map(v => Math.round(v)).join(",") + "@" + Math.round(top);
+          key =
+            (c.mark || c.size) +
+            "@" +
+            xy.map(v => Math.round(v)).join(",") +
+            "@" +
+            Math.round(top);
         if (seen.has(key)) return;
         seen.add(key);
         const below = elevs.filter(e => e < top - 4).pop(),
-          bottom = below != null ? below : cfg.base != null && cfg.base < top ? cfg.base : top - 12;
+          bottom =
+            below != null
+              ? below
+              : cfg.base != null && cfg.base < top
+                ? cfg.base
+                : top - 12;
         cols.push({
           key: "c:" + key,
           rid: r.key,
@@ -564,15 +793,25 @@ export const MS = {
     }
     // each level once, with an elevation one of its sheets gives
     const lv = new Map<string, { name: string; tos: number | null }>();
-    const readTos = (r: ReadRec) => r.tos ?? pl.views.get(r.key)?.find(v => v.dx != null && v.tos != null)?.tos ?? null;
+    const readTos = (r: ReadRec) =>
+      r.tos ??
+      pl.views.get(r.key)?.find(v => v.dx != null && v.tos != null)?.tos ??
+      null;
     placed.forEach(({ r }) => {
       const k = r.lvl || "",
         o = lv.get(k),
         t = readTos(r);
       if (!o || (o.tos == null && t != null)) lv.set(k, { name: k, tos: t });
     });
-    const levels = [...lv.values()].sort((a, b) => (a.tos ?? -1e9) - (b.tos ?? -1e9) || a.name.localeCompare(b.name));
-    const seqs = [...new Set(placed.map(({ x }) => String(x.seq || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    const levels = [...lv.values()].sort(
+      (a, b) =>
+        (a.tos ?? -1e9) - (b.tos ?? -1e9) || a.name.localeCompare(b.name)
+    );
+    const seqs = [
+      ...new Set(
+        placed.map(({ x }) => String(x.seq || "").trim()).filter(Boolean)
+      ),
+    ].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
     return {
       pieces,
       cols,
@@ -581,15 +820,27 @@ export const MS = {
       groups: pl.groups,
       unplaced: pl.unplaced.concat(
         reads
-          .filter(({ r }) => !pl.at.has(r.key) && !pl.views.has(r.key) && !pl.unplaced.some(u => u.rid === r.key))
-          .map(({ x, r }) => ({ rid: r.key, sheet: x.sheet, why: "shares no grid lines with the others" }))
+          .filter(
+            ({ r }) =>
+              !pl.at.has(r.key) &&
+              !pl.views.has(r.key) &&
+              !pl.unplaced.some(u => u.rid === r.key)
+          )
+          .map(({ x, r }) => ({
+            rid: r.key,
+            sheet: x.sheet,
+            why: "shares no grid lines with the others",
+          }))
       ),
       noElev: [
         ...new Set(
           placed
             .filter(({ r }) => {
               const vs = pl.views.get(r.key);
-              return r.tos == null && (!vs || vs.some(v => v.dx != null && v.tos == null));
+              return (
+                r.tos == null &&
+                (!vs || vs.some(v => v.dx != null && v.tos == null))
+              );
             })
             .map(({ x }) => x.sheet)
         ),
@@ -603,7 +854,11 @@ export const MS = {
    * top of steel, joists as two chords with their web as lines, columns as upright boxes. boxes: one oriented box per
    * piece for picking (MS.pick). sel: the selected key; pal: each tone's colour and the selection's as 0–1 RGB.
    */
-  mesh: (model: Pick<Model, "pieces" | "cols">, sel: string | null, pal: Palette): Mesh => {
+  mesh: (
+    model: Pick<Model, "pieces" | "cols">,
+    sel: string | null,
+    pal: Palette
+  ): Mesh => {
     const P: number[] = [],
       N: number[] = [],
       C: number[] = [],
@@ -612,10 +867,14 @@ export const MS = {
       boxes: PickBox[] = [],
       lo = [Infinity, Infinity, Infinity],
       hi = [-Infinity, -Infinity, -Infinity];
-    const colOf = (q: { key: string; tone: Tone }) => (q.key === sel ? pal.sel : pal[q.tone] || pal.auto);
+    const colOf = (q: { key: string; tone: Tone }) =>
+      q.key === sel ? pal.sel : pal[q.tone] || pal.auto;
     // an oriented box: centre c, unit axes u v w, half sizes h
     const box = (c: V3, u: V3, v: V3, w: V3, h: V3, col: number[]) => {
-      const k = (a: number, b: number, d: number) => [0, 1, 2].map(i => c[i] + u[i] * h[0] * a + v[i] * h[1] * b + w[i] * h[2] * d);
+      const k = (a: number, b: number, d: number) =>
+        [0, 1, 2].map(
+          i => c[i] + u[i] * h[0] * a + v[i] * h[1] * b + w[i] * h[2] * d
+        );
       (
         [
           [
@@ -722,10 +981,21 @@ export const MS = {
             t1 = -L / 2 + e + ((L - 2 * e) * (i + 1)) / n,
             z0 = i % 2 ? q.z - d + ch : q.z - ch,
             z1 = i % 2 ? q.z - ch : q.z - d + ch;
-          line([m[0] + u[0] * t0, m[1] + u[1] * t0, z0], [m[0] + u[0] * t1, m[1] + u[1] * t1, z1], col);
+          line(
+            [m[0] + u[0] * t0, m[1] + u[1] * t0, z0],
+            [m[0] + u[0] * t1, m[1] + u[1] * t1, z1],
+            col
+          );
         }
       } else box(at(q.z - d / 2), u, v, W, [L / 2, b / 2, d / 2], col);
-      boxes.push({ key: q.key, c: at(q.z - d / 2), u, v, w: W, h: [L / 2, Math.max(b, 0.5) / 2, Math.max(d, 0.5) / 2] });
+      boxes.push({
+        key: q.key,
+        c: at(q.z - d / 2),
+        u,
+        v,
+        w: W,
+        h: [L / 2, Math.max(b, 0.5) / 2, Math.max(d, 0.5) / 2],
+      });
     });
     model.cols.forEach(q => {
       const s = q.shape,
@@ -733,7 +1003,14 @@ export const MS = {
         c = [q.xy[0], q.xy[1], (q.z0 + q.z1) / 2];
       if (!(h[2] > 0)) return;
       box(c, [1, 0, 0], [0, 1, 0], W, h, colOf(q));
-      boxes.push({ key: q.key, c, u: [1, 0, 0], v: [0, 1, 0], w: W, h: h.map(x => Math.max(x, 0.25)) });
+      boxes.push({
+        key: q.key,
+        c,
+        u: [1, 0, 0],
+        v: [0, 1, 0],
+        w: W,
+        h: h.map(x => Math.max(x, 0.25)),
+      });
     });
     return {
       pos: Float32Array.from(P),
@@ -758,7 +1035,10 @@ export const MS = {
         [B.v, B.h[1]],
         [B.w, B.h[2]],
       ] as [V3, number][]) {
-        const e = ax[0] * (B.c[0] - o[0]) + ax[1] * (B.c[1] - o[1]) + ax[2] * (B.c[2] - o[2]),
+        const e =
+            ax[0] * (B.c[0] - o[0]) +
+            ax[1] * (B.c[1] - o[1]) +
+            ax[2] * (B.c[2] - o[2]),
           f = ax[0] * d[0] + ax[1] * d[1] + ax[2] * d[2];
         if (Math.abs(f) < 1e-9) {
           if (Math.abs(e) > h) return;
@@ -787,10 +1067,33 @@ export const MS = {
    * app has no piece-mark log stages, so this is review progress.) rows: MD.rows; lvlOf: read key → level; seqOf: sheet id
    * → sequence; seqLabel: a sequence's name.
    */
-  progress: (rows: Row[], lvlOf: (rid: string) => string | undefined, seqOf: (sid: number) => string | undefined, seqLabel: (seq: string) => string = q => "Sequence " + q) => {
-    type P = { key: string; label: string; n: number; lb: number; known: number; accepted: [number, number]; review: number; added: number };
+  progress: (
+    rows: Row[],
+    lvlOf: (rid: string) => string | undefined,
+    seqOf: (sid: number) => string | undefined,
+    seqLabel: (seq: string) => string = q => "Sequence " + q
+  ) => {
+    type P = {
+      key: string;
+      label: string;
+      n: number;
+      lb: number;
+      known: number;
+      accepted: [number, number];
+      review: number;
+      added: number;
+    };
     const add = (m: Map<string, P>, k: string, label: string, r: Row) => {
-      const o = m.get(k) || { key: k, label, n: 0, lb: 0, known: 0, accepted: [0, 0] as [number, number], review: 0, added: 0 };
+      const o = m.get(k) || {
+        key: k,
+        label,
+        n: 0,
+        lb: 0,
+        known: 0,
+        accepted: [0, 0] as [number, number],
+        review: 0,
+        added: 0,
+      };
       o.n++;
       if (r.lb != null) {
         o.lb += r.lb;
@@ -812,7 +1115,12 @@ export const MS = {
       add(byL, l || "—", l || "No level set", r);
       add(byS, q || "—", q ? seqLabel(q) : "No sequence", r);
     });
-    const sort = (m: Map<string, P>) => [...m.values()].sort((a, b) => Number(a.key === "—") - Number(b.key === "—") || a.label.localeCompare(b.label, undefined, { numeric: true }));
+    const sort = (m: Map<string, P>) =>
+      [...m.values()].sort(
+        (a, b) =>
+          Number(a.key === "—") - Number(b.key === "—") ||
+          a.label.localeCompare(b.label, undefined, { numeric: true })
+      );
     return { byLevel: sort(byL), bySeq: sort(byS) };
   },
 };

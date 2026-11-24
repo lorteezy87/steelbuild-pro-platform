@@ -26,7 +26,8 @@ const itemId = z.string().min(1).max(40);
 export const xySchema = z.object({ x: coord, y: coord });
 export type XY = z.infer<typeof xySchema>;
 
-const ascending = (values: number[]) => values.every((v, i) => i === 0 || v > values[i - 1]);
+const ascending = (values: number[]) =>
+  values.every((v, i) => i === 0 || v > values[i - 1]);
 
 /**
  * Load chart copied from the actual manufacturer chart for the configuration in use.
@@ -41,19 +42,42 @@ export const loadChartSchema = z
     configuration: text(300),
     /** Fictional training chart. Plans that use it cannot be issued. */
     demo: z.boolean(),
-    boomLengths: z.array(z.number().finite().positive().max(2000)).min(1).max(40),
+    boomLengths: z
+      .array(z.number().finite().positive().max(2000))
+      .min(1)
+      .max(40),
     radii: z.array(z.number().finite().positive().max(2000)).min(1).max(120),
     capacities: z.array(z.array(lb.nullable()).max(40)).max(120),
     notes: text(2000),
   })
   .superRefine((chart, ctx) => {
-    if (!ascending(chart.boomLengths)) ctx.addIssue({ code: "custom", path: ["boomLengths"], message: "Boom lengths must be listed in increasing order without repeats." });
-    if (!ascending(chart.radii)) ctx.addIssue({ code: "custom", path: ["radii"], message: "Radii must be listed in increasing order without repeats." });
+    if (!ascending(chart.boomLengths))
+      ctx.addIssue({
+        code: "custom",
+        path: ["boomLengths"],
+        message:
+          "Boom lengths must be listed in increasing order without repeats.",
+      });
+    if (!ascending(chart.radii))
+      ctx.addIssue({
+        code: "custom",
+        path: ["radii"],
+        message: "Radii must be listed in increasing order without repeats.",
+      });
     if (chart.capacities.length !== chart.radii.length)
-      ctx.addIssue({ code: "custom", path: ["capacities"], message: "The chart needs one capacity row per radius." });
+      ctx.addIssue({
+        code: "custom",
+        path: ["capacities"],
+        message: "The chart needs one capacity row per radius.",
+      });
     chart.capacities.forEach((row, r) => {
       if (row.length !== chart.boomLengths.length)
-        ctx.addIssue({ code: "custom", path: ["capacities", r], message: "Each capacity row needs one value (or blank) per boom length." });
+        ctx.addIssue({
+          code: "custom",
+          path: ["capacities", r],
+          message:
+            "Each capacity row needs one value (or blank) per boom length.",
+        });
     });
   });
 export type LoadChart = z.infer<typeof loadChartSchema>;
@@ -96,7 +120,12 @@ export type RiggingItem = z.infer<typeof riggingItemSchema>;
 /** A model piece included in a lift (key = 3D model piece key). lb null = weight unknown in the model. */
 /** `lb` = weight the planner verified (null until entered; missing weights block issue).
  * `estimateLb` = the model's size × length estimate, a hint only: it never counts toward the load. */
-export const liftPieceSchema = z.object({ key: text(120), label: text(160), lb: lb.nullable(), estimateLb: lb.nullable().optional() });
+export const liftPieceSchema = z.object({
+  key: text(120),
+  label: text(160),
+  lb: lb.nullable(),
+  estimateLb: lb.nullable().optional(),
+});
 export type LiftPiece = z.infer<typeof liftPieceSchema>;
 
 export const LIFT_LOAD_SOURCES = ["manual", "weight_calc", "model"] as const;
@@ -133,9 +162,27 @@ export type Lift = z.infer<typeof liftSchema>;
 const obstacleBase = { id: itemId, label: text(120) };
 /** Obstacles are axis-aligned rectangles (a and b = opposite plan corners); power lines are segments a→b. */
 export const obstacleSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("structure"), ...obstacleBase, a: xySchema, b: xySchema, height: dist }),
-  z.object({ kind: z.literal("powerline"), ...obstacleBase, a: xySchema, b: xySchema, height: dist, kv: z.number().finite().positive().max(2000) }),
-  z.object({ kind: z.literal("zone"), ...obstacleBase, a: xySchema, b: xySchema }),
+  z.object({
+    kind: z.literal("structure"),
+    ...obstacleBase,
+    a: xySchema,
+    b: xySchema,
+    height: dist,
+  }),
+  z.object({
+    kind: z.literal("powerline"),
+    ...obstacleBase,
+    a: xySchema,
+    b: xySchema,
+    height: dist,
+    kv: z.number().finite().positive().max(2000),
+  }),
+  z.object({
+    kind: z.literal("zone"),
+    ...obstacleBase,
+    a: xySchema,
+    b: xySchema,
+  }),
 ]);
 export type Obstacle = z.infer<typeof obstacleSchema>;
 
@@ -184,7 +231,8 @@ export function demoLoadChart(): LoadChart {
   const radii = [10, 12, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100];
   const capacities = radii.map(r =>
     boomLengths.map(l => {
-      if (r > l * 0.92 || r < l * Math.cos((80 * Math.PI) / 180) + 3) return null;
+      if (r > l * 0.92 || r < l * Math.cos((80 * Math.PI) / 180) + 3)
+        return null;
       const structural = 100_000 * (1 - (l - 35) * 0.0025);
       const tipping = (1_150_000 / (r + 5)) * (1 - (l - 35) * 0.003);
       return round50(Math.min(structural, tipping));
@@ -192,13 +240,15 @@ export function demoLoadChart(): LoadChart {
   );
   return {
     name: "Demo 50-ton RT — FICTIONAL training chart",
-    source: "Generated sample values. Not from any manufacturer. Do not use for an actual lift.",
+    source:
+      "Generated sample values. Not from any manufacturer. Do not use for an actual lift.",
     configuration: "360°, outriggers fully extended (fictional)",
     demo: true,
     boomLengths,
     radii,
     capacities,
-    notes: "Replace with the actual manufacturer chart for the crane, configuration and counterweight in use.",
+    notes:
+      "Replace with the actual manufacturer chart for the crane, configuration and counterweight in use.",
   };
 }
 
@@ -206,7 +256,10 @@ export function newLiftId(): string {
   return `l${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 }
 
-export function defaultLift(name = "Lift 1", at?: { pick?: XY; set?: XY }): Lift {
+export function defaultLift(
+  name = "Lift 1",
+  at?: { pick?: XY; set?: XY }
+): Lift {
   return {
     id: newLiftId(),
     name,
@@ -248,10 +301,33 @@ export function defaultLiftPlanData(): LiftPlanData {
       chart: demoLoadChart(),
     },
     lifts: [defaultLift()],
-    obstacles: [{ kind: "structure", id: "o1", label: "Building", a: { x: 15, y: 15 }, b: { x: 75, y: 55 }, height: 26 }],
+    obstacles: [
+      {
+        kind: "structure",
+        id: "o1",
+        label: "Building",
+        a: { x: 15, y: 15 },
+        b: { x: 75, y: 55 },
+        height: 26,
+      },
+    ],
     criticalPct: DEFAULT_CRITICAL_PCT,
-    site: { windMph: null, windLimitMph: 20, maxOutriggerLoadLb: null, matWidthFt: 4, matLengthFt: 4, allowableBearingPsf: null, groundNotes: "" },
-    crew: { liftDirector: "", operator: "", signalPerson: "", rigger: "", preparedBy: "" },
+    site: {
+      windMph: null,
+      windLimitMph: 20,
+      maxOutriggerLoadLb: null,
+      matWidthFt: 4,
+      matLengthFt: 4,
+      allowableBearingPsf: null,
+      groundNotes: "",
+    },
+    crew: {
+      liftDirector: "",
+      operator: "",
+      signalPerson: "",
+      rigger: "",
+      preparedBy: "",
+    },
     notes: "",
     showModel: true,
   };

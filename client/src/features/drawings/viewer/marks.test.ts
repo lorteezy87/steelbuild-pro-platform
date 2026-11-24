@@ -1,6 +1,16 @@
 // Markup geometry: stored points are cleaned, shapes reshape by their points or box, measurements read in feet.
 import { describe, expect, it } from "vitest";
-import { cloudArcs, handles, markAt, mayChange, measureText, polyArea, reshape, toFrac, type P2 } from "./marks";
+import {
+  cloudArcs,
+  handles,
+  markAt,
+  mayChange,
+  measureText,
+  polyArea,
+  reshape,
+  toFrac,
+  type P2,
+} from "./marks";
 
 describe("markups", () => {
   it("points are stored as clamped, rounded fractions of the page", () => {
@@ -176,7 +186,14 @@ describe("markups", () => {
     expect(markAt(ms, [450, 450], 1000, 1000, 2)?.id).toBe(1);
     expect(markAt(ms, [900, 900], 1000, 1000, 2)).toBeNull();
     // text is hit on its words, not just its anchor point
-    const t = [{ id: 3, kind: "text", note: "VERIFY IN FIELD", points: [[0.1, 0.5]] as [number, number][] }];
+    const t = [
+      {
+        id: 3,
+        kind: "text",
+        note: "VERIFY IN FIELD",
+        points: [[0.1, 0.5]] as [number, number][],
+      },
+    ];
     expect(markAt(t, [150, 497], 1000, 1000, 1)?.id).toBe(3);
   });
   it("only the author or an editor changes a markup", () => {

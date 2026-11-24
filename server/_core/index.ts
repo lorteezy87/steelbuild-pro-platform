@@ -13,11 +13,15 @@ import { startJobs } from "../jobs";
 import { registerDrawingFiles } from "../drawingFiles";
 import { registerModelImportFiles } from "../modelImportFiles";
 import { registerExportRoutes } from "../exportRoutes";
-import { prepareLocal, isLocal, isSelfHosted } from '../local';
-import { runStartupAttach, runStartupImport, runStartupStairs } from '../services/exportImport';
-import { sharedHosting, tenantMiddleware } from '../tenancy';
-import { validateSharedHostingStartup } from '../tenantStartup';
-import { registerStorageProxy } from './storageProxy';
+import { prepareLocal, isLocal, isSelfHosted } from "../local";
+import {
+  runStartupAttach,
+  runStartupImport,
+  runStartupStairs,
+} from "../services/exportImport";
+import { sharedHosting, tenantMiddleware } from "../tenancy";
+import { validateSharedHostingStartup } from "../tenantStartup";
+import { registerStorageProxy } from "./storageProxy";
 import { sql } from "drizzle-orm";
 import { db } from "../db";
 import { backupStatus } from "../services/offsiteBackup";
@@ -26,7 +30,11 @@ import { registerReadiness } from "./readiness";
 import { sdk } from "./sdk";
 import { installGracefulShutdown } from "./shutdown";
 import { registerContentSecurityPolicy } from "./csp";
-import { finalErrorHandler, forwardAsyncRouteErrors, installProcessErrorHandlers } from "./errors";
+import {
+  finalErrorHandler,
+  forwardAsyncRouteErrors,
+  installProcessErrorHandlers,
+} from "./errors";
 
 async function startServer() {
   // Assigned once the HTTP server exists; the closures below read it before then.
@@ -35,12 +43,13 @@ async function startServer() {
   // Before any route exists: a rejected async route becomes a 500 for that request, not a dead process.
   forwardAsyncRouteErrors();
   installProcessErrorHandlers({
-    onFatal: reason => (shutdown ? shutdown.shutdown(reason, 1) : process.exit(1)),
+    onFatal: reason =>
+      shutdown ? shutdown.shutdown(reason, 1) : process.exit(1),
   });
   await validateSharedHostingStartup();
   const app = express();
   const server = createServer(app);
-  app.disable('x-powered-by');
+  app.disable("x-powered-by");
   // gzip/brotli for JSON, scripts and model text. Crews on cell data were downloading every response uncompressed.
   app.use(compression({ threshold: 1024 }));
   app.use(tenantMiddleware);
@@ -48,7 +57,8 @@ async function startServer() {
   app.use(sessionAwareBodyParsers(token => sdk.verifySession(token)));
   await prepareLocal(app);
   // Page Content-Security-Policy, enforced; CSP_REPORT_ONLY=true reports without blocking (see csp.ts).
-  if (isSelfHosted() && process.env.NODE_ENV !== "development") registerContentSecurityPolicy(app);
+  if (isSelfHosted() && process.env.NODE_ENV !== "development")
+    registerContentSecurityPolicy(app);
   // One-time data import for self-hosted deployments (IMPORT_EXPORT_KEY); finishes before serving requests.
   if (isSelfHosted()) {
     await runStartupImport();
@@ -58,15 +68,22 @@ async function startServer() {
   if (sharedHosting()) registerStorageProxy(app);
   app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
   // Shared hosting has one database per company, so readiness there is checked per company by the operator tools.
-  if (!sharedHosting()) registerReadiness(app, {
-    pingDatabase: async () => (await db()).execute(sql`select 1`),
-    backupHealth: () => backupStatus().health,
-    isClosing: () => shutdown?.isClosing() ?? false,
-  });
+  if (!sharedHosting())
+    registerReadiness(app, {
+      pingDatabase: async () => (await db()).execute(sql`select 1`),
+      backupHealth: () => backupStatus().health,
+      isClosing: () => shutdown?.isClosing() ?? false,
+    });
   // While shutting down, ask clients to drop keep-alive so their next request reaches the new instance.
-  app.use((_req, res, next) => { if (shutdown?.isClosing()) res.set("Connection", "close"); next(); });
+  app.use((_req, res, next) => {
+    if (shutdown?.isClosing()) res.set("Connection", "close");
+    next();
+  });
   app.get("/api/platform/config.js", (_req, res) => {
-    res.set("Cache-Control", "no-store").type("application/javascript").send(publicPlatformScript());
+    res
+      .set("Cache-Control", "no-store")
+      .type("application/javascript")
+      .send(publicPlatformScript());
   });
   if (!isLocal()) registerOAuthRoutes(app);
   // Drawing files (PDF / page image) streamed same-origin for the sheet viewer
@@ -81,16 +98,31 @@ async function startServer() {
     createExpressMiddleware({
       router: appRouter,
       createContext,
-      onError({error,path}) {
-        const cause=error.cause as {code?:unknown;cause?:{code?:unknown}}|undefined;
-        const value=cause?.cause?.code??cause?.code;
-        const databaseCode=typeof value==='string'&&/^[A-Z0-9_]{1,64}$/.test(value)?value:undefined;
-        console.warn(JSON.stringify({event:'request_failed',path,code:error.code,databaseCode}));
+      onError({ error, path }) {
+        const cause = error.cause as
+          | { code?: unknown; cause?: { code?: unknown } }
+          | undefined;
+        const value = cause?.cause?.code ?? cause?.code;
+        const databaseCode =
+          typeof value === "string" && /^[A-Z0-9_]{1,64}$/.test(value)
+            ? value
+            : undefined;
+        console.warn(
+          JSON.stringify({
+            event: "request_failed",
+            path,
+            code: error.code,
+            databaseCode,
+          })
+        );
       },
     })
   );
   // An unknown API path is an error, not the app's HTML page with a 200.
-  app.use("/api", (_req, res) => void res.status(404).json({ error: "Not found" }));
+  app.use(
+    "/api",
+    (_req, res) => void res.status(404).json({ error: "Not found" })
+  );
   // development mode uses Vite, production mode uses static files
   if (process.env.NODE_ENV === "development") {
     await setupVite(app, server);
@@ -101,13 +133,24 @@ async function startServer() {
   app.use(finalErrorHandler());
 
   const port = Number(process.env.PORT || "3000");
-  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invalid PORT");
-  server.on("error", error => { console.error("Server failed:", error.message); process.exit(1); });
-  server.listen(port, isLocal() && !isSelfHosted() ? '127.0.0.1' : "0.0.0.0", () => {
-    console.log(`Server listening on port ${port}`);
-    startJobs();
+  if (!Number.isInteger(port) || port < 1 || port > 65535)
+    throw new Error("Invalid PORT");
+  server.on("error", error => {
+    console.error("Server failed:", error.message);
+    process.exit(1);
   });
+  server.listen(
+    port,
+    isLocal() && !isSelfHosted() ? "127.0.0.1" : "0.0.0.0",
+    () => {
+      console.log(`Server listening on port ${port}`);
+      startJobs();
+    }
+  );
   shutdown = installGracefulShutdown(server);
 }
 
-startServer().catch(error => { console.error(error); process.exit(1); });
+startServer().catch(error => {
+  console.error(error);
+  process.exit(1);
+});

@@ -1,4 +1,10 @@
-import { flightErrors, flightWarnings, stringerMark, stringerSize, type StairFlight } from "@shared/stairs";
+import {
+  flightErrors,
+  flightWarnings,
+  stringerMark,
+  stringerSize,
+  type StairFlight,
+} from "@shared/stairs";
 import type { Model, MPiece, Shape } from "./space";
 
 /** A flight is defined by measured run and elevations; no guessed floor heights or automatic stacking. */
@@ -79,7 +85,14 @@ export function buildStairs(flights: StairFlight[]): Model {
         "Stringers",
         point(0, t, bottom + rise / 2),
         point(run, t, top - rise / 2),
-        { t: "box", d: f.stringerDepth, b: f.stringerShape === "plate" ? Math.max(f.wall, 0.25) : f.stringerWidth },
+        {
+          t: "box",
+          d: f.stringerDepth,
+          b:
+            f.stringerShape === "plate"
+              ? Math.max(f.wall, 0.25)
+              : f.stringerWidth,
+        },
         stringerSize(f)
       );
     }

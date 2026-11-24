@@ -19,7 +19,12 @@ async function fetchBlob(url: string) {
 }
 
 /** A revision's page as a bitmap, long edge about maxEdge (its PDF when it has one, else its preview image). */
-export async function revisionBitmap(r: RevFiles, page: number, maxEdge: number, gone: () => boolean): Promise<ImageBitmap | null> {
+export async function revisionBitmap(
+  r: RevFiles,
+  page: number,
+  maxEdge: number,
+  gone: () => boolean
+): Promise<ImageBitmap | null> {
   if (r.url) {
     let doc: Awaited<ReturnType<typeof openPdfUrl>> | null = null;
     try {
@@ -27,7 +32,11 @@ export async function revisionBitmap(r: RevFiles, page: number, maxEdge: number,
       if (gone()) return null;
       const P = await doc.getPage(Math.min(page, doc.numPages));
       const vp1 = P.getViewport({ scale: 1 });
-      const s = Math.min(4, maxEdge / Math.max(vp1.width, vp1.height), Math.sqrt(MAX_CANVAS_PX / (vp1.width * vp1.height)));
+      const s = Math.min(
+        4,
+        maxEdge / Math.max(vp1.width, vp1.height),
+        Math.sqrt(MAX_CANVAS_PX / (vp1.width * vp1.height))
+      );
       const vp = P.getViewport({ scale: s });
       const c = document.createElement("canvas");
       c.width = Math.round(vp.width);
@@ -35,7 +44,8 @@ export async function revisionBitmap(r: RevFiles, page: number, maxEdge: number,
       const g = c.getContext("2d")!;
       g.fillStyle = "#fff";
       g.fillRect(0, 0, c.width, c.height);
-      await P.render({ canvasContext: g, viewport: vp, intent: "print" }).promise;
+      await P.render({ canvasContext: g, viewport: vp, intent: "print" })
+        .promise;
       if (gone()) return null;
       const bmp = await createImageBitmap(c);
       c.width = 0;
@@ -52,9 +62,17 @@ export async function revisionBitmap(r: RevFiles, page: number, maxEdge: number,
 }
 
 /** The overlay of `old` on `cur` as a PNG blob, or null when the viewer moved on meanwhile. */
-export async function buildOverlay(old: RevFiles, cur: RevFiles, page: number, gone: () => boolean): Promise<Blob | null> {
+export async function buildOverlay(
+  old: RevFiles,
+  cur: RevFiles,
+  page: number,
+  gone: () => boolean
+): Promise<Blob | null> {
   const edge = LOW_MEM ? 2400 : 3200;
-  const [a, b] = await Promise.all([revisionBitmap(old, page, edge, gone), revisionBitmap(cur, page, edge, gone)]);
+  const [a, b] = await Promise.all([
+    revisionBitmap(old, page, edge, gone),
+    revisionBitmap(cur, page, edge, gone),
+  ]);
   try {
     if (!a || !b || gone()) return null;
     const c = document.createElement("canvas");
@@ -85,7 +103,9 @@ export async function buildOverlay(old: RevFiles, cur: RevFiles, page: number, g
       } else d[i + 3] = 0;
     }
     g.putImageData(nb, 0, 0);
-    const blob = await new Promise<Blob | null>(res => c.toBlob(res, "image/png"));
+    const blob = await new Promise<Blob | null>(res =>
+      c.toBlob(res, "image/png")
+    );
     c.width = 0;
     return gone() ? null : blob;
   } finally {

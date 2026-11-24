@@ -94,18 +94,16 @@ export async function uploadReportPhoto(
           bytes,
           input.file.mimeType
         );
-        await tx
-          .insert(documentVersions)
-          .values({
-            documentId: id,
-            revision: "1",
-            fileKey: stored.key,
-            url: stored.url,
-            fileName: input.file.fileName,
-            size: bytes.length,
-            mimeType: input.file.mimeType,
-            uploadedBy: userId,
-          });
+        await tx.insert(documentVersions).values({
+          documentId: id,
+          revision: "1",
+          fileKey: stored.key,
+          url: stored.url,
+          fileName: input.file.fileName,
+          size: bytes.length,
+          mimeType: input.file.mimeType,
+          uploadedBy: userId,
+        });
         return { id, reportId: report.id, sha256: input.file.sha256 };
       }
     )

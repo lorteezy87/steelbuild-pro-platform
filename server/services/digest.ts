@@ -144,14 +144,12 @@ export async function runNotificationDigests(): Promise<void> {
           };
         });
       // Direct insert intentionally bypasses event toggles: digest.enabled is the only opt-in.
-      await tx
-        .insert(notifications)
-        .values({
-          userId: person.id,
-          title: `Daily digest · ${timing.day}`,
-          body: digestContent(content),
-          link: "/settings?notifications=1",
-        });
+      await tx.insert(notifications).values({
+        userId: person.id,
+        title: `Daily digest · ${timing.day}`,
+        body: digestContent(content),
+        link: "/settings?notifications=1",
+      });
     });
   }
 }

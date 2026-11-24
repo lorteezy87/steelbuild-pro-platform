@@ -322,20 +322,39 @@ export function returnFlight(
 /** 0.3125 → "5/16", 0.5 → "1/2"; anything that is not a sixteenth stays a decimal. */
 export function inchFraction(inches: number): string {
   const ticks = Math.round(inches * 16);
-  if (!Number.isFinite(inches) || Math.abs(inches * 16 - ticks) > 0.01 || ticks <= 0) return String(inches);
-  const whole = Math.floor(ticks / 16), part = ticks % 16;
+  if (
+    !Number.isFinite(inches) ||
+    Math.abs(inches * 16 - ticks) > 0.01 ||
+    ticks <= 0
+  )
+    return String(inches);
+  const whole = Math.floor(ticks / 16),
+    part = ticks % 16;
   if (!part) return String(whole);
   const g = [8, 4, 2, 1].find(d => part % d === 0)!;
   return `${whole ? whole + "-" : ""}${part / g}/${16 / g}`;
 }
 /** The stringer mark: the one entered, else a mark written into the flight name (ST3017), else nothing. */
 export function stringerMark(f: Pick<StairFlight, "mark" | "name">): string {
-  return f.mark?.trim() || /\b[A-Z]{1,3}\d{3,5}[A-Z]?\b/.exec(f.name)?.[0] || "";
+  return (
+    f.mark?.trim() || /\b[A-Z]{1,3}\d{3,5}[A-Z]?\b/.exec(f.name)?.[0] || ""
+  );
 }
 /** Section callout for the stringer the way a drawing writes it. */
-export function stringerSize(f: Pick<StairFlight, "stringerShape" | "stringerDepth" | "stringerWidth" | "wall">): string {
-  const d = inchFraction(f.stringerDepth), b = inchFraction(f.stringerWidth), t = inchFraction(f.wall);
-  return f.stringerShape === "plate" ? `PL${t}X${d}` : f.stringerShape === "channel" ? `C${d} (${b} flange)` : `HSS${d}X${b}X${t}`;
+export function stringerSize(
+  f: Pick<
+    StairFlight,
+    "stringerShape" | "stringerDepth" | "stringerWidth" | "wall"
+  >
+): string {
+  const d = inchFraction(f.stringerDepth),
+    b = inchFraction(f.stringerWidth),
+    t = inchFraction(f.wall);
+  return f.stringerShape === "plate"
+    ? `PL${t}X${d}`
+    : f.stringerShape === "channel"
+      ? `C${d} (${b} flange)`
+      : `HSS${d}X${b}X${t}`;
 }
 /** "Stair 2 · L3 to L4" → "Stair 2". Flights that do not name a stair are grouped as "Stairs". */
 export function stairGroup(name: string): string {

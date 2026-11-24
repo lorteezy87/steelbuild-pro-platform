@@ -24,7 +24,11 @@ import { useJob, useJobInvalidate } from "./JobContext";
 import { sortRows, VIEW_COLUMNS } from "@shared/views";
 import { useSavedViews } from "@/features/views/useSavedViews";
 import { SavedViewsBar } from "@/features/views/SavedViewsBar";
-import { groupedOrder, ViewCells, ViewGroupHeader } from "@/features/views/ViewTable";
+import {
+  groupedOrder,
+  ViewCells,
+  ViewGroupHeader,
+} from "@/features/views/ViewTable";
 
 export default function Deliveries() {
   const { projectId, params, can } = useJob();
@@ -42,7 +46,15 @@ export default function Deliveries() {
   const [sequence, setSequence] = useState("all");
   const [risk, setRisk] = useState("all");
   const [search, setSearch] = useState("");
-  const view = useSavedViews("deliveries", { filters: { sequence, risk, search }, explicitOpener: !!routeLoad, apply: c => { setSequence(c.filters.sequence as string ?? "all"); setRisk(c.filters.risk as string); setSearch(c.filters.search as string); } });
+  const view = useSavedViews("deliveries", {
+    filters: { sequence, risk, search },
+    explicitOpener: !!routeLoad,
+    apply: c => {
+      setSequence((c.filters.sequence as string) ?? "all");
+      setRisk(c.filters.risk as string);
+      setSearch(c.filters.search as string);
+    },
+  });
   const columnIds = VIEW_COLUMNS.deliveries.map(c => c.id);
   const [notice, setNotice] = useState<{ id: number; label: string } | null>(
     null
@@ -84,18 +96,32 @@ export default function Deliveries() {
       loads.filter(d => d.sequence).map(d => [d.sequence!.id, d.sequence!])
     ).values()
   );
-  const value = (d: (typeof loads)[number], field: string) => field === "sequence" ? d.sequence?.name : field === "status" ? DELIVERY_STATUSES[d.status as keyof typeof DELIVERY_STATUSES] ?? d.status : (d as unknown as Record<string, unknown>)[field];
-  const rows = groupedOrder(sortRows(loads.filter(
-    d =>
-      (sequence === "all" ||
-        (sequence === "none"
-          ? !d.sequenceTaskId
-          : String(d.sequenceTaskId) === sequence)) &&
-      (risk === "all" || d.risk === risk) &&
-      `${d.loadNumber} ${d.fabricatorName ?? ""} ${d.ticketNumber ?? ""} ${d.shortageNotes ?? ""}`
-        .toLowerCase()
-        .includes(search.toLowerCase())
-  ), view.config.sort, value), view.config, value);
+  const value = (d: (typeof loads)[number], field: string) =>
+    field === "sequence"
+      ? d.sequence?.name
+      : field === "status"
+        ? (DELIVERY_STATUSES[d.status as keyof typeof DELIVERY_STATUSES] ??
+          d.status)
+        : (d as unknown as Record<string, unknown>)[field];
+  const rows = groupedOrder(
+    sortRows(
+      loads.filter(
+        d =>
+          (sequence === "all" ||
+            (sequence === "none"
+              ? !d.sequenceTaskId
+              : String(d.sequenceTaskId) === sequence)) &&
+          (risk === "all" || d.risk === risk) &&
+          `${d.loadNumber} ${d.fabricatorName ?? ""} ${d.ticketNumber ?? ""} ${d.shortageNotes ?? ""}`
+            .toLowerCase()
+            .includes(search.toLowerCase())
+      ),
+      view.config.sort,
+      value
+    ),
+    view.config,
+    value
+  );
   return (
     <>
       <PageHeader
@@ -219,24 +245,29 @@ export default function Deliveries() {
               <CardTable className="whitespace-nowrap">
                 <thead>
                   <tr>
-                    <ViewCells ids={columnIds} columns={view.config.columns} view={view} sortable>
-                    {[
-                      "Load #",
-                      "Sequence",
-                      "Fabricator",
-                      "Need on site",
-                      "Promised",
-                      "Shipped",
-                      "Received",
-                      "Tons",
-                      "Pieces",
-                      "Ticket #",
-                      "Status",
-                      "Risk",
-                      "Notes",
-                    ].map(h => (
-                      <th key={h}>{h}</th>
-                    ))}
+                    <ViewCells
+                      ids={columnIds}
+                      columns={view.config.columns}
+                      view={view}
+                      sortable
+                    >
+                      {[
+                        "Load #",
+                        "Sequence",
+                        "Fabricator",
+                        "Need on site",
+                        "Promised",
+                        "Shipped",
+                        "Received",
+                        "Tons",
+                        "Pieces",
+                        "Ticket #",
+                        "Status",
+                        "Risk",
+                        "Notes",
+                      ].map(h => (
+                        <th key={h}>{h}</th>
+                      ))}
                     </ViewCells>
                     <th>Actions</th>
                   </tr>
@@ -244,119 +275,129 @@ export default function Deliveries() {
                 <tbody>
                   {rows.map((d, rowIndex) => (
                     <Fragment key={d.id}>
-                    <ViewGroupHeader rows={rows} index={rowIndex} groupBy={view.config.groupBy} get={value} colSpan={view.config.columns.length + 1} />
-                    <tr
-                      key={d.id}
-                      className={
-                        selected === d.id ? "is-selected" : "cursor-pointer"
-                      }
-                      onClick={() => setSelected(d.id)}
-                    >
-                      <ViewCells ids={columnIds} columns={view.config.columns}>
-                      <td
-                        className={`num font-medium ${d.risk === "late" ? "hazard" : ""}`}
+                      <ViewGroupHeader
+                        rows={rows}
+                        index={rowIndex}
+                        groupBy={view.config.groupBy}
+                        get={value}
+                        colSpan={view.config.columns.length + 1}
+                      />
+                      <tr
+                        key={d.id}
+                        className={
+                          selected === d.id ? "is-selected" : "cursor-pointer"
+                        }
+                        onClick={() => setSelected(d.id)}
                       >
-                        <button
-                          className="text-[var(--ks-accent-ink)]"
-                          onClick={() => setSelected(d.id)}
+                        <ViewCells
+                          ids={columnIds}
+                          columns={view.config.columns}
                         >
-                          {d.loadNumber}
-                        </button>
-                      </td>
-                      <td>{d.sequence?.name ?? "—"}</td>
-                      <td>{d.fabricatorName ?? "—"}</td>
-                      {[
-                        d.needDate,
-                        d.promisedDate,
-                        d.shippedDate,
-                        d.receivedDate,
-                      ].map((date, i) => (
-                        <td key={i} className="num">
-                          {fmtDateShort(date)}
-                        </td>
-                      ))}
-                      <td className="right num">{fmtTons(d.tons)}</td>
-                      <td className="right num">{fmtNum(d.pieces)}</td>
-                      <td className="num">{d.ticketNumber ?? "—"}</td>
-                      <td>
-                        <Pill
-                          tone={
-                            d.status === "received_short" ||
-                            d.status === "damaged"
-                              ? "amber"
-                              : "gray"
-                          }
-                        >
-                          {DELIVERY_STATUSES[
-                            d.status as keyof typeof DELIVERY_STATUSES
-                          ] ?? d.status}
-                        </Pill>
-                      </td>
-                      <td>
-                        <DeliveryRiskBadge value={d.risk} />
-                      </td>
-                      <td
-                        className="max-w-48 truncate"
-                        title={d.shortageNotes ?? d.description ?? ""}
-                      >
-                        {d.shortageNotes || d.description || "—"}
-                      </td>
-                      </ViewCells>
-                      <td onClick={e => e.stopPropagation()}>
-                        <div className="flex gap-1">
-                          {can("delivery.edit") && d.status === "scheduled" && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={update.isPending}
-                              onClick={() =>
-                                update.mutate({
-                                  id: d.id,
-                                  projectId,
-                                  loadNumber: d.loadNumber,
-                                  shippedDate: today,
-                                  status: "shipped",
-                                })
+                          <td
+                            className={`num font-medium ${d.risk === "late" ? "hazard" : ""}`}
+                          >
+                            <button
+                              className="text-[var(--ks-accent-ink)]"
+                              onClick={() => setSelected(d.id)}
+                            >
+                              {d.loadNumber}
+                            </button>
+                          </td>
+                          <td>{d.sequence?.name ?? "—"}</td>
+                          <td>{d.fabricatorName ?? "—"}</td>
+                          {[
+                            d.needDate,
+                            d.promisedDate,
+                            d.shippedDate,
+                            d.receivedDate,
+                          ].map((date, i) => (
+                            <td key={i} className="num">
+                              {fmtDateShort(date)}
+                            </td>
+                          ))}
+                          <td className="right num">{fmtTons(d.tons)}</td>
+                          <td className="right num">{fmtNum(d.pieces)}</td>
+                          <td className="num">{d.ticketNumber ?? "—"}</td>
+                          <td>
+                            <Pill
+                              tone={
+                                d.status === "received_short" ||
+                                d.status === "damaged"
+                                  ? "amber"
+                                  : "gray"
                               }
                             >
-                              Mark shipped
-                            </Button>
-                          )}
-                          {can("delivery.edit") &&
-                            ["scheduled", "shipped"].includes(d.status) && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                disabled={update.isPending}
-                                onClick={() =>
-                                  update.mutate({
-                                    id: d.id,
-                                    projectId,
-                                    loadNumber: d.loadNumber,
-                                    receivedDate: today,
-                                    status: "received",
-                                  })
-                                }
-                              >
-                                Mark received
-                              </Button>
-                            )}
-                          {can("log.create") &&
-                            ["late", "at_risk"].includes(d.risk) && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                disabled={delay.isPending}
-                                onClick={() =>
-                                  delay.mutate({ deliveryId: d.id })
-                                }
-                              >
-                                Create delay notice
-                              </Button>
-                            )}
-                        </div>
-                      </td>
-                    </tr>
+                              {DELIVERY_STATUSES[
+                                d.status as keyof typeof DELIVERY_STATUSES
+                              ] ?? d.status}
+                            </Pill>
+                          </td>
+                          <td>
+                            <DeliveryRiskBadge value={d.risk} />
+                          </td>
+                          <td
+                            className="max-w-48 truncate"
+                            title={d.shortageNotes ?? d.description ?? ""}
+                          >
+                            {d.shortageNotes || d.description || "—"}
+                          </td>
+                        </ViewCells>
+                        <td onClick={e => e.stopPropagation()}>
+                          <div className="flex gap-1">
+                            {can("delivery.edit") &&
+                              d.status === "scheduled" && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={update.isPending}
+                                  onClick={() =>
+                                    update.mutate({
+                                      id: d.id,
+                                      projectId,
+                                      loadNumber: d.loadNumber,
+                                      shippedDate: today,
+                                      status: "shipped",
+                                    })
+                                  }
+                                >
+                                  Mark shipped
+                                </Button>
+                              )}
+                            {can("delivery.edit") &&
+                              ["scheduled", "shipped"].includes(d.status) && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={update.isPending}
+                                  onClick={() =>
+                                    update.mutate({
+                                      id: d.id,
+                                      projectId,
+                                      loadNumber: d.loadNumber,
+                                      receivedDate: today,
+                                      status: "received",
+                                    })
+                                  }
+                                >
+                                  Mark received
+                                </Button>
+                              )}
+                            {can("log.create") &&
+                              ["late", "at_risk"].includes(d.risk) && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={delay.isPending}
+                                  onClick={() =>
+                                    delay.mutate({ deliveryId: d.id })
+                                  }
+                                >
+                                  Create delay notice
+                                </Button>
+                              )}
+                          </div>
+                        </td>
+                      </tr>
                     </Fragment>
                   ))}
                 </tbody>

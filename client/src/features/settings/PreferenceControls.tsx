@@ -52,9 +52,13 @@ export function useMenuChoices(company = false) {
           ? full && canGlobal("bid.manage")
           : href === "/resources"
             ? full && (canGlobal("resource.view") || ref?.me.managesProjects)
-            : ["/settings", "/api-docs", "/timesheet", "/expenses", "/tools"].includes(
-                href
-              ) ||
+            : [
+                "/settings",
+                "/api-docs",
+                "/timesheet",
+                "/expenses",
+                "/tools",
+              ].includes(href) ||
               full ||
               (href === "/logs" && ref?.me.accessType === "app_only"))
   );

@@ -94,8 +94,13 @@ async function loadReport(id: number) {
 async function rateFor(userId: number, d: ReportTx, crewRoleId: number | null) {
   const [u] = await d.select().from(users).where(eq(users.id, userId)).limit(1);
   const role = async (id: number | null | undefined) =>
-    id ? (await d.select().from(jobRoles).where(eq(jobRoles.id, id)).limit(1))[0] : null;
-  return { ...resolveRate(u, await role(crewRoleId), await role(u?.jobRoleId)), name: u?.name ?? `User ${userId}` };
+    id
+      ? (await d.select().from(jobRoles).where(eq(jobRoles.id, id)).limit(1))[0]
+      : null;
+  return {
+    ...resolveRate(u, await role(crewRoleId), await role(u?.jobRoleId)),
+    name: u?.name ?? `User ${userId}`,
+  };
 }
 
 export const dailyReportsRouter = router({
@@ -336,7 +341,9 @@ export const dailyReportsRouter = router({
                 eqLines.map(e => {
                   const row = eqRows.find(x => x.id === e.equipmentId);
                   // Usage bases price here; rental bases are charged from on-rent bookings instead.
-                  const cost = row ? reportLineCost(row, e.operatingHours, e.standbyHours) : 0;
+                  const cost = row
+                    ? reportLineCost(row, e.operatingHours, e.standbyHours)
+                    : 0;
                   return { ...e, reportId: rid, cost: round2(cost) };
                 })
               );
@@ -459,10 +466,17 @@ export const dailyReportsRouter = router({
           Awaited<ReturnType<typeof rateFor>>
         >();
         for (const c of crew) {
-          if (c.userId) crewRates.set(c.id, await rateFor(c.userId, tx, c.jobRoleId ?? null));
+          if (c.userId)
+            crewRates.set(
+              c.id,
+              await rateFor(c.userId, tx, c.jobRoleId ?? null)
+            );
         }
         const unpriced = crew.filter(
-          c => c.userId && c.stHours + c.otHours > 0 && crewRates.get(c.id)!.costSource === "none"
+          c =>
+            c.userId &&
+            c.stHours + c.otHours > 0 &&
+            crewRates.get(c.id)!.costSource === "none"
         );
         if (unpriced.length)
           bad(

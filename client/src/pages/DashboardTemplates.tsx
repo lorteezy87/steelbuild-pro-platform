@@ -312,10 +312,10 @@ export default function DashboardTemplates() {
           ) : null}
           {selection?.companyId && !!selection.unavailableWidgetCount && (
             <p className="text-sm text-[var(--ks-muted)]">
-              {selection.unavailableWidgetCount} report-dependent widgets have no
-              saved report definition in this older or incomplete template and
-              will be replaced with explanatory notes. Ask an administrator to
-              save a new template to include those reports.
+              {selection.unavailableWidgetCount} report-dependent widgets have
+              no saved report definition in this older or incomplete template
+              and will be replaced with explanatory notes. Ask an administrator
+              to save a new template to include those reports.
             </p>
           )}
           <p className="text-sm text-[var(--ks-muted)]">

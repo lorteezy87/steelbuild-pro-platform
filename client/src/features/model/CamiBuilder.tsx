@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFullscreen } from "@/hooks/useFullscreen";
-import { FullscreenButton, FullscreenViewerBar } from "@/components/ks/FullscreenButton";
+import {
+  FullscreenButton,
+  FullscreenViewerBar,
+} from "@/components/ks/FullscreenButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
@@ -320,11 +323,11 @@ export function CamiBuilder({
       )}
       <p className="rounded border border-amber-500/50 bg-amber-500/5 p-3 text-sm">
         <b>Estimated reconstruction.</b> This uses a layout profile made for
-        this job’s stair sheets, checked against the drawing text. Flight association and
-        placement, shared landing footprints, supports and rail details are
-        estimated—not verified BIM or fabrication geometry. Orange marks
-        estimated geometry. Side-by-side spacing is a display arrangement, not
-        building coordinates.
+        this job’s stair sheets, checked against the drawing text. Flight
+        association and placement, shared landing footprints, supports and rail
+        details are estimated—not verified BIM or fabrication geometry. Orange
+        marks estimated geometry. Side-by-side spacing is a display arrangement,
+        not building coordinates.
       </p>
       <p className="text-xs text-muted-foreground">
         {matching.length} stair-profile sheets recognized in this job.{" "}
@@ -462,110 +465,119 @@ export function CamiBuilder({
             )}
           </div>
           <div className="flex flex-col gap-2">
-          <div className="flex flex-wrap gap-2">
-            {(["fit", "top", "front", "side", "3d"] as const).map(v => (
-              <Button
-                key={v}
-                variant="outline"
-                size="sm"
-                onClick={() => setCam({ v, n: Date.now() })}
-              >
-                {v === "3d" ? "Perspective" : v[0].toUpperCase() + v.slice(1)}
-              </Button>
-            ))}
-            <span className="self-center text-xs">
-              {built?.model.pieces.length ?? 0} visible components · select a
-              component for evidence
-            </span>
-            <FullscreenButton active={fs.active} onToggle={fs.toggle} />
-          </div>
-          <div ref={fsRef} data-fs-bare className="relative h-[clamp(320px,calc(100vh-260px),1600px)] overflow-hidden rounded-lg border">
-            <FullscreenViewerBar
-              active={fs.active}
-              onExit={fs.exit}
-              views={(["fit", "top", "front", "side", "3d"] as const).map(v => ({
-                label: v === "3d" ? "Perspective" : v[0].toUpperCase() + v.slice(1),
-                onClick: () => setCam({ v, n: Date.now() }),
-              }))}
-            />
-            {!built?.model.pieces.length ? (
-              <div className="grid h-full place-items-center">
-                No components in these filters.
-              </div>
-            ) : noGL ? (
-              <PlanView model={built.model} sel={picked} onPick={setPicked} />
-            ) : (
-              <View3D
-                model={built.model}
-                sel={picked}
-                onPick={setPicked}
-                colorBy={appearance}
-                view={cam}
-                label="Automatic stair assemblies"
-                onNoGL={() => setNoGL(true)}
-              />
-            )}
-          </div>
-          {selected && (
-            <section className="rounded border p-3 text-sm">
-              <h3 className="font-semibold">{selected.name} · estimated</h3>
-              {selected.hold && (
-                <p className="text-amber-700 dark:text-amber-400">
-                  This assembly's source includes HOLD / ON HOLD notes. Check
-                  affected railing/cable scope.
-                </p>
-              )}
-              <ul className="list-disc pl-5">
-                {selected.estimates.map((e, i) => (
-                  <li key={i}>{e}</li>
-                ))}
-              </ul>
-              <details>
-                <summary>Drawing evidence</summary>
-                {selected.supported.map((s, i) => (
-                  <p key={i}>{s}</p>
-                ))}
-                <p>{selected.refs.join("; ")}</p>
-              </details>
-              {selected.flightId && (
+            <div className="flex flex-wrap gap-2">
+              {(["fit", "top", "front", "side", "3d"] as const).map(v => (
                 <Button
-                  size="sm"
+                  key={v}
                   variant="outline"
-                  onClick={() => setFlightId(selected.flightId!)}
+                  size="sm"
+                  onClick={() => setCam({ v, n: Date.now() })}
                 >
-                  Edit this flight
+                  {v === "3d" ? "Perspective" : v[0].toUpperCase() + v.slice(1)}
                 </Button>
-              )}
-              {picked && !showSaved && (
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {(["dx", "dy", "dz"] as const).map(key => (
-                    <label key={key} className="text-xs">
-                      Component {key} offset (ft)
-                      <Input
-                        type="number"
-                        step="any"
-                        className="w-32"
-                        disabled={!api.canEdit || busy || saving}
-                        value={draft?.overrides[picked]?.[key] ?? 0}
-                        onChange={e =>
-                          edit(d => {
-                            d.overrides[picked] = {
-                              ...(d.overrides[picked] ?? {
-                                dx: 0,
-                                dy: 0,
-                                dz: 0,
-                              }),
-                              [key]: Number(e.target.value),
-                            };
-                          })
-                        }
-                      />
-                    </label>
-                  ))}
+              ))}
+              <span className="self-center text-xs">
+                {built?.model.pieces.length ?? 0} visible components · select a
+                component for evidence
+              </span>
+              <FullscreenButton active={fs.active} onToggle={fs.toggle} />
+            </div>
+            <div
+              ref={fsRef}
+              data-fs-bare
+              className="relative h-[clamp(320px,calc(100vh-260px),1600px)] overflow-hidden rounded-lg border"
+            >
+              <FullscreenViewerBar
+                active={fs.active}
+                onExit={fs.exit}
+                views={(["fit", "top", "front", "side", "3d"] as const).map(
+                  v => ({
+                    label:
+                      v === "3d"
+                        ? "Perspective"
+                        : v[0].toUpperCase() + v.slice(1),
+                    onClick: () => setCam({ v, n: Date.now() }),
+                  })
+                )}
+              />
+              {!built?.model.pieces.length ? (
+                <div className="grid h-full place-items-center">
+                  No components in these filters.
                 </div>
+              ) : noGL ? (
+                <PlanView model={built.model} sel={picked} onPick={setPicked} />
+              ) : (
+                <View3D
+                  model={built.model}
+                  sel={picked}
+                  onPick={setPicked}
+                  colorBy={appearance}
+                  view={cam}
+                  label="Automatic stair assemblies"
+                  onNoGL={() => setNoGL(true)}
+                />
               )}
-            </section>
-          )}
+            </div>
+            {selected && (
+              <section className="rounded border p-3 text-sm">
+                <h3 className="font-semibold">{selected.name} · estimated</h3>
+                {selected.hold && (
+                  <p className="text-amber-700 dark:text-amber-400">
+                    This assembly's source includes HOLD / ON HOLD notes. Check
+                    affected railing/cable scope.
+                  </p>
+                )}
+                <ul className="list-disc pl-5">
+                  {selected.estimates.map((e, i) => (
+                    <li key={i}>{e}</li>
+                  ))}
+                </ul>
+                <details>
+                  <summary>Drawing evidence</summary>
+                  {selected.supported.map((s, i) => (
+                    <p key={i}>{s}</p>
+                  ))}
+                  <p>{selected.refs.join("; ")}</p>
+                </details>
+                {selected.flightId && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setFlightId(selected.flightId!)}
+                  >
+                    Edit this flight
+                  </Button>
+                )}
+                {picked && !showSaved && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {(["dx", "dy", "dz"] as const).map(key => (
+                      <label key={key} className="text-xs">
+                        Component {key} offset (ft)
+                        <Input
+                          type="number"
+                          step="any"
+                          className="w-32"
+                          disabled={!api.canEdit || busy || saving}
+                          value={draft?.overrides[picked]?.[key] ?? 0}
+                          onChange={e =>
+                            edit(d => {
+                              d.overrides[picked] = {
+                                ...(d.overrides[picked] ?? {
+                                  dx: 0,
+                                  dy: 0,
+                                  dz: 0,
+                                }),
+                                [key]: Number(e.target.value),
+                              };
+                            })
+                          }
+                        />
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
           </div>
           <details open>
             <summary className="cursor-pointer font-semibold">
@@ -665,7 +677,10 @@ export function CamiBuilder({
                   </p>
                 ))}
                 {editing.estimates.map((s, i) => (
-                  <p className="text-xs text-amber-700 dark:text-amber-400" key={i}>
+                  <p
+                    className="text-xs text-amber-700 dark:text-amber-400"
+                    key={i}
+                  >
                     {s}
                   </p>
                 ))}

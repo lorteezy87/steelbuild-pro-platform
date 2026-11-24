@@ -40,8 +40,13 @@ export default function Financials() {
     onSuccess: r => {
       void query.refetch();
       if (r.stillUnpriced.length)
-        toast.warning(`Re-priced ${r.repriced} line(s) (${fmtMoney(r.amount)}). Still no rate for: ${r.stillUnpriced.join(", ")}.`);
-      else toast.success(`Re-priced ${r.repriced} line(s): ${fmtMoney(r.amount)} added to labor cost.`);
+        toast.warning(
+          `Re-priced ${r.repriced} line(s) (${fmtMoney(r.amount)}). Still no rate for: ${r.stillUnpriced.join(", ")}.`
+        );
+      else
+        toast.success(
+          `Re-priced ${r.repriced} line(s): ${fmtMoney(r.amount)} added to labor cost.`
+        );
     },
     onError: e => toast.error(e.message),
   });
@@ -59,11 +64,17 @@ export default function Financials() {
   return (
     <div className="space-y-4 p-6">
       {data.unpricedLabor.lines > 0 && (
-        <div role="alert" className="flex flex-wrap items-center gap-3 border border-[var(--ks-red)] bg-[var(--ks-surface)] p-3 text-sm">
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-3 border border-[var(--ks-red)] bg-[var(--ks-surface)] p-3 text-sm"
+        >
           <span className="flex-1">
-            <strong>Labor cost is understated.</strong> {fmtHours(data.unpricedLabor.hours)} on {data.unpricedLabor.lines} line(s) posted
-            at $0 because no cost rate was found ({data.unpricedLabor.people.join(", ")}). Set a cost rate or role in Resources,
-            then re-price. Each re-priced line is annotated with who and when.
+            <strong>Labor cost is understated.</strong>{" "}
+            {fmtHours(data.unpricedLabor.hours)} on {data.unpricedLabor.lines}{" "}
+            line(s) posted at $0 because no cost rate was found (
+            {data.unpricedLabor.people.join(", ")}). Set a cost rate or role in
+            Resources, then re-price. Each re-priced line is annotated with who
+            and when.
           </span>
           <button
             type="button"
@@ -156,7 +167,9 @@ export default function Financials() {
                       ? "Cost to date already exceeds budget"
                       : "Budget · no underrun projected"
                 } · variance ${fmtMoney(data.budget - data.projectedCost)}${
-                  data.straightLineCost == null ? ` · straight line n/a under ${data.straightLineMinPct}% complete` : ""
+                  data.straightLineCost == null
+                    ? ` · straight line n/a under ${data.straightLineMinPct}% complete`
+                    : ""
                 }`
           }
           tone={
@@ -218,11 +231,11 @@ export default function Financials() {
               : "Final cost estimate less recorded actual costs."}
         </p>
         <p>
-          Final cost = the job budget, raised to cost to date if that is
-          higher, or to the straight line (cost to date ÷ % complete) once the
-          job is at least {data.straightLineMinPct}% complete and trending over.
-          It never projects an underrun. No budget, no forecast. Remaining
-          commitments are not modeled.
+          Final cost = the job budget, raised to cost to date if that is higher,
+          or to the straight line (cost to date ÷ % complete) once the job is at
+          least {data.straightLineMinPct}% complete and trending over. It never
+          projects an underrun. No budget, no forecast. Remaining commitments
+          are not modeled.
         </p>
         <p>
           Commitments: unavailable. Actuals include submitted / approved /
@@ -403,19 +416,25 @@ export default function Financials() {
         </Panel>
       </div>
       <Panel title="Equipment rentals on rent">
-        {(data.rentals.unpriced.length > 0 || data.rentals.unbookedUsage.length > 0) && (
-          <div role="alert" className="m-3 border border-[var(--ks-red)] p-3 text-sm">
+        {(data.rentals.unpriced.length > 0 ||
+          data.rentals.unbookedUsage.length > 0) && (
+          <div
+            role="alert"
+            className="m-3 border border-[var(--ks-red)] p-3 text-sm"
+          >
             {data.rentals.unpriced.length > 0 && (
               <p>
-                <strong>Not priced:</strong> {data.rentals.unpriced.join("; ")}. Set the rate in Settings → Equipment.
+                <strong>Not priced:</strong> {data.rentals.unpriced.join("; ")}.
+                Set the rate in Settings → Equipment.
               </p>
             )}
             {data.rentals.unbookedUsage.map(u => (
               <p key={u.equipmentName}>
-                <strong>{u.equipmentName}</strong> was used on {u.dates.length} approved daily report day(s) (
-                {u.dates.slice(0, 4).join(", ")}
-                {u.dates.length > 4 ? "…" : ""}) with no on-rent booking, so those days are not costed. Add a booking in
-                the equipment calendar.
+                <strong>{u.equipmentName}</strong> was used on {u.dates.length}{" "}
+                approved daily report day(s) ({u.dates.slice(0, 4).join(", ")}
+                {u.dates.length > 4 ? "…" : ""}) with no on-rent booking, so
+                those days are not costed. Add a booking in the equipment
+                calendar.
               </p>
             ))}
           </div>
@@ -442,18 +461,40 @@ export default function Financials() {
                   </td>
                   <td>{l.status}</td>
                   <td className="right num">{l.daysToDate}</td>
-                  <td>{l.problem ? <span className="text-[var(--ks-red)]">{l.problem}</span> : l.breakdownToDate}</td>
-                  <td className="right num">{l.costToDate == null ? "—" : fmtMoney(l.costToDate)}</td>
-                  <td className="right num">{l.termCost == null ? "—" : fmtMoney(l.termCost)}</td>
+                  <td>
+                    {l.problem ? (
+                      <span className="text-[var(--ks-red)]">{l.problem}</span>
+                    ) : (
+                      l.breakdownToDate
+                    )}
+                  </td>
+                  <td className="right num">
+                    {l.costToDate == null ? "—" : fmtMoney(l.costToDate)}
+                  </td>
+                  <td className="right num">
+                    {l.termCost == null ? "—" : fmtMoney(l.termCost)}
+                  </td>
                 </tr>
               ))}
             </tbody>
             {data.rentals.lines.length > 0 && (
               <tfoot>
                 <tr>
-                  <td colSpan={5}>Total · remaining booked {fmtMoney(Math.max(0, data.rentals.termCost - data.rentals.costToDate))}</td>
-                  <td className="right num">{fmtMoney(data.rentals.costToDate)}</td>
-                  <td className="right num">{fmtMoney(data.rentals.termCost)}</td>
+                  <td colSpan={5}>
+                    Total · remaining booked{" "}
+                    {fmtMoney(
+                      Math.max(
+                        0,
+                        data.rentals.termCost - data.rentals.costToDate
+                      )
+                    )}
+                  </td>
+                  <td className="right num">
+                    {fmtMoney(data.rentals.costToDate)}
+                  </td>
+                  <td className="right num">
+                    {fmtMoney(data.rentals.termCost)}
+                  </td>
                 </tr>
               </tfoot>
             )}

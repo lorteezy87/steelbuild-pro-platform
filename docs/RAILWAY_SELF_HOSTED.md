@@ -6,14 +6,14 @@ One company per deployment. Uses the built-in password login (LOCAL_MODE) on a p
 
 Self-hosted mode turns on only when `LOCAL_MODE=true` AND `PUBLIC_ORIGIN` is set. Without `PUBLIC_ORIGIN`, the desktop edition remains loopback-only and unchanged.
 
-| Variable | Value |
-|---|---|
-| `LOCAL_MODE` | `true` (set in Dockerfile) |
-| `PUBLIC_ORIGIN` | Exact public HTTPS origin, e.g. `https://web-production-01899.up.railway.app`. Must change if a custom domain is added. |
-| `DATABASE_URL` | `${{MySQL.MYSQL_URL}}` |
-| `LOCAL_DATA_DIR` | `/data` (persistent volume; uploads + session secret) |
-| `SETUP_TOKEN` | Random 16+ char code required to create the first administrator. Unused once an account exists. |
-| `PORT` | `3000` |
+| Variable         | Value                                                                                                                   |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `LOCAL_MODE`     | `true` (set in Dockerfile)                                                                                              |
+| `PUBLIC_ORIGIN`  | Exact public HTTPS origin, e.g. `https://web-production-01899.up.railway.app`. Must change if a custom domain is added. |
+| `DATABASE_URL`   | `${{MySQL.MYSQL_URL}}`                                                                                                  |
+| `LOCAL_DATA_DIR` | `/data` (persistent volume; uploads + session secret)                                                                   |
+| `SETUP_TOKEN`    | Random 16+ char code required to create the first administrator. Unused once an account exists.                         |
+| `PORT`           | `3000`                                                                                                                  |
 
 ## What self-hosted mode changes
 
@@ -36,13 +36,13 @@ Code: `server/local.ts` (publicOrigin/isSelfHosted), `server/_core/cookies.ts`, 
 
 Each archive (`steelbuild/backup-<timestamp>.sbbk`) contains a consistent logical MySQL dump (single snapshot transaction), a manifest with row counts and a SHA-256, and the whole `LOCAL_DATA_DIR` (uploads + session secret). It is AES-256-GCM encrypted before upload; tampering or a wrong key fails decryption.
 
-| Variable | Value |
-|---|---|
-| `BACKUP_S3_ENDPOINT` | `https://<ACCOUNT_ID>.r2.cloudflarestorage.com` |
-| `BACKUP_S3_BUCKET` | e.g. `steelbuild-backups` |
-| `BACKUP_S3_ACCESS_KEY_ID` / `BACKUP_S3_SECRET_ACCESS_KEY` | R2 API token, Object Read & Write, scoped to that bucket |
-| `BACKUP_ENCRYPTION_KEY` | 32 random bytes, base64 (`openssl rand -base64 32`). **Keep a copy outside Railway; without it no backup can be restored.** |
-| `BACKUP_INTERVAL_DAYS`, `BACKUP_KEEP` | Optional: defaults 7 and 8 |
+| Variable                                                  | Value                                                                                                                       |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `BACKUP_S3_ENDPOINT`                                      | `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`                                                                             |
+| `BACKUP_S3_BUCKET`                                        | e.g. `steelbuild-backups`                                                                                                   |
+| `BACKUP_S3_ACCESS_KEY_ID` / `BACKUP_S3_SECRET_ACCESS_KEY` | R2 API token, Object Read & Write, scoped to that bucket                                                                    |
+| `BACKUP_ENCRYPTION_KEY`                                   | 32 random bytes, base64 (`openssl rand -base64 32`). **Keep a copy outside Railway; without it no backup can be restored.** |
+| `BACKUP_INTERVAL_DAYS`, `BACKUP_KEEP`                     | Optional: defaults 7 and 8                                                                                                  |
 
 Setting some but not all of the five required variables disables backup with a logged error rather than silently skipping.
 

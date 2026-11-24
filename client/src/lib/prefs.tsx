@@ -1,6 +1,20 @@
 import { trpc } from "@/lib/trpc";
-import { DEFAULT_PREFS, mergeOverrides, resetOverrides, resolvePrefs, sanitizeOverrides, type Prefs, type PrefsPatch, type PrefsSection } from "@shared/prefs";
-import { useCallback, useEffect, useSyncExternalStore, type ReactNode } from "react";
+import {
+  DEFAULT_PREFS,
+  mergeOverrides,
+  resetOverrides,
+  resolvePrefs,
+  sanitizeOverrides,
+  type Prefs,
+  type PrefsPatch,
+  type PrefsSection,
+} from "@shared/prefs";
+import {
+  useCallback,
+  useEffect,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 
 /**
  * Client side of personal settings (shared/prefs.ts).
@@ -24,7 +38,10 @@ let confirmed: PrefsPatch = {};
 type Change = { patch?: PrefsPatch; section?: PrefsSection; reset?: boolean };
 let pending: Change[] = [];
 let writeQueue: Promise<unknown> = Promise.resolve();
-const applyChange = (base: PrefsPatch, c: Change) => c.reset ? resetOverrides(base, c.section) : mergeOverrides(base, c.patch ?? {});
+const applyChange = (base: PrefsPatch, c: Change) =>
+  c.reset
+    ? resetOverrides(base, c.section)
+    : mergeOverrides(base, c.patch ?? {});
 function reconcile() {
   overrides = pending.reduce(applyChange, confirmed);
   publish(resolvePrefs(companyDefaults, overrides));
@@ -35,7 +52,9 @@ export function getPrefs(): Prefs {
 }
 
 /** Theme may use its legacy instant cache until a per-user snapshot is available. */
-export function hasPrefsSnapshot(): boolean { return loaded || cached; }
+export function hasPrefsSnapshot(): boolean {
+  return loaded || cached;
+}
 
 export function subscribePrefs(fn: () => void): () => void {
   listeners.add(fn);
@@ -46,7 +65,10 @@ function publish(next: Prefs) {
   current = next;
   if (currentUser != null) {
     try {
-      localStorage.setItem(CACHE_PREFIX + currentUser, JSON.stringify({ prefs: next, overrides, companyDefaults }));
+      localStorage.setItem(
+        CACHE_PREFIX + currentUser,
+        JSON.stringify({ prefs: next, overrides, companyDefaults })
+      );
     } catch {
       /* storage full or blocked: the server copy still applies */
     }
@@ -65,7 +87,11 @@ function seedFromCache(userId: number) {
   try {
     const raw = localStorage.getItem(CACHE_PREFIX + userId);
     if (raw) {
-      const c = JSON.parse(raw) as { prefs?: unknown; overrides?: unknown; companyDefaults?: unknown };
+      const c = JSON.parse(raw) as {
+        prefs?: unknown;
+        overrides?: unknown;
+        companyDefaults?: unknown;
+      };
       overrides = sanitizeOverrides(c.overrides ?? {});
       confirmed = overrides;
       companyDefaults = resolvePrefs(c.companyDefaults ?? {}, {});
@@ -83,7 +109,12 @@ function seedFromCache(userId: number) {
   listeners.forEach(fn => fn());
 }
 
-type Snapshot = { prefs: Prefs; overrides: PrefsPatch; companyDefaults: Prefs; version: number };
+type Snapshot = {
+  prefs: Prefs;
+  overrides: PrefsPatch;
+  companyDefaults: Prefs;
+  version: number;
+};
 
 function accept(s: Snapshot) {
   confirmed = s.overrides;
@@ -94,14 +125,27 @@ function accept(s: Snapshot) {
 }
 
 /** Mount once inside the signed-in app (App.tsx). Loads and keeps settings in sync. */
-export function PrefsProvider({ userId, children }: { userId: number; children: ReactNode }) {
+export function PrefsProvider({
+  userId,
+  children,
+}: {
+  userId: number;
+  children: ReactNode;
+}) {
   seedFromCache(userId);
-  const q = trpc.prefs.get.useQuery(undefined, { staleTime: 60_000, retry: 1, refetchOnWindowFocus: true });
+  const q = trpc.prefs.get.useQuery(undefined, {
+    staleTime: 60_000,
+    retry: 1,
+    refetchOnWindowFocus: true,
+  });
   useEffect(() => {
     if (q.data && !pending.length) accept(q.data as Snapshot);
   }, [q.data]);
   useEffect(() => {
-    if (q.error) { loadError = q.error.message; publish({ ...current }); }
+    if (q.error) {
+      loadError = q.error.message;
+      publish({ ...current });
+    }
   }, [q.error]);
   return <>{children}</>;
 }
@@ -119,18 +163,23 @@ export function usePrefs() {
       const change: Change = { patch };
       pending.push(change);
       reconcile();
-      const task = writeQueue.catch(() => {}).then(async () => {
-        try {
-          const s = (await updateM.mutateAsync({ patch })) as Snapshot;
-          if (owner !== currentUser) return;
-          pending = pending.filter(c => c !== change);
-          accept(s);
-          utils.prefs.get.setData(undefined, s as never);
-        } catch (e) {
-          if (owner === currentUser) { pending = pending.filter(c => c !== change); reconcile(); }
-          throw e;
-        }
-      });
+      const task = writeQueue
+        .catch(() => {})
+        .then(async () => {
+          try {
+            const s = (await updateM.mutateAsync({ patch })) as Snapshot;
+            if (owner !== currentUser) return;
+            pending = pending.filter(c => c !== change);
+            accept(s);
+            utils.prefs.get.setData(undefined, s as never);
+          } catch (e) {
+            if (owner === currentUser) {
+              pending = pending.filter(c => c !== change);
+              reconcile();
+            }
+            throw e;
+          }
+        });
       writeQueue = task;
       return task;
     },
@@ -143,23 +192,37 @@ export function usePrefs() {
       const change: Change = { reset: true, section };
       pending.push(change);
       reconcile();
-      const task = writeQueue.catch(() => {}).then(async () => {
-        try {
-          const s = (await resetM.mutateAsync({ section })) as Snapshot;
-          if (owner !== currentUser) return;
-          pending = pending.filter(c => c !== change);
-          accept(s);
-          utils.prefs.get.setData(undefined, s as never);
-        } catch (e) {
-          if (owner === currentUser) { pending = pending.filter(c => c !== change); reconcile(); }
-          throw e;
-        }
-      });
+      const task = writeQueue
+        .catch(() => {})
+        .then(async () => {
+          try {
+            const s = (await resetM.mutateAsync({ section })) as Snapshot;
+            if (owner !== currentUser) return;
+            pending = pending.filter(c => c !== change);
+            accept(s);
+            utils.prefs.get.setData(undefined, s as never);
+          } catch (e) {
+            if (owner === currentUser) {
+              pending = pending.filter(c => c !== change);
+              reconcile();
+            }
+            throw e;
+          }
+        });
       writeQueue = task;
       return task;
     },
     [resetM, utils]
   );
 
-  return { prefs, overrides, companyDefaults, update, reset, saving: pending.length > 0 || updateM.isPending || resetM.isPending, loaded, error: loadError };
+  return {
+    prefs,
+    overrides,
+    companyDefaults,
+    update,
+    reset,
+    saving: pending.length > 0 || updateM.isPending || resetM.isPending,
+    loaded,
+    error: loadError,
+  };
 }

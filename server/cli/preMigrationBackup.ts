@@ -4,7 +4,10 @@ import { runPreMigrationBackup } from "../services/preMigrationBackup";
 runPreMigrationBackup().then(
   code => process.exit(code),
   error => {
-    console.error("[migrate] pre-migration check failed:", error instanceof Error ? error.message : error);
+    console.error(
+      "[migrate] pre-migration check failed:",
+      error instanceof Error ? error.message : error
+    );
     process.exit(1);
   }
 );

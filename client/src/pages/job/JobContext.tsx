@@ -27,10 +27,26 @@ type Ctx = {
 
 const JobCtx = createContext<Ctx | null>(null);
 
-export function JobProvider({ params, data, refetch, children }: { params: JobParams; data: JobData; refetch: () => void; children: ReactNode }) {
+export function JobProvider({
+  params,
+  data,
+  refetch,
+  children,
+}: {
+  params: JobParams;
+  data: JobData;
+  refetch: () => void;
+  children: ReactNode;
+}) {
   const value = useMemo<Ctx>(() => {
     const privs = new Set(data.privileges as string[]);
-    return { projectId: params.id, params, data, can: p => privs.has(p), refetch };
+    return {
+      projectId: params.id,
+      params,
+      data,
+      can: p => privs.has(p),
+      refetch,
+    };
   }, [params, data, refetch]);
   return <JobCtx.Provider value={value}>{children}</JobCtx.Provider>;
 }

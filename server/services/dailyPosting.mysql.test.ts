@@ -555,7 +555,9 @@ suite("daily posting real MySQL transactions", () => {
   it("acknowledges committed approval, retains failed projection, and drains a due keyed retry", async () => {
     state.recompute.mockRejectedValueOnce(new Error("projection unavailable"));
     const requestId = randomUUID();
-    await expect(caller.approve({ id: 1, requestId })).resolves.toEqual({ok:true});
+    await expect(caller.approve({ id: 1, requestId })).resolves.toEqual({
+      ok: true,
+    });
     expect((await rows("SELECT status FROM daily_reports"))[0].status).toBe(
       "approved"
     );
@@ -563,8 +565,13 @@ suite("daily posting real MySQL transactions", () => {
       (await rows("SELECT recomputedAt FROM daily_report_postings"))[0]
         .recomputedAt
     ).toBeNull();
-    expect((await rows("SELECT recomputeAttempts FROM daily_report_postings"))[0].recomputeAttempts).toBe(1);
-    await pool.query("UPDATE daily_report_postings SET recomputeNextAttemptAt=NULL");
+    expect(
+      (await rows("SELECT recomputeAttempts FROM daily_report_postings"))[0]
+        .recomputeAttempts
+    ).toBe(1);
+    await pool.query(
+      "UPDATE daily_report_postings SET recomputeNextAttemptAt=NULL"
+    );
     await caller.approve({ id: 1, requestId });
     expect(
       (await rows("SELECT recomputedAt FROM daily_report_postings"))[0]

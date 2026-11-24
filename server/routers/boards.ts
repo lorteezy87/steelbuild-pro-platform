@@ -46,14 +46,7 @@ async function loadDashboard(ctx: Ctx, id: number) {
   if (!b)
     throw new TRPCError({ code: "NOT_FOUND", message: "Dashboard not found" });
   const s = await sec(ctx);
-  if (
-    !dashboardVisible(
-      b,
-      ctx.user.id,
-      s.isAdmin,
-      effectiveRoleIds(s)
-    )
-  )
+  if (!dashboardVisible(b, ctx.user.id, s.isAdmin, effectiveRoleIds(s)))
     throw new TRPCError({
       code: "FORBIDDEN",
       message: "This dashboard is private or restricted to selected roles",
@@ -132,14 +125,7 @@ export const boardsRouter = router({
       )
       .orderBy(desc(dashboards.updatedAt));
     return rows
-      .filter(x =>
-        dashboardVisible(
-          x.b,
-          ctx.user.id,
-          s.isAdmin,
-          roleIds
-        )
-      )
+      .filter(x => dashboardVisible(x.b, ctx.user.id, s.isAdmin, roleIds))
       .map(x => ({
         ...x.b,
         ownerName: x.ownerName,
@@ -272,7 +258,10 @@ export const boardsRouter = router({
         reportCount: t.reports?.length ?? 0,
       })),
       // Never send captured private report definitions to the gallery client.
-      company: company.map(t => ({ ...t, ...companyTemplateSummary(t.widgets) })),
+      company: company.map(t => ({
+        ...t,
+        ...companyTemplateSummary(t.widgets),
+      })),
     };
   }),
   createFromTemplate: protectedProcedure
@@ -403,14 +392,13 @@ export const boardsRouter = router({
       return {
         id,
         reportCount,
-        message:
-          companyPlan?.restrictedWidgetCount
-            ? "Private dashboard created. Report creation access is required to copy saved reports; report-dependent widgets were replaced with explanatory notes. Built-in widgets, built-in KPIs and notes are kept. Nothing is shared."
-            : companyPlan?.unavailableWidgetCount
-              ? "Private dashboard created. Some saved report definitions are missing from this older or incomplete company template; those widgets were replaced with notes. Ask an administrator to save a new template. Nothing is shared."
+        message: companyPlan?.restrictedWidgetCount
+          ? "Private dashboard created. Report creation access is required to copy saved reports; report-dependent widgets were replaced with explanatory notes. Built-in widgets, built-in KPIs and notes are kept. Nothing is shared."
+          : companyPlan?.unavailableWidgetCount
+            ? "Private dashboard created. Some saved report definitions are missing from this older or incomplete company template; those widgets were replaced with notes. Ask an administrator to save a new template. Nothing is shared."
             : builtin?.reports?.length && !createReports
-            ? "Private dashboard created with built-in / KPI / note fallbacks. Report creation access is required to add the template's saved reports."
-            : `Your private editable copy is ready.${reportCount ? ` ${reportCount} private saved reports were created, owned by you.` : ""} Nothing is shared.`,
+              ? "Private dashboard created with built-in / KPI / note fallbacks. Report creation access is required to add the template's saved reports."
+              : `Your private editable copy is ready.${reportCount ? ` ${reportCount} private saved reports were created, owned by you.` : ""} Nothing is shared.`,
       };
     }),
   saveCompanyTemplate: protectedProcedure

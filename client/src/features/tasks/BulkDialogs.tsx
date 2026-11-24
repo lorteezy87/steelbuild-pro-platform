@@ -16,7 +16,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { childrenOf, descendantIds, topLevelSelection, wbsOrder } from "@shared/taskOps";
+import {
+  childrenOf,
+  descendantIds,
+  topLevelSelection,
+  wbsOrder,
+} from "@shared/taskOps";
 import { CornerDownRight, FolderTree, Layers } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { OpsTask, TaskOps } from "./useTaskOps";
@@ -57,11 +62,17 @@ export function MoveToDialog({
     };
     return wbsOrder(tasks)
       .map(id => byId.get(id)!)
-      .filter(t => !blocked.has(t.id) && (kids.has(t.id) || t.isSummary || t.kind === "sequence"))
+      .filter(
+        t =>
+          !blocked.has(t.id) &&
+          (kids.has(t.id) || t.isSummary || t.kind === "sequence")
+      )
       .map(t => ({ task: t, depth: depth(t), summary: kids.has(t.id) }));
   }, [open, tasks, ids]);
   const moving = topLevelSelection(tasks, ids);
-  const names = moving.map(id => tasks.find(t => t.id === id)?.name).filter(Boolean);
+  const names = moving
+    .map(id => tasks.find(t => t.id === id)?.name)
+    .filter(Boolean);
   const choose = (parentId: number | null) => {
     if (ops.moveTasks(moving, parentId, null)) onOpenChange(false);
   };
@@ -69,9 +80,14 @@ export function MoveToDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md p-0">
         <DialogHeader className="px-4 pt-4">
-          <DialogTitle>Move {moving.length === 1 ? `"${names[0]}"` : `${moving.length} rows`} to…</DialogTitle>
+          <DialogTitle>
+            Move{" "}
+            {moving.length === 1 ? `"${names[0]}"` : `${moving.length} rows`}{" "}
+            to…
+          </DialogTitle>
           <DialogDescription>
-            Rows land at the end of the chosen sequence with their subtasks. Drag rows in the grid for an exact position.
+            Rows land at the end of the chosen sequence with their subtasks.
+            Drag rows in the grid for an exact position.
           </DialogDescription>
         </DialogHeader>
         <Command className="border-t border-[var(--ks-rule)]">
@@ -79,7 +95,11 @@ export function MoveToDialog({
           <CommandList className="max-h-80">
             <CommandEmpty>No sequence matches.</CommandEmpty>
             <CommandGroup>
-              <CommandItem value="top level job root" onSelect={() => choose(null)} disabled={ops.pending}>
+              <CommandItem
+                value="top level job root"
+                onSelect={() => choose(null)}
+                disabled={ops.pending}
+              >
                 <CornerDownRight className="size-3.5 text-muted-foreground" />
                 Top level of the job
               </CommandItem>
@@ -96,9 +116,15 @@ export function MoveToDialog({
                   ) : (
                     <Layers className="size-3.5 text-[var(--ks-accent-ink)]" />
                   )}
-                  <span className="num w-12 shrink-0 text-[11px] text-muted-foreground">{task.wbs}</span>
+                  <span className="num w-12 shrink-0 text-[11px] text-muted-foreground">
+                    {task.wbs}
+                  </span>
                   <span className="truncate">{task.name}</span>
-                  {!summary && <span className="ml-auto text-[10.5px] text-muted-foreground">becomes summary</span>}
+                  {!summary && (
+                    <span className="ml-auto text-[10.5px] text-muted-foreground">
+                      becomes summary
+                    </span>
+                  )}
                 </CommandItem>
               ))}
             </CommandGroup>
@@ -146,12 +172,19 @@ export function ShiftDialog({
         <DialogHeader>
           <DialogTitle>Shift dates — {title}</DialogTitle>
           <DialogDescription>
-            Moves every detail task under the selection by work days on the job calendar (weekends and holidays skipped).
+            Moves every detail task under the selection by work days on the job
+            calendar (weekends and holidays skipped).
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-wrap items-center gap-2">
           {[-5, -1, 1, 5, 10].map(v => (
-            <Button key={v} size="sm" variant={n === v ? "secondary" : "outline"} className="h-8 w-12" onClick={() => setDays(String(v))}>
+            <Button
+              key={v}
+              size="sm"
+              variant={n === v ? "secondary" : "outline"}
+              className="h-8 w-12"
+              onClick={() => setDays(String(v))}
+            >
               {v > 0 ? `+${v}` : v}
             </Button>
           ))}
@@ -166,9 +199,19 @@ export function ShiftDialog({
           <span className="text-[12px] text-muted-foreground">work days</span>
         </div>
         <ul className="list-disc space-y-1 pl-5 text-[12px] text-muted-foreground">
-          <li>Automatic tasks get Start No Earlier Than = current start {valid ? (n > 0 ? `+${n}` : n) : "±n"}; tasks driven by another selected task follow their logic.</li>
-          <li>Manual tasks shift start and finish. MSO / MFO / FNLT constraint dates shift too.</li>
-          <li>Started or complete tasks keep their actual dates. Predecessors outside the selection can still hold a task.</li>
+          <li>
+            Automatic tasks get Start No Earlier Than = current start{" "}
+            {valid ? (n > 0 ? `+${n}` : n) : "±n"}; tasks driven by another
+            selected task follow their logic.
+          </li>
+          <li>
+            Manual tasks shift start and finish. MSO / MFO / FNLT constraint
+            dates shift too.
+          </li>
+          <li>
+            Started or complete tasks keep their actual dates. Predecessors
+            outside the selection can still hold a task.
+          </li>
         </ul>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>

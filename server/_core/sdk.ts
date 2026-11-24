@@ -1,4 +1,9 @@
-import { AXIOS_TIMEOUT_MS, COOKIE_NAME, ONE_YEAR_MS, decodeOAuthState } from "@shared/const";
+import {
+  AXIOS_TIMEOUT_MS,
+  COOKIE_NAME,
+  ONE_YEAR_MS,
+  decodeOAuthState,
+} from "@shared/const";
 import { ForbiddenError } from "@shared/_core/errors";
 import axios, { type AxiosInstance } from "axios";
 import { parse as parseCookieHeader } from "cookie";
@@ -31,7 +36,7 @@ const GET_USER_INFO_WITH_JWT_PATH = `/webdev.v1.WebDevAuthPublicService/GetUserI
 
 class OAuthService {
   constructor(private client: ReturnType<typeof axios.create>) {
-    if (process.env.LOCAL_MODE === 'true') return;
+    if (process.env.LOCAL_MODE === "true") return;
     console.log("[OAuth] Initialized with baseURL:", ENV.oAuthServerUrl);
     if (!ENV.oAuthServerUrl) {
       console.error(
@@ -88,8 +93,12 @@ export const LAST_SEEN_WRITE_MS = 5 * 60_000;
 
 class SDKServer {
   // Resolve configuration inside the active request, never at process startup.
-  private get client(): AxiosInstance { return createOAuthHttpClient(); }
-  private get oauthService(): OAuthService { return new OAuthService(this.client); }
+  private get client(): AxiosInstance {
+    return createOAuthHttpClient();
+  }
+  private get oauthService(): OAuthService {
+    return new OAuthService(this.client);
+  }
 
   private deriveLoginMethod(
     platforms: unknown,
@@ -156,7 +165,12 @@ class SDKServer {
 
   private getSessionSecret() {
     const secret = ENV.cookieSecret;
-    if (!secret) throw new Error(process.env.LOCAL_MODE === 'true' ? 'Local session secret is unavailable' : "MANUS_JWT_SECRET is unavailable");
+    if (!secret)
+      throw new Error(
+        process.env.LOCAL_MODE === "true"
+          ? "Local session secret is unavailable"
+          : "MANUS_JWT_SECRET is unavailable"
+      );
     return new TextEncoder().encode(secret);
   }
 
@@ -198,7 +212,8 @@ class SDKServer {
       .setProtectedHeader({ alg: "HS256", typ: "JWT" })
       .setIssuedAt()
       .setExpirationTime(expirationSeconds);
-    if (tenantId) token.setAudience(`keystone:${tenantId}`).setIssuer("keystone-shared");
+    if (tenantId)
+      token.setAudience(`keystone:${tenantId}`).setIssuer("keystone-shared");
     return token.sign(secretKey);
   }
 
@@ -214,14 +229,20 @@ class SDKServer {
       const secretKey = this.getSessionSecret();
       const { payload } = await jwtVerify(cookieValue, secretKey, {
         algorithms: ["HS256"],
-        ...(sharedHosting() ? { audience: `keystone:${requireTenant().id}`, issuer: "keystone-shared" } : {}),
+        ...(sharedHosting()
+          ? {
+              audience: `keystone:${requireTenant().id}`,
+              issuer: "keystone-shared",
+            }
+          : {}),
       });
       const { openId, appId, name } = payload as Record<string, unknown>;
 
       if (
         (sharedHosting() && payload.tenantId !== requireTenant().id) ||
         !isNonEmptyString(openId) ||
-        (!isNonEmptyString(appId) || appId !== ENV.appId) ||
+        !isNonEmptyString(appId) ||
+        appId !== ENV.appId ||
         typeof name !== "string"
       ) {
         console.warn("[Auth] Session payload missing required fields");
@@ -267,10 +288,15 @@ class SDKServer {
     // 1. Prefer the session cookie (regular OAuth login).
     const cookies = this.parseCookies(req.headers.cookie);
     let sessionToken = cookies.get(COOKIE_NAME);
-    if (process.env.LOCAL_MODE !== 'true' && !sessionToken && req.path.startsWith("/api/scheduled/")) {
+    if (
+      process.env.LOCAL_MODE !== "true" &&
+      !sessionToken &&
+      req.path.startsWith("/api/scheduled/")
+    ) {
       const ticket = cookies.get("app_session_id");
       const identity = await this.verifySession(ticket);
-      if (identity?.openId.startsWith(CRON_OPEN_ID_PREFIX)) sessionToken = ticket;
+      if (identity?.openId.startsWith(CRON_OPEN_ID_PREFIX))
+        sessionToken = ticket;
     }
 
     // 2. Fallback to the Authorization header (Preview auto-login via
@@ -290,8 +316,14 @@ class SDKServer {
     }
 
     if (session.openId.startsWith(CRON_OPEN_ID_PREFIX)) {
-      if (sharedHosting()) throw ForbiddenError("Platform task identities have no tenant membership");
-      if (process.env.LOCAL_MODE === 'true') throw ForbiddenError('Hosted scheduled-task sessions are disabled locally');
+      if (sharedHosting())
+        throw ForbiddenError(
+          "Platform task identities have no tenant membership"
+        );
+      if (process.env.LOCAL_MODE === "true")
+        throw ForbiddenError(
+          "Hosted scheduled-task sessions are disabled locally"
+        );
       const userInfo = await this.getUserInfoWithJwt(sessionToken ?? "");
       const taskUid = userInfo.taskUid ?? null;
       if (!taskUid) {
@@ -306,8 +338,9 @@ class SDKServer {
 
     // If user not in DB, sync from OAuth server automatically
     if (!user) {
-      if (sharedHosting()) throw ForbiddenError('Tenant membership required');
-      if (process.env.LOCAL_MODE === 'true') throw ForbiddenError('Local user not found');
+      if (sharedHosting()) throw ForbiddenError("Tenant membership required");
+      if (process.env.LOCAL_MODE === "true")
+        throw ForbiddenError("Local user not found");
       try {
         const userInfo = await this.getUserInfoWithJwt(sessionToken ?? "");
         await db.upsertUser({
@@ -335,9 +368,16 @@ class SDKServer {
     // The "last seen" stamp was written on every request: two extra statements per API call, on the same
     // row, for every signed-in user. Refresh it at most every few minutes. The owner promotion inside
     // upsertUser still runs immediately when it applies.
-    const lastSeen = user.lastSignedIn ? new Date(user.lastSignedIn).getTime() : 0;
-    const stale = Math.abs(signedInAt.getTime() - lastSeen) > LAST_SEEN_WRITE_MS;
-    const promoteOwner = !sharedHosting() && !!ENV.ownerOpenId && user.openId === ENV.ownerOpenId && user.role !== "admin";
+    const lastSeen = user.lastSignedIn
+      ? new Date(user.lastSignedIn).getTime()
+      : 0;
+    const stale =
+      Math.abs(signedInAt.getTime() - lastSeen) > LAST_SEEN_WRITE_MS;
+    const promoteOwner =
+      !sharedHosting() &&
+      !!ENV.ownerOpenId &&
+      user.openId === ENV.ownerOpenId &&
+      user.role !== "admin";
     if (stale || promoteOwner) {
       await db.upsertUser({
         openId: user.openId,

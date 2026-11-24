@@ -59,7 +59,8 @@ export default function Documents() {
   const [editingMeta, setEditingMeta] = useState(false);
   useEffect(() => {
     const id = deepLink ? Number(deepLink) : null;
-    const validId = id != null && Number.isSafeInteger(id) && id > 0 ? id : null;
+    const validId =
+      id != null && Number.isSafeInteger(id) && id > 0 ? id : null;
     setSelected(validId);
     setMode(validId ? "detail" : null);
     setEditingMeta(false);
@@ -336,10 +337,7 @@ export default function Documents() {
           doc && (
             <>
               {doc.latest && (
-                <a
-                  href={doc.latest.url}
-                  target={FILE_TAB}
-                >
+                <a href={doc.latest.url} target={FILE_TAB}>
                   <Button size="sm" variant="outline">
                     <ExternalLink className="size-3.5" />
                     Open current

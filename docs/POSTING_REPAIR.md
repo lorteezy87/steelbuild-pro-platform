@@ -24,7 +24,7 @@ recomputedAt is a durable pending projection marker committed with posting. The 
 
 ## Reproduction
 
-Install dependencies using the committed lockfile. Tests do not use DATABASE_URL. Supply POSTING_TEST_MYSQL pointing only to a disposable MySQL server whose account can create/drop test databases. Each test suite creates keystone_posting_test_<timestamp>, applies all SQL migrations to it, and drops only that newly created database on completion. It never migrates existing customer databases.
+Install dependencies using the committed lockfile. Tests do not use DATABASE*URL. Supply POSTING_TEST_MYSQL pointing only to a disposable MySQL server whose account can create/drop test databases. Each test suite creates keystone_posting_test*<timestamp>, applies all SQL migrations to it, and drops only that newly created database on completion. It never migrates existing customer databases.
 
 PowerShell:
 

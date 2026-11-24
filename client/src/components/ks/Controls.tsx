@@ -11,8 +11,20 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { useRefData } from "@/lib/ref";
 import { cn } from "@/lib/utils";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -49,11 +61,23 @@ export function RecordDrawer({
         <SheetHeader className="gap-1 border-b border-[var(--ks-rule)] px-5 pb-3.5 pt-4 pr-12 text-left">
           {eyebrow && <div className="label-caps">{eyebrow}</div>}
           <SheetTitle className="text-[21px] leading-tight">{title}</SheetTitle>
-          <SheetDescription className="sr-only">Record details</SheetDescription>
-          {actions && <div className="mt-2 flex flex-wrap items-center gap-2">{actions}</div>}
+          <SheetDescription className="sr-only">
+            Record details
+          </SheetDescription>
+          {actions && (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {actions}
+            </div>
+          )}
         </SheetHeader>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
-        {footer && <div className="border-t border-[var(--ks-rule)] px-5 py-3">{footer}</div>}
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+          {children}
+        </div>
+        {footer && (
+          <div className="border-t border-[var(--ks-rule)] px-5 py-3">
+            {footer}
+          </div>
+        )}
       </SheetContent>
     </Sheet>
   );
@@ -85,10 +109,22 @@ export function SimpleSelect<T extends string>({
   disabled?: boolean;
   size?: "sm" | "default";
 }) {
-  const opts = Array.isArray(options) ? options : (Object.entries(options) as [T, string][]).map(([v, l]) => ({ value: v, label: l }));
+  const opts = Array.isArray(options)
+    ? options
+    : (Object.entries(options) as [T, string][]).map(([v, l]) => ({
+        value: v,
+        label: l,
+      }));
   return (
-    <Select value={value ?? (allowNone ? NONE : undefined)} onValueChange={v => onChange(v === NONE ? null : (v as T))} disabled={disabled}>
-      <SelectTrigger size={size} className={cn("w-full bg-[var(--ks-paper)]", className)}>
+    <Select
+      value={value ?? (allowNone ? NONE : undefined)}
+      onValueChange={v => onChange(v === NONE ? null : (v as T))}
+      disabled={disabled}
+    >
+      <SelectTrigger
+        size={size}
+        className={cn("w-full bg-[var(--ks-paper)]", className)}
+      >
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
@@ -118,15 +154,27 @@ export function UserSelect({
   placeholder?: string;
   includePassive?: boolean;
   className?: string;
-  filter?: (u: { id: number; accessType: string; jobRoleId: number | null }) => boolean;
+  filter?: (u: {
+    id: number;
+    accessType: string;
+    jobRoleId: number | null;
+  }) => boolean;
 }) {
   const { ref } = useRefData();
-  const users = (ref?.users ?? []).filter(u => u.isActive && (includePassive || u.accessType !== "passive") && (!filter || filter(u)));
+  const users = (ref?.users ?? []).filter(
+    u =>
+      u.isActive &&
+      (includePassive || u.accessType !== "passive") &&
+      (!filter || filter(u))
+  );
   return (
     <SimpleSelect
       value={value != null ? String(value) : null}
       onChange={v => onChange(v ? Number(v) : null)}
-      options={users.map(u => ({ value: String(u.id), label: u.name ?? `User ${u.id}` }))}
+      options={users.map(u => ({
+        value: String(u.id),
+        label: u.name ?? `User ${u.id}`,
+      }))}
       allowNone={allowNone}
       placeholder={placeholder}
       className={className}
@@ -151,7 +199,9 @@ export function CompanySelect({
 }) {
   const { ref } = useRefData();
   const types = type ? (Array.isArray(type) ? type : [type]) : null;
-  const cos = (ref?.companies ?? []).filter(c => !types || types.includes(c.type));
+  const cos = (ref?.companies ?? []).filter(
+    c => !types || types.includes(c.type)
+  );
   return (
     <SimpleSelect
       value={value != null ? String(value) : null}
@@ -165,7 +215,17 @@ export function CompanySelect({
 }
 
 /** Native date input bound to YYYY-MM-DD strings (or null). */
-export function DateInput({ value, onChange, className, disabled }: { value: string | null | undefined; onChange: (v: string | null) => void; className?: string; disabled?: boolean }) {
+export function DateInput({
+  value,
+  onChange,
+  className,
+  disabled,
+}: {
+  value: string | null | undefined;
+  onChange: (v: string | null) => void;
+  className?: string;
+  disabled?: boolean;
+}) {
   return (
     <Input
       type="date"
@@ -222,7 +282,8 @@ export function NumberInput({
     }
   }, [value, shown]);
   const parsed = parseNumberText(text);
-  const invalid = Number.isNaN(parsed) || (parsed != null && min != null && parsed < min);
+  const invalid =
+    Number.isNaN(parsed) || (parsed != null && min != null && parsed < min);
   return (
     <Input
       type="text"
@@ -244,7 +305,11 @@ export function NumberInput({
         const n = parseNumberText(text);
         if (n != null && !Number.isNaN(n)) setText(String(n));
       }}
-      className={cn("num bg-[var(--ks-paper)]", invalid && "border-[var(--ks-red)]", className)}
+      className={cn(
+        "num bg-[var(--ks-paper)]",
+        invalid && "border-[var(--ks-red)]",
+        className
+      )}
     />
   );
 }
@@ -283,11 +348,22 @@ export function ConfirmButton({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
-          {body && <AlertDialogDescription asChild><div>{body}</div></AlertDialogDescription>}
+          {body && (
+            <AlertDialogDescription asChild>
+              <div>{body}</div>
+            </AlertDialogDescription>
+          )}
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm} className={destructive ? "bg-destructive text-white hover:bg-destructive/90" : undefined}>
+          <AlertDialogAction
+            onClick={onConfirm}
+            className={
+              destructive
+                ? "bg-destructive text-white hover:bg-destructive/90"
+                : undefined
+            }
+          >
             {confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>

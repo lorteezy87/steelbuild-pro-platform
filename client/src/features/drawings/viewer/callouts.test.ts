@@ -1,14 +1,39 @@
 // Sheet viewer rules: callout links, detail location, printed scales and field dimensions.
 // Ported from SteelBuild test/viewer.test.js.
 import { describe, expect, it } from "vitest";
-import { feet, find, locate, parseFeet, scales, searchLines, lines, sheetLinks, textBoxes, type Box, type SheetIndex } from "./callouts";
+import {
+  feet,
+  find,
+  locate,
+  parseFeet,
+  scales,
+  searchLines,
+  lines,
+  sheetLinks,
+  textBoxes,
+  type Box,
+  type SheetIndex,
+} from "./callouts";
 
 // A text item as the viewer makes it: x, y top-left, w by characters, h = font size
-const B = (s: string, x: number, y: number, h = 14): Box => ({ s, x, y, w: s.length * h * 0.55, h, rot: false });
+const B = (s: string, x: number, y: number, h = 14): Box => ({
+  s,
+  x,
+  y,
+  w: s.length * h * 0.55,
+  h,
+  rot: false,
+});
 // a detail bubble: id centred over the sheet number
-const bubble = (det: string, sh: string, cx: number, cy: number) => [B(det, cx - det.length * 5.5, cy - 24, 20), B(sh, cx - sh.length * 3.9, cy + 6, 14)];
+const bubble = (det: string, sh: string, cx: number, cy: number) => [
+  B(det, cx - det.length * 5.5, cy - 24, 20),
+  B(sh, cx - sh.length * 3.9, cy + 6, 14),
+];
 const index: SheetIndex<string> = new Map(
-  ["S-101", "S-201", "S-301", "S-501", "1001"].map(s => [s.toLowerCase().replace(/[\s-]+/g, ""), { sid: "id-" + s, sheet: s }])
+  ["S-101", "S-201", "S-301", "S-501", "1001"].map(s => [
+    s.toLowerCase().replace(/[\s-]+/g, ""),
+    { sid: "id-" + s, sheet: s },
+  ])
 );
 
 describe("callouts", () => {
@@ -27,7 +52,9 @@ describe("callouts", () => {
       ["bubble", "5", "S-501"],
       ["bubble", "3", "S-301"],
     ]);
-    expect(got.some(g => g[0] === "callout" && g[1] === "2" && g[2] === "S-501")).toBe(true); // DETAIL 2/S-501
+    expect(
+      got.some(g => g[0] === "callout" && g[1] === "2" && g[2] === "S-501")
+    ).toBe(true); // DETAIL 2/S-501
     expect(got.some(g => g[1] === "" && g[2] === "S-201")).toBe(true); // REFER TO S-201
     expect(got.some(g => g[2] === "S-301" && g[1] === "")).toBe(true); // a sheet number in a note
     expect(L.some(l => l.sheet === "S-101")).toBe(false); // the sheet's own title block number is not a link
@@ -52,7 +79,12 @@ describe("callouts", () => {
   });
 
   it("text split across items on one line still links", () => {
-    const boxes = [B("SEE DETAIL ", 100, 100), B("5", 100 + 11 * 7.7, 100), B("/", 100 + 12 * 7.7, 100), B("S-501", 100 + 13 * 7.7, 100)];
+    const boxes = [
+      B("SEE DETAIL ", 100, 100),
+      B("5", 100 + 11 * 7.7, 100),
+      B("/", 100 + 12 * 7.7, 100),
+      B("S-501", 100 + 13 * 7.7, 100),
+    ];
     const L = find(boxes, index, "S-101");
     expect(L.length).toBe(1);
     expect(L[0].detail).toBe("5");
@@ -60,11 +92,17 @@ describe("callouts", () => {
   });
 
   it("rotated text is not read for links", () => {
-    expect(find([{ ...B("SEE S-201", 100, 100), rot: true }], index, "S-101")).toEqual([]);
+    expect(
+      find([{ ...B("SEE S-201", 100, 100), rot: true }], index, "S-101")
+    ).toEqual([]);
   });
 
   it("a detail's own title bubble is not a link to itself", () => {
-    const boxes = [...bubble("5", "S-501", 2000, 500), B("TYPICAL BASE PLATE DETAIL", 2060, 485, 22), B("SEE 2/S-201", 100, 100)];
+    const boxes = [
+      ...bubble("5", "S-501", 2000, 500),
+      B("TYPICAL BASE PLATE DETAIL", 2060, 485, 22),
+      B("SEE 2/S-201", 100, 100),
+    ];
     const all = find(boxes, index, "S-501");
     expect(all.some(l => l.same && l.detail === "5")).toBe(true);
     const L = sheetLinks(boxes, index, "S-501");
@@ -84,7 +122,10 @@ describe("detail location", () => {
     ];
     const at = locate(boxes, "5", "S-501");
     expect(at && at.sure).toBe(true);
-    expect(Math.abs(at!.x + at!.w / 2 - 2000) < 30 && Math.abs(at!.y + at!.h / 2 - 486) < 40).toBe(true);
+    expect(
+      Math.abs(at!.x + at!.w / 2 - 2000) < 30 &&
+        Math.abs(at!.y + at!.h / 2 - 486) < 40
+    ).toBe(true);
     expect(locate(boxes, "9", "S-501")).toBeNull(); // an absent detail is not guessed
     expect(locate([B("5", 50, 50, 10)], "5", "S-501")).toBeNull(); // a stray 5 is not a detail title
   });
@@ -92,7 +133,12 @@ describe("detail location", () => {
 
 describe("printed scales and field dimensions", () => {
   it("reads printed scales as feet per page unit", () => {
-    const sc = scales([B('SCALE: 1/8" = 1\'-0"', 0, 0), B('SCALE: 1 1/2" = 1\'-0"', 0, 40), B("1\" = 10'", 0, 80), B('SCALE: 1/8" = 1\'-0"', 0, 120)]);
+    const sc = scales([
+      B('SCALE: 1/8" = 1\'-0"', 0, 0),
+      B('SCALE: 1 1/2" = 1\'-0"', 0, 40),
+      B("1\" = 10'", 0, 80),
+      B('SCALE: 1/8" = 1\'-0"', 0, 120),
+    ]);
     expect(sc.map(s => [s.label, +(s.fpu * 72).toFixed(4)])).toEqual([
       ['1/8" = 1\'-0"', 8],
       ['1 1/2" = 1\'-0"', 0.6667],
@@ -120,7 +166,11 @@ describe("printed scales and field dimensions", () => {
 
 describe("text", () => {
   it("search finds every occurrence across joined items", () => {
-    const ls = lines([B("ANCHOR ", 100, 100), B("BOLT", 100 + 7 * 7.7, 100), B("anchor bolt", 100, 200)]);
+    const ls = lines([
+      B("ANCHOR ", 100, 100),
+      B("BOLT", 100 + 7 * 7.7, 100),
+      B("anchor bolt", 100, 200),
+    ]);
     const hits = searchLines(ls, "anchor bolt");
     expect(hits.length).toBe(2);
     expect(hits[0].area.x).toBeCloseTo(100, 0);

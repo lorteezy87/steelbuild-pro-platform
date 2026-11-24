@@ -31,10 +31,12 @@ import { loadDemoData } from "../services/demo";
 import { bad, defined, zDay, zId, zText } from "./_util";
 import { refreshItem, refreshItemsForProject } from "../services/wf";
 import type { OrgSettings } from "./ref";
-import { hashPassword } from '../local';
+import { hashPassword } from "../local";
 
 const accessType = z.enum(Object.keys(ACCESS_TYPES) as [string, ...string[]]);
-const privilege = z.string().refine(p => p in ALL_PRIVILEGES, "Unknown privilege");
+const privilege = z
+  .string()
+  .refine(p => p in ALL_PRIVILEGES, "Unknown privilege");
 
 const userInput = z.object({
   localPassword: z.string().min(12).max(256).optional(),
@@ -65,7 +67,10 @@ const companyInput = z.object({
 async function requireCompanyEditor(ctx: Parameters<typeof hasPriv>[0]) {
   if (ctx.user.role === "admin") return;
   if (!(await hasPriv(ctx, "project.create"))) {
-    throw new TRPCError({ code: "FORBIDDEN", message: "Only admins or users who can create jobs may edit companies" });
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Only admins or users who can create jobs may edit companies",
+    });
   }
 }
 
@@ -78,43 +83,57 @@ export const adminRouter = router({
       const ra = await d.select().from(roleAssignments);
       return rows.map(u => ({
         ...u,
-        pending: process.env.LOCAL_MODE === 'true' ? u.loginMethod !== 'password' : u.openId.startsWith("local:"),
+        pending:
+          process.env.LOCAL_MODE === "true"
+            ? u.loginMethod !== "password"
+            : u.openId.startsWith("local:"),
         roleAssignments: ra.filter(a => a.userId === u.id),
       }));
     }),
     create: adminProcedure.input(userInput).mutation(async ({ input }) => {
       const d = await db();
-      if (input.localPassword && process.env.LOCAL_MODE !== 'true') bad('Local passwords require local mode');
-      if (input.localPassword && !input.email) bad('An email is required for local sign-in');
+      if (input.localPassword && process.env.LOCAL_MODE !== "true")
+        bad("Local passwords require local mode");
+      if (input.localPassword && !input.email)
+        bad("An email is required for local sign-in");
       if (input.email) {
-        const dup = await d.select({ id: users.id }).from(users).where(eq(users.email, input.email)).limit(1);
+        const dup = await d
+          .select({ id: users.id })
+          .from(users)
+          .where(eq(users.email, input.email))
+          .limit(1);
         if (dup.length) bad("A user with this email already exists");
       }
       return d.transaction(async tx => {
-      const [{ id }] = await tx
-        .insert(users)
-        .values({
-          openId: `local:${randomUUID()}`,
-          name: input.name,
-          email: input.email?.trim().toLowerCase() ?? null,
-          accessType: input.accessType ?? "team_member",
-          role: input.isAdmin ? "admin" : "user",
-          title: input.title ?? null,
-          phone: input.phone ?? null,
-          supervisorId: input.supervisorId ?? null,
-          jobRoleId: input.jobRoleId ?? null,
-          costRate: input.costRate ?? null,
-          billRate: input.billRate ?? null,
-          calendarId: input.calendarId ?? null,
-          loginMethod: null,
-          isActive: input.isActive ?? true,
-        })
-        .$returningId();
-      if (input.localPassword) {
-        await tx.execute(sql`INSERT INTO local_credentials (userId,email,passwordHash) VALUES (${id},${input.email!.trim().toLowerCase()},${hashPassword(input.localPassword)})`);
-        await tx.update(users).set({ loginMethod: 'password', openId: `desktop:${randomUUID()}` }).where(eq(users.id,id));
-      }
-      return { id };
+        const [{ id }] = await tx
+          .insert(users)
+          .values({
+            openId: `local:${randomUUID()}`,
+            name: input.name,
+            email: input.email?.trim().toLowerCase() ?? null,
+            accessType: input.accessType ?? "team_member",
+            role: input.isAdmin ? "admin" : "user",
+            title: input.title ?? null,
+            phone: input.phone ?? null,
+            supervisorId: input.supervisorId ?? null,
+            jobRoleId: input.jobRoleId ?? null,
+            costRate: input.costRate ?? null,
+            billRate: input.billRate ?? null,
+            calendarId: input.calendarId ?? null,
+            loginMethod: null,
+            isActive: input.isActive ?? true,
+          })
+          .$returningId();
+        if (input.localPassword) {
+          await tx.execute(
+            sql`INSERT INTO local_credentials (userId,email,passwordHash) VALUES (${id},${input.email!.trim().toLowerCase()},${hashPassword(input.localPassword)})`
+          );
+          await tx
+            .update(users)
+            .set({ loginMethod: "password", openId: `desktop:${randomUUID()}` })
+            .where(eq(users.id, id));
+        }
+        return { id };
       });
     }),
     update: adminProcedure
@@ -122,34 +141,68 @@ export const adminRouter = router({
       .mutation(async ({ ctx, input }) => {
         const d = await db();
         const { id, isAdmin, localPassword, ...rest } = input;
-        if (localPassword && process.env.LOCAL_MODE !== 'true') bad('Local passwords require local mode');
-        if (id === ctx.user.id && (isAdmin === false || rest.isActive === false || rest.accessType === "passive")) {
+        if (localPassword && process.env.LOCAL_MODE !== "true")
+          bad("Local passwords require local mode");
+        if (
+          id === ctx.user.id &&
+          (isAdmin === false ||
+            rest.isActive === false ||
+            rest.accessType === "passive")
+        ) {
           bad("You cannot remove your own admin access or deactivate yourself");
         }
         const set: Record<string, unknown> = defined(rest);
         if (isAdmin !== undefined) set.role = isAdmin ? "admin" : "user";
         await d.transaction(async tx => {
-          const [current] = await tx.select().from(users).where(eq(users.id,id)).limit(1);
-          if (!current) bad('User not found');
-          const email = (rest.email === undefined ? current.email : rest.email)?.trim().toLowerCase() ?? null;
+          const [current] = await tx
+            .select()
+            .from(users)
+            .where(eq(users.id, id))
+            .limit(1);
+          if (!current) bad("User not found");
+          const email =
+            (rest.email === undefined ? current.email : rest.email)
+              ?.trim()
+              .toLowerCase() ?? null;
           if (email) {
-            const duplicate = await tx.select({ id: users.id }).from(users).where(and(eq(users.email,email),ne(users.id,id))).limit(1);
-            if (duplicate.length) bad('A user with this email already exists');
+            const duplicate = await tx
+              .select({ id: users.id })
+              .from(users)
+              .where(and(eq(users.email, email), ne(users.id, id)))
+              .limit(1);
+            if (duplicate.length) bad("A user with this email already exists");
           }
-          if (process.env.LOCAL_MODE === 'true' && (current.loginMethod === 'password' || localPassword) && !email) bad('An email is required for local sign-in');
+          if (
+            process.env.LOCAL_MODE === "true" &&
+            (current.loginMethod === "password" || localPassword) &&
+            !email
+          )
+            bad("An email is required for local sign-in");
           if (rest.email !== undefined) set.email = email;
           if (localPassword) {
-            const [conflict] = await tx.execute(sql`SELECT userId FROM local_credentials WHERE email=${email} AND userId<>${id}`);
-            if ((conflict as unknown as unknown[]).length) bad('This email is already used by another local login');
+            const [conflict] = await tx.execute(
+              sql`SELECT userId FROM local_credentials WHERE email=${email} AND userId<>${id}`
+            );
+            if ((conflict as unknown as unknown[]).length)
+              bad("This email is already used by another local login");
             const passwordHash = hashPassword(localPassword);
-            await tx.execute(sql`INSERT INTO local_credentials (userId,email,passwordHash) VALUES (${id},${email},${passwordHash}) ON DUPLICATE KEY UPDATE email=${email},passwordHash=${passwordHash}`);
+            await tx.execute(
+              sql`INSERT INTO local_credentials (userId,email,passwordHash) VALUES (${id},${email},${passwordHash}) ON DUPLICATE KEY UPDATE email=${email},passwordHash=${passwordHash}`
+            );
             // Rotating the identity invalidates previously issued sessions after a password reset.
             set.openId = `desktop:${randomUUID()}`;
-            set.loginMethod = 'password';
-          } else if (process.env.LOCAL_MODE === 'true' && current.loginMethod === 'password' && rest.email !== undefined) {
-            await tx.execute(sql`UPDATE local_credentials SET email=${email} WHERE userId=${id}`);
+            set.loginMethod = "password";
+          } else if (
+            process.env.LOCAL_MODE === "true" &&
+            current.loginMethod === "password" &&
+            rest.email !== undefined
+          ) {
+            await tx.execute(
+              sql`UPDATE local_credentials SET email=${email} WHERE userId=${id}`
+            );
           }
-          if (Object.keys(set).length) await tx.update(users).set(set).where(eq(users.id, id));
+          if (Object.keys(set).length)
+            await tx.update(users).set(set).where(eq(users.id, id));
         });
         return { ok: true };
       }),
@@ -159,12 +212,19 @@ export const adminRouter = router({
   roles: router({
     list: protectedProcedure.query(async () => {
       const d = await db();
-      const rows = await d.select().from(securityRoles).orderBy(asc(securityRoles.name));
+      const rows = await d
+        .select()
+        .from(securityRoles)
+        .orderBy(asc(securityRoles.name));
       const privs = await d.select().from(rolePrivileges);
       return rows.map(r => ({
         ...r,
-        grants: privs.filter(p => p.roleId === r.id && p.effect === "grant").map(p => p.privilege),
-        denies: privs.filter(p => p.roleId === r.id && p.effect === "deny").map(p => p.privilege),
+        grants: privs
+          .filter(p => p.roleId === r.id && p.effect === "grant")
+          .map(p => p.privilege),
+        denies: privs
+          .filter(p => p.roleId === r.id && p.effect === "deny")
+          .map(p => p.privilege),
       }));
     }),
     upsert: adminProcedure
@@ -180,52 +240,99 @@ export const adminRouter = router({
       .mutation(async ({ input }) => {
         const d = await db();
         const overlap = input.grants.filter(g => input.denies.includes(g));
-        if (overlap.length) bad(`A privilege cannot be both granted and denied: ${overlap.join(", ")}`);
+        if (overlap.length)
+          bad(
+            `A privilege cannot be both granted and denied: ${overlap.join(", ")}`
+          );
         let roleId = input.id;
         if (roleId) {
           await d
             .update(securityRoles)
             .set({ name: input.name, description: input.description ?? null })
             .where(eq(securityRoles.id, roleId));
-          await d.delete(rolePrivileges).where(eq(rolePrivileges.roleId, roleId));
+          await d
+            .delete(rolePrivileges)
+            .where(eq(rolePrivileges.roleId, roleId));
         } else {
-          const key = input.name.toLowerCase().replace(/[^a-z0-9]+/g, "_").slice(0, 48) + "_" + Date.now().toString(36);
+          const key =
+            input.name
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, "_")
+              .slice(0, 48) +
+            "_" +
+            Date.now().toString(36);
           [{ id: roleId }] = await d
             .insert(securityRoles)
-            .values({ key, name: input.name, description: input.description ?? null, isSystem: false })
+            .values({
+              key,
+              name: input.name,
+              description: input.description ?? null,
+              isSystem: false,
+            })
             .$returningId();
         }
         const rows = [
-          ...input.grants.map(p => ({ roleId: roleId!, privilege: p, effect: "grant" })),
-          ...input.denies.map(p => ({ roleId: roleId!, privilege: p, effect: "deny" })),
+          ...input.grants.map(p => ({
+            roleId: roleId!,
+            privilege: p,
+            effect: "grant",
+          })),
+          ...input.denies.map(p => ({
+            roleId: roleId!,
+            privilege: p,
+            effect: "deny",
+          })),
         ];
         if (rows.length) await d.insert(rolePrivileges).values(rows);
         invalidateRoleCache();
         return { id: roleId };
       }),
-    remove: adminProcedure.input(z.object({ id: zId })).mutation(async ({ input }) => {
-      const d = await db();
-      const [r] = await d.select().from(securityRoles).where(eq(securityRoles.id, input.id)).limit(1);
-      if (!r) bad("Role not found");
-      if (r.isSystem) bad("System roles cannot be deleted; edit their privileges instead");
-      await d.delete(roleAssignments).where(eq(roleAssignments.roleId, input.id));
-      await d.delete(rolePrivileges).where(eq(rolePrivileges.roleId, input.id));
-      await d.delete(securityRoles).where(eq(securityRoles.id, input.id));
-      invalidateRoleCache();
-      return { ok: true };
-    }),
+    remove: adminProcedure
+      .input(z.object({ id: zId }))
+      .mutation(async ({ input }) => {
+        const d = await db();
+        const [r] = await d
+          .select()
+          .from(securityRoles)
+          .where(eq(securityRoles.id, input.id))
+          .limit(1);
+        if (!r) bad("Role not found");
+        if (r.isSystem)
+          bad("System roles cannot be deleted; edit their privileges instead");
+        await d
+          .delete(roleAssignments)
+          .where(eq(roleAssignments.roleId, input.id));
+        await d
+          .delete(rolePrivileges)
+          .where(eq(rolePrivileges.roleId, input.id));
+        await d.delete(securityRoles).where(eq(securityRoles.id, input.id));
+        invalidateRoleCache();
+        return { ok: true };
+      }),
   }),
 
   /* ---------------- Role assignments ---------------- */
   assignments: router({
     list: adminProcedure
-      .input(z.object({ scopeType: z.enum(["global", "workspace", "project"]).optional(), scopeId: zId.optional() }).optional())
+      .input(
+        z
+          .object({
+            scopeType: z.enum(["global", "workspace", "project"]).optional(),
+            scopeId: zId.optional(),
+          })
+          .optional()
+      )
       .query(async ({ input }) => {
         const d = await db();
         const conds = [];
-        if (input?.scopeType) conds.push(eq(roleAssignments.scopeType, input.scopeType));
-        if (input?.scopeId) conds.push(eq(roleAssignments.scopeId, input.scopeId));
-        return d.select().from(roleAssignments).where(conds.length ? and(...conds) : undefined);
+        if (input?.scopeType)
+          conds.push(eq(roleAssignments.scopeType, input.scopeType));
+        if (input?.scopeId)
+          conds.push(eq(roleAssignments.scopeId, input.scopeId));
+        return d
+          .select()
+          .from(roleAssignments)
+          .where(conds.length ? and(...conds) : undefined);
       }),
     add: adminProcedure
       .input(
@@ -237,7 +344,8 @@ export const adminRouter = router({
         })
       )
       .mutation(async ({ input }) => {
-        if (input.scopeType !== "global" && !input.scopeId) bad("Choose a workspace or job for this assignment");
+        if (input.scopeType !== "global" && !input.scopeId)
+          bad("Choose a workspace or job for this assignment");
         const d = await db();
         const scopeId = input.scopeType === "global" ? null : input.scopeId!;
         const existing = await d
@@ -254,24 +362,38 @@ export const adminRouter = router({
         await d.insert(roleAssignments).values({ ...input, scopeId });
         return { ok: true };
       }),
-    remove: adminProcedure.input(z.object({ id: zId })).mutation(async ({ input }) => {
-      const d = await db();
-      await d.delete(roleAssignments).where(eq(roleAssignments.id, input.id));
-      return { ok: true };
-    }),
+    remove: adminProcedure
+      .input(z.object({ id: zId }))
+      .mutation(async ({ input }) => {
+        const d = await db();
+        await d.delete(roleAssignments).where(eq(roleAssignments.id, input.id));
+        return { ok: true };
+      }),
   }),
 
   /* ---------------- Workspaces ---------------- */
   workspaces: router({
     upsert: adminProcedure
-      .input(z.object({ id: zId.optional(), name: zText(128).min(1), description: z.string().max(1000).nullable().optional() }))
+      .input(
+        z.object({
+          id: zId.optional(),
+          name: zText(128).min(1),
+          description: z.string().max(1000).nullable().optional(),
+        })
+      )
       .mutation(async ({ input }) => {
         const d = await db();
         if (input.id) {
-          await d.update(workspaces).set({ name: input.name, description: input.description ?? null }).where(eq(workspaces.id, input.id));
+          await d
+            .update(workspaces)
+            .set({ name: input.name, description: input.description ?? null })
+            .where(eq(workspaces.id, input.id));
           return { id: input.id };
         }
-        const [{ id }] = await d.insert(workspaces).values({ name: input.name, description: input.description ?? null }).$returningId();
+        const [{ id }] = await d
+          .insert(workspaces)
+          .values({ name: input.name, description: input.description ?? null })
+          .$returningId();
         return { id };
       }),
   }),
@@ -295,23 +417,32 @@ export const adminRouter = router({
           await d.update(jobRoles).set(rest).where(eq(jobRoles.id, id));
           return { id };
         }
-        const [{ id: newId }] = await d.insert(jobRoles).values(rest).$returningId();
+        const [{ id: newId }] = await d
+          .insert(jobRoles)
+          .values(rest)
+          .$returningId();
         return { id: newId };
       }),
   }),
 
   /* ---------------- Calendars ---------------- */
   calendars: router({
-    get: protectedProcedure.input(z.object({ id: zId })).query(async ({ input }) => {
-      const d = await db();
-      const [c] = await d.select().from(calendars).where(eq(calendars.id, input.id)).limit(1);
-      const ex = await d
-        .select()
-        .from(calendarExceptions)
-        .where(eq(calendarExceptions.calendarId, input.id))
-        .orderBy(asc(calendarExceptions.date));
-      return { ...c, exceptions: ex };
-    }),
+    get: protectedProcedure
+      .input(z.object({ id: zId }))
+      .query(async ({ input }) => {
+        const d = await db();
+        const [c] = await d
+          .select()
+          .from(calendars)
+          .where(eq(calendars.id, input.id))
+          .limit(1);
+        const ex = await d
+          .select()
+          .from(calendarExceptions)
+          .where(eq(calendarExceptions.calendarId, input.id))
+          .orderBy(asc(calendarExceptions.date));
+        return { ...c, exceptions: ex };
+      }),
     upsert: adminProcedure
       .input(
         z.object({
@@ -328,39 +459,64 @@ export const adminRouter = router({
         if (rest.isDefault) await d.update(calendars).set({ isDefault: false });
         let calId = id;
         if (id) await d.update(calendars).set(rest).where(eq(calendars.id, id));
-        else [{ id: calId }] = await d.insert(calendars).values({ ...rest, isDefault: rest.isDefault ?? false }).$returningId();
+        else
+          [{ id: calId }] = await d
+            .insert(calendars)
+            .values({ ...rest, isDefault: rest.isDefault ?? false })
+            .$returningId();
         invalidateCalendars();
         return { id: calId };
       }),
     addException: adminProcedure
-      .input(z.object({ calendarId: zId, date: zDay, name: zText(128).optional(), isWorking: z.boolean().default(false) }))
+      .input(
+        z.object({
+          calendarId: zId,
+          date: zDay,
+          name: zText(128).optional(),
+          isWorking: z.boolean().default(false),
+        })
+      )
       .mutation(async ({ input }) => {
         const d = await db();
-        await d.insert(calendarExceptions).values({ ...input, name: input.name ?? null });
+        await d
+          .insert(calendarExceptions)
+          .values({ ...input, name: input.name ?? null });
         invalidateCalendars();
         return { ok: true };
       }),
-    removeException: adminProcedure.input(z.object({ id: zId })).mutation(async ({ input }) => {
-      const d = await db();
-      await d.delete(calendarExceptions).where(eq(calendarExceptions.id, input.id));
-      invalidateCalendars();
-      return { ok: true };
-    }),
+    removeException: adminProcedure
+      .input(z.object({ id: zId }))
+      .mutation(async ({ input }) => {
+        const d = await db();
+        await d
+          .delete(calendarExceptions)
+          .where(eq(calendarExceptions.id, input.id));
+        invalidateCalendars();
+        return { ok: true };
+      }),
   }),
 
   /* ---------------- Companies & contacts ---------------- */
   companies: router({
-    upsert: protectedProcedure.input(companyInput.extend({ id: zId.optional() })).mutation(async ({ ctx, input }) => {
-      await requireCompanyEditor(ctx);
-      const d = await db();
-      const { id, ...rest } = input;
-      if (id) {
-        await d.update(companies).set(defined(rest)).where(eq(companies.id, id));
-        return { id };
-      }
-      const [{ id: newId }] = await d.insert(companies).values(rest).$returningId();
-      return { id: newId };
-    }),
+    upsert: protectedProcedure
+      .input(companyInput.extend({ id: zId.optional() }))
+      .mutation(async ({ ctx, input }) => {
+        await requireCompanyEditor(ctx);
+        const d = await db();
+        const { id, ...rest } = input;
+        if (id) {
+          await d
+            .update(companies)
+            .set(defined(rest))
+            .where(eq(companies.id, id));
+          return { id };
+        }
+        const [{ id: newId }] = await d
+          .insert(companies)
+          .values(rest)
+          .$returningId();
+        return { id: newId };
+      }),
     upsertContact: protectedProcedure
       .input(
         z.object({
@@ -380,15 +536,20 @@ export const adminRouter = router({
           await d.update(contacts).set(rest).where(eq(contacts.id, id));
           return { id };
         }
-        const [{ id: newId }] = await d.insert(contacts).values(rest).$returningId();
+        const [{ id: newId }] = await d
+          .insert(contacts)
+          .values(rest)
+          .$returningId();
         return { id: newId };
       }),
-    removeContact: protectedProcedure.input(z.object({ id: zId })).mutation(async ({ ctx, input }) => {
-      await requireCompanyEditor(ctx);
-      const d = await db();
-      await d.delete(contacts).where(eq(contacts.id, input.id));
-      return { ok: true };
-    }),
+    removeContact: protectedProcedure
+      .input(z.object({ id: zId }))
+      .mutation(async ({ ctx, input }) => {
+        await requireCompanyEditor(ctx);
+        const d = await db();
+        await d.delete(contacts).where(eq(contacts.id, input.id));
+        return { ok: true };
+      }),
   }),
 
   /* ---------------- Equipment ---------------- */
@@ -417,18 +578,34 @@ export const adminRouter = router({
         const { id, ...rest } = input;
         // A basis without its rate would cost $0 silently; refuse instead.
         const missing =
-          (rest.chargeBasis === "day" || rest.chargeBasis === "day_used") && !(rest.dailyRate > 0) ? "a daily rate"
-          : rest.chargeBasis === "week" && !(rest.weeklyRate > 0) ? "a weekly rate"
-          : rest.chargeBasis === "month" && !(rest.monthlyRate > 0) ? "a monthly rate"
-          : rest.chargeBasis === "best" && !(rest.dailyRate > 0 || rest.weeklyRate > 0 || rest.monthlyRate > 0) ? "at least one of the day, week or month rates"
-          : null;
+          (rest.chargeBasis === "day" || rest.chargeBasis === "day_used") &&
+          !(rest.dailyRate > 0)
+            ? "a daily rate"
+            : rest.chargeBasis === "week" && !(rest.weeklyRate > 0)
+              ? "a weekly rate"
+              : rest.chargeBasis === "month" && !(rest.monthlyRate > 0)
+                ? "a monthly rate"
+                : rest.chargeBasis === "best" &&
+                    !(
+                      rest.dailyRate > 0 ||
+                      rest.weeklyRate > 0 ||
+                      rest.monthlyRate > 0
+                    )
+                  ? "at least one of the day, week or month rates"
+                  : null;
         if (missing)
-          throw new TRPCError({ code: "BAD_REQUEST", message: `${CHARGE_BASES[rest.chargeBasis]} needs ${missing}.` });
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: `${CHARGE_BASES[rest.chargeBasis]} needs ${missing}.`,
+          });
         if (id) {
           await d.update(equipment).set(rest).where(eq(equipment.id, id));
           return { id };
         }
-        const [{ id: newId }] = await d.insert(equipment).values(rest).$returningId();
+        const [{ id: newId }] = await d
+          .insert(equipment)
+          .values(rest)
+          .$returningId();
         return { id: newId };
       }),
   }),
@@ -452,7 +629,10 @@ export const adminRouter = router({
           await d.update(timeCodes).set(rest).where(eq(timeCodes.id, id));
           return { id };
         }
-        const [{ id: newId }] = await d.insert(timeCodes).values(rest).$returningId();
+        const [{ id: newId }] = await d
+          .insert(timeCodes)
+          .values(rest)
+          .$returningId();
         return { id: newId };
       }),
   }),
@@ -474,7 +654,10 @@ export const adminRouter = router({
           await d.update(expenseCodes).set(rest).where(eq(expenseCodes.id, id));
           return { id };
         }
-        const [{ id: newId }] = await d.insert(expenseCodes).values(rest).$returningId();
+        const [{ id: newId }] = await d
+          .insert(expenseCodes)
+          .values(rest)
+          .$returningId();
         return { id: newId };
       }),
   }),
@@ -511,10 +694,16 @@ export const adminRouter = router({
               timezone: zText(64).min(1),
               deliveryLeadDays: z.number().int().min(0).max(30),
               currency: zText(8),
-              timeLockedThrough: zDay.refine(day => {
-                const date = new Date(`${day}T00:00:00Z`);
-                return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === day;
-              }, "Use a valid YYYY-MM-DD date").nullable().optional(),
+              timeLockedThrough: zDay
+                .refine(day => {
+                  const date = new Date(`${day}T00:00:00Z`);
+                  return (
+                    Number.isFinite(date.getTime()) &&
+                    date.toISOString().slice(0, 10) === day
+                  );
+                }, "Use a valid YYYY-MM-DD date")
+                .nullable()
+                .optional(),
             })
             .optional(),
           projectTypes: z.array(zText(64).min(1)).optional(),
@@ -534,24 +723,39 @@ export const adminRouter = router({
             const d = await db();
             const jobs = await d.select({ id: projects.id }).from(projects);
             for (const job of jobs) await refreshItemsForProject(job.id);
-            const unscoped = await d.select({ id: wfItems.id }).from(wfItems).where(isNull(wfItems.projectId));
+            const unscoped = await d
+              .select({ id: wfItems.id })
+              .from(wfItems)
+              .where(isNull(wfItems.projectId));
             for (const item of unscoped) await refreshItem(item.id);
           }
         }
-        if (input.projectTypes) await setSetting("projectTypes", input.projectTypes);
+        if (input.projectTypes)
+          await setSetting("projectTypes", input.projectTypes);
         return { ok: true };
       }),
   }),
 
   /* ---------------- Maintenance ---------------- */
-  recomputeAll: adminProcedure.mutation(async () => ({ projects: await recomputeAll() })),
-  loadDemo: adminProcedure.mutation(async ({ ctx }) => loadDemoData(ctx.user.id)),
-  demoStatus: adminProcedure.query(async () => ({ loaded: await getSetting<boolean>("demo_loaded", false) })),
+  recomputeAll: adminProcedure.mutation(async () => ({
+    projects: await recomputeAll(),
+  })),
+  loadDemo: adminProcedure.mutation(async ({ ctx }) =>
+    loadDemoData(ctx.user.id)
+  ),
+  demoStatus: adminProcedure.query(async () => ({
+    loaded: await getSetting<boolean>("demo_loaded", false),
+  })),
 
   /** Users who can be chosen as approvers / supervisors etc. */
-  userIdsByIds: adminProcedure.input(z.object({ ids: z.array(zId) })).query(async ({ input }) => {
-    if (!input.ids.length) return [];
-    const d = await db();
-    return d.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, input.ids));
-  }),
+  userIdsByIds: adminProcedure
+    .input(z.object({ ids: z.array(zId) }))
+    .query(async ({ input }) => {
+      if (!input.ids.length) return [];
+      const d = await db();
+      return d
+        .select({ id: users.id, name: users.name })
+        .from(users)
+        .where(inArray(users.id, input.ids));
+    }),
 });

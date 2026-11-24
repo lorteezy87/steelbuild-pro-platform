@@ -27,10 +27,20 @@ export const NOTIFY_EVENTS = [
   { key: "other", label: "Other updates" },
 ] as const;
 export type NotifyEvent = (typeof NOTIFY_EVENTS)[number]["key"];
-export const NOTIFY_EVENT_KEYS = NOTIFY_EVENTS.map(e => e.key) as [NotifyEvent, ...NotifyEvent[]];
+export const NOTIFY_EVENT_KEYS = NOTIFY_EVENTS.map(e => e.key) as [
+  NotifyEvent,
+  ...NotifyEvent[],
+];
 
 /** Saved-view list screens (see saved_views.listKey). */
-export const VIEW_LISTS = ["jobs", "tasks", "logs", "deliveries", "drawings", "timesheet"] as const;
+export const VIEW_LISTS = [
+  "jobs",
+  "tasks",
+  "logs",
+  "deliveries",
+  "drawings",
+  "timesheet",
+] as const;
 export type ViewList = (typeof VIEW_LISTS)[number];
 
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM");
@@ -38,7 +48,15 @@ const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM");
 export const appPath = z
   .string()
   .max(200)
-  .refine(v => v.startsWith("/") && !v.startsWith("//") && !/[\s\\]/.test(v) && !v.startsWith("/api/") && !v.startsWith("/print/"), "Must be an app page");
+  .refine(
+    v =>
+      v.startsWith("/") &&
+      !v.startsWith("//") &&
+      !/[\s\\]/.test(v) &&
+      !v.startsWith("/api/") &&
+      !v.startsWith("/print/"),
+    "Must be an app page"
+  );
 
 const appearance = z.object({
   theme: z.enum(["light", "dark", "system"]),
@@ -65,10 +83,18 @@ const formats = z.object({
   /** auto = "Nov 5" (adds year when not this year); mdy = 11/05/2026; iso = 2026-11-05; dmy = 05 Nov 2026 */
   dateFormat: z.enum(["auto", "mdy", "iso", "dmy"]),
   /** IANA zone for timestamps; "" = this device's zone. */
-  timeZone: z.string().max(64).refine(v => {
-    if (!v) return true;
-    try { new Intl.DateTimeFormat("en-US", { timeZone: v }); return true; } catch { return false; }
-  }, "Unknown time zone"),
+  timeZone: z
+    .string()
+    .max(64)
+    .refine(v => {
+      if (!v) return true;
+      try {
+        new Intl.DateTimeFormat("en-US", { timeZone: v });
+        return true;
+      } catch {
+        return false;
+      }
+    }, "Unknown time zone"),
   weekStart: z.enum(["sun", "mon"]),
   /** tons = US short tons (stored unit); lbs; tonnes = metric t */
   weight: z.enum(["tons", "lbs", "tonnes"]),
@@ -83,7 +109,10 @@ const notifications = z.object({
   /** Client-side: no toasts or badge pulses in this window; notifications still collect. */
   quietHours: z.object({ enabled: z.boolean(), start: hhmm, end: hhmm }),
   /** Daily in-app digest notification summarising the previous day. */
-  digest: z.object({ enabled: z.boolean(), hour: z.number().int().min(0).max(23) }),
+  digest: z.object({
+    enabled: z.boolean(),
+    hour: z.number().int().min(0).max(23),
+  }),
 });
 
 /** Display only; never part of a saved lift plan or its safety evaluation. */
@@ -103,10 +132,18 @@ export const liftOverlaysSchema = z.object({
 });
 export type LiftOverlays = z.infer<typeof liftOverlaysSchema>;
 export const DEFAULT_LIFT_OVERLAYS: LiftOverlays = {
-  grid: true, chartRadii: true, capacityRings: true, criticalZone: true,
-  swingPath: true, craneEnvelope: true, obstacleLabels: true,
-  powerLineClearance: true, powerLineWorkZones: true, modelPieces: true,
-  dimensions: true, northArrow: true,
+  grid: true,
+  chartRadii: true,
+  capacityRings: true,
+  criticalZone: true,
+  swingPath: true,
+  craneEnvelope: true,
+  obstacleLabels: true,
+  powerLineClearance: true,
+  powerLineWorkZones: true,
+  modelPieces: true,
+  dimensions: true,
+  northArrow: true,
 };
 
 export const prefsSchema = z.object({
@@ -116,17 +153,44 @@ export const prefsSchema = z.object({
   notifications,
   liftOverlays: liftOverlaysSchema,
   /** Default saved view per list screen: listKey → saved_views.id */
-  defaultViews: z.partialRecord(z.enum(VIEW_LISTS), z.number().int().positive()),
+  defaultViews: z.partialRecord(
+    z.enum(VIEW_LISTS),
+    z.number().int().positive()
+  ),
 });
 export type Prefs = z.infer<typeof prefsSchema>;
 export type PrefsSection = keyof Prefs;
 export const PREFS_SECTIONS = Object.keys(prefsSchema.shape) as PrefsSection[];
 
 export const DEFAULT_PREFS: Prefs = {
-  appearance: { theme: "light", textSize: "m", density: "comfortable", highContrast: false, reduceMotion: false, modelQuality: "auto" },
-  home: { startPage: "/", pinnedJobIds: [], navOrder: [], navHidden: [], phoneShortcuts: [] },
-  formats: { dateFormat: "auto", timeZone: "", weekStart: "mon", weight: "tons", length: "ftin", money: "full" },
-  notifications: { events: {}, quietHours: { enabled: false, start: "20:00", end: "06:00" }, digest: { enabled: false, hour: 6 } },
+  appearance: {
+    theme: "light",
+    textSize: "m",
+    density: "comfortable",
+    highContrast: false,
+    reduceMotion: false,
+    modelQuality: "auto",
+  },
+  home: {
+    startPage: "/",
+    pinnedJobIds: [],
+    navOrder: [],
+    navHidden: [],
+    phoneShortcuts: [],
+  },
+  formats: {
+    dateFormat: "auto",
+    timeZone: "",
+    weekStart: "mon",
+    weight: "tons",
+    length: "ftin",
+    money: "full",
+  },
+  notifications: {
+    events: {},
+    quietHours: { enabled: false, start: "20:00", end: "06:00" },
+    digest: { enabled: false, hour: 6 },
+  },
   liftOverlays: { ...DEFAULT_LIFT_OVERLAYS },
   defaultViews: {},
 };
@@ -143,19 +207,24 @@ export const prefsPatchSchema = z
     liftOverlays: liftOverlaysSchema.partial().strict().optional(),
     notifications: z
       .object({
-        events: z.partialRecord(z.enum(NOTIFY_EVENT_KEYS), z.boolean()).optional(),
+        events: z
+          .partialRecord(z.enum(NOTIFY_EVENT_KEYS), z.boolean())
+          .optional(),
         quietHours: notifications.shape.quietHours.optional(),
         digest: notifications.shape.digest.optional(),
       })
       .strict()
       .optional(),
-    defaultViews: z.partialRecord(z.enum(VIEW_LISTS), z.number().int().positive().nullable()).optional(),
+    defaultViews: z
+      .partialRecord(z.enum(VIEW_LISTS), z.number().int().positive().nullable())
+      .optional(),
   })
   .strict();
 export type PrefsPatch = z.infer<typeof prefsPatchSchema>;
 
 type Obj = Record<string, unknown>;
-const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
+const isObj = (v: unknown): v is Obj =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** Keep only valid leaves of an arbitrary stored value (sparse result). */
 export function sanitizeOverrides(raw: unknown): PrefsPatch {
@@ -167,19 +236,35 @@ export function sanitizeOverrides(raw: unknown): PrefsPatch {
     if (section === "defaultViews") {
       const views: Obj = {};
       for (const [k, v] of Object.entries(value)) {
-        if ((VIEW_LISTS as readonly string[]).includes(k) && typeof v === "number" && Number.isInteger(v) && v > 0) views[k] = v;
+        if (
+          (VIEW_LISTS as readonly string[]).includes(k) &&
+          typeof v === "number" &&
+          Number.isInteger(v) &&
+          v > 0
+        )
+          views[k] = v;
       }
       if (Object.keys(views).length) out.defaultViews = views;
       continue;
     }
-    const shape = (prefsSchema.shape[section] as unknown as z.ZodObject<Record<string, z.ZodType>>).shape;
+    const shape = (
+      prefsSchema.shape[section] as unknown as z.ZodObject<
+        Record<string, z.ZodType>
+      >
+    ).shape;
     const sec: Obj = {};
     for (const [k, v] of Object.entries(value)) {
       const leaf = shape[k];
       if (!leaf) continue;
       if (section === "notifications" && k === "events") {
         const ev: Obj = {};
-        if (isObj(v)) for (const [e, on] of Object.entries(v)) if ((NOTIFY_EVENT_KEYS as readonly string[]).includes(e) && typeof on === "boolean") ev[e] = on;
+        if (isObj(v))
+          for (const [e, on] of Object.entries(v))
+            if (
+              (NOTIFY_EVENT_KEYS as readonly string[]).includes(e) &&
+              typeof on === "boolean"
+            )
+              ev[e] = on;
         if (Object.keys(ev).length) sec.events = ev;
         continue;
       }
@@ -191,7 +276,10 @@ export function sanitizeOverrides(raw: unknown): PrefsPatch {
 }
 
 /** Apply a patch to sparse overrides (returns a new sparse object). */
-export function mergeOverrides(base: PrefsPatch, patch: PrefsPatch): PrefsPatch {
+export function mergeOverrides(
+  base: PrefsPatch,
+  patch: PrefsPatch
+): PrefsPatch {
   const out: Obj = JSON.parse(JSON.stringify(base ?? {}));
   for (const section of PREFS_SECTIONS) {
     const p = (patch as Obj)[section];
@@ -215,7 +303,10 @@ export function mergeOverrides(base: PrefsPatch, patch: PrefsPatch): PrefsPatch 
 }
 
 /** Remove a whole section (or everything) from sparse overrides. */
-export function resetOverrides(base: PrefsPatch, section?: PrefsSection): PrefsPatch {
+export function resetOverrides(
+  base: PrefsPatch,
+  section?: PrefsSection
+): PrefsPatch {
   if (!section) return {};
   const out: Obj = { ...(base as Obj) };
   delete out[section];
@@ -232,7 +323,8 @@ export function resolvePrefs(company: unknown, user: unknown): Prefs {
       if (!isObj(l)) continue;
       const target = out[section] as Obj;
       for (const [k, v] of Object.entries(l)) {
-        if (section === "notifications" && k === "events" && isObj(v)) target.events = { ...(target.events as Obj), ...v };
+        if (section === "notifications" && k === "events" && isObj(v))
+          target.events = { ...(target.events as Obj), ...v };
         else if (section === "defaultViews") target[k] = v;
         else target[k] = v;
       }
@@ -256,7 +348,8 @@ export function inferNotificationKind(title: string, link = ""): NotifyEvent {
   if (/delay[- _]?notice|\/dn\//.test(text)) return "delay_notice";
   if (/rfi/.test(text)) return "rfi_due";
   if (/change order|\/co\//.test(text)) return "co_status";
-  if (/approv|reject|submitted|returned/.test(title.toLowerCase())) return "approval";
+  if (/approv|reject|submitted|returned/.test(title.toLowerCase()))
+    return "approval";
   if (/report.*ready|scheduled report/.test(text)) return "report";
   return "other";
 }
@@ -265,5 +358,7 @@ export function inferNotificationKind(title: string, link = ""): NotifyEvent {
 export function inQuietHours(prefs: Prefs, hhmmNow: string): boolean {
   const q = prefs.notifications.quietHours;
   if (!q.enabled || q.start === q.end) return false;
-  return q.start < q.end ? hhmmNow >= q.start && hhmmNow < q.end : hhmmNow >= q.start || hhmmNow < q.end;
+  return q.start < q.end
+    ? hhmmNow >= q.start && hhmmNow < q.end
+    : hhmmNow >= q.start || hhmmNow < q.end;
 }

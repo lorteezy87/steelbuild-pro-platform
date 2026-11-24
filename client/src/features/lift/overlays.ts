@@ -2,7 +2,10 @@ import type { Lift, LiftPlanData } from "@shared/lift";
 import { chartCapacity, totalLiftWeight } from "@shared/liftMath";
 import { DEFAULT_LIFT_OVERLAYS, type LiftOverlays } from "@shared/prefs";
 
-export const LIFT_OVERLAY_OPTIONS: { key: keyof LiftOverlays; label: string }[] = [
+export const LIFT_OVERLAY_OPTIONS: {
+  key: keyof LiftOverlays;
+  label: string;
+}[] = [
   { key: "grid", label: "Grid and scale bar" },
   { key: "chartRadii", label: "Chart radius rings" },
   { key: "capacityRings", label: "Capacity rings · current boom" },
@@ -18,11 +21,18 @@ export const LIFT_OVERLAY_OPTIONS: { key: keyof LiftOverlays; label: string }[] 
 ];
 
 /** Print views intentionally retain their legacy content, independently of user preferences. */
-export function viewOverlays(overlays?: LiftOverlays, staticMode = false): LiftOverlays {
-  return staticMode ? {
-    ...DEFAULT_LIFT_OVERLAYS, capacityRings: false, criticalZone: false,
-    powerLineWorkZones: false,
-  } : overlays ?? DEFAULT_LIFT_OVERLAYS;
+export function viewOverlays(
+  overlays?: LiftOverlays,
+  staticMode = false
+): LiftOverlays {
+  return staticMode
+    ? {
+        ...DEFAULT_LIFT_OVERLAYS,
+        capacityRings: false,
+        criticalZone: false,
+        powerLineWorkZones: false,
+      }
+    : (overlays ?? DEFAULT_LIFT_OVERLAYS);
 }
 
 /** Discrete chart bands, never interpolated. A row governs (previous radius, row radius].
@@ -33,17 +43,26 @@ export function capacityBands(plan: LiftPlanData, lift?: Lift) {
   const total = lift ? totalLiftWeight(plan, lift) : null;
   return plan.crane.chart.radii.map((radius, i, radii) => {
     const capacity = chartCapacity(plan.crane.chart, boom, radius);
-    const pct = total != null && capacity.grossLb != null ? total / capacity.grossLb * 100 : null;
+    const pct =
+      total != null && capacity.grossLb != null
+        ? (total / capacity.grossLb) * 100
+        : null;
     return {
-      radius, innerRadius: radii[Math.max(0, i - 1)], capacity,
-      critical: pct != null && pct >= plan.criticalPct, pct,
+      radius,
+      innerRadius: radii[Math.max(0, i - 1)],
+      capacity,
+      critical: pct != null && pct >= plan.criticalPct,
+      pct,
     };
   });
 }
 
 /** Labels share a radial axis: retain at least 16 projected pixels between them.
  * This only chooses text; every discrete chart ring must still be drawn. */
-export function capacityLabelRadii(bands: readonly { radius: number }[], scale: number): Set<number> {
+export function capacityLabelRadii(
+  bands: readonly { radius: number }[],
+  scale: number
+): Set<number> {
   const labels = new Set<number>();
   let previous = -Infinity;
   for (const { radius } of [...bands].sort((a, b) => a.radius - b.radius)) {

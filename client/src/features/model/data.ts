@@ -16,7 +16,16 @@ import { errMsg } from "@/lib/format";
 import { trpc } from "@/lib/trpc";
 import { openPdfUrl, pageGeometry } from "../drawings/pdf";
 import type { Register } from "../drawings/model";
-import { MD, PAGES, plural, type ReadData, type ReadRec, type RevLite, type Settings, type SheetLite } from "./domain";
+import {
+  MD,
+  PAGES,
+  plural,
+  type ReadData,
+  type ReadRec,
+  type RevLite,
+  type Settings,
+  type SheetLite,
+} from "./domain";
 import { READER_VERSION, read } from "./reader";
 import { MS } from "./space";
 
@@ -24,15 +33,26 @@ export type JobModel = RouterOutputs["model"]["job"];
 type ServerRead = JobModel["reads"][number];
 
 /** The register's sheets as the rules want them: revisions with their PDF and preview image, the sequence as text. */
-export function sheetsOf(reg: Pick<Register, "sheets"> | null | undefined): SheetLite[] {
+export function sheetsOf(
+  reg: Pick<Register, "sheets"> | null | undefined
+): SheetLite[] {
   return (reg?.sheets ?? []).map(x => ({
     id: x.id,
     sheet: x.sheetNumber,
     title: x.title,
     seq: x.sequenceTaskId != null ? String(x.sequenceTaskId) : "",
     revs: x.revs.map(r => {
-      const image = /^image\//i.test(r.mimeType || "") || /\.(png|jpe?g|webp)$/i.test(r.fileName || "");
-      return { identity:r.fileKey||r.url||r.previewKey||r.previewUrl||undefined, n: r.number, state: r.state, pdf: r.url && !image ? r.url : null, img: r.previewUrl || (r.url && image ? r.url : null) };
+      const image =
+        /^image\//i.test(r.mimeType || "") ||
+        /\.(png|jpe?g|webp)$/i.test(r.fileName || "");
+      return {
+        identity:
+          r.fileKey || r.url || r.previewKey || r.previewUrl || undefined,
+        n: r.number,
+        state: r.state,
+        pdf: r.url && !image ? r.url : null,
+        img: r.previewUrl || (r.url && image ? r.url : null),
+      };
     }),
   }));
 }
@@ -64,9 +84,12 @@ export const dataOf = (r: ReadRec): ReadData => ({
   left: r.left,
   aside: r.aside,
 });
-export const seqNames = (reg: Pick<Register, "sequences"> | null | undefined) => new Map((reg?.sequences ?? []).map(s => [String(s.id), s.name]));
+export const seqNames = (reg: Pick<Register, "sequences"> | null | undefined) =>
+  new Map((reg?.sequences ?? []).map(s => [String(s.id), s.name]));
 
-export const isConflict = (e: unknown) => e instanceof TRPCClientError && (e.data as { code?: string } | undefined)?.code === "CONFLICT";
+export const isConflict = (e: unknown) =>
+  e instanceof TRPCClientError &&
+  (e.data as { code?: string } | undefined)?.code === "CONFLICT";
 
 /** The job's register, reads and settings, cleaned for the rules, and the saves. */
 export function useModel(projectId: number) {
@@ -82,17 +105,42 @@ export function useModel(projectId: number) {
   const recs = useMemo(() => (job.data?.reads ?? []).map(recOf), [job.data]);
   // keepPreviousData: a save bumps the version (new query key). Keep showing the last workspace while the new one
   // loads instead of dropping to the full-page loader, which unmounted open panels and lost their selection/results.
-  const state = useQuery({queryKey:["modelWorkspace",projectId,job.data?.settings.version],enabled:!!job.data,placeholderData:keepPreviousData,queryFn:async({signal})=>{
-    const workspace:Workspace={}; let afterId=0;
-    do { signal.throwIfAborted(); const page=await utils.model.workspacePieces.fetch({projectId,afterId,expectedVersion:job.data!.settings.version});
-      for(const piece of page.pieces) workspace[piece.key]=piece.record;
-      if(page.nextCursor===null) break; afterId=page.nextCursor;
-    } while(true);
-    return workspace;
-  }});
-  const cfg: Settings = useMemo(() => (job.data ? MD.cleanSettings({...job.data.settings.data,workspace:state.data??{}}) : MD.noSettings()), [job.data,state.data]);
+  const state = useQuery({
+    queryKey: ["modelWorkspace", projectId, job.data?.settings.version],
+    enabled: !!job.data,
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) => {
+      const workspace: Workspace = {};
+      let afterId = 0;
+      do {
+        signal.throwIfAborted();
+        const page = await utils.model.workspacePieces.fetch({
+          projectId,
+          afterId,
+          expectedVersion: job.data!.settings.version,
+        });
+        for (const piece of page.pieces) workspace[piece.key] = piece.record;
+        if (page.nextCursor === null) break;
+        afterId = page.nextCursor;
+      } while (true);
+      return workspace;
+    },
+  });
+  const cfg: Settings = useMemo(
+    () =>
+      job.data
+        ? MD.cleanSettings({
+            ...job.data.settings.data,
+            workspace: state.data ?? {},
+          })
+        : MD.noSettings(),
+    [job.data, state.data]
+  );
   const seqName = useMemo(() => seqNames(reg.data), [reg.data]);
-  const refresh = useCallback(() => utils.model.job.invalidate({ projectId }), [utils, projectId]);
+  const refresh = useCallback(
+    () => utils.model.job.invalidate({ projectId }),
+    [utils, projectId]
+  );
 
   /**
    * Save a read's data. base: the read it changes (its version is what the server must still have), or where a new one
@@ -100,17 +148,28 @@ export function useModel(projectId: number) {
    */
   const save = useCallback(
     async (
-      base: { sid: number; rev: number; pg: number; id?: number | null; version: number; v?: number },
+      base: {
+        sid: number;
+        rev: number;
+        pg: number;
+        id?: number | null;
+        version: number;
+        v?: number;
+      },
       data: ReadData,
       summary: string,
-      opts: { fresh?: boolean; quiet?: boolean; auto?: { settingsVersion: number } } = {}
+      opts: {
+        fresh?: boolean;
+        quiet?: boolean;
+        auto?: { settingsVersion: number };
+      } = {}
     ) => {
       try {
         await saveM.mutateAsync({
           sheetId: base.sid,
           rev: base.rev,
           page: base.pg,
-          readerVersion: opts.fresh ? READER_VERSION : base.v ?? 0,
+          readerVersion: opts.fresh ? READER_VERSION : (base.v ?? 0),
           data: MD.clean(data),
           expected: { id: base.id ?? null, version: base.version },
           summary: summary.slice(0, 300),
@@ -123,7 +182,10 @@ export function useModel(projectId: number) {
         if (isConflict(e)) {
           await refresh();
           // an unattended refresh reports its own outcome ("kept as it was")
-          if (!opts.auto) toast.error("Someone changed this sheet’s framing meanwhile. It has been reloaded — make your change again.");
+          if (!opts.auto)
+            toast.error(
+              "Someone changed this sheet’s framing meanwhile. It has been reloaded — make your change again."
+            );
         } else if (!opts.quiet) toast.error(errMsg(e));
         if (opts.quiet) throw e;
         return false;
@@ -131,28 +193,39 @@ export function useModel(projectId: number) {
     },
     [saveM, refresh]
   );
-  const remove = useCallback(async (read: { id: number; version: number }) => {
-    try {
-      await removeM.mutateAsync(read);
-      await refresh();
-    } catch (e) {
-      if (isConflict(e)) {
+  const remove = useCallback(
+    async (read: { id: number; version: number }) => {
+      try {
+        await removeM.mutateAsync(read);
         await refresh();
-        toast.error("Someone changed this sheet’s framing meanwhile. It has been reloaded — nothing cleared.");
-      } else toast.error(errMsg(e));
-      throw e; // Stop page cleanup; never retry a stale deletion against the refreshed record.
-    }
-  }, [removeM, refresh]);
+      } catch (e) {
+        if (isConflict(e)) {
+          await refresh();
+          toast.error(
+            "Someone changed this sheet’s framing meanwhile. It has been reloaded — nothing cleared."
+          );
+        } else toast.error(errMsg(e));
+        throw e; // Stop page cleanup; never retry a stale deletion against the refreshed record.
+      }
+    },
+    [removeM, refresh]
+  );
   const saveSettings = useCallback(
     async (data: Settings, expectedVersion: number) => {
       try {
-        await settingsM.mutateAsync({ projectId, data: {...MD.cleanSettings(data),workspace:undefined}, expectedVersion });
+        await settingsM.mutateAsync({
+          projectId,
+          data: { ...MD.cleanSettings(data), workspace: undefined },
+          expectedVersion,
+        });
         await refresh();
         return true;
       } catch (e) {
         if (isConflict(e)) {
           await refresh();
-          toast.error("Someone changed these settings meanwhile. They have been reloaded — make your change again.");
+          toast.error(
+            "Someone changed these settings meanwhile. They have been reloaded — make your change again."
+          );
         } else toast.error(errMsg(e));
         return false;
       }
@@ -184,11 +257,19 @@ export type ModelApi = ReturnType<typeof useModel>;
 export type PageRead = { pg: number; data: ReadData; pieces: number };
 
 /** Read one PDF page: its line work and text, the reader's pieces, the level and elevation (hand values on old kept). */
-export async function readPage(page: PDFPageProxy, pg: number, title: string, old: ReadRec | null | undefined): Promise<PageRead | null> {
+export async function readPage(
+  page: PDFPageProxy,
+  pg: number,
+  title: string,
+  old: ReadRec | null | undefined
+): Promise<PageRead | null> {
   const geo = await pageGeometry(page);
   if (!geo.text.length) return null; // a scan: no text to read
   const out = read(geo, pg);
-  const data = MD.clean({ ...MD.fromRead(out, geo), ...MS.levelFields(geo.text, title, old) });
+  const data = MD.clean({
+    ...MD.fromRead(out, geo),
+    ...MS.levelFields(geo.text, title, old),
+  });
   return { pg, data, pieces: data.pcs.length };
 }
 
@@ -196,12 +277,24 @@ export async function readPage(page: PDFPageProxy, pg: number, title: string, ol
  * The read whose hand-set level and T.O.S. carry over: the same page of the revision being read when it was read
  * before, else the same page of the sheet's newest revision read before.
  */
-export const oldRead = (recs: ReadRec[], sid: number, pg: number, rev?: number) =>
-  (rev != null ? recs.find(y => y.sid === sid && y.rev === rev && y.pg === pg) : undefined) ||
-  recs.filter(y => y.sid === sid && y.pg === pg).sort((a, b) => b.rev - a.rev)[0] ||
+export const oldRead = (
+  recs: ReadRec[],
+  sid: number,
+  pg: number,
+  rev?: number
+) =>
+  (rev != null
+    ? recs.find(y => y.sid === sid && y.rev === rev && y.pg === pg)
+    : undefined) ||
+  recs
+    .filter(y => y.sid === sid && y.pg === pg)
+    .sort((a, b) => b.rev - a.rev)[0] ||
   null;
 /** How many pieces on this sheet revision were already reviewed (reading again replaces them). */
-export const reviewedOn = (recs: ReadRec[], sid: number, rev: number) => recs.filter(y => y.sid === sid && y.rev === rev).reduce((a, y) => a + y.pcs.filter(p => p.st !== "auto").length, 0);
+export const reviewedOn = (recs: ReadRec[], sid: number, rev: number) =>
+  recs
+    .filter(y => y.sid === sid && y.rev === rev)
+    .reduce((a, y) => a + y.pcs.filter(p => p.st !== "auto").length, 0);
 
 /**
  * Read one sheet revision (its PDF, up to PAGES pages) and save each page's read. A page read before and not this time
@@ -215,7 +308,17 @@ export async function readSheet(
   rev: RevLite,
   opts: { auto?: { settingsVersion: number } } = {}
 ): Promise<{ ok: boolean; pieces: number; why: string; scans: number[] }> {
-  if (!rev.pdf) return { ok: false, pieces: 0, why: x.sheet + " Rev " + rev.n + " has only a preview image. Attach its PDF to read the framing.", scans: [] };
+  if (!rev.pdf)
+    return {
+      ok: false,
+      pieces: 0,
+      why:
+        x.sheet +
+        " Rev " +
+        rev.n +
+        " has only a preview image. Attach its PDF to read the framing.",
+      scans: [],
+    };
   let doc: Awaited<ReturnType<typeof openPdfUrl>> | null = null;
   const pages: PageRead[] = [],
     scans: number[] = [];
@@ -223,12 +326,27 @@ export async function readSheet(
     try {
       doc = await openPdfUrl(rev.pdf);
     } catch {
-      return { ok: false, pieces: 0, why: "The drawing for " + x.sheet + " Rev " + rev.n + " couldn’t be opened.", scans: [] };
+      return {
+        ok: false,
+        pieces: 0,
+        why:
+          "The drawing for " +
+          x.sheet +
+          " Rev " +
+          rev.n +
+          " couldn’t be opened.",
+        scans: [],
+      };
     }
     for (let pg = 1; pg <= Math.min(doc.numPages || 1, PAGES); pg++) {
       const page = await doc.getPage(pg);
       try {
-        const r = await readPage(page, pg, x.title, oldRead(api.recs, x.id, pg, rev.n));
+        const r = await readPage(
+          page,
+          pg,
+          x.title,
+          oldRead(api.recs, x.id, pg, rev.n)
+        );
         if (r) pages.push(r);
         else scans.push(pg);
       } finally {
@@ -239,16 +357,49 @@ export async function readSheet(
     if (doc) void doc.destroy();
   }
   if (!pages.length)
-    return { ok: false, pieces: 0, why: x.sheet + " Rev " + rev.n + ": no text in the drawing (a scan or an image), so its framing can’t be read. Pieces can be drawn by hand in the viewer.", scans };
+    return {
+      ok: false,
+      pieces: 0,
+      why:
+        x.sheet +
+        " Rev " +
+        rev.n +
+        ": no text in the drawing (a scan or an image), so its framing can’t be read. Pieces can be drawn by hand in the viewer.",
+      scans,
+    };
   for (const p of pages) {
     const cur = api.recs.find(y => y.key === MD.idOf(x.id, rev.n, p.pg));
     await api.save(
-      { sid: x.id, rev: rev.n, pg: p.pg, id: cur?.id ?? null, version: cur?.version ?? 0 },
+      {
+        sid: x.id,
+        rev: rev.n,
+        pg: p.pg,
+        id: cur?.id ?? null,
+        version: cur?.version ?? 0,
+      },
       p.data,
-      "read framing of " + x.sheet + ": " + plural(p.pieces, "piece") + (p.data.left.length ? ", " + plural(p.data.left.length, "label") + " not placed" : ""),
+      "read framing of " +
+        x.sheet +
+        ": " +
+        plural(p.pieces, "piece") +
+        (p.data.left.length
+          ? ", " + plural(p.data.left.length, "label") + " not placed"
+          : ""),
       { fresh: true, quiet: true, ...(opts.auto ? { auto: opts.auto } : {}) }
     );
   }
-  for (const y of api.recs.filter(y => y.sid === x.id && y.rev === rev.n && y.id != null && !pages.some(p => p.pg === y.pg))) await api.remove({ id: y.id!, version: y.version });
-  return { ok: true, pieces: pages.reduce((a, p) => a + p.pieces, 0), why: "", scans };
+  for (const y of api.recs.filter(
+    y =>
+      y.sid === x.id &&
+      y.rev === rev.n &&
+      y.id != null &&
+      !pages.some(p => p.pg === y.pg)
+  ))
+    await api.remove({ id: y.id!, version: y.version });
+  return {
+    ok: true,
+    pieces: pages.reduce((a, p) => a + p.pieces, 0),
+    why: "",
+    scans,
+  };
 }

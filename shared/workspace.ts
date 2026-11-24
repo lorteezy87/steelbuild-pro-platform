@@ -135,7 +135,10 @@ export const workspaceRecordSchema = z.object({
     .optional(),
   events: z.array(eventSchema).max(200),
 });
-export const workspaceSchema = z.record(z.string().min(1).max(240), workspaceRecordSchema);
+export const workspaceSchema = z.record(
+  z.string().min(1).max(240),
+  workspaceRecordSchema
+);
 export type Workspace = z.infer<typeof workspaceSchema>;
 export type WorkspaceRecord = z.infer<typeof workspaceRecordSchema>;
 export function recordCurrent(

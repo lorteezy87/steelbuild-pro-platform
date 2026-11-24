@@ -4,8 +4,10 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans:
+    "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display:
+    "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --radius-xs: 4px;
   --radius-sm: 5px;
@@ -236,7 +238,9 @@
   body {
     @apply bg-background text-foreground;
     font-family: var(--font-sans);
-    font-feature-settings: "cv11" 1, "ss01" 1;
+    font-feature-settings:
+      "cv11" 1,
+      "ss01" 1;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -313,7 +317,9 @@
   .num {
     font-family: var(--font-sans);
     font-variant-numeric: tabular-nums;
-    font-feature-settings: "tnum" 1, "cv11" 1;
+    font-feature-settings:
+      "tnum" 1,
+      "cv11" 1;
     letter-spacing: -0.005em;
   }
   /* Field labels and eyebrows: small, medium weight, sentence case */
@@ -386,7 +392,11 @@
 
   /* Tick-mark ruler for timelines */
   .ruler-ticks {
-    background-image: linear-gradient(to right, var(--ks-rule) 1px, transparent 1px);
+    background-image: linear-gradient(
+      to right,
+      var(--ks-rule) 1px,
+      transparent 1px
+    );
   }
 
   .recharts-cartesian-axis-tick-value {
@@ -473,9 +483,22 @@
 
   /* Card tables: below the md breakpoint each row is a card, labeled from the column headings (see CardTable). */
   @media (max-width: 767px) {
-    .ks-table.ks-cards { display: block; min-width: 0 !important; white-space: normal; }
-    .ks-table.ks-cards > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-    .ks-table.ks-cards > tbody { display: block; padding: 8px; }
+    .ks-table.ks-cards {
+      display: block;
+      min-width: 0 !important;
+      white-space: normal;
+    }
+    .ks-table.ks-cards > thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .ks-table.ks-cards > tbody {
+      display: block;
+      padding: 8px;
+    }
     .ks-table.ks-cards > tbody > tr {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -486,7 +509,9 @@
       border-radius: 10px;
       background: var(--ks-paper);
     }
-    .ks-table.ks-cards > tbody > tr:last-child { margin-bottom: 0; }
+    .ks-table.ks-cards > tbody > tr:last-child {
+      margin-bottom: 0;
+    }
     .ks-table.ks-cards > tbody > tr > td {
       display: block;
       min-width: 0;
@@ -506,17 +531,31 @@
     }
     .ks-table.ks-cards > tbody > tr > td[data-label=""]::before,
     .ks-table.ks-cards > tbody > tr > td:not([data-label])::before,
-    .ks-table.ks-cards > tbody > tr > td:first-child::before { display: none; }
-    .ks-table.ks-cards > tbody > tr > td:first-child { grid-column: 1 / -1; font-size: 15px; font-weight: 600; }
+    .ks-table.ks-cards > tbody > tr > td:first-child::before {
+      display: none;
+    }
+    .ks-table.ks-cards > tbody > tr > td:first-child {
+      grid-column: 1 / -1;
+      font-size: 15px;
+      font-weight: 600;
+    }
     .ks-table.ks-cards > tbody > tr > td[data-wide],
-    .ks-table.ks-cards > tbody > tr > td[colspan] { grid-column: 1 / -1; }
-    .ks-table.ks-cards > tbody > tr > td:empty { display: none; }
-    .ks-table.ks-cards > tbody > tr.is-selected { border-color: var(--ks-accent-ink); box-shadow: inset 3px 0 0 var(--ks-accent-ink); }
+    .ks-table.ks-cards > tbody > tr > td[colspan] {
+      grid-column: 1 / -1;
+    }
+    .ks-table.ks-cards > tbody > tr > td:empty {
+      display: none;
+    }
+    .ks-table.ks-cards > tbody > tr.is-selected {
+      border-color: var(--ks-accent-ink);
+      box-shadow: inset 3px 0 0 var(--ks-accent-ink);
+    }
   }
 
   /* Field screens: 48px tap targets below the md breakpoint */
   @media (max-width: 767px) {
-    .ks-touch button:not([role="checkbox"]):not([role="radio"]):not([role="switch"]),
+    .ks-touch
+      button:not([role="checkbox"]):not([role="radio"]):not([role="switch"]),
     .ks-touch [role="button"],
     .ks-touch a[href],
     .ks-touch input:not([type="checkbox"]):not([type="radio"]),
@@ -525,8 +564,15 @@
       min-height: 48px;
     }
     /* Tick boxes keep their own shape; the tap area grows around them instead of stretching the box. */
-    .ks-touch button:is([role="checkbox"], [role="radio"]) { position: relative; overflow: visible; }
-    .ks-touch button:is([role="checkbox"], [role="radio"])::after { content: ""; position: absolute; inset: -14px; }
+    .ks-touch button:is([role="checkbox"], [role="radio"]) {
+      position: relative;
+      overflow: visible;
+    }
+    .ks-touch button:is([role="checkbox"], [role="radio"])::after {
+      content: "";
+      position: absolute;
+      inset: -14px;
+    }
   }
 }
 
@@ -622,34 +668,87 @@
 
 /* Personal preferences: typography/rem layout only; never zoom/transform the shell or viewers. */
 @media screen {
-  html { font-size: calc(14px * var(--ks-text-scale, 1)); }
+  html {
+    font-size: calc(14px * var(--ks-text-scale, 1));
+  }
 }
 .ks-pref-select {
-  width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid var(--ks-rule);
-  border-radius: 6px; background: var(--ks-paper); color: var(--ks-ink); font: inherit;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--ks-rule);
+  border-radius: 6px;
+  background: var(--ks-paper);
+  color: var(--ks-ink);
+  font: inherit;
 }
-.ks-pref-select:focus-visible { outline: 2px solid var(--ks-accent); outline-offset: 2px; }
-.ks-pref-check { display: flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; }
-.ks-pref-check input { width: 18px; height: 18px; accent-color: var(--ks-accent-ink); }
-html[data-density="compact"] .ks-table :is(th, td) { padding: 6px 10px; }
-html[data-density="compact"] .ks-panel-head { min-height: 40px; padding: 6px 12px; }
+.ks-pref-select:focus-visible {
+  outline: 2px solid var(--ks-accent);
+  outline-offset: 2px;
+}
+.ks-pref-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  cursor: pointer;
+}
+.ks-pref-check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--ks-accent-ink);
+}
+html[data-density="compact"] .ks-table :is(th, td) {
+  padding: 6px 10px;
+}
+html[data-density="compact"] .ks-panel-head {
+  min-height: 40px;
+  padding: 6px 12px;
+}
 html[data-high-contrast="true"] {
-  --ks-ink: #080d17; --ks-ink-2: #152238; --ks-muted: #344054;
-  --ks-rule: #667085; --ks-rule-soft: #7e8b9d; --border: #667085; --input: #667085; --ring: #1d4ed8;
+  --ks-ink: #080d17;
+  --ks-ink-2: #152238;
+  --ks-muted: #344054;
+  --ks-rule: #667085;
+  --ks-rule-soft: #7e8b9d;
+  --border: #667085;
+  --input: #667085;
+  --ring: #1d4ed8;
 }
 html.dark[data-high-contrast="true"] {
-  --ks-ink: #ffffff; --ks-ink-2: #f1f5fa; --ks-muted: #d4dfed;
-  --ks-rule: #a7b8cf; --ks-rule-soft: #899bb3; --border: #a7b8cf; --input: #a7b8cf; --ring: #b9d6ff;
+  --ks-ink: #ffffff;
+  --ks-ink-2: #f1f5fa;
+  --ks-muted: #d4dfed;
+  --ks-rule: #a7b8cf;
+  --ks-rule-soft: #899bb3;
+  --border: #a7b8cf;
+  --input: #a7b8cf;
+  --ring: #b9d6ff;
 }
-html[data-high-contrast="true"] :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
-html[data-reduce-motion="true"] *, html[data-reduce-motion="true"] *::before, html[data-reduce-motion="true"] *::after {
-  animation-duration: 0.001ms !important; animation-iteration-count: 1 !important;
-  transition-duration: 0.001ms !important; scroll-behavior: auto !important;
+html[data-high-contrast="true"] :focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
 }
-html[data-quiet-hours="true"] [data-notification-badge] { animation: none !important; transition: none !important; }
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+html[data-quiet-hours="true"] [data-notification-badge] {
+  animation: none !important;
+  transition: none !important;
+}
 @media (max-width: 767px) {
-  .ks-pref-select, .ks-pref-check { min-height: 48px; }
-  html[data-density="compact"] .ks-touch .ks-panel-head { min-height: 48px; }
+  .ks-pref-select,
+  .ks-pref-check {
+    min-height: 48px;
+  }
+  html[data-density="compact"] .ks-touch .ks-panel-head {
+    min-height: 48px;
+  }
 }
 
 /* ------------------------------------------------------------------------------------------------
@@ -669,8 +768,10 @@ html[data-quiet-hours="true"] [data-notification-badge] { animation: none !impor
   background: var(--ks-paper);
   color: var(--ks-ink);
   overflow: auto;
-  padding: calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 12px)
-    calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 12px) !important;
+  padding: calc(env(safe-area-inset-top) + 12px)
+    calc(env(safe-area-inset-right) + 12px)
+    calc(env(safe-area-inset-bottom) + 12px)
+    calc(env(safe-area-inset-left) + 12px) !important;
 }
 /* Column panels: the marked viewer takes the leftover height; toolbars and selection bars keep theirs. */
 .ks-fs[data-fs-flex] {
@@ -689,8 +790,8 @@ html[data-quiet-hours="true"] [data-notification-badge] { animation: none !impor
 }
 /* Viewer-only full screen (3D model): the viewer box fills the window edge to edge. */
 .ks-fs[data-fs-bare] {
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
-    env(safe-area-inset-left) !important;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left) !important;
   border-width: 0 !important;
   overflow: hidden !important;
   min-height: 0 !important;
@@ -786,8 +887,13 @@ html.ks-fs-open body {
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--ks-paper) 65%, transparent);
   pointer-events: none;
 }
-.sbp-piece-label[hidden] { display: none; }
-.sbp-piece-label-unmarked { color: var(--ks-muted); font-style: italic; }
+.sbp-piece-label[hidden] {
+  display: none;
+}
+.sbp-piece-label-unmarked {
+  color: var(--ks-muted);
+  font-style: italic;
+}
 .sbp-piece-label-selected {
   color: var(--ks-ink);
   border-color: var(--ks-orange);

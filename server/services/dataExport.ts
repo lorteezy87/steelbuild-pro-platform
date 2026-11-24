@@ -122,9 +122,30 @@ export function assertExportSize(bytes: number, rows = 0) {
 // Explicit selections, never SELECT * or discovery of auth/integration tables.
 const columns = (value: string) => value.split(" ");
 export const EXPORT_GROUPS = [
-  {name:"daily_report_postings",table:"dailyReportPostings",columns:columns("id reportId action requestId actorId reversesId recomputedAt recomputeAttempts recomputeError recomputeNextAttemptAt recomputeFailedAt snapshot createdAt"),pageSize:50},
-  {name:"report_schedule_runs",table:"reportScheduleRuns",columns:columns("id scheduleId dueAt revision status attempts leaseUntil createdAt"),pageSize:100},
-  {name:"report_schedule_receipts",table:"reportScheduleReceipts",columns:columns("id runId userId snapshotId notificationId status createdAt"),pageSize:100},
+  {
+    name: "daily_report_postings",
+    table: "dailyReportPostings",
+    columns: columns(
+      "id reportId action requestId actorId reversesId recomputedAt recomputeAttempts recomputeError recomputeNextAttemptAt recomputeFailedAt snapshot createdAt"
+    ),
+    pageSize: 50,
+  },
+  {
+    name: "report_schedule_runs",
+    table: "reportScheduleRuns",
+    columns: columns(
+      "id scheduleId dueAt revision status attempts leaseUntil createdAt"
+    ),
+    pageSize: 100,
+  },
+  {
+    name: "report_schedule_receipts",
+    table: "reportScheduleReceipts",
+    columns: columns(
+      "id runId userId snapshotId notificationId status createdAt"
+    ),
+    pageSize: 100,
+  },
 
   {
     name: "jobs",
@@ -254,7 +275,9 @@ export const EXPORT_GROUPS = [
   {
     name: "readiness_records",
     table: "readinessRecords",
-    columns: columns("id projectId kind ref status forecastDate actualDate linkType linkId notes createdBy createdAt updatedAt"),
+    columns: columns(
+      "id projectId kind ref status forecastDate actualDate linkType linkId notes createdBy createdAt updatedAt"
+    ),
   },
   {
     name: "task_gates",
@@ -264,7 +287,9 @@ export const EXPORT_GROUPS = [
   {
     name: "sov_lines",
     table: "sovLines",
-    columns: columns("id projectId section itemNo description scheduledValue createdAt updatedAt"),
+    columns: columns(
+      "id projectId section itemNo description scheduledValue createdAt updatedAt"
+    ),
   },
   {
     name: "pay_apps",
@@ -281,7 +306,9 @@ export const EXPORT_GROUPS = [
   {
     name: "user_notes",
     table: "userNotes",
-    columns: columns("id userId projectId body pinned editedAt createdAt updatedAt"),
+    columns: columns(
+      "id userId projectId body pinned editedAt createdAt updatedAt"
+    ),
   },
   {
     name: "time_codes",
@@ -363,9 +390,26 @@ export const EXPORT_GROUPS = [
     orderKey: "projectId",
     pageSize: 5,
   },
-  { name: "model_workspace_pieces", table: "modelWorkspacePieces", columns: columns("id projectId pieceKey state"), pageSize: 100 },
-  { name: "model_workspace_events", table: "modelWorkspaceEvents", columns: columns("id projectId pieceKey event"), pageSize: 100 },
-  { name: "tenant_invitations", table: "tenantInvitations", columns: columns("id email roleKey projectId status expiresAt createdBy createdAt claimedName claimedEmail claimedAt approvedBy approvedAt revokedAt"), pageSize: 100 },
+  {
+    name: "model_workspace_pieces",
+    table: "modelWorkspacePieces",
+    columns: columns("id projectId pieceKey state"),
+    pageSize: 100,
+  },
+  {
+    name: "model_workspace_events",
+    table: "modelWorkspaceEvents",
+    columns: columns("id projectId pieceKey event"),
+    pageSize: 100,
+  },
+  {
+    name: "tenant_invitations",
+    table: "tenantInvitations",
+    columns: columns(
+      "id email roleKey projectId status expiresAt createdBy createdAt claimedName claimedEmail claimedAt approvedBy approvedAt revokedAt"
+    ),
+    pageSize: 100,
+  },
   {
     name: "model_imports",
     table: "modelImports",
@@ -444,165 +488,160 @@ export async function buildDataExportZip(generatedBy: ExportIdentity) {
     assertExportSize(bytes, rowsTotal);
     files[name] = data;
   };
-  await d.transaction(
-    async tx => {
-      // Read-only, repeatable-read snapshot: no locks and no mixed-era parent/child data.
-      const appRows = await tx
-        .select({ id: schema.wfApps.id, key: schema.wfApps.key })
-        .from(schema.wfApps);
-      const bidApp = appRows.find(app => app.key === "bid");
-      const [fieldCount] = await tx
-        .select({ n: orm.sql<number>`count(*)` })
-        .from(schema.customFieldValues);
-      if (Number(fieldCount.n) > MAX_TABLE_ROWS) throw new ExportSizeError();
-      const [defCount] = await tx
-        .select({ n: orm.sql<number>`count(*)` })
-        .from(schema.customFieldDefs);
-      if (Number(defCount.n) > MAX_TABLE_ROWS) throw new ExportSizeError();
-      const defs = await tx
+  await d.transaction(async tx => {
+    // Read-only, repeatable-read snapshot: no locks and no mixed-era parent/child data.
+    const appRows = await tx
+      .select({ id: schema.wfApps.id, key: schema.wfApps.key })
+      .from(schema.wfApps);
+    const bidApp = appRows.find(app => app.key === "bid");
+    const [fieldCount] = await tx
+      .select({ n: orm.sql<number>`count(*)` })
+      .from(schema.customFieldValues);
+    if (Number(fieldCount.n) > MAX_TABLE_ROWS) throw new ExportSizeError();
+    const [defCount] = await tx
+      .select({ n: orm.sql<number>`count(*)` })
+      .from(schema.customFieldDefs);
+    if (Number(defCount.n) > MAX_TABLE_ROWS) throw new ExportSizeError();
+    const defs = await tx
+      .select({
+        id: schema.customFieldDefs.id,
+        entityType: schema.customFieldDefs.entityType,
+        key: schema.customFieldDefs.key,
+        fieldType: schema.customFieldDefs.fieldType,
+      })
+      .from(schema.customFieldDefs);
+    const fieldDefs = defs.filter(
+      def => def.entityType.startsWith("app:") && !SECRET_COLUMN.test(def.key)
+    );
+    const fieldName = (def: (typeof fieldDefs)[number]) =>
+      `field.${def.id}.${def.key}`;
+    const fieldsByItem = new Map<number, Record<string, unknown>>();
+    const defsById = new Map(fieldDefs.map(def => [def.id, def]));
+    let auxiliaryBytes = Buffer.byteLength(JSON.stringify(defs));
+    assertExportSize(auxiliaryBytes);
+    for (let offset = 0; offset < Number(fieldCount.n); offset += 500) {
+      const values = await tx
         .select({
-          id: schema.customFieldDefs.id,
-          entityType: schema.customFieldDefs.entityType,
-          key: schema.customFieldDefs.key,
-          fieldType: schema.customFieldDefs.fieldType,
+          defId: schema.customFieldValues.defId,
+          entityId: schema.customFieldValues.entityId,
+          entityType: schema.customFieldValues.entityType,
+          value: schema.customFieldValues.value,
+          numValue: schema.customFieldValues.numValue,
+          textValue: schema.customFieldValues.textValue,
         })
-        .from(schema.customFieldDefs);
-      const fieldDefs = defs.filter(
-        def => def.entityType.startsWith("app:") && !SECRET_COLUMN.test(def.key)
-      );
-      const fieldName = (def: (typeof fieldDefs)[number]) =>
-        `field.${def.id}.${def.key}`;
-      const fieldsByItem = new Map<number, Record<string, unknown>>();
-      const defsById = new Map(fieldDefs.map(def => [def.id, def]));
-      let auxiliaryBytes = Buffer.byteLength(JSON.stringify(defs));
+        .from(schema.customFieldValues)
+        .orderBy(schema.customFieldValues.id)
+        .limit(500)
+        .offset(offset);
+      auxiliaryBytes += Buffer.byteLength(JSON.stringify(values));
       assertExportSize(auxiliaryBytes);
-      for (let offset = 0; offset < Number(fieldCount.n); offset += 500) {
-        const values = await tx
-          .select({
-            defId: schema.customFieldValues.defId,
-            entityId: schema.customFieldValues.entityId,
-            entityType: schema.customFieldValues.entityType,
-            value: schema.customFieldValues.value,
-            numValue: schema.customFieldValues.numValue,
-            textValue: schema.customFieldValues.textValue,
-          })
-          .from(schema.customFieldValues)
-          .orderBy(schema.customFieldValues.id)
-          .limit(500)
-          .offset(offset);
-        auxiliaryBytes += Buffer.byteLength(JSON.stringify(values));
-        assertExportSize(auxiliaryBytes);
-        for (const value of values) {
-          const def = defsById.get(value.defId);
-          if (!def || value.entityType !== def.entityType) continue;
-          const row = fieldsByItem.get(value.entityId) ?? {};
-          row[fieldName(def)] =
-            ["number", "decimal", "currency", "formula"].includes(
-              def.fieldType
-            ) && value.numValue != null
-              ? value.numValue
-              : (value.value ?? value.textValue);
-          fieldsByItem.set(value.entityId, row);
-        }
+      for (const value of values) {
+        const def = defsById.get(value.defId);
+        if (!def || value.entityType !== def.entityType) continue;
+        const row = fieldsByItem.get(value.entityId) ?? {};
+        row[fieldName(def)] =
+          ["number", "decimal", "currency", "formula"].includes(
+            def.fieldType
+          ) && value.numValue != null
+            ? value.numValue
+            : (value.value ?? value.textValue);
+        fieldsByItem.set(value.entityId, row);
       }
-      for (const group of EXPORT_GROUPS) {
-        const table = schema[group.table];
-        const available = orm.getTableColumns(table);
-        const outputColumns = selectExportColumns(
-          Object.keys(available),
-          group.columns
-        );
-        // A missing allowlisted column is a deployment mismatch; do not silently omit data.
-        if (outputColumns.length !== group.columns.length)
-          throw new Error(`Export schema mismatch: ${group.name}`);
-        const selected: Record<
-          string,
-          | import("drizzle-orm/mysql-core").AnyMySqlColumn
-          | import("drizzle-orm").SQL
-        > = {};
-        for (const key of outputColumns)
-          selected[key] = (
-            available as Record<
-              string,
-              import("drizzle-orm/mysql-core").AnyMySqlColumn
-            >
-          )[key];
-        if ("baseline" in group) {
-          selected.taskCount = orm.sql<number>`JSON_LENGTH(${schema.baselines.taskData})`;
-          outputColumns.push("taskCount");
-        }
-        const where =
-          "bids" in group
-            ? bidApp
-              ? orm.eq(schema.wfItems.appId, bidApp.id)
-              : orm.sql`1 = 0`
-            : undefined;
-        const [count] = await tx
-          .select({ n: orm.sql<number>`count(*)` })
-          .from(table)
-          .where(where);
-        const n = Number(count.n);
-        if (n > MAX_TABLE_ROWS) throw new ExportSizeError();
-        rowsTotal += n;
+    }
+    for (const group of EXPORT_GROUPS) {
+      const table = schema[group.table];
+      const available = orm.getTableColumns(table);
+      const outputColumns = selectExportColumns(
+        Object.keys(available),
+        group.columns
+      );
+      // A missing allowlisted column is a deployment mismatch; do not silently omit data.
+      if (outputColumns.length !== group.columns.length)
+        throw new Error(`Export schema mismatch: ${group.name}`);
+      const selected: Record<
+        string,
+        | import("drizzle-orm/mysql-core").AnyMySqlColumn
+        | import("drizzle-orm").SQL
+      > = {};
+      for (const key of outputColumns)
+        selected[key] = (
+          available as Record<
+            string,
+            import("drizzle-orm/mysql-core").AnyMySqlColumn
+          >
+        )[key];
+      if ("baseline" in group) {
+        selected.taskCount = orm.sql<number>`JSON_LENGTH(${schema.baselines.taskData})`;
+        outputColumns.push("taskCount");
+      }
+      const where =
+        "bids" in group
+          ? bidApp
+            ? orm.eq(schema.wfItems.appId, bidApp.id)
+            : orm.sql`1 = 0`
+          : undefined;
+      const [count] = await tx
+        .select({ n: orm.sql<number>`count(*)` })
+        .from(table)
+        .where(where);
+      const n = Number(count.n);
+      if (n > MAX_TABLE_ROWS) throw new ExportSizeError();
+      rowsTotal += n;
+      assertExportSize(bytes, rowsTotal);
+      rowCounts[group.name] = n;
+      const extra =
+        "fields" in group
+          ? fieldDefs
+              .filter(def => !("bids" in group) || def.entityType === "app:bid")
+              .map(fieldName)
+              .sort()
+          : [];
+      const csvColumns = [...outputColumns, ...extra];
+      const chunks: Uint8Array[] = [];
+      const pushChunk = (text: string) => {
+        const chunk = strToU8(text);
+        bytes += chunk.length;
         assertExportSize(bytes, rowsTotal);
-        rowCounts[group.name] = n;
-        const extra =
+        chunks.push(chunk);
+      };
+      pushChunk(makeCsv([], csvColumns));
+      // Small pages cap transient row memory, including large text/JSON fields.
+      const { orderKey, pageSize } = exportPaging(group);
+      for (let offset = 0; offset < n; offset += pageSize) {
+        const batch = await tx
+          .select(selected)
+          .from(table)
+          .where(where)
+          .orderBy(
+            (
+              available as Record<
+                string,
+                import("drizzle-orm/mysql-core").AnyMySqlColumn
+              >
+            )[orderKey]
+          )
+          .limit(pageSize)
+          .offset(offset);
+        const flattened =
           "fields" in group
-            ? fieldDefs
-                .filter(
-                  def => !("bids" in group) || def.entityType === "app:bid"
-                )
-                .map(fieldName)
-                .sort()
-            : [];
-        const csvColumns = [...outputColumns, ...extra];
-        const chunks: Uint8Array[] = [];
-        const pushChunk = (text: string) => {
-          const chunk = strToU8(text);
-          bytes += chunk.length;
-          assertExportSize(bytes, rowsTotal);
-          chunks.push(chunk);
-        };
-        pushChunk(makeCsv([], csvColumns));
-        // Small pages cap transient row memory, including large text/JSON fields.
-        const { orderKey, pageSize } = exportPaging(group);
-        for (let offset = 0; offset < n; offset += pageSize) {
-          const batch = await tx
-            .select(selected)
-            .from(table)
-            .where(where)
-            .orderBy(
-              (
-                available as Record<
-                  string,
-                  import("drizzle-orm/mysql-core").AnyMySqlColumn
-                >
-              )[orderKey]
-            )
-            .limit(pageSize)
-            .offset(offset);
-          const flattened =
-            "fields" in group
-              ? batch.map(row => ({
-                  ...row,
-                  ...fieldsByItem.get(Number(row.id)),
-                }))
-              : batch;
-          pushChunk(csvRows(flattened, csvColumns));
-        }
-        const file = new Uint8Array(
-          chunks.reduce((sum, chunk) => sum + chunk.length, 0)
-        );
-        let offset = 0;
-        for (const chunk of chunks) {
-          file.set(chunk, offset);
-          offset += chunk.length;
-        }
-        files[`${group.name}.csv`] = file;
+            ? batch.map(row => ({
+                ...row,
+                ...fieldsByItem.get(Number(row.id)),
+              }))
+            : batch;
+        pushChunk(csvRows(flattened, csvColumns));
       }
-    },
-    EXPORT_TRANSACTION
-  );
+      const file = new Uint8Array(
+        chunks.reduce((sum, chunk) => sum + chunk.length, 0)
+      );
+      let offset = 0;
+      for (const chunk of chunks) {
+        file.set(chunk, offset);
+        offset += chunk.length;
+      }
+      files[`${group.name}.csv`] = file;
+    }
+  }, EXPORT_TRANSACTION);
   let commit =
     process.env.VERCEL_GIT_COMMIT_SHA || process.env.GIT_COMMIT || null;
   if (!commit) {

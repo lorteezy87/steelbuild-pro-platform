@@ -20,7 +20,8 @@ import {
 
 const id = () => int("id").autoincrement().primaryKey();
 const createdAt = () => timestamp("createdAt").defaultNow().notNull();
-const updatedAt = () => timestamp("updatedAt").defaultNow().onUpdateNow().notNull();
+const updatedAt = () =>
+  timestamp("updatedAt").defaultNow().onUpdateNow().notNull();
 const day = (name: string) => date(name, { mode: "string" });
 
 /* ------------------------------------------------------------------ */
@@ -35,7 +36,9 @@ export const users = mysqlTable("users", {
   email: varchar("email", { length: 320 }),
   loginMethod: varchar("loginMethod", { length: 64 }),
   role: mysqlEnum("role", ["user", "admin"]).default("user").notNull(),
-  accessType: varchar("accessType", { length: 32 }).default("team_member").notNull(),
+  accessType: varchar("accessType", { length: 32 })
+    .default("team_member")
+    .notNull(),
   title: varchar("title", { length: 128 }),
   phone: varchar("phone", { length: 64 }),
   supervisorId: int("supervisorId"),
@@ -174,7 +177,10 @@ export const roleAssignments = mysqlTable(
     scopeId: int("scopeId"),
     createdAt: createdAt(),
   },
-  t => [index("ra_user").on(t.userId), index("ra_scope").on(t.scopeType, t.scopeId)]
+  t => [
+    index("ra_user").on(t.userId),
+    index("ra_scope").on(t.scopeType, t.scopeId),
+  ]
 );
 
 /* ------------------------------------------------------------------ */
@@ -198,7 +204,9 @@ export const projects = mysqlTable(
     deadline: day("deadline"),
     plannedStart: day("plannedStart"),
     plannedFinish: day("plannedFinish"),
-    contractType: varchar("contractType", { length: 16 }).default("lump_sum").notNull(),
+    contractType: varchar("contractType", { length: 16 })
+      .default("lump_sum")
+      .notNull(),
     contractValue: double("contractValue").default(0).notNull(),
     budget: double("budget").default(0).notNull(),
     totalTons: double("totalTons").default(0).notNull(),
@@ -206,12 +214,18 @@ export const projects = mysqlTable(
     retainagePct: double("retainagePct").default(10).notNull(),
     noticeHours: int("noticeHours").default(72).notNull(),
     siteAddress: text("siteAddress"),
-    progressMethod: varchar("progressMethod", { length: 16 }).default("tonnage").notNull(),
+    progressMethod: varchar("progressMethod", { length: 16 })
+      .default("tonnage")
+      .notNull(),
     percentComplete: double("percentComplete").default(0).notNull(),
     projectedFinish: day("projectedFinish"),
     projectedCost: double("projectedCost"),
-    scheduleHealth: varchar("scheduleHealth", { length: 16 }).default("not_active").notNull(),
-    costHealth: varchar("costHealth", { length: 16 }).default("not_active").notNull(),
+    scheduleHealth: varchar("scheduleHealth", { length: 16 })
+      .default("not_active")
+      .notNull(),
+    costHealth: varchar("costHealth", { length: 16 })
+      .default("not_active")
+      .notNull(),
     plannedValue: double("plannedValue").default(0).notNull(),
     earnedValue: double("earnedValue").default(0).notNull(),
     actualCost: double("actualCost").default(0).notNull(),
@@ -251,8 +265,12 @@ export const tasks = mysqlTable(
     isSummary: boolean("isSummary").default(false).notNull(),
     status: varchar("status", { length: 16 }).default("not_started").notNull(),
     priority: varchar("priority", { length: 16 }).default("normal").notNull(),
-    schedulingMode: varchar("schedulingMode", { length: 8 }).default("auto").notNull(),
-    constraintType: varchar("constraintType", { length: 8 }).default("asap").notNull(),
+    schedulingMode: varchar("schedulingMode", { length: 8 })
+      .default("auto")
+      .notNull(),
+    constraintType: varchar("constraintType", { length: 8 })
+      .default("asap")
+      .notNull(),
     constraintDate: day("constraintDate"),
     startDate: day("startDate"),
     finishDate: day("finishDate"),
@@ -275,12 +293,17 @@ export const tasks = mysqlTable(
     /** Dates not known yet: the task is left out of the schedule and shows TBD until a date is typed. */
     datesTbd: boolean("datesTbd").default(false).notNull(),
     projectedFinish: day("projectedFinish"),
-    scheduleHealth: varchar("scheduleHealth", { length: 16 }).default("future").notNull(),
+    scheduleHealth: varchar("scheduleHealth", { length: 16 })
+      .default("future")
+      .notNull(),
     createdBy: int("createdBy"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  t => [index("tasks_project").on(t.projectId), index("tasks_parent").on(t.parentId)]
+  t => [
+    index("tasks_project").on(t.projectId),
+    index("tasks_parent").on(t.parentId),
+  ]
 );
 
 export const taskDependencies = mysqlTable(
@@ -468,7 +491,11 @@ export const dailyReportProgress = mysqlTable(
     productionEventId: int("productionEventId"),
     posted: boolean("posted").default(false).notNull(),
   },
-  t => [index("drp_report").on(t.reportId), index("drp_task").on(t.taskId), uniqueIndex("drp_production_event").on(t.productionEventId)]
+  t => [
+    index("drp_report").on(t.reportId),
+    index("drp_task").on(t.taskId),
+    uniqueIndex("drp_production_event").on(t.productionEventId),
+  ]
 );
 
 /* ------------------------------------------------------------------ */
@@ -504,7 +531,9 @@ export const timeEntries = mysqlTable(
     billAmount: double("billAmount").default(0).notNull(),
     approvedBy: int("approvedBy"),
     /** Distinct approvers who approved the current submission. */
-    approvals: json("approvals").$type<number[]>().$defaultFn(() => []),
+    approvals: json("approvals")
+      .$type<number[]>()
+      .$defaultFn(() => []),
     approvedAt: timestamp("approvedAt"),
     rejectReason: varchar("rejectReason", { length: 500 }),
     createdAt: createdAt(),
@@ -565,7 +594,9 @@ export const wfApps = mysqlTable("wf_apps", {
   scope: varchar("scope", { length: 16 }).default("project").notNull(),
   allowTimeLogging: boolean("allowTimeLogging").default(false).notNull(),
   scoreFormula: text("scoreFormula"),
-  dueDateLabel: varchar("dueDateLabel", { length: 64 }).default("Due Date").notNull(),
+  dueDateLabel: varchar("dueDateLabel", { length: 64 })
+    .default("Due Date")
+    .notNull(),
   config: json("config").$type<WfAppConfig>(),
   sortOrder: int("sortOrder").default(0).notNull(),
   isActive: boolean("isActive").default(true).notNull(),
@@ -660,7 +691,10 @@ export const wfItems = mysqlTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  t => [index("wfi_app_project").on(t.appId, t.projectId), index("wfi_assignee").on(t.assigneeId)]
+  t => [
+    index("wfi_app_project").on(t.appId, t.projectId),
+    index("wfi_assignee").on(t.assigneeId),
+  ]
 );
 
 export const wfEvents = mysqlTable(
@@ -683,7 +717,11 @@ export const wfEvents = mysqlTable(
 /* ------------------------------------------------------------------ */
 
 export type FieldOption = { value: string; label: string; color?: string };
-export type ColorRule = { op: "lt" | "lte" | "gt" | "gte" | "eq"; value: number | string; color: string };
+export type ColorRule = {
+  op: "lt" | "lte" | "gt" | "gte" | "eq";
+  value: number | string;
+  color: string;
+};
 
 export const customFieldDefs = mysqlTable(
   "custom_field_defs",
@@ -951,7 +989,9 @@ export const drawingSheets = mysqlTable(
     holdReason: varchar("holdReason", { length: 500 }),
     /** RFI (log item) that keeps this sheet on hold until it is closed. */
     holdRfiId: int("holdRfiId"),
-    ballInCourt: varchar("ballInCourt", { length: 32 }).default("Detailer").notNull(),
+    ballInCourt: varchar("ballInCourt", { length: 32 })
+      .default("Detailer")
+      .notNull(),
     sentDate: day("sentDate"),
     returnedDate: day("returnedDate"),
     /** Number of the issued revision (null until one is issued). */
@@ -960,7 +1000,10 @@ export const drawingSheets = mysqlTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  t => [uniqueIndex("dsh_project_key").on(t.projectId, t.sheetKey), index("dsh_set").on(t.setId)]
+  t => [
+    uniqueIndex("dsh_project_key").on(t.projectId, t.sheetKey),
+    index("dsh_set").on(t.setId),
+  ]
 );
 export type DrawingSheet = typeof drawingSheets.$inferSelect;
 
@@ -1010,9 +1053,22 @@ export const drawingSetIssues = mysqlTable(
     issueDate: day("issueDate").notNull(),
     note: varchar("note", { length: 1000 }),
     /** Snapshot of what went out: [{ sheetId, sheet, rev, title, status, fileUrl }] */
-    sheets: json("sheets").$type<{ sheetId: number; sheet: string; rev: number; title: string; status: string; fileUrl?: string | null }[]>().notNull(),
+    sheets: json("sheets")
+      .$type<
+        {
+          sheetId: number;
+          sheet: string;
+          rev: number;
+          title: string;
+          status: string;
+          fileUrl?: string | null;
+        }[]
+      >()
+      .notNull(),
     /** Sheets left out and why: [{ sheet, why }] */
-    skipped: json("skipped").$type<{ sheet: string; why: string }[]>().notNull(),
+    skipped: json("skipped")
+      .$type<{ sheet: string; why: string }[]>()
+      .notNull(),
     issuedBy: int("issuedBy"),
     createdAt: createdAt(),
   },
@@ -1024,7 +1080,9 @@ export type DrawingSetIssue = typeof drawingSetIssues.$inferSelect;
 export type TbRect = { x: number; y: number; w: number; h: number };
 export const drawingTitleBlocks = mysqlTable("drawing_title_blocks", {
   projectId: int("projectId").primaryKey(),
-  boxes: json("boxes").$type<{ sheet: TbRect; title: TbRect; rev: TbRect }>().notNull(),
+  boxes: json("boxes")
+    .$type<{ sheet: TbRect; title: TbRect; rev: TbRect }>()
+    .notNull(),
   updatedBy: int("updatedBy"),
   updatedAt: updatedAt(),
 });
@@ -1092,7 +1150,10 @@ export const modelReads = mysqlTable(
     updatedBy: int("updatedBy"),
     updatedAt: updatedAt(),
   },
-  t => [uniqueIndex("mrd_sheet_rev_page").on(t.sheetId, t.rev, t.page), index("mrd_project").on(t.projectId)]
+  t => [
+    uniqueIndex("mrd_sheet_rev_page").on(t.sheetId, t.rev, t.page),
+    index("mrd_project").on(t.projectId),
+  ]
 );
 export type ModelRead = typeof modelReads.$inferSelect;
 
@@ -1155,7 +1216,10 @@ export const webhookDeliveries = mysqlTable(
     claimedAt: timestamp("claimedAt"),
     createdAt: createdAt(),
   },
-  t => [index("wd_hook").on(t.webhookId), index("wd_status").on(t.status, t.nextAttemptAt)]
+  t => [
+    index("wd_hook").on(t.webhookId),
+    index("wd_status").on(t.status, t.nextAttemptAt),
+  ]
 );
 
 /* ------------------------------------------------------------------ */
@@ -1203,7 +1267,11 @@ export const dashboardTemplates = mysqlTable("dashboard_templates", {
 });
 
 /** Run-time parameters for a report run (dashboard filters, prompts, schedules). */
-export type ReportRunParams = { projectIds?: number[]; from?: string; to?: string };
+export type ReportRunParams = {
+  projectIds?: number[];
+  from?: string;
+  to?: string;
+};
 
 export const reportSchedules = mysqlTable(
   "report_schedules",
@@ -1228,7 +1296,10 @@ export const reportSchedules = mysqlTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  t => [index("rsch_report").on(t.reportId), index("rsch_next").on(t.isActive, t.nextRunAt)]
+  t => [
+    index("rsch_report").on(t.reportId),
+    index("rsch_next").on(t.isActive, t.nextRunAt),
+  ]
 );
 
 /** Stored report output. One row per recipient, run with that recipient's permissions. */
@@ -1247,7 +1318,10 @@ export const reportSnapshots = mysqlTable(
     rowCount: int("rowCount").default(0).notNull(),
     createdAt: createdAt(),
   },
-  t => [index("rsnap_user").on(t.userId, t.createdAt), index("rsnap_report").on(t.reportId)]
+  t => [
+    index("rsnap_user").on(t.userId, t.createdAt),
+    index("rsnap_report").on(t.reportId),
+  ]
 );
 
 /** Crane / equipment calendar: which unit is committed to which job, when. */
@@ -1268,7 +1342,10 @@ export const equipmentBookings = mysqlTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  t => [index("eb_equip").on(t.equipmentId, t.startDate), index("eb_project").on(t.projectId)]
+  t => [
+    index("eb_equip").on(t.equipmentId, t.startDate),
+    index("eb_project").on(t.projectId),
+  ]
 );
 
 /**
@@ -1353,54 +1430,94 @@ export const modelImportElements = mysqlTable(
     cy: double("cy"),
     cz: double("cz"),
   },
-  t => [uniqueIndex("mie_import_guid").on(t.importId, t.guid), index("mie_project_guid").on(t.projectId, t.guid)]
+  t => [
+    uniqueIndex("mie_import_guid").on(t.importId, t.guid),
+    index("mie_project_guid").on(t.projectId, t.guid),
+  ]
 );
 
 /** Append-only evidence, intentionally retained if a draft report is removed. */
-export const dailyReportPostings = mysqlTable("daily_report_postings", {
-  id: id(),
-  reportId: int("reportId").notNull(),
-  action: varchar("action", { length: 16 }).notNull(),
-  requestId: varchar("requestId", { length: 64 }),
-  actorId: int("actorId").notNull(),
-  reversesId: int("reversesId"),
-  recomputedAt: timestamp("recomputedAt"),
-  recomputeAttempts: int("recomputeAttempts").notNull().default(0),
-  recomputeError: varchar("recomputeError",{length:500}),
-  recomputeNextAttemptAt: timestamp("recomputeNextAttemptAt"),
-  recomputeFailedAt: timestamp("recomputeFailedAt"),
-  snapshot: json("snapshot").notNull(),
-  createdAt: createdAt(),
-}, t => [index("drposting_report").on(t.reportId), uniqueIndex("drposting_request").on(t.reportId, t.requestId)]);
+export const dailyReportPostings = mysqlTable(
+  "daily_report_postings",
+  {
+    id: id(),
+    reportId: int("reportId").notNull(),
+    action: varchar("action", { length: 16 }).notNull(),
+    requestId: varchar("requestId", { length: 64 }),
+    actorId: int("actorId").notNull(),
+    reversesId: int("reversesId"),
+    recomputedAt: timestamp("recomputedAt"),
+    recomputeAttempts: int("recomputeAttempts").notNull().default(0),
+    recomputeError: varchar("recomputeError", { length: 500 }),
+    recomputeNextAttemptAt: timestamp("recomputeNextAttemptAt"),
+    recomputeFailedAt: timestamp("recomputeFailedAt"),
+    snapshot: json("snapshot").notNull(),
+    createdAt: createdAt(),
+  },
+  t => [
+    index("drposting_report").on(t.reportId),
+    uniqueIndex("drposting_request").on(t.reportId, t.requestId),
+  ]
+);
 
 // OFFLINE RECEIPTS 0010: user-scoped durable atomic mutation acknowledgements.
-export const offlineOperationReceipts = mysqlTable("offline_operation_receipts", {
-  id: id(),
-  userId: int("userId").notNull(),
-  operationId: varchar("operationId", { length: 36 }).notNull(),
-  kind: varchar("kind", { length: 32 }).notNull(),
-  payloadHash: varchar("payloadHash", { length: 64 }).notNull(),
-  response: json("response"),
-  createdAt: createdAt(),
-}, t => [uniqueIndex("offline_receipt_user_operation").on(t.userId, t.operationId)]);
+export const offlineOperationReceipts = mysqlTable(
+  "offline_operation_receipts",
+  {
+    id: id(),
+    userId: int("userId").notNull(),
+    operationId: varchar("operationId", { length: 36 }).notNull(),
+    kind: varchar("kind", { length: 32 }).notNull(),
+    payloadHash: varchar("payloadHash", { length: 64 }).notNull(),
+    response: json("response"),
+    createdAt: createdAt(),
+  },
+  t => [
+    uniqueIndex("offline_receipt_user_operation").on(t.userId, t.operationId),
+  ]
+);
 
 /** Immutable piece contribution; void releases its active identity but retains evidence. */
-export const productionEvents = mysqlTable("production_events", {
-  id: id(), projectId: int("projectId").notNull(), reportId: int("reportId").notNull(),
-  taskId: int("taskId").notNull(), requestId: varchar("requestId", {length:64}).notNull(),
-  pieceKey: varchar("pieceKey", {length:240}).notNull(), activePieceKey: varchar("activePieceKey", {length:240}),
-  fingerprint: varchar("fingerprint", {length:100}).notNull(), name: varchar("name", {length:250}).notNull(),
-  workDate: day("workDate").notNull(), weightLb: double("weightLb"),
-  tons: double("tons").notNull(), pieces: int("pieces").default(1).notNull(),
-  status: varchar("status", {length:16}).default("draft").notNull(),
-  sourceSnapshot: json("sourceSnapshot").notNull(), createdBy: int("createdBy").notNull(), createdAt: createdAt(),
-  voidedBy: int("voidedBy"), voidedAt: timestamp("voidedAt"), voidReason: varchar("voidReason", {length:500}),
-}, t => [uniqueIndex("production_active_piece").on(t.projectId,t.activePieceKey),
-  uniqueIndex("production_request_piece").on(t.projectId,t.requestId,t.pieceKey), index("production_report").on(t.reportId)]);
+export const productionEvents = mysqlTable(
+  "production_events",
+  {
+    id: id(),
+    projectId: int("projectId").notNull(),
+    reportId: int("reportId").notNull(),
+    taskId: int("taskId").notNull(),
+    requestId: varchar("requestId", { length: 64 }).notNull(),
+    pieceKey: varchar("pieceKey", { length: 240 }).notNull(),
+    activePieceKey: varchar("activePieceKey", { length: 240 }),
+    fingerprint: varchar("fingerprint", { length: 100 }).notNull(),
+    name: varchar("name", { length: 250 }).notNull(),
+    workDate: day("workDate").notNull(),
+    weightLb: double("weightLb"),
+    tons: double("tons").notNull(),
+    pieces: int("pieces").default(1).notNull(),
+    status: varchar("status", { length: 16 }).default("draft").notNull(),
+    sourceSnapshot: json("sourceSnapshot").notNull(),
+    createdBy: int("createdBy").notNull(),
+    createdAt: createdAt(),
+    voidedBy: int("voidedBy"),
+    voidedAt: timestamp("voidedAt"),
+    voidReason: varchar("voidReason", { length: 500 }),
+  },
+  t => [
+    uniqueIndex("production_active_piece").on(t.projectId, t.activePieceKey),
+    uniqueIndex("production_request_piece").on(
+      t.projectId,
+      t.requestId,
+      t.pieceKey
+    ),
+    index("production_report").on(t.reportId),
+  ]
+);
 
 /** Offline membership provisioning audit; no application mutation endpoint. */
 export const tenantMembershipAudit = mysqlTable("tenant_membership_audit", {
-  id: bigint("id", { mode: "number", unsigned: true }).autoincrement().primaryKey(),
+  id: bigint("id", { mode: "number", unsigned: true })
+    .autoincrement()
+    .primaryKey(),
   occurredAt: timestamp("occurredAt").defaultNow().notNull(),
   tenantId: varchar("tenantId", { length: 128 }).notNull(),
   operatorName: varchar("operatorName", { length: 255 }).notNull(),
@@ -1413,46 +1530,99 @@ export const tenantMembershipAudit = mysqlTable("tenant_membership_audit", {
 });
 
 /** Normalized current state and append-only audit; scoped to the selected tenant database. */
-export const modelWorkspacePieces = mysqlTable("model_workspace_pieces", {
-  id: id(), projectId: int("projectId").notNull(),
-  pieceKey: varchar("pieceKey", {length:240}).notNull(),
-  state: json("state").notNull(),
-}, t => [uniqueIndex("model_workspace_piece").on(t.projectId,t.pieceKey)]);
-export const modelWorkspaceEvents = mysqlTable("model_workspace_events", {
-  id: id(), projectId: int("projectId").notNull(),
-  pieceKey: varchar("pieceKey", {length:240}).notNull(),
-  event: json("event").notNull(),
-}, t => [index("model_workspace_history").on(t.projectId,t.id), index("model_workspace_piece_history").on(t.projectId,t.pieceKey,t.id)]);
-export const modelWorkspaceReceipts = mysqlTable("model_workspace_receipts", {
-  id: id(), projectId: int("projectId").notNull(), requestId: varchar("requestId", {length:36}).notNull(),
-  payloadHash: varchar("payloadHash", {length:64}).notNull(), version: int("version").notNull(),
-}, t => [uniqueIndex("model_workspace_request").on(t.projectId,t.requestId)]);
+export const modelWorkspacePieces = mysqlTable(
+  "model_workspace_pieces",
+  {
+    id: id(),
+    projectId: int("projectId").notNull(),
+    pieceKey: varchar("pieceKey", { length: 240 }).notNull(),
+    state: json("state").notNull(),
+  },
+  t => [uniqueIndex("model_workspace_piece").on(t.projectId, t.pieceKey)]
+);
+export const modelWorkspaceEvents = mysqlTable(
+  "model_workspace_events",
+  {
+    id: id(),
+    projectId: int("projectId").notNull(),
+    pieceKey: varchar("pieceKey", { length: 240 }).notNull(),
+    event: json("event").notNull(),
+  },
+  t => [
+    index("model_workspace_history").on(t.projectId, t.id),
+    index("model_workspace_piece_history").on(t.projectId, t.pieceKey, t.id),
+  ]
+);
+export const modelWorkspaceReceipts = mysqlTable(
+  "model_workspace_receipts",
+  {
+    id: id(),
+    projectId: int("projectId").notNull(),
+    requestId: varchar("requestId", { length: 36 }).notNull(),
+    payloadHash: varchar("payloadHash", { length: 64 }).notNull(),
+    version: int("version").notNull(),
+  },
+  t => [uniqueIndex("model_workspace_request").on(t.projectId, t.requestId)]
+);
 
 /** Tenant-local invitation: bearer secret is stored only as SHA-256. */
-export const tenantInvitations = mysqlTable("tenant_invitations", {
-  id: id(), tokenHash: varchar("tokenHash", { length: 64 }).notNull(),
-  email: varchar("email", { length: 320 }).notNull(), roleKey: varchar("roleKey", { length: 64 }).notNull(),
-  projectId: int("projectId").notNull(), status: varchar("status", { length: 16 }).default("pending").notNull(),
-  expiresAt: timestamp("expiresAt").notNull(), createdBy: int("createdBy").notNull(), createdAt: createdAt(),
-  claimedOpenId: varchar("claimedOpenId", { length: 64 }), claimedName: varchar("claimedName", { length: 255 }),
-  claimedEmail: varchar("claimedEmail", { length: 320 }), claimedAt: timestamp("claimedAt"),
-  approvedBy: int("approvedBy"), approvedAt: timestamp("approvedAt"), revokedAt: timestamp("revokedAt"),
-}, t => [uniqueIndex("invite_token_hash").on(t.tokenHash), index("invite_status").on(t.status)]);
-
+export const tenantInvitations = mysqlTable(
+  "tenant_invitations",
+  {
+    id: id(),
+    tokenHash: varchar("tokenHash", { length: 64 }).notNull(),
+    email: varchar("email", { length: 320 }).notNull(),
+    roleKey: varchar("roleKey", { length: 64 }).notNull(),
+    projectId: int("projectId").notNull(),
+    status: varchar("status", { length: 16 }).default("pending").notNull(),
+    expiresAt: timestamp("expiresAt").notNull(),
+    createdBy: int("createdBy").notNull(),
+    createdAt: createdAt(),
+    claimedOpenId: varchar("claimedOpenId", { length: 64 }),
+    claimedName: varchar("claimedName", { length: 255 }),
+    claimedEmail: varchar("claimedEmail", { length: 320 }),
+    claimedAt: timestamp("claimedAt"),
+    approvedBy: int("approvedBy"),
+    approvedAt: timestamp("approvedAt"),
+    revokedAt: timestamp("revokedAt"),
+  },
+  t => [
+    uniqueIndex("invite_token_hash").on(t.tokenHash),
+    index("invite_status").on(t.status),
+  ]
+);
 
 /** Durable scheduled occurrence; completed recipient receipts survive lease expiry and process death. */
-export const reportScheduleRuns = mysqlTable("report_schedule_runs", {
-  id: id(), scheduleId: int("scheduleId").notNull(), dueAt: timestamp("dueAt").notNull(),
-  revision: varchar("revision", { length: 64 }).notNull(), token: varchar("token", { length: 36 }).notNull(),
-  leaseUntil: timestamp("leaseUntil").notNull(), attempts: int("attempts").notNull().default(0), status: varchar("status", { length: 16 }).notNull().default("pending"),
-  createdAt: createdAt(),
-}, t => [uniqueIndex("report_run_occurrence").on(t.scheduleId, t.dueAt, t.revision)]);
-export const reportScheduleReceipts = mysqlTable("report_schedule_receipts", {
-  id: id(), runId: int("runId").notNull(), userId: int("userId").notNull(),
-  snapshotId: int("snapshotId"), notificationId: int("notificationId"),
-  status: varchar("status", { length: 16 }).notNull(), createdAt: createdAt(),
-}, t => [uniqueIndex("report_run_recipient").on(t.runId, t.userId)]);
-
+export const reportScheduleRuns = mysqlTable(
+  "report_schedule_runs",
+  {
+    id: id(),
+    scheduleId: int("scheduleId").notNull(),
+    dueAt: timestamp("dueAt").notNull(),
+    revision: varchar("revision", { length: 64 }).notNull(),
+    token: varchar("token", { length: 36 }).notNull(),
+    leaseUntil: timestamp("leaseUntil").notNull(),
+    attempts: int("attempts").notNull().default(0),
+    status: varchar("status", { length: 16 }).notNull().default("pending"),
+    createdAt: createdAt(),
+  },
+  t => [
+    uniqueIndex("report_run_occurrence").on(t.scheduleId, t.dueAt, t.revision),
+  ]
+);
+export const reportScheduleReceipts = mysqlTable(
+  "report_schedule_receipts",
+  {
+    id: id(),
+    runId: int("runId").notNull(),
+    userId: int("userId").notNull(),
+    snapshotId: int("snapshotId"),
+    notificationId: int("notificationId"),
+    status: varchar("status", { length: 16 }).notNull(),
+    createdAt: createdAt(),
+  },
+  t => [uniqueIndex("report_run_recipient").on(t.runId, t.userId)]
+);
 
 /* ------------------------------------------------------------------ */
 /* Assistant: memory of what the app does not already know, and usage  */
@@ -1500,7 +1670,10 @@ export const assistantMemoryLinks = mysqlTable(
     relation: varchar("relation", { length: 16 }).notNull(),
     targetId: varchar("targetId", { length: 64 }).notNull(),
   },
-  t => [uniqueIndex("aml_uq").on(t.memoryId, t.relation, t.targetId), index("aml_target").on(t.relation, t.targetId)]
+  t => [
+    uniqueIndex("aml_uq").on(t.memoryId, t.relation, t.targetId),
+    index("aml_target").on(t.relation, t.targetId),
+  ]
 );
 /** One row per model call: the app-side monthly spend stop reads this. Cost is an estimate from token counts. */
 export const assistantUsage = mysqlTable(
@@ -1570,7 +1743,10 @@ export const payAppLines = mysqlTable(
     stored: double("stored").default(0).notNull(),
     updatedAt: updatedAt(),
   },
-  t => [uniqueIndex("payappline_app_line").on(t.payAppId, t.sovLineId), index("payappline_line").on(t.sovLineId)]
+  t => [
+    uniqueIndex("payappline_app_line").on(t.payAppId, t.sovLineId),
+    index("payappline_line").on(t.sovLineId),
+  ]
 );
 
 // ---------- Notes ----------
@@ -1623,5 +1799,9 @@ export const taskGates = mysqlTable(
     recordId: int("recordId").notNull(),
     createdAt: createdAt(),
   },
-  t => [uniqueIndex("task_gate_uq").on(t.taskId, t.recordId), index("task_gate_record").on(t.recordId), index("task_gate_project").on(t.projectId)]
+  t => [
+    uniqueIndex("task_gate_uq").on(t.taskId, t.recordId),
+    index("task_gate_record").on(t.recordId),
+    index("task_gate_project").on(t.projectId),
+  ]
 );

@@ -172,7 +172,8 @@ export const expensesRouter = router({
         {
           title: `Expenses submitted by ${ctx.user.name ?? "user"}`,
           link: "/approvals?tab=expenses",
-        }, "approval"
+        },
+        "approval"
       );
       for (const r of rows)
         await emit(ctx, "expense", "update", {
@@ -290,14 +291,19 @@ export const expensesRouter = router({
           )
         );
       if (input.action !== "invoice") {
-        await notify(ctx, Array.from(new Set(rows.map(r => r.userId))), {
-          title:
-            input.action === "approve"
-              ? "Your expense was approved"
-              : "Your expense was rejected",
-          body: input.reason,
-          link: "/expenses",
-        }, "approval");
+        await notify(
+          ctx,
+          Array.from(new Set(rows.map(r => r.userId))),
+          {
+            title:
+              input.action === "approve"
+                ? "Your expense was approved"
+                : "Your expense was rejected",
+            body: input.reason,
+            link: "/expenses",
+          },
+          "approval"
+        );
       }
       for (const pid of Array.from(new Set(rows.map(r => r.projectId))))
         await recomputeProject(pid);

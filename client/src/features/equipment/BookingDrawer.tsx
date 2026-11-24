@@ -21,7 +21,13 @@ import {
   type BookingStatus,
 } from "@shared/equipmentCal";
 import { useRefData } from "@/lib/ref";
-import { CHARGE_BASES, rentalDays, isRentalBasis, rentalCharge, type ChargeBasis } from "@shared/equipmentPricing";
+import {
+  CHARGE_BASES,
+  rentalDays,
+  isRentalBasis,
+  rentalCharge,
+  type ChargeBasis,
+} from "@shared/equipmentPricing";
 import {
   BookingHours,
   BookingStatusPill,
@@ -247,7 +253,11 @@ export function BookingDrawer({
                 />
               </Field>
             </div>
-            <RentalEstimate equipmentId={draft.equipmentId} start={draft.startDate} end={draft.endDate} />
+            <RentalEstimate
+              equipmentId={draft.equipmentId}
+              start={draft.startDate}
+              end={draft.endDate}
+            />
             {draft.startDate > draft.endDate && (
               <p role="alert" className="text-[var(--ks-red-strong)]">
                 End date must be on or after start date.
@@ -283,7 +293,11 @@ export function BookingDrawer({
                 {fmtDate(booking.startDate)} – {fmtDate(booking.endDate)}{" "}
                 (inclusive)
               </Field>
-              <RentalEstimate equipmentId={booking.equipmentId} start={booking.startDate} end={booking.endDate} />
+              <RentalEstimate
+                equipmentId={booking.equipmentId}
+                start={booking.startDate}
+                end={booking.endDate}
+              />
               <Field label="Status">
                 <BookingStatusPill status={booking.status} />
               </Field>
@@ -351,24 +365,50 @@ export function BookingDrawer({
 }
 
 /** Rental charge for the booked term, for units priced by the day / week / month (rates visible to rate viewers only). */
-function RentalEstimate({ equipmentId, start, end }: { equipmentId: number | null; start: string; end: string }) {
+function RentalEstimate({
+  equipmentId,
+  start,
+  end,
+}: {
+  equipmentId: number | null;
+  start: string;
+  end: string;
+}) {
   const { ref } = useRefData();
   const unit = ref?.equipment.find(e => e.id === equipmentId);
-  if (!unit || !isRentalBasis(unit.chargeBasis) || unit.dailyRate == null || !isPlainDay(start) || !isPlainDay(end) || end < start)
+  if (
+    !unit ||
+    !isRentalBasis(unit.chargeBasis) ||
+    unit.dailyRate == null ||
+    !isPlainDay(start) ||
+    !isPlainDay(end) ||
+    end < start
+  )
     return null;
   const days = rentalDays(start, end);
   const charge = rentalCharge(
-    { ...unit, hourlyRate: unit.hourlyRate ?? 0, standbyRate: unit.standbyRate ?? 0, dailyRate: unit.dailyRate ?? 0, weeklyRate: unit.weeklyRate ?? 0, monthlyRate: unit.monthlyRate ?? 0 },
+    {
+      ...unit,
+      hourlyRate: unit.hourlyRate ?? 0,
+      standbyRate: unit.standbyRate ?? 0,
+      dailyRate: unit.dailyRate ?? 0,
+      weeklyRate: unit.weeklyRate ?? 0,
+      monthlyRate: unit.monthlyRate ?? 0,
+    },
     days
   );
   return (
     <Field label="Rental charge for this booking">
       {charge.cost == null ? (
-        <span className="text-[var(--ks-red-strong)]">Not priced: {charge.reason} (Settings → Equipment).</span>
+        <span className="text-[var(--ks-red-strong)]">
+          Not priced: {charge.reason} (Settings → Equipment).
+        </span>
       ) : (
         <span>
-          {fmtMoney(charge.cost)} · {days} rental day{days === 1 ? "" : "s"} (return day not charged) = {charge.breakdown} ·{" "}
-          {CHARGE_BASES[unit.chargeBasis as ChargeBasis]}. Counts toward job cost once confirmed or on site.
+          {fmtMoney(charge.cost)} · {days} rental day{days === 1 ? "" : "s"}{" "}
+          (return day not charged) = {charge.breakdown} ·{" "}
+          {CHARGE_BASES[unit.chargeBasis as ChargeBasis]}. Counts toward job
+          cost once confirmed or on site.
         </span>
       )}
     </Field>

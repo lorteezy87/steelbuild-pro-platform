@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 
 /**
  * Full screen for one panel (3D viewer, lift planner, Gantt) without remounting it.
@@ -25,16 +31,19 @@ export function useFullscreen<T extends HTMLElement>(
   const onChange = useRef(opts.onChange);
   onChange.current = opts.onChange;
 
-  const apply = useCallback((on: boolean) => {
-    activeRef.current = on;
-    setActive(on);
-    const el = ref.current;
-    if (el) el.classList.toggle("ks-fs", on);
-    document.documentElement.classList.toggle("ks-fs-open", on);
-    onChange.current?.(on);
-    // Let canvases / virtualised lists re-measure after the layout change.
-    requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
-  }, [ref]);
+  const apply = useCallback(
+    (on: boolean) => {
+      activeRef.current = on;
+      setActive(on);
+      const el = ref.current;
+      if (el) el.classList.toggle("ks-fs", on);
+      document.documentElement.classList.toggle("ks-fs-open", on);
+      onChange.current?.(on);
+      // Let canvases / virtualised lists re-measure after the layout change.
+      requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
+    },
+    [ref]
+  );
 
   const exit = useCallback(() => {
     if (!activeRef.current) return;
@@ -50,7 +59,11 @@ export function useFullscreen<T extends HTMLElement>(
     if (activeRef.current) return;
     apply(true);
     const root = document.documentElement;
-    if (!document.fullscreenElement && document.fullscreenEnabled && root.requestFullscreen) {
+    if (
+      !document.fullscreenElement &&
+      document.fullscreenEnabled &&
+      root.requestFullscreen
+    ) {
       root
         .requestFullscreen({ navigationUI: "hide" })
         .then(() => {
@@ -62,7 +75,10 @@ export function useFullscreen<T extends HTMLElement>(
     }
   }, [apply]);
 
-  const toggle = useCallback(() => (activeRef.current ? exit() : enter()), [enter, exit]);
+  const toggle = useCallback(
+    () => (activeRef.current ? exit() : enter()),
+    [enter, exit]
+  );
 
   useEffect(() => {
     const onFs = () => {
@@ -80,10 +96,23 @@ export function useFullscreen<T extends HTMLElement>(
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
-      if (e.key === "Escape" && activeRef.current && !document.fullscreenElement) {
+      if (
+        e.key === "Escape" &&
+        activeRef.current &&
+        !document.fullscreenElement
+      ) {
         // Leave dialogs/menus to close first: they stop propagation / prevent default on Escape.
-        if (!shouldExitFullscreen(e, activeRef.current, !!document.fullscreenElement,
-          !!document.querySelector("[role=dialog][data-state=open], [role=alertdialog][data-state=open], [role=menu][data-state=open]"))) return;
+        if (
+          !shouldExitFullscreen(
+            e,
+            activeRef.current,
+            !!document.fullscreenElement,
+            !!document.querySelector(
+              "[role=dialog][data-state=open], [role=alertdialog][data-state=open], [role=menu][data-state=open]"
+            )
+          )
+        )
+          return;
         e.preventDefault();
         exit();
         return;
@@ -104,7 +133,8 @@ export function useFullscreen<T extends HTMLElement>(
     () => () => {
       if (activeRef.current) {
         document.documentElement.classList.remove("ks-fs-open");
-        if (ownsNative.current && document.fullscreenElement) document.exitFullscreen?.().catch(() => undefined);
+        if (ownsNative.current && document.fullscreenElement)
+          document.exitFullscreen?.().catch(() => undefined);
       }
     },
     []
@@ -114,8 +144,19 @@ export function useFullscreen<T extends HTMLElement>(
 }
 
 /** Bubble-phase arbitration: a menu/dialog or an editor's prevented Escape owns the key first. */
-export function shouldExitFullscreen(event: Pick<KeyboardEvent, "key" | "defaultPrevented">, active: boolean, native: boolean, overlay: boolean): boolean {
-  return event.key === "Escape" && active && !native && !overlay && !event.defaultPrevented;
+export function shouldExitFullscreen(
+  event: Pick<KeyboardEvent, "key" | "defaultPrevented">,
+  active: boolean,
+  native: boolean,
+  overlay: boolean
+): boolean {
+  return (
+    event.key === "Escape" &&
+    active &&
+    !native &&
+    !overlay &&
+    !event.defaultPrevented
+  );
 }
 
 /** Canvas-local shortcuts must defer Escape to their owning panel, including CSS fallback fullscreen. */
@@ -136,7 +177,15 @@ export function isTyping(target: EventTarget | null): boolean {
   if (tag === "TEXTAREA" || tag === "SELECT") return true;
   if (tag === "INPUT") {
     const type = (el as HTMLInputElement).type;
-    return !["checkbox", "radio", "button", "submit", "range", "color", "reset"].includes(type);
+    return ![
+      "checkbox",
+      "radio",
+      "button",
+      "submit",
+      "range",
+      "color",
+      "reset",
+    ].includes(type);
   }
   return el.isContentEditable;
 }

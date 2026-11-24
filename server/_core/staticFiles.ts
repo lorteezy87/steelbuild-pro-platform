@@ -9,9 +9,25 @@ import path from "path";
  * - index.html and the other unhashed files are revalidated on every load, so a deploy is picked up at once.
  */
 export function registerStaticFiles(app: Express, distPath: string) {
-  const revalidate = (res: Response) => void res.setHeader("Cache-Control", "no-cache");
-  app.use("/assets", express.static(path.join(distPath, "assets"), { immutable: true, maxAge: "365d", index: false }));
-  app.use("/assets", (_req, res) => void res.status(404).set("Cache-Control", "no-store").type("text/plain").send("Not found"));
+  const revalidate = (res: Response) =>
+    void res.setHeader("Cache-Control", "no-cache");
+  app.use(
+    "/assets",
+    express.static(path.join(distPath, "assets"), {
+      immutable: true,
+      maxAge: "365d",
+      index: false,
+    })
+  );
+  app.use(
+    "/assets",
+    (_req, res) =>
+      void res
+        .status(404)
+        .set("Cache-Control", "no-store")
+        .type("text/plain")
+        .send("Not found")
+  );
   app.use(express.static(distPath, { setHeaders: revalidate }));
 
   // the app's not-found page keeps a real 404 status for crawlers

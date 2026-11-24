@@ -112,7 +112,10 @@ export function resolveDateToken(value: unknown, today: string): unknown {
   }
 }
 
-export function rangeBounds(range: string, today: string): [string, string] | null {
+export function rangeBounds(
+  range: string,
+  today: string
+): [string, string] | null {
   switch (range) {
     case "today":
       return [today, today];
@@ -138,25 +141,32 @@ export function rangeBounds(range: string, today: string): [string, string] | nu
 }
 
 function cmp(a: unknown, b: unknown): number {
-  if (typeof a === "number" || typeof b === "number") return Number(a) - Number(b);
+  if (typeof a === "number" || typeof b === "number")
+    return Number(a) - Number(b);
   const sa = String(a ?? "");
   const sb = String(b ?? "");
   return sa < sb ? -1 : sa > sb ? 1 : 0;
 }
 
-const isEmpty = (v: unknown) => v == null || v === "" || (Array.isArray(v) && v.length === 0);
+const isEmpty = (v: unknown) =>
+  v == null || v === "" || (Array.isArray(v) && v.length === 0);
 
 function norm(v: unknown): unknown {
   if (v instanceof Date) return v.toISOString();
   return v;
 }
 
-export function matchFilter(row: Record<string, unknown>, f: Filter, today: string): boolean {
+export function matchFilter(
+  row: Record<string, unknown>,
+  f: Filter,
+  today: string
+): boolean {
   const raw = norm(row[f.field]);
   const value = Array.isArray(f.value)
     ? f.value.map(v => resolveDateToken(v, today))
     : resolveDateToken(f.value, today);
-  const asList = (v: unknown) => (Array.isArray(v) ? v : [v]).map(x => String(x));
+  const asList = (v: unknown) =>
+    (Array.isArray(v) ? v : [v]).map(x => String(x));
   switch (f.op) {
     case "eq":
       if (Array.isArray(raw)) return raw.map(String).includes(String(value));
@@ -184,9 +194,13 @@ export function matchFilter(row: Record<string, unknown>, f: Filter, today: stri
       return !set.includes(String(raw ?? ""));
     }
     case "contains":
-      return String(raw ?? "").toLowerCase().includes(String(value ?? "").toLowerCase());
+      return String(raw ?? "")
+        .toLowerCase()
+        .includes(String(value ?? "").toLowerCase());
     case "starts":
-      return String(raw ?? "").toLowerCase().startsWith(String(value ?? "").toLowerCase());
+      return String(raw ?? "")
+        .toLowerCase()
+        .startsWith(String(value ?? "").toLowerCase());
     case "empty":
       return isEmpty(raw);
     case "notempty":
@@ -209,7 +223,11 @@ export function matchFilter(row: Record<string, unknown>, f: Filter, today: stri
   }
 }
 
-export function applyFilters<T extends Record<string, unknown>>(rows: T[], filters: Filter[], today: string): T[] {
+export function applyFilters<T extends Record<string, unknown>>(
+  rows: T[],
+  filters: Filter[],
+  today: string
+): T[] {
   if (!filters.length) return rows;
   return rows.filter(r => filters.every(f => matchFilter(r, f, today)));
 }
@@ -226,16 +244,21 @@ export function parseApiFilter(obj: unknown): Filter[] {
   if (!obj || typeof obj !== "object") return [];
   const out: Filter[] = [];
   for (const [field, v] of Object.entries(obj as Record<string, unknown>)) {
-    if (typeof v === "string" && v.startsWith("^")) out.push({ field, op: "starts", value: v.slice(1) });
+    if (typeof v === "string" && v.startsWith("^"))
+      out.push({ field, op: "starts", value: v.slice(1) });
     else if (Array.isArray(v)) out.push({ field, op: "in", value: v });
     else if (v && typeof v === "object") {
-      for (const [op, val] of Object.entries(v as Record<string, unknown>)) out.push({ field, op, value: val });
+      for (const [op, val] of Object.entries(v as Record<string, unknown>))
+        out.push({ field, op, value: val });
     } else out.push({ field, op: "eq", value: v });
   }
   return out;
 }
 
-export function sortRows<T extends Record<string, unknown>>(rows: T[], sort: { field: string; dir: "asc" | "desc" }[]): T[] {
+export function sortRows<T extends Record<string, unknown>>(
+  rows: T[],
+  sort: { field: string; dir: "asc" | "desc" }[]
+): T[] {
   if (!sort.length) return rows;
   return [...rows].sort((a, b) => {
     for (const s of sort) {

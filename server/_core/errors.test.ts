@@ -2,10 +2,16 @@ import express from "express";
 import { EventEmitter } from "events";
 import type { AddressInfo } from "net";
 import { afterEach, describe, expect, it } from "vitest";
-import { finalErrorHandler, forwardAsyncRouteErrors, installProcessErrorHandlers } from "./errors";
+import {
+  finalErrorHandler,
+  forwardAsyncRouteErrors,
+  installProcessErrorHandlers,
+} from "./errors";
 
 const cleanup: (() => void)[] = [];
-afterEach(() => { cleanup.splice(0).forEach(fn => fn()); });
+afterEach(() => {
+  cleanup.splice(0).forEach(fn => fn());
+});
 
 async function serve(build: (app: express.Express) => void) {
   forwardAsyncRouteErrors();
@@ -17,7 +23,10 @@ async function serve(build: (app: express.Express) => void) {
   const server = app.listen(0, "127.0.0.1");
   await new Promise(resolve => server.once("listening", resolve));
   cleanup.push(() => server.close());
-  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, logs };
+  return {
+    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    logs,
+  };
 }
 
 describe("route error safety net", () => {
@@ -27,10 +36,18 @@ describe("route error safety net", () => {
     process.on("unhandledRejection", onRejection);
     cleanup.push(() => process.off("unhandledRejection", onRejection));
     const { url, logs } = await serve(app => {
-      app.get("/api/boom", async () => { throw new Error("connection lost: secret-detail"); });
+      app.get("/api/boom", async () => {
+        throw new Error("connection lost: secret-detail");
+      });
       const router = express.Router();
-      router.get("/late", async (_req, res) => { await Promise.resolve(); res.json({ ok: true }); });
-      router.get("/nested", async () => { await Promise.resolve(); throw new Error("nested"); });
+      router.get("/late", async (_req, res) => {
+        await Promise.resolve();
+        res.json({ ok: true });
+      });
+      router.get("/nested", async () => {
+        await Promise.resolve();
+        throw new Error("nested");
+      });
       app.use("/api/v2", router);
     });
     const failed = await fetch(url + "/api/boom");
@@ -40,18 +57,36 @@ describe("route error safety net", () => {
     expect(body).not.toContain("secret-detail");
     expect((await fetch(url + "/api/v2/nested")).status).toBe(500);
     // The server is still answering, and nothing reached the process as an unhandled rejection.
-    expect(await (await fetch(url + "/api/v2/late")).json()).toEqual({ ok: true });
+    expect(await (await fetch(url + "/api/v2/late")).json()).toEqual({
+      ok: true,
+    });
     await new Promise(resolve => setTimeout(resolve, 20));
     expect(rejections).toEqual([]);
     expect(logs.map(line => JSON.parse(line))).toEqual([
-      expect.objectContaining({ event: "request_error", path: "/api/boom", status: 500, message: "connection lost: secret-detail" }),
-      expect.objectContaining({ event: "request_error", path: "/api/v2/nested", status: 500 }),
+      expect.objectContaining({
+        event: "request_error",
+        path: "/api/boom",
+        status: 500,
+        message: "connection lost: secret-detail",
+      }),
+      expect.objectContaining({
+        event: "request_error",
+        path: "/api/v2/nested",
+        status: 500,
+      }),
     ]);
   });
 
   it("keeps the body parser's own status and answers API paths in JSON", async () => {
-    const { url } = await serve(app => { app.post("/api/echo", (req, res) => void res.json(req.body)); });
-    const post = (body: string) => fetch(url + "/api/echo", { method: "POST", headers: { "Content-Type": "application/json" }, body });
+    const { url } = await serve(app => {
+      app.post("/api/echo", (req, res) => void res.json(req.body));
+    });
+    const post = (body: string) =>
+      fetch(url + "/api/echo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body,
+      });
     const tooLarge = await post(JSON.stringify({ pad: "x".repeat(5_000) }));
     expect(tooLarge.status).toBe(413);
     expect(await tooLarge.json()).toEqual({ error: "Request is too large" });
@@ -62,13 +97,23 @@ describe("route error safety net", () => {
 
   it("cuts the connection when a route fails after it started answering", async () => {
     const { url } = await serve(app => {
-      app.get("/api/partial", async (_req, res) => { res.write("half"); await Promise.resolve(); throw new Error("mid-stream"); });
+      app.get("/api/partial", async (_req, res) => {
+        res.write("half");
+        await Promise.resolve();
+        throw new Error("mid-stream");
+      });
     });
-    await expect(fetch(url + "/api/partial").then(response => response.text())).rejects.toThrow();
+    await expect(
+      fetch(url + "/api/partial").then(response => response.text())
+    ).rejects.toThrow();
   });
 
   it("answers a synchronous throw outside /api in plain text", async () => {
-    const { url } = await serve(app => { app.get("/page", () => { throw new Error("sync"); }); });
+    const { url } = await serve(app => {
+      app.get("/page", () => {
+        throw new Error("sync");
+      });
+    });
     const response = await fetch(url + "/page");
     expect(response.status).toBe(500);
     expect(await response.text()).toBe("Internal server error");
@@ -80,7 +125,11 @@ describe("process error handlers", () => {
     const target = new EventEmitter();
     const logs: any[] = [];
     const fatal: string[] = [];
-    const control = installProcessErrorHandlers({ onFatal: reason => fatal.push(reason), log: line => logs.push(JSON.parse(line)), target: target as any });
+    const control = installProcessErrorHandlers({
+      onFatal: reason => fatal.push(reason),
+      log: line => logs.push(JSON.parse(line)),
+      target: target as any,
+    });
     target.emit("unhandledRejection", new Error("sweep failed"));
     expect(fatal).toEqual([]);
     expect(logs[0]).toMatchObject({ event: "unhandled_rejection" });
@@ -88,8 +137,13 @@ describe("process error handlers", () => {
     target.emit("uncaughtException", new Error("first"));
     target.emit("uncaughtException", new Error("second"));
     expect(fatal).toEqual(["uncaughtException"]);
-    expect(logs.filter(entry => entry.event === "uncaught_exception")).toHaveLength(2);
+    expect(
+      logs.filter(entry => entry.event === "uncaught_exception")
+    ).toHaveLength(2);
     control.dispose();
-    expect(target.listenerCount("unhandledRejection") + target.listenerCount("uncaughtException")).toBe(0);
+    expect(
+      target.listenerCount("unhandledRejection") +
+        target.listenerCount("uncaughtException")
+    ).toBe(0);
   });
 });

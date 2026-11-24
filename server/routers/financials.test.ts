@@ -38,9 +38,17 @@ vi.mock("../services/customFields", () => ({
   getValues: async () => new Map(),
 }));
 vi.mock("../services/equipmentRental", () => ({
-  projectRentals: async () => ({ costToDate: 0, termCost: 0, lines: [], unpriced: [], unbookedUsage: [] }),
+  projectRentals: async () => ({
+    costToDate: 0,
+    termCost: 0,
+    lines: [],
+    unpriced: [],
+    unbookedUsage: [],
+  }),
 }));
-vi.mock("../services/calendars", () => ({ orgToday: async () => "2026-11-10" }));
+vi.mock("../services/calendars", () => ({
+  orgToday: async () => "2026-11-10",
+}));
 vi.mock("../services/recompute", () => ({
   projectCosts: async () => ({
     total: 400,
@@ -85,7 +93,9 @@ beforeEach(() => {
 });
 describe("financial summary production boundary", () => {
   it("forecasts from budget, never below it, and shows the straight line only as reference", async () => {
-    const result = await financialsRouter.createCaller({}).summary({ projectId: 1 });
+    const result = await financialsRouter
+      .createCaller({})
+      .summary({ projectId: 1 });
     expect(result.projectedCost).toBe(800);
     expect(result.forecastBasis).toBe("budget");
     expect(result.straightLineCost).toBeCloseTo(444.44, 2);

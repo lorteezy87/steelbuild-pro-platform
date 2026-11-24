@@ -260,16 +260,18 @@ const companyTemplatePayloadSchema = z.object({
   version: z.literal(1),
   widgets: dashboardWidgetsSchema,
   reports: z
-    .array(z.object({
-      sourceId: z.number().int().positive(),
-      name: z.string().min(1).max(200),
-      description: z.string().nullable(),
-      // Full saved-report config validation is performed by the server's existing
-      // report config schema before capture and before inserting private copies.
-      config: z.custom<ReportConfig>(
-        v => !!v && typeof v === "object" && !Array.isArray(v)
-      ),
-    }))
+    .array(
+      z.object({
+        sourceId: z.number().int().positive(),
+        name: z.string().min(1).max(200),
+        description: z.string().nullable(),
+        // Full saved-report config validation is performed by the server's existing
+        // report config schema before capture and before inserting private copies.
+        config: z.custom<ReportConfig>(
+          v => !!v && typeof v === "object" && !Array.isArray(v)
+        ),
+      })
+    )
     .max(DASHBOARD_WIDGET_CAP),
 });
 export function readCompanyTemplate(payload: unknown): CompanyTemplatePayload {
@@ -290,12 +292,14 @@ export function widgetReportId(w: WidgetInput): number | undefined {
       : undefined;
 }
 export function templateReportIds(widgets: readonly WidgetInput[]): number[] {
-  return [...new Set(
-    widgets.flatMap(w => {
-      const id = widgetReportId(w);
-      return id === undefined ? [] : [id];
-    })
-  )];
+  return [
+    ...new Set(
+      widgets.flatMap(w => {
+        const id = widgetReportId(w);
+        return id === undefined ? [] : [id];
+      })
+    ),
+  ];
 }
 /** Capture definitions, not result data. Ignore unrelated / unreadable reports. */
 export function captureCompanyTemplate(
@@ -314,7 +318,8 @@ export function captureCompanyTemplate(
     if (
       !needed.has(r.id) ||
       !(viewer.isAdmin || r.ownerId === viewer.userId || r.isShared)
-    ) continue;
+    )
+      continue;
     captured.set(r.id, {
       sourceId: r.id,
       name: r.name,
@@ -322,7 +327,11 @@ export function captureCompanyTemplate(
       config: r.config,
     });
   }
-  return structuredClone({ version: 1, widgets, reports: [...captured.values()] });
+  return structuredClone({
+    version: 1,
+    widgets,
+    reports: [...captured.values()],
+  });
 }
 function reportPlaceholder(w: WidgetInput, text: string): WidgetInput {
   // Do not retain source IDs, report configs or metadata in fallback tiles.
@@ -342,11 +351,13 @@ export function companyTemplateCopyPlan(
 ) {
   const template = readCompanyTemplate(payload);
   const referenced = new Set(templateReportIds(template.widgets));
-  const reports = [...new Map(
-    template.reports
-      .filter(r => canCreateReports && referenced.has(r.sourceId))
-      .map(r => [r.sourceId, r])
-  ).values()];
+  const reports = [
+    ...new Map(
+      template.reports
+        .filter(r => canCreateReports && referenced.has(r.sourceId))
+        .map(r => [r.sourceId, r])
+    ).values(),
+  ];
   const available = new Set(reports.map(r => r.sourceId));
   let unavailableWidgetCount = 0;
   let restrictedWidgetCount = 0;
@@ -379,10 +390,11 @@ export function remapTemplateReports(
     const sourceId = widgetReportId(w);
     if (sourceId === undefined) return w;
     const reportId = reportIds.get(sourceId);
-    if (!reportId) return reportPlaceholder(
-      w,
-      "A private report copy was not created for this widget."
-    );
+    if (!reportId)
+      return reportPlaceholder(
+        w,
+        "A private report copy was not created for this widget."
+      );
     return w.type === "kpi"
       ? { ...w, config: { ...w.config, reportId } }
       : { ...w, reportId };

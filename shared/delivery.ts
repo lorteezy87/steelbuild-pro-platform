@@ -6,16 +6,26 @@ export type DeliveryRisk = "late" | "at_risk" | "ok" | "received";
  * at_risk = promised after need date, or received short / damaged
  */
 export function deliveryRisk(
-  d: { needDate: string | null; promisedDate: string | null; receivedDate: string | null; status: string },
+  d: {
+    needDate: string | null;
+    promisedDate: string | null;
+    receivedDate: string | null;
+    status: string;
+  },
   today: string
 ): DeliveryRisk {
-  const received = d.status === "received" || d.status === "received_short" || d.status === "damaged";
+  const received =
+    d.status === "received" ||
+    d.status === "received_short" ||
+    d.status === "damaged";
   if (received) {
-    if (d.needDate && d.receivedDate && d.receivedDate > d.needDate) return "late";
+    if (d.needDate && d.receivedDate && d.receivedDate > d.needDate)
+      return "late";
     if (d.status !== "received") return "at_risk";
     return "received";
   }
   if (d.needDate && today > d.needDate) return "late";
-  if (d.needDate && d.promisedDate && d.promisedDate > d.needDate) return "at_risk";
+  if (d.needDate && d.promisedDate && d.promisedDate > d.needDate)
+    return "at_risk";
   return "ok";
 }

@@ -1,13 +1,13 @@
-import { sharedHosting } from './tenancy';
-import { privateStoragePath, privateStoragePut } from './privateStorage';
+import { sharedHosting } from "./tenancy";
+import { privateStoragePath, privateStoragePut } from "./privateStorage";
 // Preconfigured storage helpers for Manus WebDev templates
 // Uploads via Forge Server presigned URL to S3 (PUT direct).
 // Downloads return /manus-storage/{key} paths served via 307 redirect.
 
 import { ENV } from "./_core/env";
-import { isLocal, filePath, storageSignature } from './local';
-import { mkdir, writeFile } from 'node:fs/promises';
-import path from 'node:path';
+import { isLocal, filePath, storageSignature } from "./local";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
 
 function getForgeConfig() {
   const forgeUrl = ENV.forgeApiUrl;
@@ -15,7 +15,7 @@ function getForgeConfig() {
 
   if (!forgeUrl || !forgeKey) {
     throw new Error(
-      "Storage config missing: set MANUS_API_URL and MANUS_API_KEY",
+      "Storage config missing: set MANUS_API_URL and MANUS_API_KEY"
     );
   }
 
@@ -36,20 +36,26 @@ function appendHashSuffix(relKey: string): string {
 export async function storagePut(
   relKey: string,
   data: Buffer | Uint8Array | string,
-  contentType = "application/octet-stream",
+  contentType = "application/octet-stream"
 ): Promise<{ key: string; url: string }> {
   if (sharedHosting()) {
     privateStoragePath(relKey);
     const key = appendHashSuffix(relKey);
     await privateStoragePut(key, data);
-    return { key, url: `/manus-storage/${key.split('/').map(encodeURIComponent).join('/')}` };
+    return {
+      key,
+      url: `/manus-storage/${key.split("/").map(encodeURIComponent).join("/")}`,
+    };
   }
   if (isLocal()) {
     const key = appendHashSuffix(normalizeKey(relKey));
     const target = filePath(key);
     await mkdir(path.dirname(target), { recursive: true });
-    await writeFile(target, data, { flag: 'wx' });
-    return { key, url: `/manus-storage/${key.split('/').map(encodeURIComponent).join('/')}` };
+    await writeFile(target, data, { flag: "wx" });
+    return {
+      key,
+      url: `/manus-storage/${key.split("/").map(encodeURIComponent).join("/")}`,
+    };
   }
   const { forgeUrl, forgeKey } = getForgeConfig();
   const key = appendHashSuffix(normalizeKey(relKey));
@@ -89,19 +95,24 @@ export async function storagePut(
   return { key, url: `/manus-storage/${key}` };
 }
 
-export async function storageGet(relKey: string): Promise<{ key: string; url: string }> {
+export async function storageGet(
+  relKey: string
+): Promise<{ key: string; url: string }> {
   if (sharedHosting()) privateStoragePath(relKey);
   const key = normalizeKey(relKey);
   return { key, url: `/manus-storage/${key}` };
 }
 
 export async function storageGetSignedUrl(relKey: string): Promise<string> {
-  if (sharedHosting()) throw new Error('Shared hosting files require an authenticated same-origin route');
+  if (sharedHosting())
+    throw new Error(
+      "Shared hosting files require an authenticated same-origin route"
+    );
   if (isLocal()) {
     const key = normalizeKey(relKey);
     filePath(key);
     const expires = String(Date.now() + 300000);
-    return `http://127.0.0.1:${process.env.PORT || 3000}/manus-storage/${key.split('/').map(encodeURIComponent).join('/')}?expires=${expires}&sig=${storageSignature(key, expires)}`;
+    return `http://127.0.0.1:${process.env.PORT || 3000}/manus-storage/${key.split("/").map(encodeURIComponent).join("/")}?expires=${expires}&sig=${storageSignature(key, expires)}`;
   }
   const { forgeUrl, forgeKey } = getForgeConfig();
   const key = normalizeKey(relKey);

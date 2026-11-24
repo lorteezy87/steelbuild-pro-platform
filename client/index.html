@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="en">
-
   <head>
     <meta charset="UTF-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+      content="width=device-width, initial-scale=1.0, maximum-scale=1"
+    />
     <title>SteelBuild Pro</title>
     <meta name="theme-color" content="#f5f6f8" />
     <script>
@@ -15,11 +15,18 @@
           const saved = localStorage.getItem("theme");
           if (["light", "dark", "system"].includes(saved)) theme = saved;
         } catch {}
-        const dark = theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+        const dark =
+          theme === "dark" ||
+          (theme === "system" &&
+            matchMedia("(prefers-color-scheme: dark)").matches);
         document.documentElement.classList.toggle("dark", dark);
         document.documentElement.style.colorScheme = dark ? "dark" : "light";
-        document.documentElement.style.backgroundColor = dark ? "#0d1117" : "#f5f6f8";
-        document.querySelector('meta[name="theme-color"]').content = dark ? "#0d1117" : "#f5f6f8";
+        document.documentElement.style.backgroundColor = dark
+          ? "#0d1117"
+          : "#f5f6f8";
+        document.querySelector('meta[name="theme-color"]').content = dark
+          ? "#0d1117"
+          : "#f5f6f8";
       })();
     </script>
     <link rel="icon" type="image/png" sizes="64x64" href="/favicon-64.png" />
@@ -30,7 +37,5 @@
     <div id="root"></div>
     <script src="/api/platform/config.js"></script>
     <script type="module" src="/src/main.tsx"></script>
-
   </body>
-
 </html>

@@ -46,15 +46,24 @@ export function detectImportFormat(head: Uint8Array): DetectedFormat | null {
     head[2] === 0x54 &&
     head[3] === 0x46
   ) {
-    const version = head[4] | (head[5] << 8) | (head[6] << 16) | (head[7] << 24);
+    const version =
+      head[4] | (head[5] << 8) | (head[6] << 16) | (head[7] << 24);
     return version === 2 ? { format: "glb", version } : null;
   }
   let i = 0;
   if (head[0] === 0xef && head[1] === 0xbb && head[2] === 0xbf) i = 3;
-  while (i < head.length && (head[i] === 0x20 || head[i] === 0x09 || head[i] === 0x0a || head[i] === 0x0d)) i++;
+  while (
+    i < head.length &&
+    (head[i] === 0x20 ||
+      head[i] === 0x09 ||
+      head[i] === 0x0a ||
+      head[i] === 0x0d)
+  )
+    i++;
   const magic = "ISO-10303-21;";
   if (head.length - i < magic.length) return null;
-  for (let k = 0; k < magic.length; k++) if (head[i + k] !== magic.charCodeAt(k)) return null;
+  for (let k = 0; k < magic.length; k++)
+    if (head[i + k] !== magic.charCodeAt(k)) return null;
   const text = latin1(head.subarray(i, Math.min(head.length, i + 65536)));
   const s = /FILE_SCHEMA\s*\(\s*\(\s*'([^']{1,40})'/i.exec(text);
   return { format: "ifc", schema: s ? s[1].toUpperCase() : null };
@@ -65,7 +74,12 @@ export const SUPPORTED_IFC_SCHEMAS = ["IFC2X3", "IFC4", "IFC4X3"] as const;
 export function ifcSchemaSupported(schema: string | null): boolean {
   if (!schema) return true; // header without schema: let the parser decide
   const s = schema.toUpperCase();
-  return SUPPORTED_IFC_SCHEMAS.some(p => s === p || s.startsWith(p + "_") || (p === "IFC4X3" && s.startsWith("IFC4X3")));
+  return SUPPORTED_IFC_SCHEMAS.some(
+    p =>
+      s === p ||
+      s.startsWith(p + "_") ||
+      (p === "IFC4X3" && s.startsWith("IFC4X3"))
+  );
 }
 
 function latin1(bytes: Uint8Array): string {
@@ -84,7 +98,8 @@ export const IMPORT_KEY_PREFIX = "ifc:";
 /** Erection-tracking key of an imported IFC piece. Stable across re-issued models (same GlobalId). */
 export const importPieceKey = (guid: string) => `${IMPORT_KEY_PREFIX}${guid}`;
 export const isImportPieceKey = (key: string) =>
-  key.startsWith(IMPORT_KEY_PREFIX) && IFC_GUID_RE.test(key.slice(IMPORT_KEY_PREFIX.length));
+  key.startsWith(IMPORT_KEY_PREFIX) &&
+  IFC_GUID_RE.test(key.slice(IMPORT_KEY_PREFIX.length));
 export const guidOfImportKey = (key: string): string | null =>
   isImportPieceKey(key) ? key.slice(IMPORT_KEY_PREFIX.length) : null;
 
@@ -117,10 +132,22 @@ const optText = (max: number) =>
   z
     .string()
     .max(max * 4)
-    .transform(s => s.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max))
+    .transform(s =>
+      s
+        .replace(/[\u0000-\u001f\u007f]/g, " ")
+        .trim()
+        .slice(0, max)
+    )
     .nullish()
     .transform(s => (s ? s : null));
-const optNum = (min: number, max: number) => z.number().finite().min(min).max(max).nullish().transform(v => v ?? null);
+const optNum = (min: number, max: number) =>
+  z
+    .number()
+    .finite()
+    .min(min)
+    .max(max)
+    .nullish()
+    .transform(v => v ?? null);
 
 export const importNameSchema = z.string().trim().min(1).max(160);
 
@@ -182,7 +209,9 @@ export const importMetaSchema = z
     description: optText(500),
     lengthUnit: optText(40),
     /** Shift applied by the loader to bring far-from-origin (georeferenced) files near the origin, metres. */
-    originShift: z.tuple([z.number().finite(), z.number().finite(), z.number().finite()]).nullish(),
+    originShift: z
+      .tuple([z.number().finite(), z.number().finite(), z.number().finite()])
+      .nullish(),
     meshCount: z.number().int().min(0).max(100_000_000).nullish(),
     triangleCount: z.number().int().min(0).max(2_000_000_000).nullish(),
     assemblies: z.number().int().min(0).max(10_000_000).nullish(),
@@ -216,9 +245,20 @@ export type ImportedPiece = {
 /** Concurrency fingerprint of an imported piece (changes when its import or recorded properties change). */
 export function importPieceFingerprint(
   importId: number,
-  el: Pick<ImportElement, "guid" | "ifcType" | "pieceMark" | "profile" | "lengthFt" | "weightLb">
+  el: Pick<
+    ImportElement,
+    "guid" | "ifcType" | "pieceMark" | "profile" | "lengthFt" | "weightLb"
+  >
 ): string {
-  const s = [importId, el.guid, el.ifcType, el.pieceMark ?? "", el.profile ?? "", el.lengthFt ?? "", el.weightLb ?? ""].join("|");
+  const s = [
+    importId,
+    el.guid,
+    el.ifcType,
+    el.pieceMark ?? "",
+    el.profile ?? "",
+    el.lengthFt ?? "",
+    el.weightLb ?? "",
+  ].join("|");
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) {
     h ^= s.charCodeAt(i);
@@ -228,7 +268,10 @@ export function importPieceFingerprint(
 }
 
 /** Apply an import transform to a point in file coordinates (file units, file up-axis) → model feet. */
-export function applyImportTransform(t: ImportTransform, p: readonly [number, number, number]): [number, number, number] {
+export function applyImportTransform(
+  t: ImportTransform,
+  p: readonly [number, number, number]
+): [number, number, number] {
   const s = t.scale;
   const x = p[0] * s;
   let y = p[1] * s,
@@ -245,5 +288,6 @@ export function applyImportTransform(t: ImportTransform, p: readonly [number, nu
 }
 
 /** The display label of an imported piece (piece mark first, as erectors call it). */
-export const importPieceLabel = (p: Pick<ImportedPiece, "pieceMark" | "name" | "profile" | "ifcType">) =>
-  p.pieceMark || p.name || p.profile || p.ifcType.replace(/^IFC/, "");
+export const importPieceLabel = (
+  p: Pick<ImportedPiece, "pieceMark" | "name" | "profile" | "ifcType">
+) => p.pieceMark || p.name || p.profile || p.ifcType.replace(/^IFC/, "");

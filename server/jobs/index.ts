@@ -27,12 +27,18 @@ const running = new Set<string>();
  */
 export async function tick() {
   if (sharedHosting()) {
-    const tenants=configuredTenants();let cursor=0;
+    const tenants = configuredTenants();
+    let cursor = 0;
     // One slow company must not prevent the other companies' recovery work.
     // Bound dedicated worker connections rather than launching the whole fleet.
-    await Promise.all(Array.from({length:Math.min(4,tenants.length)},async()=>{
-      while(cursor<tenants.length){const tenant=tenants[cursor++];await runWithTenant(tenant,tickTenant);}
-    }));
+    await Promise.all(
+      Array.from({ length: Math.min(4, tenants.length) }, async () => {
+        while (cursor < tenants.length) {
+          const tenant = tenants[cursor++];
+          await runWithTenant(tenant, tickTenant);
+        }
+      })
+    );
   } else await tickTenant();
 }
 
@@ -56,12 +62,18 @@ async function tickTenant() {
         try {
           await step();
         } catch (e) {
-          console.warn(`[jobs] ${name} failed:`, e instanceof Error ? e.message : e);
+          console.warn(
+            `[jobs] ${name} failed:`,
+            e instanceof Error ? e.message : e
+          );
         }
       }
       signal.throwIfAborted();
       const today = await orgToday();
-      const last = await getSetting<string | null>("last_daily_reforecast", null);
+      const last = await getSetting<string | null>(
+        "last_daily_reforecast",
+        null
+      );
       signal.throwIfAborted();
       // The marker carries the forecast rule version, so a rule change re-forecasts every job once on deploy.
       const marker = `${today}|${FORECAST_RULE}`;
@@ -70,7 +82,9 @@ async function tickTenant() {
         signal.throwIfAborted();
         await setSetting("last_daily_reforecast", marker);
         // Assistant memory: expiry, review flags and due watch-item notifications. Never blocks the re-forecast marker.
-        await memoryMaintenance(today).catch(e => console.error("[jobs] assistant memory maintenance failed", e));
+        await memoryMaintenance(today).catch(e =>
+          console.error("[jobs] assistant memory maintenance failed", e)
+        );
         console.log(`[jobs] daily reforecast: ${n} jobs`);
       }
     });
@@ -91,5 +105,6 @@ export function startJobs() {
   setTimeout(tick, 15_000);
   setInterval(tick, FIVE_MIN).unref();
   // Single-company deployments (desktop or self-hosted) can opt into off-site backup.
-  if (isLocal() && !sharedHosting()) startOffsiteBackups({ onFailure: alertBackupFailure });
+  if (isLocal() && !sharedHosting())
+    startOffsiteBackups({ onFailure: alertBackupFailure });
 }

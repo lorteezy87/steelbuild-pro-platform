@@ -1,5 +1,12 @@
 import { createHash } from "node:crypto";
-import { migrateModelHistory, loadWorkspace, saveWorkspaceRecord, historyPage, originalStageDates, carriedStage } from "../services/modelHistory";
+import {
+  migrateModelHistory,
+  loadWorkspace,
+  saveWorkspaceRecord,
+  historyPage,
+  originalStageDates,
+  carriedStage,
+} from "../services/modelHistory";
 import type { Stage } from "../../shared/workspace";
 import {
   workspaceSchema,
@@ -36,7 +43,10 @@ import {
   documents,
   drawingRevisions,
   drawingSheets,
-  modelJobs, modelWorkspacePieces, modelWorkspaceEvents, modelWorkspaceReceipts,
+  modelJobs,
+  modelWorkspacePieces,
+  modelWorkspaceEvents,
+  modelWorkspaceReceipts,
   modelReads,
   projects,
 } from "../../drizzle/schema";
@@ -122,7 +132,14 @@ export const readData = z.object({
     .max(400)
     .default([]),
   aside: z
-    .array(z.object({ label: str(30), mark: str(24), view: str(60), desc: str(32).optional() }))
+    .array(
+      z.object({
+        label: str(30),
+        mark: str(24),
+        view: str(60),
+        desc: str(32).optional(),
+      })
+    )
     .max(100)
     .default([]),
 });
@@ -171,73 +188,76 @@ const settingsConflict = () => {
 
 /** Same lock order as Drawings, so discard/removal cannot race an artifact write. */
 /** The job's current piece catalog (drawing reads, stair builder, imported IFC pieces for `keys`), keyed by piece key. */
-export async function jobCatalog(tx: Tx, projectId: number, data: z.infer<typeof jobData>, keys: string[]) {
-        const sheets = await tx
-          .select()
-          .from(drawingSheets)
-          .where(eq(drawingSheets.projectId, projectId));
-        const revs = sheets.length
-          ? await tx
-              .select()
-              .from(drawingRevisions)
-              .where(
-                inArray(
-                  drawingRevisions.sheetId,
-                  sheets.map(s => s.id)
-                )
-              )
-          : [];
-        const lite: SheetLite[] = sheets.map(s => ({
-          id: s.id,
-          sheet: s.sheetNumber,
-          title: s.title,
-          seq: s.sequenceTaskId ? String(s.sequenceTaskId) : "",
-          revs: revs
-            .filter(r => r.sheetId === s.id)
-            .map(r => ({
-              identity:
-                r.fileKey || r.url || r.previewKey || r.previewUrl || undefined,
-              n: r.number,
-              state: r.state,
-              pdf: !(r.mimeType ?? "").startsWith("image/")
-                ? r.fileKey || r.url
-                : null,
-              img:
-                r.previewKey ||
-                r.previewUrl ||
-                ((r.mimeType ?? "").startsWith("image/")
-                  ? r.fileKey || r.url
-                  : null),
-            })),
-        }));
-        const reads = await tx
-          .select()
-          .from(modelReads)
-          .where(eq(modelReads.projectId, projectId));
-        const recs: ReadRec[] = reads.map(r => ({
-          ...readData.parse(r.data),
-          key: MD.idOf(r.sheetId, r.rev, r.page),
-          id: r.id,
-          sid: r.sheetId,
-          rev: r.rev,
-          pg: r.page,
-          v: r.readerVersion,
-          version: r.version,
-          by: r.readBy,
-          at: "",
-        }));
-        const requestedGuids = keys.map(k => guidOfImportKey(k))
-          .filter((guid): guid is string => guid !== null);
-        const imported = requestedGuids.length
-          ? await loadImportedPieces(tx, projectId, requestedGuids)
-          : [];
-        const catalog = new Map(
-          buildWorkspaceCatalog(lite, recs, MD.cleanSettings(data), imported).map(p => [
-            p.key,
-            p,
-          ])
-        );
-        return { catalog, lite };
+export async function jobCatalog(
+  tx: Tx,
+  projectId: number,
+  data: z.infer<typeof jobData>,
+  keys: string[]
+) {
+  const sheets = await tx
+    .select()
+    .from(drawingSheets)
+    .where(eq(drawingSheets.projectId, projectId));
+  const revs = sheets.length
+    ? await tx
+        .select()
+        .from(drawingRevisions)
+        .where(
+          inArray(
+            drawingRevisions.sheetId,
+            sheets.map(s => s.id)
+          )
+        )
+    : [];
+  const lite: SheetLite[] = sheets.map(s => ({
+    id: s.id,
+    sheet: s.sheetNumber,
+    title: s.title,
+    seq: s.sequenceTaskId ? String(s.sequenceTaskId) : "",
+    revs: revs
+      .filter(r => r.sheetId === s.id)
+      .map(r => ({
+        identity:
+          r.fileKey || r.url || r.previewKey || r.previewUrl || undefined,
+        n: r.number,
+        state: r.state,
+        pdf: !(r.mimeType ?? "").startsWith("image/")
+          ? r.fileKey || r.url
+          : null,
+        img:
+          r.previewKey ||
+          r.previewUrl ||
+          ((r.mimeType ?? "").startsWith("image/") ? r.fileKey || r.url : null),
+      })),
+  }));
+  const reads = await tx
+    .select()
+    .from(modelReads)
+    .where(eq(modelReads.projectId, projectId));
+  const recs: ReadRec[] = reads.map(r => ({
+    ...readData.parse(r.data),
+    key: MD.idOf(r.sheetId, r.rev, r.page),
+    id: r.id,
+    sid: r.sheetId,
+    rev: r.rev,
+    pg: r.page,
+    v: r.readerVersion,
+    version: r.version,
+    by: r.readBy,
+    at: "",
+  }));
+  const requestedGuids = keys
+    .map(k => guidOfImportKey(k))
+    .filter((guid): guid is string => guid !== null);
+  const imported = requestedGuids.length
+    ? await loadImportedPieces(tx, projectId, requestedGuids)
+    : [];
+  const catalog = new Map(
+    buildWorkspaceCatalog(lite, recs, MD.cleanSettings(data), imported).map(
+      p => [p.key, p]
+    )
+  );
+  return { catalog, lite };
 }
 
 async function lockProject(tx: Tx, projectId: number) {
@@ -285,7 +305,10 @@ export const modelRouter = router({
     .query(async ({ ctx, input }) => {
       await requireJobModule(ctx, input.projectId);
       const d = await db();
-      await d.transaction(async tx => { await lockProject(tx,input.projectId); await migrateModelHistory(tx,input.projectId); });
+      await d.transaction(async tx => {
+        await lockProject(tx, input.projectId);
+        await migrateModelHistory(tx, input.projectId);
+      });
       const [reads, [job], canEdit] = await Promise.all([
         d
           .select()
@@ -308,24 +331,82 @@ export const modelRouter = router({
       };
     }),
 
-  workspacePieces: protectedProcedure.input(z.object({projectId:zId,afterId:z.number().int().min(0).default(0),expectedVersion:z.number().int().min(0)})).query(async({ctx,input})=>{
-    await requireJobModule(ctx,input.projectId); const d=await db();
-    return d.transaction(async tx=>{
-      await lockProject(tx,input.projectId); const job=await migrateModelHistory(tx,input.projectId);
-      if ((job?.version??0)!==input.expectedVersion) settingsConflict();
-      const rows=await tx.select().from(modelWorkspacePieces).where(and(eq(modelWorkspacePieces.projectId,input.projectId),gt(modelWorkspacePieces.id,input.afterId))).orderBy(asc(modelWorkspacePieces.id)).limit(201);
-      return {pieces:rows.slice(0,200).map(r=>({id:r.id,key:r.pieceKey,record:workspaceSchema.parse({[r.pieceKey]:r.state})[r.pieceKey]})),nextCursor:rows.length>200?rows[199].id:null};
-    });
-  }),
-  workspaceHistory: protectedProcedure.input(z.object({projectId:zId,pieceKey:z.string().max(240).optional(),afterId:z.number().int().min(0).default(0),throughId:z.number().int().min(0).optional(),limit:z.number().int().min(1).max(100).default(100)})).query(async({ctx,input})=>{
-    await requireJobModule(ctx,input.projectId);const d=await db();
-    return d.transaction(async tx=>{
-      await lockProject(tx,input.projectId);await migrateModelHistory(tx,input.projectId);
-      const [last]=await tx.select({id:modelWorkspaceEvents.id}).from(modelWorkspaceEvents).where(eq(modelWorkspaceEvents.projectId,input.projectId)).orderBy(desc(modelWorkspaceEvents.id)).limit(1);
-      const throughId=input.throughId??last?.id??0;
-      return {...await historyPage(tx,input.projectId,input.afterId,input.limit,input.pieceKey,throughId),throughId};
-    });
-  }),
+  workspacePieces: protectedProcedure
+    .input(
+      z.object({
+        projectId: zId,
+        afterId: z.number().int().min(0).default(0),
+        expectedVersion: z.number().int().min(0),
+      })
+    )
+    .query(async ({ ctx, input }) => {
+      await requireJobModule(ctx, input.projectId);
+      const d = await db();
+      return d.transaction(async tx => {
+        await lockProject(tx, input.projectId);
+        const job = await migrateModelHistory(tx, input.projectId);
+        if ((job?.version ?? 0) !== input.expectedVersion) settingsConflict();
+        const rows = await tx
+          .select()
+          .from(modelWorkspacePieces)
+          .where(
+            and(
+              eq(modelWorkspacePieces.projectId, input.projectId),
+              gt(modelWorkspacePieces.id, input.afterId)
+            )
+          )
+          .orderBy(asc(modelWorkspacePieces.id))
+          .limit(201);
+        return {
+          pieces: rows
+            .slice(0, 200)
+            .map(r => ({
+              id: r.id,
+              key: r.pieceKey,
+              record: workspaceSchema.parse({ [r.pieceKey]: r.state })[
+                r.pieceKey
+              ],
+            })),
+          nextCursor: rows.length > 200 ? rows[199].id : null,
+        };
+      });
+    }),
+  workspaceHistory: protectedProcedure
+    .input(
+      z.object({
+        projectId: zId,
+        pieceKey: z.string().max(240).optional(),
+        afterId: z.number().int().min(0).default(0),
+        throughId: z.number().int().min(0).optional(),
+        limit: z.number().int().min(1).max(100).default(100),
+      })
+    )
+    .query(async ({ ctx, input }) => {
+      await requireJobModule(ctx, input.projectId);
+      const d = await db();
+      return d.transaction(async tx => {
+        await lockProject(tx, input.projectId);
+        await migrateModelHistory(tx, input.projectId);
+        const [last] = await tx
+          .select({ id: modelWorkspaceEvents.id })
+          .from(modelWorkspaceEvents)
+          .where(eq(modelWorkspaceEvents.projectId, input.projectId))
+          .orderBy(desc(modelWorkspaceEvents.id))
+          .limit(1);
+        const throughId = input.throughId ?? last?.id ?? 0;
+        return {
+          ...(await historyPage(
+            tx,
+            input.projectId,
+            input.afterId,
+            input.limit,
+            input.pieceKey,
+            throughId
+          )),
+          throughId,
+        };
+      });
+    }),
 
   /** Save only the expected read identity/version; { id: null, version: 0 } creates without overwriting. */
   saveRead: protectedProcedure
@@ -349,7 +430,9 @@ export const modelRouter = router({
          * the verification/erection records) are still at settingsVersion and the stored read is still all reader
          * output — otherwise a conflict, so a person's review or tracking made meanwhile is never replaced.
          */
-        autoRefresh: z.object({ settingsVersion: z.number().int().min(0) }).optional(),
+        autoRefresh: z
+          .object({ settingsVersion: z.number().int().min(0) })
+          .optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -378,16 +461,28 @@ export const modelRouter = router({
             .where(eq(modelJobs.projectId, x.projectId))
             .limit(1)
             .for("update");
-          if ((job?.version ?? 0) !== input.autoRefresh.settingsVersion) readConflict();
+          if ((job?.version ?? 0) !== input.autoRefresh.settingsVersion)
+            readConflict();
           if (input.expected.id !== null) {
             const [cur] = await tx
               .select({ data: modelReads.data })
               .from(modelReads)
-              .where(and(eq(modelReads.id, input.expected.id), eq(modelReads.projectId, x.projectId)))
+              .where(
+                and(
+                  eq(modelReads.id, input.expected.id),
+                  eq(modelReads.projectId, x.projectId)
+                )
+              )
               .limit(1)
               .for("update");
-            const pcs = (cur?.data as { pcs?: { st?: unknown }[] } | null | undefined)?.pcs;
-            if (!cur || (Array.isArray(pcs) && pcs.some(p => !p || p.st !== "auto"))) readConflict();
+            const pcs = (
+              cur?.data as { pcs?: { st?: unknown }[] } | null | undefined
+            )?.pcs;
+            if (
+              !cur ||
+              (Array.isArray(pcs) && pcs.some(p => !p || p.st !== "auto"))
+            )
+              readConflict();
           }
         }
         if (input.expected.id !== null) {
@@ -521,25 +616,68 @@ export const modelRouter = router({
       // so they do not need the whole job's settings version to be unchanged (no lost bulk saves).
       const stageOnly = actions.every(a => a.kind === "stage");
       const lenient = stageOnly && input.bulk === true;
-      if (input.moreStages?.length && !lenient) bad("Only field milestones can be combined in one bulk save");
-      if (stageOnly && new Set(actions.map(a => (a as { stage: string }).stage)).size !== actions.length) bad("Each milestone can appear once per save");
-      if (!stageOnly && input.pieces.length > 200) bad("Checks and corrections apply to one piece at a time");
+      if (input.moreStages?.length && !lenient)
+        bad("Only field milestones can be combined in one bulk save");
+      if (
+        stageOnly &&
+        new Set(actions.map(a => (a as { stage: string }).stage)).size !==
+          actions.length
+      )
+        bad("Each milestone can appear once per save");
+      if (!stageOnly && input.pieces.length > 200)
+        bad("Checks and corrections apply to one piece at a time");
       const d = await db();
       return d.transaction(async tx => {
         await lockProject(tx, input.projectId);
-        const payloadHash=createHash("sha256").update(JSON.stringify({input,userId:ctx.user.id})).digest("hex");
-        const [receipt]=await tx.select().from(modelWorkspaceReceipts).where(and(eq(modelWorkspaceReceipts.projectId,input.projectId),eq(modelWorkspaceReceipts.requestId,input.requestId))).limit(1);
-        if(receipt) { if(receipt.payloadHash!==payloadHash) bad("Request ID was already used with different inputs"); return {version:receipt.version} as { version: number; applied?: number; unchanged?: number; skipped?: string[]; replayed?: boolean }; }
-        const job = await migrateModelHistory(tx,input.projectId);
-        if (!lenient && (job?.version ?? 0) !== input.expectedVersion) settingsConflict();
+        const payloadHash = createHash("sha256")
+          .update(JSON.stringify({ input, userId: ctx.user.id }))
+          .digest("hex");
+        const [receipt] = await tx
+          .select()
+          .from(modelWorkspaceReceipts)
+          .where(
+            and(
+              eq(modelWorkspaceReceipts.projectId, input.projectId),
+              eq(modelWorkspaceReceipts.requestId, input.requestId)
+            )
+          )
+          .limit(1);
+        if (receipt) {
+          if (receipt.payloadHash !== payloadHash)
+            bad("Request ID was already used with different inputs");
+          return { version: receipt.version } as {
+            version: number;
+            applied?: number;
+            unchanged?: number;
+            skipped?: string[];
+            replayed?: boolean;
+          };
+        }
+        const job = await migrateModelHistory(tx, input.projectId);
+        if (!lenient && (job?.version ?? 0) !== input.expectedVersion)
+          settingsConflict();
         const data = jobData.parse(job?.data ?? {});
-        data.workspace = await loadWorkspace(tx,input.projectId,input.pieces.map(p=>p.key));
-        const { catalog, lite } = await jobCatalog(tx, input.projectId, data, input.pieces.map(p => p.key));
+        data.workspace = await loadWorkspace(
+          tx,
+          input.projectId,
+          input.pieces.map(p => p.key)
+        );
+        const { catalog, lite } = await jobCatalog(
+          tx,
+          input.projectId,
+          data,
+          input.pieces.map(p => p.key)
+        );
         if (new Set(input.pieces.map(p => p.key)).size !== input.pieces.length)
           bad("Duplicate selected pieces");
-        if (input.action.kind !== "stage" && input.action.kind !== "rebase" &&
-          input.pieces.some(p => p.key.startsWith("ifc:")))
-          bad("IFC pieces support erection stages, not drawing checks, evidence links or geometry corrections. Edit the source IFC model instead.");
+        if (
+          input.action.kind !== "stage" &&
+          input.action.kind !== "rebase" &&
+          input.pieces.some(p => p.key.startsWith("ifc:"))
+        )
+          bad(
+            "IFC pieces support erection stages, not drawing checks, evidence links or geometry corrections. Edit the source IFC model instead."
+          );
         if (input.action.kind !== "stage" && input.pieces.length !== 1)
           bad("Checks and corrections apply to one piece at a time");
         if (actions.some(a => a.documents.length)) {
@@ -550,7 +688,9 @@ export const modelRouter = router({
               and(
                 eq(documents.projectId, input.projectId),
                 eq(documents.isDeleted, false),
-                inArray(documents.id, [...new Set(actions.flatMap(a => a.documents))])
+                inArray(documents.id, [
+                  ...new Set(actions.flatMap(a => a.documents)),
+                ])
               )
             );
           if (
@@ -570,31 +710,70 @@ export const modelRouter = router({
             );
         }
         let workspace = data.workspace ?? {};
-        let applied = 0, unchanged = 0;
+        let applied = 0,
+          unchanged = 0;
         const skipped: string[] = [];
         const changedKeys = new Set<string>();
         for (const request of input.pieces) {
           const piece = catalog.get(request.key);
-          const outOfDate = !!piece && piece.fingerprint === request.fingerprint && !piece.imported &&
-            !!workspace[request.key] && !recordCurrent(workspace[request.key], piece.fingerprint);
+          const outOfDate =
+            !!piece &&
+            piece.fingerprint === request.fingerprint &&
+            !piece.imported &&
+            !!workspace[request.key] &&
+            !recordCurrent(workspace[request.key], piece.fingerprint);
           if (lenient && outOfDate && input.carryForward) {
-            const prior = Object.entries(workspace[request.key].stages).filter(([, v]) => v).map(([k]) => k);
-            const who = { id: ctx.user.id, name: (ctx.user.name || "User " + ctx.user.id).slice(0, 200) };
+            const prior = Object.entries(workspace[request.key].stages)
+              .filter(([, v]) => v)
+              .map(([k]) => k);
+            const who = {
+              id: ctx.user.id,
+              name: (ctx.user.name || "User " + ctx.user.id).slice(0, 200),
+            };
             const at = new Date().toISOString();
             const fallback = (actions[0] as { date: string }).date;
-            const originals = (await originalStageDates(tx, input.projectId, [request.key])).get(request.key) ?? {};
+            const originals =
+              (
+                await originalStageDates(tx, input.projectId, [request.key])
+              ).get(request.key) ?? {};
             try {
-              workspace = appendWorkspaceEvent(workspace, piece!, { kind: "rebase", note: "Carried forward in bulk: piece source (drawing or stair layout) changed; user confirmed the piece is unchanged and kept its milestones.", documents: [] }, who, at);
+              workspace = appendWorkspaceEvent(
+                workspace,
+                piece!,
+                {
+                  kind: "rebase",
+                  note: "Carried forward in bulk: piece source (drawing or stair layout) changed; user confirmed the piece is unchanged and kept its milestones.",
+                  documents: [],
+                },
+                who,
+                at
+              );
               for (const stage of prior)
-                workspace = appendWorkspaceEvent(workspace, piece!, carriedStage(stage as Stage, originals[stage as Stage], fallback), who, at);
+                workspace = appendWorkspaceEvent(
+                  workspace,
+                  piece!,
+                  carriedStage(
+                    stage as Stage,
+                    originals[stage as Stage],
+                    fallback
+                  ),
+                  who,
+                  at
+                );
             } catch (e) {
               bad(e instanceof Error ? e.message : "Invalid workspace event");
             }
             applied += prior.length;
             changedKeys.add(request.key);
           }
-          if (lenient && (!piece || piece.fingerprint !== request.fingerprint ||
-            (workspace[request.key] && !recordCurrent(workspace[request.key], piece.fingerprint) && !piece.imported))) {
+          if (
+            lenient &&
+            (!piece ||
+              piece.fingerprint !== request.fingerprint ||
+              (workspace[request.key] &&
+                !recordCurrent(workspace[request.key], piece.fingerprint) &&
+                !piece.imported))
+          ) {
             // Bulk milestones: report pieces whose geometry/drawing changed instead of failing the whole batch.
             skipped.push(request.key);
             continue;
@@ -614,43 +793,64 @@ export const modelRouter = router({
               "Place this piece in the source model before correcting its 3D geometry"
             );
           for (const action of actions) {
-          if (lenient && action.kind === "stage" && workspace[piece.key] && recordCurrent(workspace[piece.key], piece.fingerprint) &&
-            !!workspace[piece.key].stages[action.stage] === action.done) {
-            unchanged++;
-            continue; // already at this milestone state: no duplicate history event
-          }
-          try {
-            workspace = appendWorkspaceEvent(
-              // GlobalId is the erection identity across detailer re-issues. Preserve stages/history
-              // while moving its current fingerprint to the newest import (events retain their own).
-              piece.imported && workspace[piece.key] &&
-                workspace[piece.key].fingerprint !== piece.fingerprint && action.kind === "stage"
-                ? { ...workspace, [piece.key]: { ...workspace[piece.key],
-                    name: piece.name, fingerprint: piece.fingerprint } }
-                : workspace,
-              piece,
-              action,
-              {
-                id: ctx.user.id,
-                name: (ctx.user.name || "User " + ctx.user.id).slice(0, 200),
-              },
-              new Date().toISOString()
-            );
-          } catch (e) {
-            bad(e instanceof Error ? e.message : "Invalid workspace event");
-          }
-          applied++;
-          changedKeys.add(piece.key);
+            if (
+              lenient &&
+              action.kind === "stage" &&
+              workspace[piece.key] &&
+              recordCurrent(workspace[piece.key], piece.fingerprint) &&
+              !!workspace[piece.key].stages[action.stage] === action.done
+            ) {
+              unchanged++;
+              continue; // already at this milestone state: no duplicate history event
+            }
+            try {
+              workspace = appendWorkspaceEvent(
+                // GlobalId is the erection identity across detailer re-issues. Preserve stages/history
+                // while moving its current fingerprint to the newest import (events retain their own).
+                piece.imported &&
+                  workspace[piece.key] &&
+                  workspace[piece.key].fingerprint !== piece.fingerprint &&
+                  action.kind === "stage"
+                  ? {
+                      ...workspace,
+                      [piece.key]: {
+                        ...workspace[piece.key],
+                        name: piece.name,
+                        fingerprint: piece.fingerprint,
+                      },
+                    }
+                  : workspace,
+                piece,
+                action,
+                {
+                  id: ctx.user.id,
+                  name: (ctx.user.name || "User " + ctx.user.id).slice(0, 200),
+                },
+                new Date().toISOString()
+              );
+            } catch (e) {
+              bad(e instanceof Error ? e.message : "Invalid workspace event");
+            }
+            applied++;
+            changedKeys.add(piece.key);
           }
         }
         if (!changedKeys.size) {
           // Nothing to record (all already set or skipped): no version bump; still idempotent via receipt.
           const version = job?.version ?? 0;
-          await tx.insert(modelWorkspaceReceipts).values({projectId:input.projectId,requestId:input.requestId,payloadHash,version});
+          await tx
+            .insert(modelWorkspaceReceipts)
+            .values({
+              projectId: input.projectId,
+              requestId: input.requestId,
+              payloadHash,
+              version,
+            });
           return { version, applied, unchanged, skipped, replayed: false };
         }
-        for(const key of changedKeys) await saveWorkspaceRecord(tx,input.projectId,key,workspace[key]);
-        const {workspace: _state,...next}=data;
+        for (const key of changedKeys)
+          await saveWorkspaceRecord(tx, input.projectId, key, workspace[key]);
+        const { workspace: _state, ...next } = data;
         if (job)
           await tx
             .update(modelJobs)
@@ -661,16 +861,21 @@ export const modelRouter = router({
             })
             .where(eq(modelJobs.projectId, input.projectId));
         else
-          await tx
-            .insert(modelJobs)
-            .values({
-              projectId: input.projectId,
-              data: next,
-              version: 1,
-              updatedBy: ctx.user.id,
-            });
+          await tx.insert(modelJobs).values({
+            projectId: input.projectId,
+            data: next,
+            version: 1,
+            updatedBy: ctx.user.id,
+          });
         const version = (job?.version ?? 0) + 1;
-        await tx.insert(modelWorkspaceReceipts).values({projectId:input.projectId,requestId:input.requestId,payloadHash,version});
+        await tx
+          .insert(modelWorkspaceReceipts)
+          .values({
+            projectId: input.projectId,
+            requestId: input.requestId,
+            payloadHash,
+            version,
+          });
         return { version, applied, unchanged, skipped, replayed: false };
       });
     }),
@@ -695,8 +900,8 @@ export const modelRouter = router({
           .where(eq(modelJobs.projectId, input.projectId))
           .limit(1)
           .for("update");
-        await migrateModelHistory(tx,input.projectId);
-        const {workspace:_ignored,...data}=input.data;
+        await migrateModelHistory(tx, input.projectId);
+        const { workspace: _ignored, ...data } = input.data;
         // model_jobs has no generated row ID: projectId is its stable primary-key identity.
         if (input.expectedVersion > 0) {
           const [updated] = await tx
@@ -715,14 +920,12 @@ export const modelRouter = router({
           if (updated.affectedRows !== 1) settingsConflict();
         } else {
           try {
-            await tx
-              .insert(modelJobs)
-              .values({
-                projectId: input.projectId,
-                data,
-                version: 1,
-                updatedBy: ctx.user.id,
-              });
+            await tx.insert(modelJobs).values({
+              projectId: input.projectId,
+              data,
+              version: 1,
+              updatedBy: ctx.user.id,
+            });
           } catch (e) {
             if (isDup(e)) settingsConflict();
             throw e;

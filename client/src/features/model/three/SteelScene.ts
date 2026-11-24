@@ -333,11 +333,14 @@ export class SteelScene {
         );
       } else if (mode === "sequence")
         color.set(sequenceColor(bucket.sequence, this.model.seqs));
-      const stair = bucket.ranges.some(r => r.key.startsWith('stair:'));
-      const slab = stair && ['Treads','Landings'].includes(bucket.sequence);
+      const stair = bucket.ranges.some(r => r.key.startsWith("stair:"));
+      const slab = stair && ["Treads", "Landings"].includes(bucket.sequence);
       bucket.material.metalness = slab ? 0 : 0.72;
       bucket.material.roughness = slab ? 0.9 : 0.38;
-      if (mode === 'steel' && stair) color.set(slab ? 0x8c8982 : bucket.sequence === 'Railings' ? 0x414a53 : 0x8d969e);
+      if (mode === "steel" && stair)
+        color.set(
+          slab ? 0x8c8982 : bucket.sequence === "Railings" ? 0x414a53 : 0x8d969e
+        );
       bucket.material.color.copy(color);
     });
   }
@@ -399,7 +402,11 @@ export class SteelScene {
     const ground = this.slab
       ? this.raycaster.intersectObject(this.slab, false)[0]
       : undefined;
-    if (imported && (!steel || imported.distance < steel.distance) && (!ground || imported.distance <= ground.distance))
+    if (
+      imported &&
+      (!steel || imported.distance < steel.distance) &&
+      (!ground || imported.distance <= ground.distance)
+    )
       return { distance: imported.distance, steel: true };
     if (steel && (!ground || steel.distance <= ground.distance))
       return { distance: steel.distance, steel: true };
@@ -409,7 +416,8 @@ export class SteelScene {
     if (!this.aim(x, y, camera)) return null;
     const hit = this.raycaster.intersectObjects(this.pickMeshes, false)[0];
     const imported = this.imports.pick(this.raycaster);
-    if (imported && (!hit || imported.distance < hit.distance)) return imported.key;
+    if (imported && (!hit || imported.distance < hit.distance))
+      return imported.key;
     if (!hit || hit.faceIndex == null) return null;
     const ranges = this.bucketByMesh.get(hit.object)?.ranges;
     if (!ranges) return null;

@@ -150,11 +150,30 @@ export default function Overview() {
             <Kpi label="PV / Planned value" value={fmtMoney(earned.pv)} />
             <Kpi label="EV / Earned value" value={fmtMoney(earned.ev)} />
             <Kpi label="AC / Actual cost" value={fmtMoney(earned.ac)} />
-            <Kpi label="SV / Schedule variance" value={fmtMoney(earned.sv)} tone={earned.sv < 0 ? "red" : "gray"} />
-            <Kpi label="CV / Cost variance" value={fmtMoney(earned.cv)} tone={earned.cv < 0 ? "red" : "gray"} />
-            <Kpi label="CPI / Cost index" value={fmtNum(earned.cpi, 2)} tone={performanceTone(earned.cpi)} />
-            <Kpi label="SPI / Schedule index" value={fmtNum(earned.spi, 2)} tone={performanceTone(earned.spi)} />
-            <Kpi label="EAC / Est. at completion" value={fmtMoney(earned.eac)} />
+            <Kpi
+              label="SV / Schedule variance"
+              value={fmtMoney(earned.sv)}
+              tone={earned.sv < 0 ? "red" : "gray"}
+            />
+            <Kpi
+              label="CV / Cost variance"
+              value={fmtMoney(earned.cv)}
+              tone={earned.cv < 0 ? "red" : "gray"}
+            />
+            <Kpi
+              label="CPI / Cost index"
+              value={fmtNum(earned.cpi, 2)}
+              tone={performanceTone(earned.cpi)}
+            />
+            <Kpi
+              label="SPI / Schedule index"
+              value={fmtNum(earned.spi, 2)}
+              tone={performanceTone(earned.spi)}
+            />
+            <Kpi
+              label="EAC / Est. at completion"
+              value={fmtMoney(earned.eac)}
+            />
           </div>
         </Panel>
       )}

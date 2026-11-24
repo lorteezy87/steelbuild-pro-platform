@@ -153,7 +153,16 @@ function LogRegister({
   const [search, setSearch] = useState("");
   const [creating, setCreating] = useState(false);
   const { ref, today } = useRefData();
-  const view = useSavedViews("logs", { filters: { category, assignee, jobFilter, search }, explicitOpener: !!itemId, apply: c => { setCategory(c.filters.category as string); setAssignee(c.filters.assignee as string ?? "all"); setJobFilter(c.filters.jobFilter as string ?? "all"); setSearch(c.filters.search as string); } });
+  const view = useSavedViews("logs", {
+    filters: { category, assignee, jobFilter, search },
+    explicitOpener: !!itemId,
+    apply: c => {
+      setCategory(c.filters.category as string);
+      setAssignee((c.filters.assignee as string) ?? "all");
+      setJobFilter((c.filters.jobFilter as string) ?? "all");
+      setSearch(c.filters.search as string);
+    },
+  });
   const q = trpc.wf.list.useQuery({ appKey, projectId, includeClosed: true });
   const data = q.data;
   const items = data?.items ?? [];
@@ -167,22 +176,38 @@ function LogRegister({
         ])
     ).values()
   ).sort((a, b) => (a.code ?? "").localeCompare(b.code ?? ""));
-  const value = (i: (typeof items)[number], field: string) => field === "state" ? data?.states.find(s => s.id === i.stateId)?.name : field === "age" ? Math.max(0, diffDays(toDay(i.createdAt), i.closedAt ? toDay(i.closedAt) : today)) : (i as unknown as Record<string, unknown>)[field];
-  const rows = groupedOrder(sortRows(items.filter(i => {
-    const closed =
-      data?.states.find(s => s.id === i.stateId)?.category === "end";
-    return (
-      (category === "all" || (category === "closed" ? closed : !closed)) &&
-      (assignee === "all" ||
-        (assignee === "none"
-          ? !i.assigneeId
-          : String(i.assigneeId) === assignee)) &&
-      (jobFilter === "all" || String(i.projectId) === jobFilter) &&
-      `${i.label} ${i.title} ${i.projectCode ?? ""} ${Object.values(i.customFields).join(" ")}`
-        .toLowerCase()
-        .includes(search.toLowerCase())
-    );
-  }), view.config.sort, value), view.config, value);
+  const value = (i: (typeof items)[number], field: string) =>
+    field === "state"
+      ? data?.states.find(s => s.id === i.stateId)?.name
+      : field === "age"
+        ? Math.max(
+            0,
+            diffDays(toDay(i.createdAt), i.closedAt ? toDay(i.closedAt) : today)
+          )
+        : (i as unknown as Record<string, unknown>)[field];
+  const rows = groupedOrder(
+    sortRows(
+      items.filter(i => {
+        const closed =
+          data?.states.find(s => s.id === i.stateId)?.category === "end";
+        return (
+          (category === "all" || (category === "closed" ? closed : !closed)) &&
+          (assignee === "all" ||
+            (assignee === "none"
+              ? !i.assigneeId
+              : String(i.assigneeId) === assignee)) &&
+          (jobFilter === "all" || String(i.projectId) === jobFilter) &&
+          `${i.label} ${i.title} ${i.projectCode ?? ""} ${Object.values(i.customFields).join(" ")}`
+            .toLowerCase()
+            .includes(search.toLowerCase())
+        );
+      }),
+      view.config.sort,
+      value
+    ),
+    view.config,
+    value
+  );
   const id = itemId && /^\d+$/.test(itemId) ? Number(itemId) : null;
   const openCount = items.filter(
     i => data?.states.find(s => s.id === i.stateId)?.category !== "end"

@@ -24,7 +24,8 @@ export function LogFields({
   dueDateLabel: string;
 }) {
   const { ref, isAdmin } = useRefData();
-  const moduleAccess = isAdmin || ["full", "team_member"].includes(ref?.me.accessType ?? "");
+  const moduleAccess =
+    isAdmin || ["full", "team_member"].includes(ref?.me.accessType ?? "");
   const tasks = trpc.tasks.list.useQuery(
     { projectId: projectId ?? 0 },
     { enabled: !!projectId && editable && moduleAccess }

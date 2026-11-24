@@ -1,7 +1,17 @@
 import { and, eq, inArray } from "drizzle-orm";
-import { dailyReportEquipment, dailyReports, equipment, equipmentBookings } from "../../drizzle/schema";
+import {
+  dailyReportEquipment,
+  dailyReports,
+  equipment,
+  equipmentBookings,
+} from "../../drizzle/schema";
 import { db } from "../db";
-import { rentalDays, isRentalBasis, ON_RENT_STATUSES, rentalCharge } from "@shared/equipmentPricing";
+import {
+  rentalDays,
+  isRentalBasis,
+  ON_RENT_STATUSES,
+  rentalCharge,
+} from "@shared/equipmentPricing";
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 type D = Awaited<ReturnType<typeof db>>;
@@ -34,7 +44,12 @@ export async function projectRentals(projectId: number, asOf: string, d?: D) {
     .select({ b: equipmentBookings, e: equipment })
     .from(equipmentBookings)
     .innerJoin(equipment, eq(equipment.id, equipmentBookings.equipmentId))
-    .where(and(eq(equipmentBookings.projectId, projectId), inArray(equipmentBookings.status, [...ON_RENT_STATUSES])));
+    .where(
+      and(
+        eq(equipmentBookings.projectId, projectId),
+        inArray(equipmentBookings.status, [...ON_RENT_STATUSES])
+      )
+    );
   const lines: RentalLine[] = [];
   for (const { b, e } of rows) {
     if (!isRentalBasis(e.chargeBasis)) continue;
@@ -43,32 +58,63 @@ export async function projectRentals(projectId: number, asOf: string, d?: D) {
     const toDate = rentalCharge(e, daysToDate);
     const term = rentalCharge(e, termDays);
     lines.push({
-      bookingId: b.id, equipmentId: e.id, equipmentName: e.name, chargeBasis: e.chargeBasis,
-      startDate: b.startDate, endDate: b.endDate, status: b.status, daysToDate, termDays,
-      costToDate: toDate.cost, breakdownToDate: toDate.cost == null ? "" : toDate.breakdown,
+      bookingId: b.id,
+      equipmentId: e.id,
+      equipmentName: e.name,
+      chargeBasis: e.chargeBasis,
+      startDate: b.startDate,
+      endDate: b.endDate,
+      status: b.status,
+      daysToDate,
+      termDays,
+      costToDate: toDate.cost,
+      breakdownToDate: toDate.cost == null ? "" : toDate.breakdown,
       termCost: term.cost,
       problem: toDate.cost == null ? toDate.reason : null,
     });
   }
   // Rental-priced units used on approved daily reports without an on-rent booking that day.
   const used = await d
-    .select({ equipmentId: dailyReportEquipment.equipmentId, date: dailyReports.reportDate, name: equipment.name, basis: equipment.chargeBasis })
+    .select({
+      equipmentId: dailyReportEquipment.equipmentId,
+      date: dailyReports.reportDate,
+      name: equipment.name,
+      basis: equipment.chargeBasis,
+    })
     .from(dailyReportEquipment)
     .innerJoin(dailyReports, eq(dailyReports.id, dailyReportEquipment.reportId))
     .innerJoin(equipment, eq(equipment.id, dailyReportEquipment.equipmentId))
-    .where(and(eq(dailyReports.projectId, projectId), eq(dailyReports.status, "approved")));
+    .where(
+      and(
+        eq(dailyReports.projectId, projectId),
+        eq(dailyReports.status, "approved")
+      )
+    );
   const unbooked = new Map<string, Set<string>>();
   for (const u of used) {
     if (!isRentalBasis(u.basis)) continue;
-    const covered = rows.some(({ b }) => b.equipmentId === u.equipmentId && b.startDate <= u.date && b.endDate >= u.date);
-    if (!covered) (unbooked.get(u.name) ?? unbooked.set(u.name, new Set()).get(u.name)!).add(u.date);
+    const covered = rows.some(
+      ({ b }) =>
+        b.equipmentId === u.equipmentId &&
+        b.startDate <= u.date &&
+        b.endDate >= u.date
+    );
+    if (!covered)
+      (
+        unbooked.get(u.name) ?? unbooked.set(u.name, new Set()).get(u.name)!
+      ).add(u.date);
   }
   const priced = lines.filter(l => l.costToDate != null);
   return {
     costToDate: round2(priced.reduce((s, l) => s + (l.costToDate ?? 0), 0)),
     termCost: round2(lines.reduce((s, l) => s + (l.termCost ?? 0), 0)),
     lines: lines.sort((a, b) => a.startDate.localeCompare(b.startDate)),
-    unpriced: lines.filter(l => l.costToDate == null).map(l => `${l.equipmentName} (${l.problem})`),
-    unbookedUsage: [...unbooked].map(([equipmentName, dates]) => ({ equipmentName, dates: [...dates].sort() })),
+    unpriced: lines
+      .filter(l => l.costToDate == null)
+      .map(l => `${l.equipmentName} (${l.problem})`),
+    unbookedUsage: [...unbooked].map(([equipmentName, dates]) => ({
+      equipmentName,
+      dates: [...dates].sort(),
+    })),
   };
 }

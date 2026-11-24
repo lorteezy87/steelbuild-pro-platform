@@ -32,7 +32,14 @@ export function subscribeLiftLoad(onChange: () => void): () => void {
 export function sendLiftLoad(load: { lb: number; label: string }): void {
   if (!Number.isFinite(load.lb) || load.lb <= 0) return;
   try {
-    sessionStorage.setItem(KEY, JSON.stringify({ lb: load.lb, label: load.label.slice(0, 160), at: Date.now() }));
+    sessionStorage.setItem(
+      KEY,
+      JSON.stringify({
+        lb: load.lb,
+        label: load.label.slice(0, 160),
+        at: Date.now(),
+      })
+    );
     notifyLiftLoad();
   } catch {
     /* storage unavailable (private mode) — the user can type the weight instead */
@@ -45,12 +52,22 @@ export function peekLiftLoad(): LiftLoadHandoff | null {
     const raw = sessionStorage.getItem(KEY);
     if (!raw) return null;
     const v = JSON.parse(raw) as Partial<LiftLoadHandoff>;
-    if (typeof v.lb !== "number" || !Number.isFinite(v.lb) || v.lb <= 0 || typeof v.at !== "number") return null;
+    if (
+      typeof v.lb !== "number" ||
+      !Number.isFinite(v.lb) ||
+      v.lb <= 0 ||
+      typeof v.at !== "number"
+    )
+      return null;
     if (Date.now() - v.at > MAX_AGE_MS) {
       sessionStorage.removeItem(KEY);
       return null;
     }
-    return { lb: v.lb, label: typeof v.label === "string" ? v.label : "Calculated load", at: v.at };
+    return {
+      lb: v.lb,
+      label: typeof v.label === "string" ? v.label : "Calculated load",
+      at: v.at,
+    };
   } catch {
     return null;
   }

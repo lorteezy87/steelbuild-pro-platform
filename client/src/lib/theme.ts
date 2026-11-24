@@ -36,25 +36,31 @@ export function applyTheme(theme: ResolvedTheme): void {
   root.classList.toggle("dark", theme === "dark");
   root.style.colorScheme = theme;
   root.style.backgroundColor = THEME_COLORS[theme];
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLORS[theme]);
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute("content", THEME_COLORS[theme]);
 }
 
 /** Read on render/redraw, not at module scope. Returns a concrete color for canvas/SVG libraries. */
 export function readCssToken(name: `--${string}`): string {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return getComputedStyle(document.documentElement)
+    .getPropertyValue(name)
+    .trim();
 }
 
 export function contrastRatio(foreground: string, background: string): number {
   const luminance = (hex: string) => {
     const value = hex.replace(/^#/, "");
-    const full = value.length === 3 ? [...value].map(c => c + c).join("") : value;
+    const full =
+      value.length === 3 ? [...value].map(c => c + c).join("") : value;
     const channels = [0, 2, 4].map(i => {
       const c = parseInt(full.slice(i, i + 2), 16) / 255;
       return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
     });
     return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
   };
-  const a = luminance(foreground), b = luminance(background);
+  const a = luminance(foreground),
+    b = luminance(background);
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
@@ -62,6 +68,14 @@ export function contrastRatio(foreground: string, background: string): number {
 export function readableDataColor(color: string): string {
   const fallback = readCssToken("--ks-ink");
   if (!/^#[\da-f]{3}(?:[\da-f]{3})?$/i.test(color)) return fallback;
-  const surfaces = ["--ks-paper", "--ks-bone", "--ks-raised", "--ks-gray-soft", "--ks-accent-soft"] as const;
-  return surfaces.every(name => contrastRatio(color, readCssToken(name)) >= 4.5) ? color : fallback;
+  const surfaces = [
+    "--ks-paper",
+    "--ks-bone",
+    "--ks-raised",
+    "--ks-gray-soft",
+    "--ks-accent-soft",
+  ] as const;
+  return surfaces.every(name => contrastRatio(color, readCssToken(name)) >= 4.5)
+    ? color
+    : fallback;
 }

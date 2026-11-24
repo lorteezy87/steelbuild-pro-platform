@@ -137,7 +137,13 @@ function ItemDetails({
         {item.slaDueAt && <SlaBadge value={item.slaStatus} />}
         <div className="ml-auto">
           <Button size="sm" variant="outline" asChild>
-            <a href={`/print/log/${item.id}`} target={PRINT_TAB} title="Prints the saved record; save edits first">Print / PDF</a>
+            <a
+              href={`/print/log/${item.id}`}
+              target={PRINT_TAB}
+              title="Prints the saved record; save edits first"
+            >
+              Print / PDF
+            </a>
           </Button>
           <FollowButton entityType="logItem" entityId={item.id} />
         </div>

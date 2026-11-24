@@ -37,7 +37,7 @@ Report save, submit, approve, reject, reopen and production bridge capture/void 
     mimeType: "image/jpeg" | "image/png" | "image/webp";
     base64: string;
     sha256: string; // lowercase or uppercase 64-character hex
-  };
+  }
 }
 ```
 

@@ -16,7 +16,9 @@ export type TrpcContext = {
   quiet?: boolean;
 };
 
-export async function createContext(opts: CreateExpressContextOptions): Promise<TrpcContext> {
+export async function createContext(
+  opts: CreateExpressContextOptions
+): Promise<TrpcContext> {
   let user: User | null = null;
   try {
     user = await sdk.authenticateRequest(opts.req);
@@ -26,8 +28,16 @@ export async function createContext(opts: CreateExpressContextOptions): Promise<
     // That must not be reported as "please sign in": the browser would throw the user out to the sign-in
     // page and lose what they were typing, over an outage that clears in seconds.
     if (!(error instanceof HttpError)) {
-      console.warn(JSON.stringify({ event: "auth_unavailable", error: String((error as Error)?.message ?? error).slice(0, 300) }));
-      throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: SERVICE_UNAVAILABLE_MSG });
+      console.warn(
+        JSON.stringify({
+          event: "auth_unavailable",
+          error: String((error as Error)?.message ?? error).slice(0, 300),
+        })
+      );
+      throw new TRPCError({
+        code: "SERVICE_UNAVAILABLE",
+        message: SERVICE_UNAVAILABLE_MSG,
+      });
     }
     user = null;
   }

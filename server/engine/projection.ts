@@ -38,12 +38,17 @@ export type HealthTask = {
   budgetCost: number;
 };
 
-export type TaskProjection = { health: ScheduleHealth; projectedFinish: string | null };
+export type TaskProjection = {
+  health: ScheduleHealth;
+  projectedFinish: string | null;
+};
 
 export function sequencePercent(t: HealthTask, method: ProgressMethod): number {
   if (t.kind === "sequence") {
-    if (method === "tonnage" && t.plannedTons > 0) return clampPct((t.erectedTons / t.plannedTons) * 100);
-    if (method === "pieces" && t.plannedPieces > 0) return clampPct((t.erectedPieces / t.plannedPieces) * 100);
+    if (method === "tonnage" && t.plannedTons > 0)
+      return clampPct((t.erectedTons / t.plannedTons) * 100);
+    if (method === "pieces" && t.plannedPieces > 0)
+      return clampPct((t.erectedPieces / t.plannedPieces) * 100);
   }
   return clampPct(t.percentComplete);
 }
@@ -61,9 +66,15 @@ export function projectTask(
   method: ProgressMethod
 ): TaskProjection {
   const pct = sequencePercent(t, method);
-  if (!t.startDate || !t.finishDate) return { health: projectActive ? "future" : "not_active", projectedFinish: null };
-  if (!projectActive) return { health: "not_active", projectedFinish: t.finishDate };
-  if (pct >= 100 || t.status === "done") return { health: "done", projectedFinish: t.finishDate };
+  if (!t.startDate || !t.finishDate)
+    return {
+      health: projectActive ? "future" : "not_active",
+      projectedFinish: null,
+    };
+  if (!projectActive)
+    return { health: "not_active", projectedFinish: t.finishDate };
+  if (pct >= 100 || t.status === "done")
+    return { health: "done", projectedFinish: t.finishDate };
 
   const todayIdx = cal.toIndex(today, "forward");
   const startIdx = cal.toIndex(t.startDate, "forward");
@@ -72,7 +83,10 @@ export function projectTask(
 
   let projectedIdx: number;
   if (startIdx > todayIdx && pct === 0) {
-    return { health: t.status === "blocked" ? "blocked" : "future", projectedFinish: t.finishDate };
+    return {
+      health: t.status === "blocked" ? "blocked" : "future",
+      projectedFinish: t.finishDate,
+    };
   }
   if (pct <= 0) {
     // Should have started but has not: assume work starts today at planned pace.
@@ -99,12 +113,18 @@ export function projectTask(
 }
 
 /** Project % complete by progress method, from leaf tasks. */
-export function projectPercent(leaves: HealthTask[], method: ProgressMethod): number {
+export function projectPercent(
+  leaves: HealthTask[],
+  method: ProgressMethod
+): number {
   const work = leaves.filter(t => !t.isSummary);
   if (!work.length) return 0;
   if (method === "tonnage" || method === "pieces") {
     const seqs = work.filter(t => t.kind === "sequence");
-    const planned = seqs.reduce((s, t) => s + (method === "tonnage" ? t.plannedTons : t.plannedPieces), 0);
+    const planned = seqs.reduce(
+      (s, t) => s + (method === "tonnage" ? t.plannedTons : t.plannedPieces),
+      0
+    );
     if (planned > 0) {
       const done = seqs.reduce(
         (s, t) =>
@@ -119,10 +139,19 @@ export function projectPercent(leaves: HealthTask[], method: ProgressMethod): nu
     }
   }
   const weight = (t: HealthTask) =>
-    method === "effort" && t.effortHours > 0 ? t.effortHours : t.kind === "milestone" ? 0 : Math.max(1, t.durationDays);
+    method === "effort" && t.effortHours > 0
+      ? t.effortHours
+      : t.kind === "milestone"
+        ? 0
+        : Math.max(1, t.durationDays);
   const total = work.reduce((s, t) => s + weight(t), 0);
-  if (total <= 0) return clampPct(work.reduce((s, t) => s + sequencePercent(t, method), 0) / work.length);
-  return clampPct(work.reduce((s, t) => s + weight(t) * sequencePercent(t, method), 0) / total);
+  if (total <= 0)
+    return clampPct(
+      work.reduce((s, t) => s + sequencePercent(t, method), 0) / work.length
+    );
+  return clampPct(
+    work.reduce((s, t) => s + weight(t) * sequencePercent(t, method), 0) / total
+  );
 }
 
 export type ProjectHealthInput = {
@@ -146,48 +175,78 @@ export type ProjectHealthOutput = {
 
 /** Cost-to-date ÷ % complete, only once it is meaningful (≥ 20% complete, cost recorded); otherwise null. */
 export const STRAIGHT_LINE_MIN_PCT = 20;
-export function straightLineCost(actualCost: number, percentComplete: number): number | null {
-  return percentComplete >= STRAIGHT_LINE_MIN_PCT && percentComplete <= 100 && actualCost > 0 && Number.isFinite(actualCost)
+export function straightLineCost(
+  actualCost: number,
+  percentComplete: number
+): number | null {
+  return percentComplete >= STRAIGHT_LINE_MIN_PCT &&
+    percentComplete <= 100 &&
+    actualCost > 0 &&
+    Number.isFinite(actualCost)
     ? actualCost / (percentComplete / 100)
     : null;
 }
 
-export function projectHealth(p: ProjectHealthInput, cal: WorkCalendar): ProjectHealthOutput {
+export function projectHealth(
+  p: ProjectHealthInput,
+  cal: WorkCalendar
+): ProjectHealthOutput {
   const projected = p.taskProjections
     .map(t => t.projectedFinish)
     .filter((d): d is string => !!d)
     .sort();
-  const projectedFinish = projected.length ? projected[projected.length - 1] : p.plannedFinish;
+  const projectedFinish = projected.length
+    ? projected[projected.length - 1]
+    : p.plannedFinish;
   // Estimate at completion. A straight line from cost-to-date is unreliable early (little cost booked, front-loaded
   // schedule progress) and can show a near-zero final cost; it is used only from 20% complete with real cost, and
   // never to project an underrun: EAC = max(budget, actual, straight line). No budget → no estimate (null).
   const extrapolated = straightLineCost(p.actualCost, p.percentComplete);
-  const projectedCost = p.budget > 0 ? Math.max(p.budget, p.actualCost, extrapolated ?? 0) : null;
+  const projectedCost =
+    p.budget > 0 ? Math.max(p.budget, p.actualCost, extrapolated ?? 0) : null;
 
   if (!p.active) {
-    return { scheduleHealth: "not_active", costHealth: "not_active", projectedFinish, projectedCost };
+    return {
+      scheduleHealth: "not_active",
+      costHealth: "not_active",
+      projectedFinish,
+      projectedCost,
+    };
   }
 
   let scheduleHealth: ScheduleHealth = "on_track";
   if (p.percentComplete >= 100) scheduleHealth = "done";
-  else if (p.plannedStart && p.plannedStart > p.today && p.percentComplete === 0) scheduleHealth = "future";
+  else if (
+    p.plannedStart &&
+    p.plannedStart > p.today &&
+    p.percentComplete === 0
+  )
+    scheduleHealth = "future";
   else {
     const target = p.deadline ?? p.plannedFinish;
     if (target && projectedFinish) {
-      const span = p.plannedStart ? cal.workDaysBetween(p.plannedStart, target) : 20;
+      const span = p.plannedStart
+        ? cal.workDaysBetween(p.plannedStart, target)
+        : 20;
       const threshold = Math.max(2, Math.round(span * 0.05));
-      const slip = cal.toIndex(projectedFinish, "backward") - cal.toIndex(target, "backward");
+      const slip =
+        cal.toIndex(projectedFinish, "backward") -
+        cal.toIndex(target, "backward");
       if (slip > threshold) scheduleHealth = "delayed";
       else if (slip > 0) scheduleHealth = "at_risk";
     }
-    if (scheduleHealth === "on_track" && p.taskProjections.some(t => t.health === "delayed")) {
+    if (
+      scheduleHealth === "on_track" &&
+      p.taskProjections.some(t => t.health === "delayed")
+    ) {
       scheduleHealth = "at_risk";
     }
   }
 
   let costHealth: CostHealth = "not_active";
   if (p.budget > 0 && projectedCost != null) {
-    if (projectedCost > p.budget * 1.05 || p.actualCost > p.budget) costHealth = "overbudget";
+    if (projectedCost > p.budget * 1.05 || p.actualCost > p.budget)
+      costHealth = "overbudget";
     else if (projectedCost > p.budget) costHealth = "at_risk";
     else costHealth = "on_track";
   }
@@ -222,7 +281,12 @@ export type EvaResult = {
   plannedPercent: number;
 };
 
-export function plannedFraction(start: string | null, finish: string | null, today: string, cal: WorkCalendar): number {
+export function plannedFraction(
+  start: string | null,
+  finish: string | null,
+  today: string,
+  cal: WorkCalendar
+): number {
   if (!start || !finish) return 0;
   if (today < start) return 0;
   if (today >= finish) return 1;
@@ -243,11 +307,21 @@ export function earnedValue(
   const sumBudget = tasks.reduce((s, t) => s + (t.budgetCost || 0), 0);
   const bac = budget > 0 ? budget : sumBudget;
   const weight = (t: EvaTask) =>
-    sumBudget > 0 ? t.budgetCost || 0 : t.kind === "milestone" ? 0 : Math.max(1, t.durationDays);
+    sumBudget > 0
+      ? t.budgetCost || 0
+      : t.kind === "milestone"
+        ? 0
+        : Math.max(1, t.durationDays);
   const totalW = tasks.reduce((s, t) => s + weight(t), 0);
   const plannedPercent =
     totalW > 0
-      ? (tasks.reduce((s, t) => s + weight(t) * plannedFraction(t.plannedStart, t.plannedFinish, today, cal), 0) /
+      ? (tasks.reduce(
+          (s, t) =>
+            s +
+            weight(t) *
+              plannedFraction(t.plannedStart, t.plannedFinish, today, cal),
+          0
+        ) /
           totalW) *
         100
       : 0;

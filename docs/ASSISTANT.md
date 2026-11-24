@@ -6,12 +6,12 @@ the web for current information, and keeps a small memory. It cannot change job 
 
 ## What it can look up (37 lookups, `tools.ts` → `LOOKUPS`)
 
-| Area | Lookups |
-|---|---|
-| All jobs | my notes (the user's own running notes), jobs, portfolio, look-ahead, my work, pending approvals, task search, crew workload, equipment calendar, company profile |
-| One job | overview, team, financials, schedule of values, pay application, expenses, schedule, task detail, baselines, tons, erection status, erection pieces, daily reports (list and one report), deliveries, lift plans, log summary / items / one item (RFIs, submittals, change orders, NCRs, delay notices), comments, activity |
-| Files | drawing register, drawing revision history, **read drawing** (text of a sheet PDF), documents, **read document** (PDF, spreadsheet, text) |
-| Utility | calculator (exact arithmetic), web search (Claude server tool), memory (`remember`, `resolve_watch`, `forget`) |
+| Area     | Lookups                                                                                                                                                                                                                                                                                                                     |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| All jobs | my notes (the user's own running notes), jobs, portfolio, look-ahead, my work, pending approvals, task search, crew workload, equipment calendar, company profile                                                                                                                                                           |
+| One job  | overview, team, financials, schedule of values, pay application, expenses, schedule, task detail, baselines, tons, erection status, erection pieces, daily reports (list and one report), deliveries, lift plans, log summary / items / one item (RFIs, submittals, change orders, NCRs, delay notices), comments, activity |
+| Files    | drawing register, drawing revision history, **read drawing** (text of a sheet PDF), documents, **read document** (PDF, spreadsheet, text)                                                                                                                                                                                   |
+| Utility  | calculator (exact arithmetic), web search (Claude server tool), memory (`remember`, `resolve_watch`, `forget`)                                                                                                                                                                                                              |
 
 Every lookup runs through `appRouter.createCaller(ctx)` or a guarded query, so the user's own permissions apply. A lookup
 the user has no access to comes back as an error result and is relayed, not retried.
@@ -29,15 +29,15 @@ the user has no access to comes back as an error result and is relayed, not retr
 
 ## Settings (Railway → web → Variables)
 
-| Variable | Default | Purpose |
-|---|---|---|
-| `ANTHROPIC_API_KEY` | none | Claude API key. Without it the panel shows setup steps. Never paste it in chat or files. |
-| `ASSISTANT_MODEL` | `claude-sonnet-5-5` | Model id. |
-| `ASSISTANT_MONTHLY_BUDGET_USD` | `50` | App-side stop, estimated from token counts (`assistant_usage`). The Console spend limit is the hard stop. |
-| `ASSISTANT_PRICE_IN_PER_MTOK` / `ASSISTANT_PRICE_OUT_PER_MTOK` | `3` / `15` | Prices used for the estimate only. Cache writes are counted at 1.25×, cache reads at 0.1×, web searches at $0.01 each. |
-| `ASSISTANT_USER_IDS` | `1` | Accounts that may use it. Foremen need separate permission testing first. |
-| `ASSISTANT_WEB_SEARCH` | on | `false` turns web search off. It must also be enabled for the organization in the Claude Console; if it is not, the first question is retried without it and later questions skip it until restart. |
-| `ASSISTANT_WEB_SEARCH_MAX_USES` | `4` (cap 10) | Searches per question. |
+| Variable                                                       | Default             | Purpose                                                                                                                                                                                             |
+| -------------------------------------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ANTHROPIC_API_KEY`                                            | none                | Claude API key. Without it the panel shows setup steps. Never paste it in chat or files.                                                                                                            |
+| `ASSISTANT_MODEL`                                              | `claude-sonnet-5-5` | Model id.                                                                                                                                                                                           |
+| `ASSISTANT_MONTHLY_BUDGET_USD`                                 | `50`                | App-side stop, estimated from token counts (`assistant_usage`). The Console spend limit is the hard stop.                                                                                           |
+| `ASSISTANT_PRICE_IN_PER_MTOK` / `ASSISTANT_PRICE_OUT_PER_MTOK` | `3` / `15`          | Prices used for the estimate only. Cache writes are counted at 1.25×, cache reads at 0.1×, web searches at $0.01 each.                                                                              |
+| `ASSISTANT_USER_IDS`                                           | `1`                 | Accounts that may use it. Foremen need separate permission testing first.                                                                                                                           |
+| `ASSISTANT_WEB_SEARCH`                                         | on                  | `false` turns web search off. It must also be enabled for the organization in the Claude Console; if it is not, the first question is retried without it and later questions skip it until restart. |
+| `ASSISTANT_WEB_SEARCH_MAX_USES`                                | `4` (cap 10)        | Searches per question.                                                                                                                                                                              |
 
 **Cost seen in rehearsal (2026-11-22, 25 provider calls, 9 questions): $1.27.** A simple question is 3 to 5 cents; a
 whole-job status or a multi-sheet drawing read is 25 to 35 cents. At the $50 stop that is roughly 150 to 300 heavy

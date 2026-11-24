@@ -49,7 +49,8 @@ describe("real steel member geometry", () => {
     expect(box.max.x - box.min.x).toBeCloseTo(q.shape.b / 12);
     expect(JSON.stringify(q)).toBe(before);
     const profile = sectionProfile(q.size, q.shape);
-    if (Array.isArray(profile)) throw new Error("I section should have one profile");
+    if (Array.isArray(profile))
+      throw new Error("I section should have one profile");
     expect(
       profile.curves.some(c => c instanceof THREE.QuadraticBezierCurve)
     ).toBe(true);
@@ -66,11 +67,25 @@ describe("real steel member geometry", () => {
     ).toBe("L");
     // reads kept from reader v4 hold sizes like "HSS6X6X" (split wall fraction dropped): still a 6x6 rectangular tube
     const legacy = MS.shape({ k: "beam", size: "HSS6X6X" });
-    expect([legacy.unknown, legacy.d, legacy.b, legacy.tf, sectionKind("HSS6X6X", legacy)]).toEqual([undefined, 6, 6, 0.25, "HSS"]);
-    expect([MS.shape({ k: "beam", size: "HSS8X6X" }).d, MS.shape({ k: "beam", size: "HSS8X6X" }).b]).toEqual([8, 6]);
+    expect([
+      legacy.unknown,
+      legacy.d,
+      legacy.b,
+      legacy.tf,
+      sectionKind("HSS6X6X", legacy),
+    ]).toEqual([undefined, 6, 6, 0.25, "HSS"]);
+    expect([
+      MS.shape({ k: "beam", size: "HSS8X6X" }).d,
+      MS.shape({ k: "beam", size: "HSS8X6X" }).b,
+    ]).toEqual([8, 6]);
     // a plate callout with its length ("PL1/2X6X12"): a 1/2 x 6 plate section, length from the placed member
     const plate = MS.shape({ k: "beam", size: "PL1/2X6X12" });
-    expect([plate.unknown, plate.d, plate.b, sectionKind("PL1/2X6X12", plate)]).toEqual([undefined, 0.5, 6, "plate"]);
+    expect([
+      plate.unknown,
+      plate.d,
+      plate.b,
+      sectionKind("PL1/2X6X12", plate),
+    ]).toEqual([undefined, 0.5, 6, "plate"]);
     expect(MS.shape({ k: "beam", size: "PL1/2X6" })).toEqual(plate);
     const q = piece("HSS8X6X1/4"),
       g = keep(factory().piece(q));

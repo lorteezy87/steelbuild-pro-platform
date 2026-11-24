@@ -52,7 +52,13 @@ export function assertTimeUnlocked(day: string, lockedThrough: string | null) {
 async function rates(userId: number) {
   const d = await db();
   const [u] = await d.select().from(users).where(eq(users.id, userId)).limit(1);
-  const [jr] = u?.jobRoleId ? await d.select().from(jobRoles).where(eq(jobRoles.id, u.jobRoleId)).limit(1) : [];
+  const [jr] = u?.jobRoleId
+    ? await d
+        .select()
+        .from(jobRoles)
+        .where(eq(jobRoles.id, u.jobRoleId))
+        .limit(1)
+    : [];
   return resolveRate(u, null, jr);
 }
 
@@ -300,13 +306,18 @@ export const timeRouter = router({
       await d.transaction(async tx => {
         // Share deletion's lock protocol: tasks in ID order, then time entries.
         if (taskIds.length) {
-          const ts = await tx.select({ id: tasks.id, projectId: tasks.projectId })
-            .from(tasks).where(inArray(tasks.id, taskIds)).orderBy(asc(tasks.id)).for("update");
+          const ts = await tx
+            .select({ id: tasks.id, projectId: tasks.projectId })
+            .from(tasks)
+            .where(inArray(tasks.id, taskIds))
+            .orderBy(asc(tasks.id))
+            .for("update");
           for (const r of input.rows) {
             if (!r.taskId) continue;
             const task = ts.find(t => t.id === r.taskId);
             if (!task) bad("This task was deleted — pick another task");
-            if (task.projectId !== r.projectId) bad("Task does not belong to the selected job");
+            if (task.projectId !== r.projectId)
+              bad("Task does not belong to the selected job");
           }
         }
         const existing = await tx
@@ -458,7 +469,8 @@ export const timeRouter = router({
         {
           title: `Timesheet submitted: ${ctx.user.name ?? "User"} — week of ${days[0]}`,
           link: "/approvals",
-        }, "approval"
+        },
+        "approval"
       );
       for (const pid of Array.from(new Set(rows.map(r => r.projectId))))
         await recomputeProject(pid);
@@ -635,14 +647,19 @@ export const timeRouter = router({
         return decisions;
       });
       const finished = changed.filter(c => c.state !== "submitted");
-      await notify(ctx, Array.from(new Set(finished.map(c => c.r.userId))), {
-        title:
-          input.action === "approve"
-            ? "Your time was approved"
-            : "Your time was rejected",
-        body: input.reason,
-        link: "/timesheet",
-      }, "approval");
+      await notify(
+        ctx,
+        Array.from(new Set(finished.map(c => c.r.userId))),
+        {
+          title:
+            input.action === "approve"
+              ? "Your time was approved"
+              : "Your time was rejected",
+          body: input.reason,
+          link: "/timesheet",
+        },
+        "approval"
+      );
       for (const pid of Array.from(new Set(changed.map(c => c.r.projectId))))
         await recomputeProject(pid);
       for (const c of changed)

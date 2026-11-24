@@ -1,16 +1,24 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ks/Layout";
 import { FullscreenButton } from "@/components/ks/FullscreenButton";
 import { useFullscreen } from "@/hooks/useFullscreen";
 import { usePrefs } from "@/lib/prefs";
 import type { LiftModelPiece } from "./modelPieces";
-import { peekLiftLoad, clearLiftLoad, subscribeLiftLoad } from "@/features/tools/handoff";
-import type { LiftPlanData } from "@shared/lift";
 import {
-  evaluatePlan,
-  segmentSegmentDistance,
-} from "@shared/liftMath";
+  peekLiftLoad,
+  clearLiftLoad,
+  subscribeLiftLoad,
+} from "@/features/tools/handoff";
+import type { LiftPlanData } from "@shared/lift";
+import { evaluatePlan, segmentSegmentDistance } from "@shared/liftMath";
 import { fmtLength, fmtNum, fmtPct, fmtTons } from "@/lib/format";
 import { LiftModelLoader, liftFromPieces } from "./model";
 import { OverlaysMenu } from "./OverlaysMenu";
@@ -39,11 +47,17 @@ export default function LiftPlannerEditor({
   const container = useRef<HTMLDivElement>(null);
   const fs = useFullscreen(container);
   const { prefs } = usePrefs();
-  const [wideLayout, setWideLayout] = useState<"plan" | "elevation" | "split">("split");
-  const [phoneLayout, setPhoneLayout] = useState<"plan" | "elevation" | "split">("plan");
+  const [wideLayout, setWideLayout] = useState<"plan" | "elevation" | "split">(
+    "split"
+  );
+  const [phoneLayout, setPhoneLayout] = useState<
+    "plan" | "elevation" | "split"
+  >("plan");
   const [phonePortrait, setPhonePortrait] = useState(false);
   useEffect(() => {
-    const query = window.matchMedia("(max-width: 639px) and (orientation: portrait)");
+    const query = window.matchMedia(
+      "(max-width: 639px) and (orientation: portrait)"
+    );
     const sync = () => setPhonePortrait(query.matches);
     sync();
     query.addEventListener("change", sync);
@@ -59,7 +73,10 @@ export default function LiftPlannerEditor({
   useEffect(() => {
     if (fs.active && inspectorOpen) inspectorClose.current?.focus();
   }, [fs.active, inspectorOpen]);
-  const closeInspector = () => { setInspectorOpen(false); inspectorToggle.current?.focus(); };
+  const closeInspector = () => {
+    setInspectorOpen(false);
+    inspectorToggle.current?.focus();
+  };
   const [selected, setSelected] = useState(value.lifts[0]?.id),
     [t, setT] = useState(0),
     [playing, setPlaying] = useState(false),
@@ -78,7 +95,12 @@ export default function LiftPlannerEditor({
   }, []);
   const l = value.lifts.find(q => q.id === selected) ?? value.lifts[0],
     result = useMemo(() => evaluatePlan(value), [value]);
-  const { pose, capacity, total, pct, status } = liftReadout(value, l, t, result);
+  const { pose, capacity, total, pct, status } = liftReadout(
+    value,
+    l,
+    t,
+    result
+  );
   useEffect(() => {
     if (!playing) return;
     let frame = 0,
@@ -151,15 +173,25 @@ export default function LiftPlannerEditor({
     });
   };
   return (
-    <div ref={container} data-fs-flex className={`ks-touch min-w-0 [&_button]:min-h-[48px] [&_select]:min-h-[48px] [&_input[type=range]]:min-h-[48px] text-[var(--ks-ink)] ${fs.active ? "ks-fs !gap-2 !overflow-hidden p-2 sm:p-3" : "space-y-4"}`}>
-      <div className={fs.active ? "hidden" : ""}><DemoBanner plan={value} /></div>
+    <div
+      ref={container}
+      data-fs-flex
+      className={`ks-touch min-w-0 [&_button]:min-h-[48px] [&_select]:min-h-[48px] [&_input[type=range]]:min-h-[48px] text-[var(--ks-ink)] ${fs.active ? "ks-fs !gap-2 !overflow-hidden p-2 sm:p-3" : "space-y-4"}`}
+    >
+      <div className={fs.active ? "hidden" : ""}>
+        <DemoBanner plan={value} />
+      </div>
       {readOnly && (
-        <p className={`${fs.active ? "hidden" : ""} border border-[var(--ks-rule)] bg-[var(--ks-surface)] p-3 text-sm`}>
+        <p
+          className={`${fs.active ? "hidden" : ""} border border-[var(--ks-rule)] bg-[var(--ks-surface)] p-3 text-sm`}
+        >
           Read-only plan. Simulation and lift selection remain available.
         </p>
       )}
       {handoff && (
-        <div className={`${fs.active ? "hidden" : "flex"} flex-wrap items-end gap-3 border border-[var(--ks-accent)] bg-[var(--ks-accent-soft)] p-3`}>
+        <div
+          className={`${fs.active ? "hidden" : "flex"} flex-wrap items-end gap-3 border border-[var(--ks-accent)] bg-[var(--ks-accent-soft)] p-3`}
+        >
           <p className="flex-1 text-sm">
             Apply {fmtNum(handoff.lb)} lb from the weight calculator (
             {handoff.label}) to:
@@ -225,7 +257,9 @@ export default function LiftPlannerEditor({
             ))}
           </SelectField>
         </div>
-        <label className={`${fs.active ? "hidden sm:flex" : "flex"} min-h-12 items-center gap-2 text-sm`}>
+        <label
+          className={`${fs.active ? "hidden sm:flex" : "flex"} min-h-12 items-center gap-2 text-sm`}
+        >
           <input
             type="checkbox"
             checked={snap}
@@ -234,45 +268,126 @@ export default function LiftPlannerEditor({
           Snap to 1 ft
         </label>
         <div role="group" aria-label="View layout" className="flex gap-1">
-          {(["plan", "elevation", "split"] as const).map(mode => <Button key={mode}
-            type="button" className="min-h-12 px-3" variant={layout === mode ? "secondary" : "outline"}
-            aria-pressed={layout === mode} onClick={() => { setLayout(mode); requestAnimationFrame(() => window.dispatchEvent(new Event("resize"))); }}
-          >{mode === "plan" ? "Plan" : mode === "elevation" ? "Elevation" : "Split"}</Button>)}
+          {(["plan", "elevation", "split"] as const).map(mode => (
+            <Button
+              key={mode}
+              type="button"
+              className="min-h-12 px-3"
+              variant={layout === mode ? "secondary" : "outline"}
+              aria-pressed={layout === mode}
+              onClick={() => {
+                setLayout(mode);
+                requestAnimationFrame(() =>
+                  window.dispatchEvent(new Event("resize"))
+                );
+              }}
+            >
+              {mode === "plan"
+                ? "Plan"
+                : mode === "elevation"
+                  ? "Elevation"
+                  : "Split"}
+            </Button>
+          ))}
         </div>
         <OverlaysMenu />
-        {fs.active && <Button ref={inspectorToggle} type="button" className="min-h-12" variant="outline"
-          aria-pressed={inspectorOpen} aria-expanded={inspectorOpen} aria-controls={inspectorId}
-          onClick={() => setInspectorOpen(p => !p)}>Inspector</Button>}
-        <FullscreenButton active={fs.active} onToggle={fs.toggle} className="min-h-12 min-w-12" />
-        <span className={fs.active ? "hidden lg:inline-flex" : "inline-flex"}><LiftStatus level={result.level} /></span>
+        {fs.active && (
+          <Button
+            ref={inspectorToggle}
+            type="button"
+            className="min-h-12"
+            variant="outline"
+            aria-pressed={inspectorOpen}
+            aria-expanded={inspectorOpen}
+            aria-controls={inspectorId}
+            onClick={() => setInspectorOpen(p => !p)}
+          >
+            Inspector
+          </Button>
+        )}
+        <FullscreenButton
+          active={fs.active}
+          onToggle={fs.toggle}
+          className="min-h-12 min-w-12"
+        />
+        <span className={fs.active ? "hidden lg:inline-flex" : "inline-flex"}>
+          <LiftStatus level={result.level} />
+        </span>
       </div>
       {jobId && <LiftModelLoader jobId={jobId} onData={setModel} />}
-      <div className={fs.active ? "relative flex min-h-0 flex-1" : "grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(330px,1fr)]"}>
-        <div className={fs.active ? "flex min-h-0 min-w-0 flex-1 flex-col" : "min-w-0 space-y-4"}>
-          <div className={fs.active ? `grid min-h-0 flex-1 gap-2 ${layout === "split" ? "grid-rows-2 sm:grid-cols-2 sm:grid-rows-1" : "grid-cols-1"}` : "space-y-4"}>
-          <Panel title="Plan · north up" className={`${layout === "elevation" ? "hidden" : ""} ${fs.active ? "min-h-0 overflow-hidden" : ""}`}>
-            <PlanView
-              plan={value}
-              lift={l}
-              t={t}
-              onChange={update}
-              onSelectLift={setSelected}
-              readOnly={readOnly}
-              snap={snap}
-              model={model}
-              onTogglePiece={toggle}
-              overlays={prefs.liftOverlays}
-              fullHeight={fs.active}
-            />
-          </Panel>
-          <Panel title="Elevation · crane to hook" className={`${layout === "plan" ? "hidden" : ""} ${fs.active ? "min-h-0 overflow-hidden" : ""}`}>
-            <ElevationView plan={value} lift={l} t={t} overlays={prefs.liftOverlays} fullHeight={fs.active} />
-          </Panel>
+      <div
+        className={
+          fs.active
+            ? "relative flex min-h-0 flex-1"
+            : "grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(330px,1fr)]"
+        }
+      >
+        <div
+          className={
+            fs.active
+              ? "flex min-h-0 min-w-0 flex-1 flex-col"
+              : "min-w-0 space-y-4"
+          }
+        >
+          <div
+            className={
+              fs.active
+                ? `grid min-h-0 flex-1 gap-2 ${layout === "split" ? "grid-rows-2 sm:grid-cols-2 sm:grid-rows-1" : "grid-cols-1"}`
+                : "space-y-4"
+            }
+          >
+            <Panel
+              title="Plan · north up"
+              className={`${layout === "elevation" ? "hidden" : ""} ${fs.active ? "min-h-0 overflow-hidden" : ""}`}
+            >
+              <PlanView
+                plan={value}
+                lift={l}
+                t={t}
+                onChange={update}
+                onSelectLift={setSelected}
+                readOnly={readOnly}
+                snap={snap}
+                model={model}
+                onTogglePiece={toggle}
+                overlays={prefs.liftOverlays}
+                fullHeight={fs.active}
+              />
+            </Panel>
+            <Panel
+              title="Elevation · crane to hook"
+              className={`${layout === "plan" ? "hidden" : ""} ${fs.active ? "min-h-0 overflow-hidden" : ""}`}
+            >
+              <ElevationView
+                plan={value}
+                lift={l}
+                t={t}
+                overlays={prefs.liftOverlays}
+                fullHeight={fs.active}
+              />
+            </Panel>
           </div>
           <Panel
             title={fs.active ? "Live lift · simulation" : "Simulation"}
-            actions={<LiftStatus level={status} label={status === "fail" ? "Fail · do not lift" : status === "pass" ? "Pass · checks" : status === "warn" ? "Review required" : "Information needed"} />}
-            className={fs.active ? "absolute bottom-3 left-3 z-10 max-h-[42%] w-[calc(100%-24px)] max-w-xl overflow-y-auto shadow-lg" : ""}
+            actions={
+              <LiftStatus
+                level={status}
+                label={
+                  status === "fail"
+                    ? "Fail · do not lift"
+                    : status === "pass"
+                      ? "Pass · checks"
+                      : status === "warn"
+                        ? "Review required"
+                        : "Information needed"
+                }
+              />
+            }
+            className={
+              fs.active
+                ? "absolute bottom-3 left-3 z-10 max-h-[42%] w-[calc(100%-24px)] max-w-xl overflow-y-auto shadow-lg"
+                : ""
+            }
             bodyClassName={fs.active ? "space-y-2 p-3" : "space-y-4 p-4"}
           >
             <div className="flex flex-wrap items-center gap-3">
@@ -280,7 +395,9 @@ export default function LiftPlannerEditor({
                 className="min-h-12 min-w-24"
                 disabled={!l}
                 aria-pressed={playing}
-                aria-label={playing ? "Pause lift simulation" : "Play lift simulation"}
+                aria-label={
+                  playing ? "Pause lift simulation" : "Play lift simulation"
+                }
                 onClick={() => {
                   if (t >= 1) setT(0);
                   setPlaying(p => !p);
@@ -316,7 +433,10 @@ export default function LiftPlannerEditor({
                 ))}
               </SelectField>
             </div>
-            <div className={`grid ${fs.active ? "grid-cols-3" : "grid-cols-2 sm:grid-cols-3"} gap-x-4 gap-y-3`} aria-label="Live lift readout">
+            <div
+              className={`grid ${fs.active ? "grid-cols-3" : "grid-cols-2 sm:grid-cols-3"} gap-x-4 gap-y-3`}
+              aria-label="Live lift readout"
+            >
               {[
                 ["Radius", fmtLength(pose?.radius)],
                 ["Boom angle", `${fmtNum(pose?.boomAngle, 1)}°`],
@@ -347,7 +467,10 @@ export default function LiftPlannerEditor({
                   ),
                 ],
               ].map(([label, val], index) => (
-                <div key={label} className={fs.active && index > 4 ? "hidden" : ""}>
+                <div
+                  key={label}
+                  className={fs.active && index > 4 ? "hidden" : ""}
+                >
                   <div className="text-[10px] uppercase tracking-wide text-[var(--ks-muted)]">
                     {label}
                   </div>
@@ -398,36 +521,79 @@ export default function LiftPlannerEditor({
             </div>
           </Panel>
         </div>
-        <div id={inspectorId} role="region" aria-label="Planner inspector"
-          className={fs.active ? `${inspectorOpen ? "flex" : "hidden"} absolute inset-y-0 right-0 z-20 w-[min(420px,92vw)] min-w-0 shadow-xl` : "min-w-0"}
-          onKeyDown={e => { if (fs.active && e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeInspector(); } }}>
-        <Panel
-          title="Planner inspector"
-          className={fs.active ? "min-h-0 w-full bg-[var(--ks-paper)]" : ""}
-          actions={fs.active ? <Button ref={inspectorClose} type="button" variant="outline" className="min-h-12" onClick={closeInspector}>Close inspector</Button> : undefined}
-          bodyClassName={fs.active ? "overflow-y-auto overscroll-contain" : "xl:max-h-[1450px] xl:overflow-y-auto"}
+        <div
+          id={inspectorId}
+          role="region"
+          aria-label="Planner inspector"
+          className={
+            fs.active
+              ? `${inspectorOpen ? "flex" : "hidden"} absolute inset-y-0 right-0 z-20 w-[min(420px,92vw)] min-w-0 shadow-xl`
+              : "min-w-0"
+          }
+          onKeyDown={e => {
+            if (fs.active && e.key === "Escape") {
+              e.preventDefault();
+              e.stopPropagation();
+              closeInspector();
+            }
+          }}
         >
-          <Inspector
-            plan={value}
-            selected={l?.id}
-            onSelect={setSelected}
-            onChange={update}
-            readOnly={readOnly}
-            result={result}
-            model={model}
-            onTogglePiece={toggle}
-          />
-        </Panel>
+          <Panel
+            title="Planner inspector"
+            className={fs.active ? "min-h-0 w-full bg-[var(--ks-paper)]" : ""}
+            actions={
+              fs.active ? (
+                <Button
+                  ref={inspectorClose}
+                  type="button"
+                  variant="outline"
+                  className="min-h-12"
+                  onClick={closeInspector}
+                >
+                  Close inspector
+                </Button>
+              ) : undefined
+            }
+            bodyClassName={
+              fs.active
+                ? "overflow-y-auto overscroll-contain"
+                : "xl:max-h-[1450px] xl:overflow-y-auto"
+            }
+          >
+            <Inspector
+              plan={value}
+              selected={l?.id}
+              onSelect={setSelected}
+              onChange={update}
+              readOnly={readOnly}
+              result={result}
+              model={model}
+              onTogglePiece={toggle}
+            />
+          </Panel>
         </div>
       </div>
-      <Panel title="All lifts · governing chart load highlighted" className={fs.active ? "hidden" : ""}>
+      <Panel
+        title="All lifts · governing chart load highlighted"
+        className={fs.active ? "hidden" : ""}
+      >
         <LiftSummary plan={value} result={result} onFocus={setSelected} />
       </Panel>
-      <div className={fs.active ? "hidden" : ""}><Disclaimer /></div>
-      {fs.active && <p className="shrink-0 text-xs text-[var(--ks-muted)]">
-        {value.crane.chart.demo && <strong className="text-[var(--ks-amber)]">Fictional demo chart · cannot issue. </strong>}
-        {readOnly && "Read-only. "}Planning aid only. The crane chart, operator and qualified lift director govern. Hidden overlays remain checked.
-      </p>}
+      <div className={fs.active ? "hidden" : ""}>
+        <Disclaimer />
+      </div>
+      {fs.active && (
+        <p className="shrink-0 text-xs text-[var(--ks-muted)]">
+          {value.crane.chart.demo && (
+            <strong className="text-[var(--ks-amber)]">
+              Fictional demo chart · cannot issue.{" "}
+            </strong>
+          )}
+          {readOnly && "Read-only. "}Planning aid only. The crane chart,
+          operator and qualified lift director govern. Hidden overlays remain
+          checked.
+        </p>
+      )}
     </div>
   );
 }

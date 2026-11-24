@@ -8,7 +8,10 @@ import { MD, type SheetLite, type ReadRec, type Settings } from "./domain";
 import { MS, type MPiece, type Model } from "./space";
 import { buildStairs } from "./stairModel";
 import { buildCamiModel } from "./camiModel";
-import { importPieceLabel, type ImportedPiece } from "../../../../shared/modelImport";
+import {
+  importPieceLabel,
+  type ImportedPiece,
+} from "../../../../shared/modelImport";
 export type WorkspacePiece = {
   key: string;
   name: string;
@@ -151,9 +154,16 @@ export function buildWorkspaceCatalog(
   }
   for (const piece of imported ?? [])
     out.push({
-      key: piece.key, name: importPieceLabel(piece).slice(0, 250), fingerprint: piece.fingerprint,
-      scope: "Imported model", category: piece.ifcType.replace(/^IFC/, ""), geometry: null,
-      source: [], estimated: false, sourceStale: false, imported: piece,
+      key: piece.key,
+      name: importPieceLabel(piece).slice(0, 250),
+      fingerprint: piece.fingerprint,
+      scope: "Imported model",
+      category: piece.ifcType.replace(/^IFC/, ""),
+      geometry: null,
+      source: [],
+      estimated: false,
+      sourceStale: false,
+      imported: piece,
     });
   return out;
 }

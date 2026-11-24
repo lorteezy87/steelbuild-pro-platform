@@ -14,10 +14,16 @@ type RateRow = {
 };
 /** The rates that apply to the unit's basis; "No rate" when that basis has none (it would cost $0). */
 function rateSummary(r: RateRow): string {
-  const m = (v: number | null | undefined, unit: string) => (v ? `${fmtMoney(v, { cents: true })}/${unit}` : null);
+  const m = (v: number | null | undefined, unit: string) =>
+    v ? `${fmtMoney(v, { cents: true })}/${unit}` : null;
   const parts =
     r.chargeBasis === "hour"
-      ? [m(r.hourlyRate, "hr"), r.standbyRate ? `standby ${fmtMoney(r.standbyRate, { cents: true })}/hr` : null]
+      ? [
+          m(r.hourlyRate, "hr"),
+          r.standbyRate
+            ? `standby ${fmtMoney(r.standbyRate, { cents: true })}/hr`
+            : null,
+        ]
       : r.chargeBasis === "best"
         ? [m(r.dailyRate, "day"), m(r.weeklyRate, "wk"), m(r.monthlyRate, "mo")]
         : r.chargeBasis === "week"
@@ -55,13 +61,17 @@ export default function Equipment() {
         { label: "Vendor", cell: r => companyName(r.vendorCompanyId) },
         {
           label: "Charged by",
-          cell: r => CHARGE_BASES[r.chargeBasis as ChargeBasis] ?? r.chargeBasis,
+          cell: r =>
+            CHARGE_BASES[r.chargeBasis as ChargeBasis] ?? r.chargeBasis,
         },
         {
           label: "Rates",
           cell: r => <span className="num">{rateSummary(r)}</span>,
         },
-        { label: "Units", cell: r => <span className="num">{r.quantity}</span> },
+        {
+          label: "Units",
+          cell: r => <span className="num">{r.quantity}</span>,
+        },
         { label: "Active", cell: r => (r.isActive ? "Yes" : "No") },
       ]}
       fields={[
@@ -100,7 +110,11 @@ export default function Equipment() {
         { key: "dailyRate", label: "Day rate", type: "number" },
         { key: "weeklyRate", label: "Week rate", type: "number" },
         { key: "monthlyRate", label: "Month rate (28 days)", type: "number" },
-        { key: "quantity", label: "Units (multiplies day / week / month)", type: "number" },
+        {
+          key: "quantity",
+          label: "Units (multiplies day / week / month)",
+          type: "number",
+        },
         { key: "isActive", label: "Active", type: "check" },
       ]}
       defaults={{

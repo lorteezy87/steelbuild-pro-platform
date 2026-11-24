@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFullscreen } from "@/hooks/useFullscreen";
-import { FullscreenButton, FullscreenViewerBar } from "@/components/ks/FullscreenButton";
+import {
+  FullscreenButton,
+  FullscreenViewerBar,
+} from "@/components/ks/FullscreenButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
@@ -268,7 +271,8 @@ export function StairWorkbench({
         <div>
           <h2 className="text-lg font-semibold">Stair builder</h2>
           <p className="text-sm text-muted-foreground">
-            One flight at a time: heights from the section, size from the plan, then check it against the picture.
+            One flight at a time: heights from the section, size from the plan,
+            then check it against the picture.
           </p>
         </div>
         <div className="flex gap-2">
@@ -307,17 +311,45 @@ export function StairWorkbench({
           </Button>
         </div>
       </div>
-      <details className="rounded border bg-muted/40 p-3 text-xs" open={flights.length === 0}>
-        <summary className="cursor-pointer text-sm font-medium">How to build a stair (5 steps)</summary>
+      <details
+        className="rounded border bg-muted/40 p-3 text-xs"
+        open={flights.length === 0}
+      >
+        <summary className="cursor-pointer text-sm font-medium">
+          How to build a stair (5 steps)
+        </summary>
         <ol className="mt-2 list-decimal space-y-1 pl-5">
-          <li><b>Add flight.</b> One flight is one straight run of steps between two landings or floors. Name it so the crew knows it (stair, levels, stringer mark).</li>
-          <li><b>Heights.</b> Open the stair section or elevation sheet. Type the bottom and top elevations and the number of risers exactly as printed, for example 31'-6" and 47'-0".</li>
-          <li><b>Size.</b> Open the stair plan sheet. Type the run (nosing to nosing) and the clear width. The builder shows the riser and tread it works out to; compare them with the drawing.</li>
-          <li><b>Next flight.</b> Use <i>Continue from top</i> for a straight stair or <i>switchback</i> for a return flight. Position and bottom elevation are filled in for you.</li>
-          <li><b>Check and save.</b> Compare the 3D picture with the drawing, tick the checked box, and press Save stair model.</li>
+          <li>
+            <b>Add flight.</b> One flight is one straight run of steps between
+            two landings or floors. Name it so the crew knows it (stair, levels,
+            stringer mark).
+          </li>
+          <li>
+            <b>Heights.</b> Open the stair section or elevation sheet. Type the
+            bottom and top elevations and the number of risers exactly as
+            printed, for example 31'-6" and 47'-0".
+          </li>
+          <li>
+            <b>Size.</b> Open the stair plan sheet. Type the run (nosing to
+            nosing) and the clear width. The builder shows the riser and tread
+            it works out to; compare them with the drawing.
+          </li>
+          <li>
+            <b>Next flight.</b> Use <i>Continue from top</i> for a straight
+            stair or <i>switchback</i> for a return flight. Position and bottom
+            elevation are filled in for you.
+          </li>
+          <li>
+            <b>Check and save.</b> Compare the 3D picture with the drawing, tick
+            the checked box, and press Save stair model.
+          </li>
         </ol>
         <p className="mt-2 text-muted-foreground">
-          Each box says which sheet to look on and what the callout looks like. The drawing panel lists the dimensions it could read from the sheet; press a button there to fill a box. Nothing is filled in without you choosing it. Treads, rails and landing thickness in the picture are illustrative, and stairs here are separate from the framing lift list.
+          Each box says which sheet to look on and what the callout looks like.
+          The drawing panel lists the dimensions it could read from the sheet;
+          press a button there to fill a box. Nothing is filled in without you
+          choosing it. Treads, rails and landing thickness in the picture are
+          illustrative, and stairs here are separate from the framing lift list.
         </p>
       </details>
       <div className="grid gap-4 xl:grid-cols-2">
@@ -767,7 +799,8 @@ export function StairWorkbench({
           </div>
           {!current ? (
             <p className="py-12 text-center text-sm text-muted-foreground">
-              No flights yet. Press Add flight, then follow the three numbered steps.
+              No flights yet. Press Add flight, then follow the three numbered
+              steps.
             </p>
           ) : (
             <>
@@ -775,14 +808,24 @@ export function StairWorkbench({
                 flight={current}
                 patch={patch}
                 canEdit={api.canEdit}
-                sheets={api.sheets.map(s => ({ id: s.id, sheet: s.sheet, title: s.title }))}
+                sheets={api.sheets.map(s => ({
+                  id: s.id,
+                  sheet: s.sheet,
+                  title: s.title,
+                }))}
                 openSheet={id => openSheet(id)}
               />
-              {errors.filter(e => !/^Set |^Top elevation/.test(e)).map(e => (
-                <p key={e} role="alert" className="rounded border border-red-500 p-2 text-xs text-red-700">
-                  Cannot draw this flight: {e}.
-                </p>
-              ))}
+              {errors
+                .filter(e => !/^Set |^Top elevation/.test(e))
+                .map(e => (
+                  <p
+                    key={e}
+                    role="alert"
+                    className="rounded border border-red-500 p-2 text-xs text-red-700"
+                  >
+                    Cannot draw this flight: {e}.
+                  </p>
+                ))}
               {!!warnings.length && (
                 <div
                   role="alert"
@@ -959,82 +1002,88 @@ export function StairWorkbench({
         </section>
       </div>
       <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <b className="mr-auto text-sm">
-          3D stair preview ·{" "}
-          {flights.filter(f => !flightErrors(f).length).length} complete flights
-        </b>
-        <select
-          aria-label="Visible stair flights"
-          className="rounded border bg-background p-2 text-xs"
-          value={visible}
-          onChange={e => setVisible(e.target.value as "all" | "selected")}
-        >
-          <option value="all">All flights</option>
-          <option value="selected">Selected flight only</option>
-        </select>
-        <select
-          aria-label="Stair appearance"
-          className="rounded border bg-background p-2 text-xs"
-          value={color}
-          onChange={e => setColor(e.target.value as typeof color)}
-        >
-          <option value="steel">Realistic materials</option>
-          <option value="sequence">Components</option>
-          <option value="review">Review status</option>
-        </select>
-        {(["fit", "top", "front", "side", "3d"] as const).map(v => (
-          <Button
-            key={v}
-            variant="outline"
-            size="sm"
-            onClick={() => setCam({ v, n: Date.now() })}
+        <div className="flex flex-wrap items-center gap-2">
+          <b className="mr-auto text-sm">
+            3D stair preview ·{" "}
+            {flights.filter(f => !flightErrors(f).length).length} complete
+            flights
+          </b>
+          <select
+            aria-label="Visible stair flights"
+            className="rounded border bg-background p-2 text-xs"
+            value={visible}
+            onChange={e => setVisible(e.target.value as "all" | "selected")}
           >
-            {v === "3d"
-              ? "Perspective"
-              : v === "top"
-                ? "Top"
-                : v === "front"
-                  ? "Front"
-                  : v === "side"
-                    ? "Side"
-                    : "Fit"}
-          </Button>
-        ))}
-        <FullscreenButton active={fs.active} onToggle={fs.toggle} />
-      </div>
-      <div ref={fsRef} data-fs-bare className="relative h-[clamp(320px,calc(100vh-260px),1600px)] overflow-hidden rounded-xl border">
-        <FullscreenViewerBar
-          active={fs.active}
-          onExit={fs.exit}
-          views={(["fit", "top", "front", "side", "3d"] as const).map(v => ({
-                label: v === "3d" ? "Perspective" : v[0].toUpperCase() + v.slice(1),
-                onClick: () => setCam({ v, n: Date.now() }),
-              }))}
-        />
-        {!model.pieces.length ? (
-          <div className="grid h-full place-items-center text-sm text-muted-foreground">
-            Complete a flight’s dimensions to preview it.
-          </div>
-        ) : noGL ? (
-          <PlanView model={model} sel={picked} onPick={setPicked} />
-        ) : (
-          <View3D
-            model={model}
-            sel={picked}
-            view={cam}
-            colorBy={color}
-            onPick={setPicked}
-            onNoGL={() => setNoGL(true)}
-            label="Stair reconstruction preview"
+            <option value="all">All flights</option>
+            <option value="selected">Selected flight only</option>
+          </select>
+          <select
+            aria-label="Stair appearance"
+            className="rounded border bg-background p-2 text-xs"
+            value={color}
+            onChange={e => setColor(e.target.value as typeof color)}
+          >
+            <option value="steel">Realistic materials</option>
+            <option value="sequence">Components</option>
+            <option value="review">Review status</option>
+          </select>
+          {(["fit", "top", "front", "side", "3d"] as const).map(v => (
+            <Button
+              key={v}
+              variant="outline"
+              size="sm"
+              onClick={() => setCam({ v, n: Date.now() })}
+            >
+              {v === "3d"
+                ? "Perspective"
+                : v === "top"
+                  ? "Top"
+                  : v === "front"
+                    ? "Front"
+                    : v === "side"
+                      ? "Side"
+                      : "Fit"}
+            </Button>
+          ))}
+          <FullscreenButton active={fs.active} onToggle={fs.toggle} />
+        </div>
+        <div
+          ref={fsRef}
+          data-fs-bare
+          className="relative h-[clamp(320px,calc(100vh-260px),1600px)] overflow-hidden rounded-xl border"
+        >
+          <FullscreenViewerBar
+            active={fs.active}
+            onExit={fs.exit}
+            views={(["fit", "top", "front", "side", "3d"] as const).map(v => ({
+              label:
+                v === "3d" ? "Perspective" : v[0].toUpperCase() + v.slice(1),
+              onClick: () => setCam({ v, n: Date.now() }),
+            }))}
           />
+          {!model.pieces.length ? (
+            <div className="grid h-full place-items-center text-sm text-muted-foreground">
+              Complete a flight’s dimensions to preview it.
+            </div>
+          ) : noGL ? (
+            <PlanView model={model} sel={picked} onPick={setPicked} />
+          ) : (
+            <View3D
+              model={model}
+              sel={picked}
+              view={cam}
+              colorBy={color}
+              onPick={setPicked}
+              onNoGL={() => setNoGL(true)}
+              label="Stair reconstruction preview"
+            />
+          )}
+        </div>
+        {picked && (
+          <p className="text-xs">
+            {model.pieces.find(p => p.key === picked)?.mark}
+          </p>
         )}
-      </div>
-      {picked && (
-        <p className="text-xs">
-          {model.pieces.find(p => p.key === picked)?.mark}
-        </p>
-      )}
       </div>
       <p className="text-xs text-muted-foreground">
         Drag to orbit · Right-drag to pan · Scroll to zoom · Double-click to

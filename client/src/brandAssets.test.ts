@@ -7,7 +7,8 @@ import { describe, expect, it } from "vitest";
  * conversion stripping bytes from a binary during an import), which leaves the
  * browser showing a broken image instead of the SteelBuild Pro logo.
  */
-const pub = (f: string) => readFileSync(path.resolve(__dirname, "../public", f));
+const pub = (f: string) =>
+  readFileSync(path.resolve(__dirname, "../public", f));
 
 describe("brand assets are intact", () => {
   it.each([
@@ -21,11 +22,18 @@ describe("brand assets are intact", () => {
     expect(b.readUInt32LE(4) + 8).toBe(b.length);
   });
 
-  it.each(["favicon-64.png", "apple-touch-icon.png"])("%s is a complete PNG", f => {
-    const b = pub(f);
-    expect([...b.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-    expect(b.subarray(b.length - 8, b.length - 4).toString("latin1")).toBe("IEND");
-  });
+  it.each(["favicon-64.png", "apple-touch-icon.png"])(
+    "%s is a complete PNG",
+    f => {
+      const b = pub(f);
+      expect([...b.subarray(0, 8)]).toEqual([
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+      ]);
+      expect(b.subarray(b.length - 8, b.length - 4).toString("latin1")).toBe(
+        "IEND"
+      );
+    }
+  );
 
   it("steelbuild.ico images lie within the file", () => {
     const b = pub("steelbuild.ico");
@@ -34,7 +42,9 @@ describe("brand assets are intact", () => {
     expect(count).toBeGreaterThan(0);
     for (let i = 0; i < count; i++) {
       const entry = 6 + i * 16;
-      expect(b.readUInt32LE(entry + 12) + b.readUInt32LE(entry + 8)).toBeLessThanOrEqual(b.length);
+      expect(
+        b.readUInt32LE(entry + 12) + b.readUInt32LE(entry + 8)
+      ).toBeLessThanOrEqual(b.length);
     }
   });
 });

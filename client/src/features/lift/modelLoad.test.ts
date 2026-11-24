@@ -74,9 +74,19 @@ describe("model to lift handoff", () => {
     expect(l.loadLb).toBe(0);
   });
   it("keeps weights the planner already verified when the selection changes", () => {
-    const first = liftFromPieces(defaultLiftPlanData(), [piece("framing:a"), piece("framing:b")], ["a"]);
+    const first = liftFromPieces(
+      defaultLiftPlanData(),
+      [piece("framing:a"), piece("framing:b")],
+      ["a"]
+    );
     const verified = [{ ...first.pieces[0], lb: 610 }];
-    const l = liftFromPieces(defaultLiftPlanData(), [piece("framing:a"), piece("framing:b")], ["a", "b"], "Lift", verified);
+    const l = liftFromPieces(
+      defaultLiftPlanData(),
+      [piece("framing:a"), piece("framing:b")],
+      ["a", "b"],
+      "Lift",
+      verified
+    );
     expect(l.pieces.map(p => p.lb)).toEqual([610, null]);
     expect(l.loadLb).toBe(610);
   });

@@ -11,7 +11,9 @@ import { buildExportCsv, buildExportSheet } from "./exportSheet";
 
 export type ReportConfig =
   inferRouterInputs<AppRouter>["reports"]["run"]["config"];
-export type ReportRunParams = NonNullable<inferRouterInputs<AppRouter>["reports"]["run"]["params"]>;
+export type ReportRunParams = NonNullable<
+  inferRouterInputs<AppRouter>["reports"]["run"]["params"]
+>;
 export type ReportData = RouterOutputs["reports"]["run"];
 export type Widget =
   inferRouterInputs<AppRouter>["boards"]["save"]["widgets"][number];
@@ -28,9 +30,19 @@ export const defaultConfig = (source: SourceKey = "jobs"): ReportConfig => ({
 export function normalizeConfig(
   config: RouterOutputs["reports"]["get"]["config"]
 ): ReportConfig {
-  const outputs = ["table", "bar", "line", "pie", "kpi", "stacked", "pivot"] as const;
+  const outputs = [
+    "table",
+    "bar",
+    "line",
+    "pie",
+    "kpi",
+    "stacked",
+    "pivot",
+  ] as const;
   return {
-    ...defaultConfig(config.source in REPORT_SOURCES ? config.source as SourceKey : "jobs"),
+    ...defaultConfig(
+      config.source in REPORT_SOURCES ? (config.source as SourceKey) : "jobs"
+    ),
     ...config,
     source:
       config.source in REPORT_SOURCES ? (config.source as SourceKey) : "jobs",
@@ -51,7 +63,9 @@ export function formatCell(value: unknown, column: ColumnDef): string {
     case "percent":
       return fmtPct(Number(value), 1);
     case "date":
-      return fmtDate(value instanceof Date ? value.toISOString().slice(0, 10) : String(value));
+      return fmtDate(
+        value instanceof Date ? value.toISOString().slice(0, 10) : String(value)
+      );
     case "boolean":
       return value ? "Yes" : "No";
     default:
@@ -76,16 +90,37 @@ export async function exportXlsx(result: ReportData, name: string) {
   const sheetData = buildExportSheet(result, name);
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "SteelBuild Pro";
-  const sheet = workbook.addWorksheet(sheetData.name, { views: [{ state: "frozen", ySplit: 1 }] });
-  sheet.columns = sheetData.columns.map(c => ({ header: c.label, key: c.key, width: Math.min(40, Math.max(16, c.label.length + 2)), style: c.format ? { numFmt: c.format } : {} }));
+  const sheet = workbook.addWorksheet(sheetData.name, {
+    views: [{ state: "frozen", ySplit: 1 }],
+  });
+  sheet.columns = sheetData.columns.map(c => ({
+    header: c.label,
+    key: c.key,
+    width: Math.min(40, Math.max(16, c.label.length + 2)),
+    style: c.format ? { numFmt: c.format } : {},
+  }));
   sheet.getRow(1).font = { bold: true };
   for (const row of sheetData.rows) {
     const added = sheet.addRow(row.cells);
     if (row.bold) added.font = { bold: true };
   }
-  if (sheetData.columns.length) sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: Math.max(1, sheet.rowCount), column: sheetData.columns.length } };
+  if (sheetData.columns.length)
+    sheet.autoFilter = {
+      from: { row: 1, column: 1 },
+      to: {
+        row: Math.max(1, sheet.rowCount),
+        column: sheetData.columns.length,
+      },
+    };
   const buffer = await workbook.xlsx.writeBuffer();
-  const url = URL.createObjectURL(new Blob([new Uint8Array(buffer)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
-  const a = document.createElement("a"); a.href = url; a.download = `${sheetData.fileBase}.xlsx`; a.click();
+  const url = URL.createObjectURL(
+    new Blob([new Uint8Array(buffer)], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    })
+  );
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${sheetData.fileBase}.xlsx`;
+  a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

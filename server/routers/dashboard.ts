@@ -33,14 +33,22 @@ const weekStartOf = (day: string) => {
 };
 
 /** Planned vs erected tons by week (cumulative) for a set of jobs. */
-export async function tonsCurve(projectIds: number[], today: string, range: { from?: string; to?: string } = {}) {
+export async function tonsCurve(
+  projectIds: number[],
+  today: string,
+  range: { from?: string; to?: string } = {}
+) {
   if (!projectIds.length) return [];
   const d = await db();
   const seqs = await d
     .select()
     .from(tasks)
     .where(
-      and(inArray(tasks.projectId, projectIds), eq(tasks.kind, "sequence"), eq(tasks.isSummary, false))
+      and(
+        inArray(tasks.projectId, projectIds),
+        eq(tasks.kind, "sequence"),
+        eq(tasks.isSummary, false)
+      )
     );
   const projRows = await d
     .select({ id: projects.id, calendarId: projects.calendarId })
@@ -57,7 +65,8 @@ export async function tonsCurve(projectIds: number[], today: string, range: { fr
     let cur = cal.nextWorkDay(s.startDate);
     for (let i = 0; i < days && cur <= s.finishDate; i++) {
       const wk = weekStartOf(cur);
-      if (inDashboardRange(cur, range)) planned.set(wk, (planned.get(wk) ?? 0) + perDay);
+      if (inDashboardRange(cur, range))
+        planned.set(wk, (planned.get(wk) ?? 0) + perDay);
       cur = cal.addWorkDays(cur, 1);
     }
   }
@@ -512,7 +521,10 @@ export const dashboardRouter = router({
     .input(z.object({ projectId: zId }))
     .query(async ({ ctx, input }) => {
       const s = await sec(ctx);
-      if (!hasJobModuleAccess(s) || !effectivePrivileges(s, input.projectId).has("project.view"))
+      if (
+        !hasJobModuleAccess(s) ||
+        !effectivePrivileges(s, input.projectId).has("project.view")
+      )
         return [];
       return tonsCurve([input.projectId], await orgToday());
     }),

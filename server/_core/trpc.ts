@@ -22,7 +22,8 @@ const requireUser = t.middleware(async opts => {
   if (!ctx.user.isActive || ctx.user.accessType === "passive") {
     throw new TRPCError({
       code: "FORBIDDEN",
-      message: "Your account is not enabled for sign-in. Contact your administrator.",
+      message:
+        "Your account is not enabled for sign-in. Contact your administrator.",
     });
   }
 

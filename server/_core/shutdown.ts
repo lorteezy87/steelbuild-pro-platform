@@ -13,7 +13,8 @@ type Options = {
  * (a save cut off mid-flight looks like a lost edit), then exit. A second signal or the timeout exits at once.
  */
 export function installGracefulShutdown(server: Server, options: Options = {}) {
-  const timeoutMs = options.timeoutMs ?? Number(process.env.SHUTDOWN_GRACE_MS || 10_000);
+  const timeoutMs =
+    options.timeoutMs ?? Number(process.env.SHUTDOWN_GRACE_MS || 10_000);
   const exit = options.exit ?? ((code: number) => process.exit(code));
   const log = options.log ?? ((message: string) => console.log(message));
   let closing = false;
@@ -25,7 +26,9 @@ export function installGracefulShutdown(server: Server, options: Options = {}) {
       return exit(1);
     }
     closing = true;
-    log(`[shutdown] ${signal} received; finishing requests in progress (up to ${Math.round(timeoutMs / 1000)}s)`);
+    log(
+      `[shutdown] ${signal} received; finishing requests in progress (up to ${Math.round(timeoutMs / 1000)}s)`
+    );
     const force = setTimeout(() => {
       log("[shutdown] requests still open after the grace period; exiting");
       exit(1);
@@ -50,6 +53,7 @@ export function installGracefulShutdown(server: Server, options: Options = {}) {
     shutdown,
     isClosing: () => closing,
     /** Test helper: remove the process listeners. */
-    dispose: () => handlers.forEach(([signal, handler]) => process.off(signal, handler)),
+    dispose: () =>
+      handlers.forEach(([signal, handler]) => process.off(signal, handler)),
   };
 }

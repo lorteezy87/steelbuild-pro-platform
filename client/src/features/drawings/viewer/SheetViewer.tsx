@@ -45,10 +45,26 @@ import {
   ZoomOut,
   type LucideIcon,
 } from "lucide-react";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { toast } from "sonner";
 import type { Register } from "../model";
-import { LOW_MEM, MAX_CANVAS_PX, PDFGEO, openPdfUrl, pageSegs, type PageText, type Seg } from "../pdf";
+import {
+  LOW_MEM,
+  MAX_CANVAS_PX,
+  PDFGEO,
+  openPdfUrl,
+  pageSegs,
+  type PageText,
+  type Seg,
+} from "../pdf";
 import {
   feet,
   lines,
@@ -90,10 +106,23 @@ import {
   type P2,
   type Tool,
 } from "./marks";
-import { LinksPanel, MarksPanel, SEARCH_IDLE, SearchAllPanel, SheetsPanel, type SearchAll } from "./Panels";
+import {
+  LinksPanel,
+  MarksPanel,
+  SEARCH_IDLE,
+  SearchAllPanel,
+  SheetsPanel,
+  type SearchAll,
+} from "./Panels";
 import type { Pt, ViewerCtx, ViewerPlugin } from "./plugin";
 import { revStateLabel, sheetIndex, sortSheets, viewRev } from "./revs";
-import { SEARCH_RESULT_CAP, hitsIn, pdfLines, rememberOnePage, type SearchHit } from "./search";
+import {
+  SEARCH_RESULT_CAP,
+  hitsIn,
+  pdfLines,
+  rememberOnePage,
+  type SearchHit,
+} from "./search";
 
 export type SheetViewerProps = {
   projectId: number;
@@ -108,8 +137,22 @@ export type SheetViewerProps = {
 
 type View = { k: number; tx: number; ty: number };
 type Place = { sheetId: number; rev: number; page: number; view: View };
-type After = { detail?: string; box?: Area; focus?: Area; view?: View; sel?: number };
-type LoadState = { status: "loading" | "ready" | "error"; kind: "pdf" | "image"; W: number; H: number; pages: number; note: string; err: string };
+type After = {
+  detail?: string;
+  box?: Area;
+  focus?: Area;
+  view?: View;
+  sel?: number;
+};
+type LoadState = {
+  status: "loading" | "ready" | "error";
+  kind: "pdf" | "image";
+  W: number;
+  H: number;
+  pages: number;
+  note: string;
+  err: string;
+};
 type Draft = { kind: Tool; p: P2[] };
 type Pending = { kind: MarkKind | "cal"; p: P2[] };
 
@@ -130,11 +173,20 @@ const TOOL_ICONS: Record<string, LucideIcon> = {
   count: Hash,
   cal: Scale,
 };
-const LOADING: LoadState = { status: "loading", kind: "pdf", W: 0, H: 0, pages: 1, note: "", err: "" };
+const LOADING: LoadState = {
+  status: "loading",
+  kind: "pdf",
+  W: 0,
+  H: 0,
+  pages: 1,
+  note: "",
+  err: "",
+};
 
 async function loadImage(url: string, signal: AbortSignal) {
   const response = await authFetch(url, { signal });
-  if (!response.ok) throw new Error(`Could not load the drawing (${response.status})`);
+  if (!response.ok)
+    throw new Error(`Could not load the drawing (${response.status})`);
   const blob = await response.blob();
   signal.throwIfAborted();
   const objectUrl = URL.createObjectURL(blob);
@@ -189,7 +241,9 @@ function TB({
       onClick={onClick}
       className={cn(
         "inline-flex h-[30px] min-w-[30px] items-center justify-center gap-1 rounded-[3px] border px-2 text-[12px] font-medium text-[var(--ks-solid-ink)]",
-        pressed ? "border-[var(--ks-accent)] bg-[var(--ks-sidebar-selected)]" : "border-[var(--ks-graphite-3)] bg-[var(--ks-graphite-2)] hover:bg-[var(--ks-graphite-3)]",
+        pressed
+          ? "border-[var(--ks-accent)] bg-[var(--ks-sidebar-selected)]"
+          : "border-[var(--ks-graphite-3)] bg-[var(--ks-graphite-2)] hover:bg-[var(--ks-graphite-3)]",
         disabled && "cursor-default opacity-40 hover:bg-[var(--ks-graphite-2)]",
         className
       )}
@@ -198,27 +252,52 @@ function TB({
     </button>
   );
 }
-const Sep = () => <span className="mx-1 h-[22px] w-px bg-[var(--ks-graphite-3)]" />;
-const darkSelect = "h-[30px] rounded-[3px] border border-[var(--ks-graphite-3)] bg-[var(--ks-paper)] px-1.5 text-[12px] font-medium text-[var(--ks-ink)]";
-const card = "absolute z-[3] rounded-[4px] border border-[var(--ks-rule)] bg-[var(--ks-paper)] text-[var(--ks-ink)] shadow-[0_6px_24px_rgba(0,0,0,0.35)]";
+const Sep = () => (
+  <span className="mx-1 h-[22px] w-px bg-[var(--ks-graphite-3)]" />
+);
+const darkSelect =
+  "h-[30px] rounded-[3px] border border-[var(--ks-graphite-3)] bg-[var(--ks-paper)] px-1.5 text-[12px] font-medium text-[var(--ks-ink)]";
+const card =
+  "absolute z-[3] rounded-[4px] border border-[var(--ks-rule)] bg-[var(--ks-paper)] text-[var(--ks-ink)] shadow-[0_6px_24px_rgba(0,0,0,0.35)]";
 
 /* ------------------------------------------------------------------ */
 /* Viewer                                                              */
 /* ------------------------------------------------------------------ */
 
-export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugins = [], initialTab, onClose, onOpenSheet }: SheetViewerProps) {
+export function SheetViewer({
+  projectId,
+  sheets,
+  sheetId,
+  rev: initialRev,
+  plugins = [],
+  initialTab,
+  onClose,
+  onOpenSheet,
+}: SheetViewerProps) {
   const { userName, today } = useRefData();
   const utils = trpc.useUtils();
 
   // ---------- what is shown ----------
-  const [cur, setCur] = useState<{ sheetId: number; rev: number; page: number }>({ sheetId, rev: initialRev ?? -1, page: 1 });
+  const [cur, setCur] = useState<{
+    sheetId: number;
+    rev: number;
+    page: number;
+  }>({ sheetId, rev: initialRev ?? -1, page: 1 });
   const [ld, setLd] = useState<LoadState>(LOADING);
   const [links, setLinks] = useState<Link<number>[]>([]);
   const [printed, setPrinted] = useState<PrintedScale[]>([]);
   const [hasText, setHasText] = useState(false);
   const [k, setK] = useState(1);
-  const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && window.innerWidth < NARROW);
-  const [side, setSide] = useState<string | null>(() => initialTab ?? (typeof window !== "undefined" && window.innerWidth < NARROW ? null : "sheets"));
+  const [narrow, setNarrow] = useState(
+    () => typeof window !== "undefined" && window.innerWidth < NARROW
+  );
+  const [side, setSide] = useState<string | null>(
+    () =>
+      initialTab ??
+      (typeof window !== "undefined" && window.innerWidth < NARROW
+        ? null
+        : "sheets")
+  );
   const [toolsOpen, setToolsOpen] = useState(false);
   const [back, setBack] = useState<Place[]>([]);
   const [fwd, setFwd] = useState<Place[]>([]);
@@ -264,7 +343,13 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
   const hiTask = useRef<RenderTask | null>(null);
   const hiKey = useRef("");
   /** the view the sharp layer was drawn for: while only panning it slides along instead of disappearing */
-  const hiView = useRef<{ k: number; tx: number; ty: number; cw: number; ch: number } | null>(null);
+  const hiView = useRef<{
+    k: number;
+    tx: number;
+    ty: number;
+    cw: number;
+    ch: number;
+  } | null>(null);
   const seqRef = useRef(0);
   const allSeq = useRef(0);
   const deadRef = useRef(false);
@@ -273,13 +358,38 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
   const msgT = useRef<ReturnType<typeof setTimeout>>(undefined);
   const flashT = useRef<ReturnType<typeof setTimeout>>(undefined);
   const segsC = useRef<{ page: PDFPageProxy; p: Promise<Seg[]> } | null>(null);
-  const textC = useRef<{ page: PDFPageProxy; p: Promise<PageText[]> } | null>(null);
+  const textC = useRef<{ page: PDFPageProxy; p: Promise<PageText[]> } | null>(
+    null
+  );
   const ptrs = useRef(new Map<number, [number, number]>());
-  const dragRef = useRef<{ x: number; y: number; tx: number; ty: number; moved: boolean; pan: boolean } | null>(null);
-  const pinchRef = useRef<{ d: number; k: number; tx: number; ty: number; cx: number; cy: number } | null>(null);
-  const editRef = useRef<{ id: number; kind: string; mode: "move" | "h"; i: number; p0: P2; pts: P2[] } | null>(null);
+  const dragRef = useRef<{
+    x: number;
+    y: number;
+    tx: number;
+    ty: number;
+    moved: boolean;
+    pan: boolean;
+  } | null>(null);
+  const pinchRef = useRef<{
+    d: number;
+    k: number;
+    tx: number;
+    ty: number;
+    cx: number;
+    cy: number;
+  } | null>(null);
+  const editRef = useRef<{
+    id: number;
+    kind: string;
+    mode: "move" | "h";
+    i: number;
+    p0: P2;
+    pts: P2[];
+  } | null>(null);
   const editPts = useRef<P2[] | null>(null);
-  const modEdit = useRef<{ plugin: ViewerPlugin; handle: unknown } | null>(null);
+  const modEdit = useRef<{ plugin: ViewerPlugin; handle: unknown } | null>(
+    null
+  );
   const spaceRef = useRef(false);
   const cmpUrl = useRef<string | null>(null);
   const sheetsRef = useRef(sheets);
@@ -294,23 +404,39 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
   indexRef.current = index;
   const ready = ld.status === "ready";
   const { W, H } = ld;
-  const revsWithDrawing = sheet ? sheet.revs.filter(x => x.url || x.previewUrl).sort((a, b) => b.number - a.number) : [];
+  const revsWithDrawing = sheet
+    ? sheet.revs
+        .filter(x => x.url || x.previewUrl)
+        .sort((a, b) => b.number - a.number)
+    : [];
   const issued = sheet?.revs.find(x => x.state === "issued") ?? null;
   const bare = issued && !issued.url && !issued.previewUrl ? issued : null;
   const current = !bare && sheet ? viewRev(sheet) : null;
   const stale = !!(r && current && r.number !== current.number);
 
-  const marksQ = trpc.drawings.marks.useQuery({ sheetId: cur.sheetId }, { staleTime: 15_000 });
+  const marksQ = trpc.drawings.marks.useQuery(
+    { sheetId: cur.sheetId },
+    { staleTime: 15_000 }
+  );
   const md = marksQ.data;
   const canMark = !!md?.canMark;
   const canEdit = !!md?.canEdit;
   const me = md?.me ?? -1;
   const allMarks = md?.marks ?? [];
   const marks = useMemo(
-    () => (ready ? allMarks.filter(m => m.points.length && m.page === cur.page && (otherRevs || m.rev === cur.rev)) : []),
+    () =>
+      ready
+        ? allMarks.filter(
+            m =>
+              m.points.length &&
+              m.page === cur.page &&
+              (otherRevs || m.rev === cur.rev)
+          )
+        : [],
     [allMarks, ready, cur.page, cur.rev, otherRevs]
   );
-  const scaleRow = md?.scales.find(s => s.rev === cur.rev && s.page === cur.page) ?? null;
+  const scaleRow =
+    md?.scales.find(s => s.rev === cur.rev && s.page === cur.page) ?? null;
   const fpu = fpuOf(scaleRow, W);
   const selM = sel != null ? (allMarks.find(m => m.id === sel) ?? null) : null;
   const mayEditSel = !!selM && mayChange(selM, me, canMark, canEdit);
@@ -318,7 +444,10 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
   const saveM = trpc.drawings.saveMark.useMutation();
   const removeM = trpc.drawings.removeMark.useMutation();
   const scaleM = trpc.drawings.setScale.useMutation();
-  const refreshMarks = useCallback((sid: number) => utils.drawings.marks.invalidate({ sheetId: sid }), [utils]);
+  const refreshMarks = useCallback(
+    (sid: number) => utils.drawings.marks.invalidate({ sheetId: sid }),
+    [utils]
+  );
 
   const say = useCallback((m: string) => {
     setMsg(m);
@@ -356,7 +485,8 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
       return;
     }
     const [cw, ch] = size();
-    if (cw * ch * dpr * dpr > MAX_CANVAS_PX) dpr = Math.sqrt(MAX_CANVAS_PX / (cw * ch));
+    if (cw * ch * dpr * dpr > MAX_CANVAS_PX)
+      dpr = Math.sqrt(MAX_CANVAS_PX / (cw * ch));
     const key = [kk, tx, ty, cw, ch].join(",");
     if (key === hiKey.current) return;
     try {
@@ -371,14 +501,25 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
     g.fillStyle = "#fff";
     g.fillRect(0, 0, off.width, off.height);
     try {
-      const task = P.render({ canvasContext: g, viewport: P.getViewport({ scale: kk * dpr, offsetX: tx * dpr, offsetY: ty * dpr }) });
+      const task = P.render({
+        canvasContext: g,
+        viewport: P.getViewport({
+          scale: kk * dpr,
+          offsetX: tx * dpr,
+          offsetY: ty * dpr,
+        }),
+      });
       hiTask.current = task;
       await task.promise;
     } catch {
       return;
     }
     const now = viewRef.current;
-    if ([now.k, now.tx, now.ty, ...size()].join(",") !== key || pageRef.current !== P) return;
+    if (
+      [now.k, now.tx, now.ty, ...size()].join(",") !== key ||
+      pageRef.current !== P
+    )
+      return;
     c.width = off.width;
     c.height = off.height;
     c.getContext("2d")!.drawImage(off, 0, 0);
@@ -400,11 +541,19 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
         hv = hiView.current,
         hc = hiRef.current;
       if (hc) {
-        const slide = !!hiKey.current && !!hv && hv.k === kk && hv.cw === cw && hv.ch === ch && !cmpUrl.current;
+        const slide =
+          !!hiKey.current &&
+          !!hv &&
+          hv.k === kk &&
+          hv.cw === cw &&
+          hv.ch === ch &&
+          !cmpUrl.current;
         hc.style.display = slide ? "block" : "none";
-        if (slide) hc.style.transform = `translate(${tx - hv.tx}px,${ty - hv.ty}px)`;
+        if (slide)
+          hc.style.transform = `translate(${tx - hv.tx}px,${ty - hv.ty}px)`;
       }
-      if (pctRef.current) pctRef.current.textContent = Math.round((kk / fitK()) * 100) + "%";
+      if (pctRef.current)
+        pctRef.current.textContent = Math.round((kk / fitK()) * 100) + "%";
       clearTimeout(settleT.current);
       settleT.current = setTimeout(() => {
         setK(kk);
@@ -433,8 +582,15 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
     (a: Area, room = 1.4) => {
       fitPending.current = false;
       const [cw, ch] = size();
-      const kk = Math.min(MAX_ZOOM, Math.max(fitK(), Math.min(cw / (a.w * room), ch / (a.h * room))));
-      applyView(kk, cw / 2 - (a.x + a.w / 2) * kk, ch / 2 - (a.y + a.h / 2) * kk);
+      const kk = Math.min(
+        MAX_ZOOM,
+        Math.max(fitK(), Math.min(cw / (a.w * room), ch / (a.h * room)))
+      );
+      applyView(
+        kk,
+        cw / 2 - (a.x + a.w / 2) * kk,
+        ch / 2 - (a.y + a.h / 2) * kk
+      );
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [applyView]
@@ -483,22 +639,35 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
       if (at) {
         zoomTo(at, 3);
         flashIt(at);
-        if (!at.sure) say(`Detail ${detail}: best match on ${sheetNumber}. Check it's the right one.`);
-      } else say(`Detail ${detail} not found on ${sheetNumber}. Showing the whole sheet.`);
+        if (!at.sure)
+          say(
+            `Detail ${detail}: best match on ${sheetNumber}. Check it's the right one.`
+          );
+      } else
+        say(
+          `Detail ${detail} not found on ${sheetNumber}. Showing the whole sheet.`
+        );
     },
     [zoomTo, flashIt, say]
   );
 
   /** Open a sheet (its default revision unless rev is given) and, once drawn, zoom per `after`. */
   const open = useCallback(
-    async (to: { sheetId: number; rev?: number | null; page?: number }, after: After = {}): Promise<boolean> => {
+    async (
+      to: { sheetId: number; rev?: number | null; page?: number },
+      after: After = {}
+    ): Promise<boolean> => {
       const x = sheetsRef.current.find(s => s.id === to.sheetId);
       let rv = x ? viewRev(x, to.rev) : null;
-      if (x && !rv && to.rev != null && (rv = viewRev(x))) say(`Rev ${to.rev} has no drawing attached. Showing Rev ${rv.number}.`);
+      if (x && !rv && to.rev != null && (rv = viewRev(x)))
+        say(`Rev ${to.rev} has no drawing attached. Showing Rev ${rv.number}.`);
       if (!x || !rv) {
-        const why = x ? `${x.sheetNumber} has no drawing attached yet.` : "That sheet is no longer in the register.";
+        const why = x
+          ? `${x.sheetNumber} has no drawing attached yet.`
+          : "That sheet is no longer in the register.";
         // nothing on screen yet (the first open): say it where the drawing would be
-        if (!dimsRef.current.W) setLd({ ...LOADING, status: "error", err: why });
+        if (!dimsRef.current.W)
+          setLd({ ...LOADING, status: "error", err: why });
         else say(why);
         return false;
       }
@@ -520,7 +689,11 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
       setEdit(null);
       setFlash(null);
       setHover(-1);
-      setMods(m => Object.fromEntries(Object.entries(m).map(([id, s]) => [id, { ...s, sel: null }])));
+      setMods(m =>
+        Object.fromEntries(
+          Object.entries(m).map(([id, s]) => [id, { ...s, sel: null }])
+        )
+      );
       let kind: "pdf" | "image" | null = null,
         w = 0,
         h = 0,
@@ -562,7 +735,10 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
             g.fillStyle = "#fff";
             g.fillRect(0, 0, c.width, c.height);
             try {
-              const task = P.render({ canvasContext: g, viewport: P.getViewport({ scale: bs }) });
+              const task = P.render({
+                canvasContext: g,
+                viewport: P.getViewport({ scale: bs }),
+              });
               baseTask.current = task;
               await task.promise;
             } catch {
@@ -573,7 +749,8 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
             if (stale()) return false;
             release();
             if (!rv.previewUrl) throw e;
-            note = "The PDF couldn't be opened, so this is the stored preview: no links, text search or printed scales.";
+            note =
+              "The PDF couldn't be opened, so this is the stored preview: no links, text search or printed scales.";
           }
         }
         if (!kind) {
@@ -583,7 +760,8 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
           try {
             im = await loadImage(rv.previewUrl!, controller.signal);
           } finally {
-            if (imageLoadRef.current === controller) imageLoadRef.current = null;
+            if (imageLoadRef.current === controller)
+              imageLoadRef.current = null;
           }
           if (stale()) return false;
           w = im.naturalWidth;
@@ -615,7 +793,8 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
       setLinks(sheetLinks(boxes, indexRef.current, x.sheetNumber));
       setPrinted(boxes.length ? printedScales(boxes) : []);
       setHasText(boxes.length > 0);
-      if (kind === "pdf" && pages === 1 && boxes.length && rv.url) rememberOnePage(rv.url, lines(boxes));
+      if (kind === "pdf" && pages === 1 && boxes.length && rv.url)
+        rememberOnePage(rv.url, lines(boxes));
       setCur({ sheetId: x.id, rev: rv.number, page: pg });
       setLd({ status: "ready", kind, W: w, H: h, pages, note, err: "" });
       onOpenSheet?.(x.id);
@@ -633,14 +812,22 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
           flashIt(after.box);
         } else if (after.focus) {
           const f = after.focus;
-          zoomTo({ x: f.x - f.h * 6, y: f.y - f.h * 4, w: f.w + f.h * 12, h: f.h * 9 }, 1.1);
+          zoomTo(
+            {
+              x: f.x - f.h * 6,
+              y: f.y - f.h * 4,
+              w: f.w + f.h * 12,
+              h: f.h * 9,
+            },
+            1.1
+          );
           flashIt(f);
         }
         if (after.sel != null) setSel(after.sel);
       });
       return true;
     },
-     
+
     [say, fit, applyView, zoomTo, flashIt, goDetail, onOpenSheet]
   );
 
@@ -696,10 +883,15 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
       return;
     }
     const from = here();
-    if (await open({ sheetId: l.sid }, { detail: l.detail || undefined })) pushBack(from);
+    if (await open({ sheetId: l.sid }, { detail: l.detail || undefined }))
+      pushBack(from);
   };
   const goTo = (to: Place) => {
-    if (to.sheetId === cur.sheetId && to.rev === cur.rev && to.page === cur.page) {
+    if (
+      to.sheetId === cur.sheetId &&
+      to.rev === cur.rev &&
+      to.page === cur.page
+    ) {
       applyView(to.view.k, to.view.tx, to.view.ty);
       return Promise.resolve(true);
     }
@@ -729,7 +921,8 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
       n = L[i + d];
     if (n) void openOther(n.id);
   };
-  const goPage = (p: number) => void open({ sheetId: cur.sheetId, rev: cur.rev, page: p });
+  const goPage = (p: number) =>
+    void open({ sheetId: cur.sheetId, rev: cur.rev, page: p });
 
   /* ---------------- search ---------------- */
 
@@ -737,11 +930,15 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
     const h = hs[i];
     if (!h) return;
     setHi(i);
-    zoomTo({ x: h.x - h.h * 6, y: h.y - h.h * 4, w: h.w + h.h * 12, h: h.h * 9 }, 1.1);
+    zoomTo(
+      { x: h.x - h.h * 6, y: h.y - h.h * 4, w: h.w + h.h * 12, h: h.h * 9 },
+      1.1
+    );
   };
   const lastQ = useRef("");
   const searchHere = () => {
-    if (hits.length && q === lastQ.current) return showHit((hi + 1) % hits.length);
+    if (hits.length && q === lastQ.current)
+      return showHit((hi + 1) % hits.length);
     lastQ.current = q;
     if (!q.trim()) {
       setHits([]);
@@ -762,25 +959,53 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
     const list = jobSheets.map(s => ({ s, r: viewRev(s) })).filter(o => o.r);
     const withPdf = list.filter(o => o.r!.url);
     const res: SearchHit[] = [];
-    setAll({ q: all.q, running: true, done: 0, total: withPdf.length, res: [], skipped: list.length - withPdf.length, failed: 0, ran: true });
+    setAll({
+      q: all.q,
+      running: true,
+      done: 0,
+      total: withPdf.length,
+      res: [],
+      skipped: list.length - withPdf.length,
+      failed: 0,
+      ran: true,
+    });
     for (const o of withPdf) {
       if (stopped()) return;
       const pages = await pdfLines(o.r!.url!, stopped);
       if (stopped()) return;
-      if (pages) res.push(...hitsIn(pages, want, { sheetId: o.s.id, sheet: o.s.sheetNumber, rev: o.r!.number }, SEARCH_RESULT_CAP - res.length));
-      setAll(a => ({ ...a, done: a.done + 1, failed: a.failed + (pages ? 0 : 1), res: res.slice() }));
+      if (pages)
+        res.push(
+          ...hitsIn(
+            pages,
+            want,
+            { sheetId: o.s.id, sheet: o.s.sheetNumber, rev: o.r!.number },
+            SEARCH_RESULT_CAP - res.length
+          )
+        );
+      setAll(a => ({
+        ...a,
+        done: a.done + 1,
+        failed: a.failed + (pages ? 0 : 1),
+        res: res.slice(),
+      }));
     }
     if (!stopped()) setAll(a => ({ ...a, running: false }));
   };
   const openHit = async (h: SearchHit) => {
     const a = h.area;
     if (h.sheetId === cur.sheetId && h.rev === cur.rev && h.page === cur.page) {
-      zoomTo({ x: a.x - a.h * 6, y: a.y - a.h * 4, w: a.w + a.h * 12, h: a.h * 9 }, 1.1);
+      zoomTo(
+        { x: a.x - a.h * 6, y: a.y - a.h * 4, w: a.w + a.h * 12, h: a.h * 9 },
+        1.1
+      );
       flashIt(a);
       return;
     }
     const from = here();
-    if (await open({ sheetId: h.sheetId, rev: h.rev, page: h.page }, { focus: a })) pushBack(from);
+    if (
+      await open({ sheetId: h.sheetId, rev: h.rev, page: h.page }, { focus: a })
+    )
+      pushBack(from);
   };
 
   /* ---------------- plugins ---------------- */
@@ -798,7 +1023,11 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
     if (!P || dimsRef.current.kind !== "pdf") return Promise.resolve([]);
     if (textC.current?.page === P) return textC.current.p;
     const vt = P.getViewport({ scale: 1 }).transform;
-    const p = (itemsRef.current.length ? Promise.resolve(itemsRef.current) : P.getTextContent().then(t => t.items as unknown[]))
+    const p = (
+      itemsRef.current.length
+        ? Promise.resolve(itemsRef.current)
+        : P.getTextContent().then(t => t.items as unknown[])
+    )
       .then(items => PDFGEO.text(items, vt))
       .catch(() => [] as PageText[]);
     textC.current = { page: P, p };
@@ -817,11 +1046,15 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
     text: textOf,
     scale: k,
     state: mods[p.id] ?? {},
-    setState: patch => setMods(m => ({ ...m, [p.id]: { ...(m[p.id] ?? {}), ...patch } })),
+    setState: patch =>
+      setMods(m => ({ ...m, [p.id]: { ...(m[p.id] ?? {}), ...patch } })),
     zoomTo: b => zoomTo(b),
     say,
   });
-  const pluginOfTool = (t: Tool) => (t.startsWith("plugin:") ? (plugins.find(p => "plugin:" + p.id === t) ?? null) : null);
+  const pluginOfTool = (t: Tool) =>
+    t.startsWith("plugin:")
+      ? (plugins.find(p => "plugin:" + p.id === t) ?? null)
+      : null;
   const activePlugin = side ? (plugins.find(p => p.id === side) ?? null) : null;
   const P2pt = (p: P2): Pt => ({ x: p[0], y: p[1] });
   const ptP2 = (p: Pt): P2 => [p.x, p.y];
@@ -829,12 +1062,20 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
   /* ---------------- markups ---------------- */
 
   const setMarkData = (sid: number, fn: (ms: Mark[]) => Mark[]) =>
-    utils.drawings.marks.setData({ sheetId: sid }, old => (old ? { ...old, marks: fn(old.marks) } : old));
+    utils.drawings.marks.setData({ sheetId: sid }, old =>
+      old ? { ...old, marks: fn(old.marks) } : old
+    );
 
   const saveScale = async (feetPerUnit: number, lab: string) => {
     if (!W) return;
     try {
-      await scaleM.mutateAsync({ sheetId: cur.sheetId, rev: cur.rev, page: cur.page, feetPerWidth: feetPerUnit * W, label: lab.slice(0, 60) });
+      await scaleM.mutateAsync({
+        sheetId: cur.sheetId,
+        rev: cur.rev,
+        page: cur.page,
+        feetPerWidth: feetPerUnit * W,
+        label: lab.slice(0, 60),
+      });
       await refreshMarks(cur.sheetId);
       say(`Scale set: ${lab}. Measurements on Rev ${cur.rev} use it.`);
     } catch (e) {
@@ -843,7 +1084,12 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
   };
   const clearScale = async () => {
     try {
-      await scaleM.mutateAsync({ sheetId: cur.sheetId, rev: cur.rev, page: cur.page, feetPerWidth: null });
+      await scaleM.mutateAsync({
+        sheetId: cur.sheetId,
+        rev: cur.rev,
+        page: cur.page,
+        feetPerWidth: null,
+      });
       await refreshMarks(cur.sheetId);
       say("Scale cleared.");
     } catch (e) {
@@ -853,12 +1099,19 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
 
   const startPending = (kind: MarkKind | "cal", p: P2[]) => {
     setPending({ kind, p });
-    setLabel(kind === "length" || kind === "area" || kind === "count" ? (kind === "count" || fpu ? measureText(kind, p, fpu) : "") : "");
+    setLabel(
+      kind === "length" || kind === "area" || kind === "count"
+        ? kind === "count" || fpu
+          ? measureText(kind, p, fpu)
+          : ""
+        : ""
+    );
   };
   const finishPoly = () => {
     const d = draft;
     if (!d || (d.kind !== "area" && d.kind !== "count")) return;
-    if (d.kind === "area" && d.p.length < 3) return say("An area needs at least three points.");
+    if (d.kind === "area" && d.p.length < 3)
+      return say("An area needs at least three points.");
     setDraft(null);
     setCursor(null);
     startPending(d.kind, d.p);
@@ -877,21 +1130,40 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
       setTool("pan");
       return saveScale(ft / d, "calibrated " + feet(ft));
     }
-    if ((P.kind === "text" || P.kind === "note") && !text) return say(P.kind === "text" ? "Type the text for this markup." : "Type the note for this pin.");
+    if ((P.kind === "text" || P.kind === "note") && !text)
+      return say(
+        P.kind === "text"
+          ? "Type the text for this markup."
+          : "Type the note for this pin."
+      );
     const sid = cur.sheetId;
     try {
-      const res = await saveM.mutateAsync({ sheetId: sid, rev: cur.rev, page: cur.page, kind: P.kind, points: toFrac(P.p, W, H), color, note: text || null });
+      const res = await saveM.mutateAsync({
+        sheetId: sid,
+        rev: cur.rev,
+        page: cur.page,
+        kind: P.kind,
+        points: toFrac(P.p, W, H),
+        color,
+        note: text || null,
+      });
       setPending(null);
       setLabel("");
       await refreshMarks(sid);
       setSel(res.id);
-      say(`${res.label ? res.label + " " : ""}${KIND_NAMES[P.kind]} added to Rev ${cur.rev}.`);
+      say(
+        `${res.label ? res.label + " " : ""}${KIND_NAMES[P.kind]} added to Rev ${cur.rev}.`
+      );
     } catch (e) {
       toast.error(errMsg(e));
     }
   };
 
-  const saveFields = async (m: Mark, patch: Partial<Pick<Mark, "points" | "color" | "note">>, verb: string) => {
+  const saveFields = async (
+    m: Mark,
+    patch: Partial<Pick<Mark, "points" | "color" | "note">>,
+    verb: string
+  ) => {
     const next = { ...m, ...patch };
     setMarkData(m.sheetId, ms => ms.map(x => (x.id === m.id ? next : x)));
     try {
@@ -949,16 +1221,22 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
   const pickMark = (m: Mark) => {
     if (!sheet) return;
     if (m.rev !== cur.rev || m.page !== cur.page) {
-      if (!viewRev(sheet, m.rev)) return say(`Rev ${m.rev} has no drawing to show this markup on.`);
+      if (!viewRev(sheet, m.rev))
+        return say(`Rev ${m.rev} has no drawing to show this markup on.`);
       const from = here();
-      void open({ sheetId: sheet.id, rev: m.rev, page: m.page }, { box: markBox(m), sel: m.id }).then(ok => ok && pushBack(from));
+      void open(
+        { sheetId: sheet.id, rev: m.rev, page: m.page },
+        { box: markBox(m), sel: m.id }
+      ).then(ok => ok && pushBack(from));
       return;
     }
     setSel(m.id);
     zoomTo(markBox(m), 3);
   };
   const markBox = (m: Mark): Area => {
-    const b = bbox(toPage(m.points, dimsRef.current.W || 1, dimsRef.current.H || 1));
+    const b = bbox(
+      toPage(m.points, dimsRef.current.W || 1, dimsRef.current.H || 1)
+    );
     const pad = Math.max(dimsRef.current.W, dimsRef.current.H) * 0.01;
     return { x: b.x - pad, y: b.y - pad, w: b.w + 2 * pad, h: b.h + 2 * pad };
   };
@@ -969,7 +1247,8 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
     if (!r?.url) return;
     try {
       const response = await authFetch(r.url);
-      if (!response.ok) throw new Error(`Could not load the drawing (${response.status})`);
+      if (!response.ok)
+        throw new Error(`Could not load the drawing (${response.status})`);
       const blob = await response.blob();
       if (deadRef.current) return;
       const url = URL.createObjectURL(blob);
@@ -1016,7 +1295,9 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       const n = marks.filter(m => m.rev === cur.rev).length;
-      say(`PDF downloaded with ${n} markup${n === 1 ? "" : "s"}${extras.length ? " and " + extras.map(e => e.label.toLowerCase()).join(", ") : ""}.`);
+      say(
+        `PDF downloaded with ${n} markup${n === 1 ? "" : "s"}${extras.length ? " and " + extras.map(e => e.label.toLowerCase()).join(", ") : ""}.`
+      );
     } catch {
       say("The PDF couldn't be made: the drawing file didn't load.");
     }
@@ -1039,7 +1320,8 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
       if (hiRef.current) hiRef.current.style.display = "none";
       setCmp({ rev: n, url });
     } catch {
-      if (!gone()) say("The overlay couldn't be made: one of the drawings didn't load.");
+      if (!gone())
+        say("The overlay couldn't be made: one of the drawings didn't load.");
     } finally {
       if (!deadRef.current) setCmpBusy(false);
     }
@@ -1053,7 +1335,10 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
 
   /* ---------------- pointer ---------------- */
 
-  const linkAt = ([x, y]: P2) => links.findIndex(l => x >= l.x && x <= l.x + l.w && y >= l.y && y <= l.y + l.h);
+  const linkAt = ([x, y]: P2) =>
+    links.findIndex(
+      l => x >= l.x && x <= l.x + l.w && y >= l.y && y <= l.y + l.h
+    );
   const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!ready || pending) return;
     if (e.button === 1) e.preventDefault();
@@ -1065,25 +1350,61 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
       modEdit.current = null;
       const [a, b] = [...ptrs.current.values()],
         v = viewRef.current;
-      pinchRef.current = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), k: v.k, tx: v.tx, ty: v.ty, cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2 };
+      pinchRef.current = {
+        d: Math.hypot(a[0] - b[0], a[1] - b[1]),
+        k: v.k,
+        tx: v.tx,
+        ty: v.ty,
+        cx: (a[0] + b[0]) / 2,
+        cy: (a[1] + b[1]) / 2,
+      };
       dragRef.current = null;
       setDraft(null);
       return;
     }
     const pan = tool === "pan" || e.button === 1 || spaceRef.current;
     const v = viewRef.current;
-    dragRef.current = { x: e.clientX, y: e.clientY, tx: v.tx, ty: v.ty, moved: false, pan };
-    const plainPan = pan && tool === "pan" && !spaceRef.current && e.button !== 1;
+    dragRef.current = {
+      x: e.clientX,
+      y: e.clientY,
+      tx: v.tx,
+      ty: v.ty,
+      moved: false,
+      pan,
+    };
+    const plainPan =
+      pan && tool === "pan" && !spaceRef.current && e.button !== 1;
     // the selected markup: drag a handle to reshape it, or its body to move it
-    if (plainPan && selM && mayEditSel && selM.rev === cur.rev && selM.page === cur.page) {
+    if (
+      plainPan &&
+      selM &&
+      mayEditSel &&
+      selM.rev === cur.rev &&
+      selM.page === cur.page
+    ) {
       const p = toPagePt(e),
         pts = toPage(selM.points, W, H),
         tol = 9 / v.k;
-      const hi0 = handles(selM.kind, pts).findIndex(h => Math.abs(h[0] - p[0]) < tol && Math.abs(h[1] - p[1]) < tol),
+      const hi0 = handles(selM.kind, pts).findIndex(
+          h => Math.abs(h[0] - p[0]) < tol && Math.abs(h[1] - p[1]) < tol
+        ),
         bb = markBounds(selM, W, H);
-      if (hi0 >= 0 || (p[0] >= bb.x - tol && p[0] <= bb.x + bb.w + tol && p[1] >= bb.y - tol && p[1] <= bb.y + bb.h + tol)) {
+      if (
+        hi0 >= 0 ||
+        (p[0] >= bb.x - tol &&
+          p[0] <= bb.x + bb.w + tol &&
+          p[1] >= bb.y - tol &&
+          p[1] <= bb.y + bb.h + tol)
+      ) {
         dragRef.current.pan = false;
-        editRef.current = { id: selM.id, kind: selM.kind, mode: hi0 >= 0 ? "h" : "move", i: hi0, p0: p, pts };
+        editRef.current = {
+          id: selM.id,
+          kind: selM.kind,
+          mode: hi0 >= 0 ? "h" : "move",
+          i: hi0,
+          p0: p,
+          pts,
+        };
         return;
       }
     }
@@ -1114,7 +1435,8 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
         dragRef.current = null;
         const near = (q0: P2) => dist(q0, p) * v.k < 8;
         if (draft && draft.kind === tool) {
-          if (tool === "area" && draft.p.length >= 3 && near(draft.p[0])) return finishPoly();
+          if (tool === "area" && draft.p.length >= 3 && near(draft.p[0]))
+            return finishPoly();
           if (near(draft.p[draft.p.length - 1])) return;
           setDraft({ ...draft, p: [...draft.p, p] });
           return;
@@ -1128,13 +1450,17 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
   };
 
   const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (ptrs.current.has(e.pointerId)) ptrs.current.set(e.pointerId, [e.clientX, e.clientY]);
+    if (ptrs.current.has(e.pointerId))
+      ptrs.current.set(e.pointerId, [e.clientX, e.clientY]);
     const pin = pinchRef.current;
     if (pin && ptrs.current.size === 2) {
       const [a, b] = [...ptrs.current.values()],
         d = Math.hypot(a[0] - b[0], a[1] - b[1]),
         r0 = boxRef.current!.getBoundingClientRect();
-      const kk = Math.max(fitK() * 0.5, Math.min(MAX_ZOOM, (pin.k * d) / pin.d)),
+      const kk = Math.max(
+          fitK() * 0.5,
+          Math.min(MAX_ZOOM, (pin.k * d) / pin.d)
+        ),
         f = kk / pin.k,
         cx = (a[0] + b[0]) / 2 - r0.left,
         cy = (a[1] + b[1]) / 2 - r0.top,
@@ -1144,19 +1470,28 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
       return;
     }
     const D = dragRef.current;
-    if (D && Math.abs(e.clientX - D.x) + Math.abs(e.clientY - D.y) > 3) D.moved = true;
+    if (D && Math.abs(e.clientX - D.x) + Math.abs(e.clientY - D.y) > 3)
+      D.moved = true;
     const E = editRef.current;
     if (E && D) {
       if (!D.moved) return;
       const p = toPagePt(e);
-      const pts = reshape(E.kind, E.pts, E.mode, E.i, p[0] - E.p0[0], p[1] - E.p0[1]);
+      const pts = reshape(
+        E.kind,
+        E.pts,
+        E.mode,
+        E.i,
+        p[0] - E.p0[0],
+        p[1] - E.p0[1]
+      );
       editPts.current = pts;
       setEdit({ id: E.id, pts });
       return;
     }
     const M = modEdit.current;
     if (M && D) {
-      if (D.moved) M.plugin.drag?.(ctxFor(M.plugin), M.handle, P2pt(toPagePt(e)));
+      if (D.moved)
+        M.plugin.drag?.(ctxFor(M.plugin), M.handle, P2pt(toPagePt(e)));
       return;
     }
     if (!D) {
@@ -1168,7 +1503,11 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
       return;
     }
     if (D.pan) {
-      applyView(viewRef.current.k, D.tx + e.clientX - D.x, D.ty + e.clientY - D.y);
+      applyView(
+        viewRef.current.k,
+        D.tx + e.clientX - D.x,
+        D.ty + e.clientY - D.y
+      );
       return;
     }
     if (!draft) return;
@@ -1177,12 +1516,16 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
       setDraft(d => {
         if (!d) return d;
         const last = d.p[d.p.length - 1];
-        return dist(p, last) * viewRef.current.k > 2 ? { ...d, p: [...d.p, p] } : d;
+        return dist(p, last) * viewRef.current.k > 2
+          ? { ...d, p: [...d.p, p] }
+          : d;
       });
       return;
     }
     const pt = pluginOfTool(draft.kind);
-    const snapped = pt?.tool?.snap ? ptP2(pt.tool.snap(ctxFor(pt), P2pt(p), P2pt(draft.p[0]))) : p;
+    const snapped = pt?.tool?.snap
+      ? ptP2(pt.tool.snap(ctxFor(pt), P2pt(p), P2pt(draft.p[0])))
+      : p;
     setDraft(d => (d ? { ...d, p: [d.p[0], snapped] } : d));
   };
 
@@ -1198,13 +1541,23 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
       editPts.current = null;
       setEdit(null);
       const m = allMarks.find(x => x.id === E.id);
-      if (pts && m && D?.moved) void saveFields(m, { points: toFrac(pts, W, H) }, E.mode === "move" ? "moved" : "reshaped");
+      if (pts && m && D?.moved)
+        void saveFields(
+          m,
+          { points: toFrac(pts, W, H) },
+          E.mode === "move" ? "moved" : "reshaped"
+        );
       return;
     }
     const M = modEdit.current;
     if (M) {
       modEdit.current = null;
-      M.plugin.drop?.(ctxFor(M.plugin), M.handle, P2pt(toPagePt(e)), !!D?.moved);
+      M.plugin.drop?.(
+        ctxFor(M.plugin),
+        M.handle,
+        P2pt(toPagePt(e)),
+        !!D?.moved
+      );
       return;
     }
     if (!D) return;
@@ -1262,7 +1615,11 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
       v = viewRef.current;
     fitPending.current = false;
     if (e.shiftKey) return applyView(v.k, v.tx - e.deltaY, v.ty);
-    zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0018)), e.clientX - b.left, e.clientY - b.top);
+    zoomAt(
+      Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0018)),
+      e.clientX - b.left,
+      e.clientY - b.top
+    );
   };
   useEffect(() => {
     const el = boxRef.current;
@@ -1277,7 +1634,8 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
   keyRef.current = e => {
     const t = e.target as HTMLElement | null,
-      typing = !!t && (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || t.isContentEditable);
+      typing =
+        !!t && (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || t.isContentEditable);
     if (e.key === "Escape") {
       e.preventDefault();
       if (typing && t) {
@@ -1306,9 +1664,14 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
     }
     if (poly && e.key === "Backspace") {
       e.preventDefault();
-      return setDraft(draft.p.length > 1 ? { ...draft, p: draft.p.slice(0, -1) } : null);
+      return setDraft(
+        draft.p.length > 1 ? { ...draft, p: draft.p.slice(0, -1) } : null
+      );
     }
-    if ((e.altKey && e.key === "ArrowLeft") || (e.key === "Backspace" && !e.ctrlKey && !e.metaKey)) {
+    if (
+      (e.altKey && e.key === "ArrowLeft") ||
+      (e.key === "Backspace" && !e.ctrlKey && !e.metaKey)
+    ) {
       e.preventDefault();
       return void goBack();
     }
@@ -1338,7 +1701,9 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
         if (selM) void delMark(selM);
       },
     };
-    const tk = MARK_TOOLS.find(x => x.key.toLowerCase() === e.key.toLowerCase());
+    const tk = MARK_TOOLS.find(
+      x => x.key.toLowerCase() === e.key.toLowerCase()
+    );
     if (keys[e.key]) {
       e.preventDefault();
       keys[e.key]();
@@ -1382,18 +1747,32 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
   const v0 = viewRef.current;
   const stageT = `translate(${v0.tx}px,${v0.ty}px) scale(${v0.k})`;
   const sw = 1.6 / k;
-  const showHandles = selM && mayEditSel && tool === "pan" && marks.some(m => m.id === selM.id);
-  const draftShown = draft ? { ...draft, p: draft.kind === "area" && cursor ? [...draft.p, cursor] : draft.p } : null;
+  const showHandles =
+    selM && mayEditSel && tool === "pan" && marks.some(m => m.id === selM.id);
+  const draftShown = draft
+    ? {
+        ...draft,
+        p: draft.kind === "area" && cursor ? [...draft.p, cursor] : draft.p,
+      }
+    : null;
   const tabs: { id: string; label: string; n?: number | null }[] = [
     { id: "sheets", label: "Sheets", n: jobSheets.length },
     { id: "links", label: "Links", n: ready && hasText ? links.length : null },
     { id: "marks", label: "Markups", n: allMarks.length },
-    ...plugins.map(p => ({ id: p.id, label: p.label, n: ready && p.count ? p.count(ctxFor(p)) : null })),
+    ...plugins.map(p => ({
+      id: p.id,
+      label: p.label,
+      n: ready && p.count ? p.count(ctxFor(p)) : null,
+    })),
     { id: "find", label: "Search all" },
   ];
   const warn = stale || (!!r && !!bare);
   const pluginTool = activePlugin?.tool ?? null;
-  const pluginToolOn = !!activePlugin && !!pluginTool && ready && pluginTool.may(ctxFor(activePlugin));
+  const pluginToolOn =
+    !!activePlugin &&
+    !!pluginTool &&
+    ready &&
+    pluginTool.may(ctxFor(activePlugin));
 
   return (
     <div
@@ -1404,13 +1783,25 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
     >
       {/* top bar */}
       <div className="flex flex-wrap items-center gap-1.5 border-b border-[var(--ks-graphite-3)] px-2.5 py-2">
-        <TB label="Back (Alt+Left)" onClick={() => void goBack()} disabled={!back.length}>
+        <TB
+          label="Back (Alt+Left)"
+          onClick={() => void goBack()}
+          disabled={!back.length}
+        >
           <ArrowLeft className="size-4" />
         </TB>
-        <TB label="Forward (Alt+Right)" onClick={() => void goFwd()} disabled={!fwd.length}>
+        <TB
+          label="Forward (Alt+Right)"
+          onClick={() => void goFwd()}
+          disabled={!fwd.length}
+        >
           <ArrowRight className="size-4" />
         </TB>
-        <TB label={side ? "Hide side panel" : "Show side panel"} onClick={() => setSide(side ? null : "sheets")} pressed={!!side}>
+        <TB
+          label={side ? "Hide side panel" : "Show side panel"}
+          onClick={() => setSide(side ? null : "sheets")}
+          pressed={!!side}
+        >
           <PanelLeft className="size-4" />
         </TB>
         {narrow && (
@@ -1427,10 +1818,20 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
         )}
         <div className="mx-1.5 flex min-w-0 max-w-[340px] flex-col gap-0.5">
           <span className="num truncate text-[14px] font-semibold leading-tight">
-            {sheet ? sheet.sheetNumber : "—"} <span className="font-sans text-[13px] font-normal text-[var(--ks-sidebar-muted)]">{sheet?.title ?? ""}</span>
+            {sheet ? sheet.sheetNumber : "—"}{" "}
+            <span className="font-sans text-[13px] font-normal text-[var(--ks-sidebar-muted)]">
+              {sheet?.title ?? ""}
+            </span>
           </span>
           {r && (
-            <span className={cn("text-[11px] font-medium leading-tight", warn || r.state === "superseded" ? "text-[var(--ks-sidebar-amber)]" : "text-[var(--ks-sidebar-muted)]")}>
+            <span
+              className={cn(
+                "text-[11px] font-medium leading-tight",
+                warn || r.state === "superseded"
+                  ? "text-[var(--ks-sidebar-amber)]"
+                  : "text-[var(--ks-sidebar-muted)]"
+              )}
+            >
               Rev {r.number} · {revStateLabel(r.state)}
               {ld.pages > 1 ? ` · page ${cur.page} of ${ld.pages}` : ""}
               {ready && ld.kind === "image" ? " · preview image" : ""}
@@ -1438,7 +1839,12 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
           )}
         </div>
         {revsWithDrawing.length > 1 && (
-          <select aria-label="Revision" className={darkSelect} value={cur.rev} onChange={e => void openOther(cur.sheetId, +e.target.value)}>
+          <select
+            aria-label="Revision"
+            className={darkSelect}
+            value={cur.rev}
+            onChange={e => void openOther(cur.sheetId, +e.target.value)}
+          >
             {revsWithDrawing.map(x => (
               <option key={x.number} value={x.number}>
                 Rev {x.number} · {revStateLabel(x.state).toLowerCase()}
@@ -1454,10 +1860,18 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
         </TB>
         {ld.pages > 1 && (
           <>
-            <TB label="Previous page" onClick={() => goPage(cur.page - 1)} disabled={cur.page <= 1}>
+            <TB
+              label="Previous page"
+              onClick={() => goPage(cur.page - 1)}
+              disabled={cur.page <= 1}
+            >
               <ChevronUp className="size-4" />
             </TB>
-            <TB label="Next page" onClick={() => goPage(cur.page + 1)} disabled={cur.page >= ld.pages}>
+            <TB
+              label="Next page"
+              onClick={() => goPage(cur.page + 1)}
+              disabled={cur.page >= ld.pages}
+            >
               <ChevronDown className="size-4" />
             </TB>
           </>
@@ -1466,7 +1880,11 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
         <TB label="Zoom out (-)" onClick={() => zoomCenter(0.8)}>
           <ZoomOut className="size-4" />
         </TB>
-        <span ref={pctRef} className="num min-w-[44px] text-center text-[12px]" aria-live="polite" />
+        <span
+          ref={pctRef}
+          className="num min-w-[44px] text-center text-[12px]"
+          aria-live="polite"
+        />
         <TB label="Zoom in (+)" onClick={() => zoomCenter(1.25)}>
           <ZoomIn className="size-4" />
         </TB>
@@ -1482,7 +1900,10 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
             searchHere();
           }}
         >
-          <Search className="size-3.5 text-[var(--ks-sidebar-muted)]" aria-hidden />
+          <Search
+            className="size-3.5 text-[var(--ks-sidebar-muted)]"
+            aria-hidden
+          />
           <input
             id="sv-search"
             type="search"
@@ -1506,9 +1927,15 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
               className={darkSelect}
               value={cmp ? cmp.rev : ""}
               disabled={cmpBusy || !ready}
-              onChange={e => (e.target.value === "" ? closeOverlay() : void overlay(+e.target.value))}
+              onChange={e =>
+                e.target.value === ""
+                  ? closeOverlay()
+                  : void overlay(+e.target.value)
+              }
             >
-              <option value="">{cmpBusy ? "Overlaying…" : "Overlay: off"}</option>
+              <option value="">
+                {cmpBusy ? "Overlaying…" : "Overlay: off"}
+              </option>
               {revsWithDrawing
                 .filter(x => x.number !== cur.rev)
                 .map(x => (
@@ -1519,9 +1946,15 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
             </select>
           )}
           {r && (
-            <TB label="A PDF of this sheet with its markups drawn in, plus a list of them" onClick={() => void exportPdf()} disabled={exporting || !ready}>
+            <TB
+              label="A PDF of this sheet with its markups drawn in, plus a list of them"
+              onClick={() => void exportPdf()}
+              disabled={exporting || !ready}
+            >
               <FileDown className="size-4" />
-              <span className="hidden xl:inline">{exporting ? "Making PDF…" : "PDF with markups"}</span>
+              <span className="hidden xl:inline">
+                {exporting ? "Making PDF…" : "PDF with markups"}
+              </span>
             </TB>
           )}
           {r?.url && (
@@ -1561,7 +1994,12 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
           {MARK_TOOLS.filter(t => t.id === "pan" || canMark).map(t => {
             const Icon = TOOL_ICONS[t.id];
             return (
-              <TB key={t.id} label={`${t.label} (${t.key})`} onClick={() => pickTool(t.id)} pressed={tool === t.id}>
+              <TB
+                key={t.id}
+                label={`${t.label} (${t.key})`}
+                onClick={() => pickTool(t.id)}
+                pressed={tool === t.id}
+              >
                 <Icon className="size-4" />
               </TB>
             );
@@ -1578,7 +2016,11 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
             </TB>
           )}
           {canMark && (
-            <span className="ml-1.5 flex gap-1" role="group" aria-label="Markup colour">
+            <span
+              className="ml-1.5 flex gap-1"
+              role="group"
+              aria-label="Markup colour"
+            >
               {MARK_COLORS.map(c => (
                 <button
                   key={c.hex}
@@ -1587,21 +2029,38 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
                   title={c.label}
                   aria-pressed={color === c.hex}
                   onClick={() => setColor(c.hex)}
-                  className={cn("size-[22px] rounded-full border-2", color === c.hex ? "border-[var(--ks-rule-soft)]" : "border-[var(--ks-graphite-3)]")}
+                  className={cn(
+                    "size-[22px] rounded-full border-2",
+                    color === c.hex
+                      ? "border-[var(--ks-rule-soft)]"
+                      : "border-[var(--ks-graphite-3)]"
+                  )}
                   style={{ background: c.hex }}
                 />
               ))}
             </span>
           )}
-          {md && !canMark && <span className="text-[12px] text-[var(--ks-sidebar-muted)]">View only. Markups need drawing upload access on this job.</span>}
+          {md && !canMark && (
+            <span className="text-[12px] text-[var(--ks-sidebar-muted)]">
+              View only. Markups need drawing upload access on this job.
+            </span>
+          )}
           <label className="ml-2.5 flex cursor-pointer items-center gap-1.5 text-[12px] text-[var(--ks-sidebar-muted)]">
-            <input type="checkbox" checked={otherRevs} onChange={e => setOtherRevs(e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={otherRevs}
+              onChange={e => setOtherRevs(e.target.checked)}
+            />
             Markups from other revisions
           </label>
           <span className="num ml-auto flex flex-wrap items-center gap-1 text-[12px] text-[var(--ks-sidebar-muted)]">
             {fpu ? `Scale ${scaleRow?.label ?? ""}` : "No scale set"}
             {fpu && canMark && (
-              <button type="button" onClick={() => void clearScale()} className="ml-1 font-sans text-[12px] font-semibold text-[var(--ks-sidebar-orange)] underline">
+              <button
+                type="button"
+                onClick={() => void clearScale()}
+                className="ml-1 font-sans text-[12px] font-semibold text-[var(--ks-sidebar-orange)] underline"
+              >
                 Clear
               </button>
             )}
@@ -1611,7 +2070,9 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
                 <button
                   key={sc.label}
                   type="button"
-                  onClick={() => void saveScale(sc.fpu, sc.label + " (printed)")}
+                  onClick={() =>
+                    void saveScale(sc.fpu, sc.label + " (printed)")
+                  }
                   className="ml-1.5 font-sans text-[12px] font-semibold text-[var(--ks-sidebar-orange)] underline"
                 >
                   Use {sc.label}
@@ -1627,7 +2088,9 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
           role="status"
           className={cn(
             "flex flex-wrap items-center gap-2.5 px-3 py-1.5 text-[12px] font-medium leading-snug",
-            warn ? "bg-[var(--ks-amber-soft)] text-[var(--ks-amber)]" : "bg-[var(--ks-graphite-3)]"
+            warn
+              ? "bg-[var(--ks-amber-soft)] text-[var(--ks-amber)]"
+              : "bg-[var(--ks-graphite-3)]"
           )}
         >
           {r && bare && (
@@ -1635,17 +2098,46 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
           )}
           {stale && r && current && (
             <span>
-              Viewing Rev {r.number} ({revStateLabel(r.state).toLowerCase()}). Current is Rev {current.number}.{" "}
-              <button type="button" onClick={() => void openOther(cur.sheetId, current.number)} className="font-bold underline">
+              Viewing Rev {r.number} ({revStateLabel(r.state).toLowerCase()}).
+              Current is Rev {current.number}.{" "}
+              <button
+                type="button"
+                onClick={() => void openOther(cur.sheetId, current.number)}
+                className="font-bold underline"
+              >
                 Open Rev {current.number}
               </button>
             </span>
           )}
           {cmp && (
             <span>
-              Overlay of Rev {cmp.rev} on Rev {cur.rev}: <b><span aria-hidden style={{ color: CMP_OLD }}>■</span> only in Rev {cmp.rev}</b> ·{" "}
-              <b><span aria-hidden style={{ color: CMP_NEW }}>■</span> only in Rev {cur.rev}</b> · <b><span aria-hidden style={{ color: CMP_BOTH }}>■</span> both</b>. Aligned by the sheet edges.{" "}
-              <button type="button" onClick={closeOverlay} className="underline">
+              Overlay of Rev {cmp.rev} on Rev {cur.rev}:{" "}
+              <b>
+                <span aria-hidden style={{ color: CMP_OLD }}>
+                  ■
+                </span>{" "}
+                only in Rev {cmp.rev}
+              </b>{" "}
+              ·{" "}
+              <b>
+                <span aria-hidden style={{ color: CMP_NEW }}>
+                  ■
+                </span>{" "}
+                only in Rev {cur.rev}
+              </b>{" "}
+              ·{" "}
+              <b>
+                <span aria-hidden style={{ color: CMP_BOTH }}>
+                  ■
+                </span>{" "}
+                both
+              </b>
+              . Aligned by the sheet edges.{" "}
+              <button
+                type="button"
+                onClick={closeOverlay}
+                className="underline"
+              >
                 Turn off
               </button>
             </span>
@@ -1661,10 +2153,14 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
             aria-label="Viewer panel"
             className={cn(
               "z-[4] flex w-[300px] max-w-[85vw] flex-none flex-col border-r border-[var(--ks-rule)] bg-[var(--ks-paper)] text-[var(--ks-ink)]",
-              narrow && "absolute inset-y-0 left-0 shadow-[0_6px_24px_rgba(0,0,0,0.35)]"
+              narrow &&
+                "absolute inset-y-0 left-0 shadow-[0_6px_24px_rgba(0,0,0,0.35)]"
             )}
           >
-            <div role="tablist" className="flex flex-wrap border-b border-[var(--ks-rule)]">
+            <div
+              role="tablist"
+              className="flex flex-wrap border-b border-[var(--ks-rule)]"
+            >
               {tabs.map(t => (
                 <button
                   key={t.id}
@@ -1673,15 +2169,20 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
                   aria-selected={side === t.id}
                   onClick={() => {
                     setSide(t.id);
-                    if (tool.startsWith("plugin:") && tool !== "plugin:" + t.id) setTool("pan");
+                    if (tool.startsWith("plugin:") && tool !== "plugin:" + t.id)
+                      setTool("pan");
                   }}
                   className={cn(
                     "flex-auto border-b-2 px-2 py-2 text-[12px] font-semibold",
-                    side === t.id ? "border-[var(--ks-accent)] text-[var(--ks-ink)]" : "border-transparent text-[var(--ks-ink-2)] hover:text-[var(--ks-ink)]"
+                    side === t.id
+                      ? "border-[var(--ks-accent)] text-[var(--ks-ink)]"
+                      : "border-transparent text-[var(--ks-ink-2)] hover:text-[var(--ks-ink)]"
                   )}
                 >
                   {t.label}
-                  {t.n != null ? <span className="num ml-1 font-normal">{t.n}</span> : null}
+                  {t.n != null ? (
+                    <span className="num ml-1 font-normal">{t.n}</span>
+                  ) : null}
                 </button>
               ))}
             </div>
@@ -1743,7 +2244,11 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
                   at={cur}
                 />
               )}
-              {plugins.map(p => side === p.id && ready && <Fragment key={p.id}>{p.panel(ctxFor(p))}</Fragment>)}
+              {plugins.map(
+                p =>
+                  side === p.id &&
+                  ready && <Fragment key={p.id}>{p.panel(ctxFor(p))}</Fragment>
+              )}
             </div>
           </aside>
         )}
@@ -1759,17 +2264,42 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
           onPointerCancel={onUp}
           onDoubleClick={onDouble}
           className="relative min-w-0 flex-1 touch-none overflow-hidden bg-[var(--ks-graphite-3)] outline-none"
-          style={{ cursor: tool !== "pan" ? "crosshair" : hover >= 0 ? "pointer" : "grab" }}
+          style={{
+            cursor:
+              tool !== "pan" ? "crosshair" : hover >= 0 ? "pointer" : "grab",
+          }}
         >
           <div
             ref={stageRef}
             className="absolute left-0 top-0 origin-top-left"
-            style={{ width: W || 1, height: H || 1, transform: stageT, visibility: ready ? "visible" : "hidden", boxShadow: "0 0 0 1px var(--ks-graphite-3)" }}
+            style={{
+              width: W || 1,
+              height: H || 1,
+              transform: stageT,
+              visibility: ready ? "visible" : "hidden",
+              boxShadow: "0 0 0 1px var(--ks-graphite-3)",
+            }}
           >
-            <canvas ref={baseRef} className="absolute inset-0 bg-[var(--ks-drawing-paper)]" style={{ width: W || 1, height: H || 1 }} />
-            {cmp && <img alt="" src={cmp.url} className="absolute inset-0 bg-[var(--ks-drawing-paper)]" style={{ width: W, height: H }} />}
+            <canvas
+              ref={baseRef}
+              className="absolute inset-0 bg-[var(--ks-drawing-paper)]"
+              style={{ width: W || 1, height: H || 1 }}
+            />
+            {cmp && (
+              <img
+                alt=""
+                src={cmp.url}
+                className="absolute inset-0 bg-[var(--ks-drawing-paper)]"
+                style={{ width: W, height: H }}
+              />
+            )}
           </div>
-          <canvas ref={hiRef} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 h-full w-full" style={{ display: "none" }} />
+          <canvas
+            ref={hiRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute left-0 top-0 h-full w-full"
+            style={{ display: "none" }}
+          />
           <svg
             ref={svgRef}
             aria-hidden="true"
@@ -1777,7 +2307,10 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
             height={H || 1}
             viewBox={`0 0 ${W || 1} ${H || 1}`}
             className="pointer-events-none absolute left-0 top-0 origin-top-left overflow-visible"
-            style={{ transform: stageT, visibility: ready ? "visible" : "hidden" }}
+            style={{
+              transform: stageT,
+              visibility: ready ? "visible" : "hidden",
+            }}
           >
             {ready && (
               <>
@@ -1789,7 +2322,11 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
                     width={l.w}
                     height={l.h}
                     rx={2 / k}
-                    fill={hover === i ? "rgba(232,89,12,0.22)" : "rgba(28,126,214,0.08)"}
+                    fill={
+                      hover === i
+                        ? "rgba(232,89,12,0.22)"
+                        : "rgba(28,126,214,0.08)"
+                    }
                     stroke={hover === i ? "#E8590C" : "rgba(28,126,214,0.55)"}
                     strokeWidth={(hover === i ? 2 : 1) / k}
                   />
@@ -1801,15 +2338,36 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
                     y={h.y}
                     width={h.w}
                     height={h.h}
-                    fill={i === hi ? "rgba(245,196,0,0.45)" : "rgba(28,126,214,0.12)"}
+                    fill={
+                      i === hi
+                        ? "rgba(245,196,0,0.45)"
+                        : "rgba(28,126,214,0.12)"
+                    }
                     stroke={i === hi ? "#E0A100" : "none"}
                     strokeWidth={2 / k}
                   />
                 ))}
-                {plugins.map(p => p.overlay && <g key={"o" + p.id}>{p.overlay(ctxFor(p))}</g>)}
-                <MarkupLayer marks={marks} W={W} H={H} k={k} fpu={fpu} sel={sel} edit={edit} rev={cur.rev} />
+                {plugins.map(
+                  p =>
+                    p.overlay && <g key={"o" + p.id}>{p.overlay(ctxFor(p))}</g>
+                )}
+                <MarkupLayer
+                  marks={marks}
+                  W={W}
+                  H={H}
+                  k={k}
+                  fpu={fpu}
+                  sel={sel}
+                  edit={edit}
+                  rev={cur.rev}
+                />
                 {showHandles &&
-                  handles(selM.kind, edit && edit.id === selM.id ? edit.pts : toPage(selM.points, W, H)).map((h, i) => (
+                  handles(
+                    selM.kind,
+                    edit && edit.id === selM.id
+                      ? edit.pts
+                      : toPage(selM.points, W, H)
+                  ).map((h, i) => (
                     <rect
                       key={"hd" + i}
                       x={h[0] - 5 / k}
@@ -1825,7 +2383,9 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
                   <Shape
                     kind={draftShown.kind}
                     pts={draftShown.p}
-                    color={draftShown.kind.startsWith("plugin:") ? "#E8590C" : color}
+                    color={
+                      draftShown.kind.startsWith("plugin:") ? "#E8590C" : color
+                    }
                     k={k}
                     W={W}
                     H={H}
@@ -1833,28 +2393,66 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
                     live
                   />
                 )}
-                {pending && <Shape kind={pending.kind} pts={pending.p} color={color} note={label || "…"} k={k} W={W} H={H} fpu={fpu} live />}
+                {pending && (
+                  <Shape
+                    kind={pending.kind}
+                    pts={pending.p}
+                    color={color}
+                    note={label || "…"}
+                    k={k}
+                    W={W}
+                    H={H}
+                    fpu={fpu}
+                    live
+                  />
+                )}
                 {flash && (
-                  <rect x={flash.x} y={flash.y} width={flash.w} height={flash.h} fill="none" stroke="#E8590C" strokeWidth={4 / k} className="animate-pulse" />
+                  <rect
+                    x={flash.x}
+                    y={flash.y}
+                    width={flash.w}
+                    height={flash.h}
+                    fill="none"
+                    stroke="#E8590C"
+                    strokeWidth={4 / k}
+                    className="animate-pulse"
+                  />
                 )}
                 {/* a faint frame keeps the sheet edge visible under dark overlays */}
-                <rect x={0} y={0} width={W} height={H} fill="none" stroke="rgba(0,0,0,0.15)" strokeWidth={sw / 2} />
+                <rect
+                  x={0}
+                  y={0}
+                  width={W}
+                  height={H}
+                  fill="none"
+                  stroke="rgba(0,0,0,0.15)"
+                  strokeWidth={sw / 2}
+                />
               </>
             )}
           </svg>
           {ld.status === "loading" && (
-            <div role="status" className="absolute inset-0 grid place-items-center text-[13px] font-medium text-[var(--ks-sidebar-muted)]">
-              <span className="animate-pulse">Loading {sheet?.sheetNumber ?? "drawing"}…</span>
+            <div
+              role="status"
+              className="absolute inset-0 grid place-items-center text-[13px] font-medium text-[var(--ks-sidebar-muted)]"
+            >
+              <span className="animate-pulse">
+                Loading {sheet?.sheetNumber ?? "drawing"}…
+              </span>
             </div>
           )}
           {ld.status === "error" && (
-            <div role="alert" className="absolute inset-0 grid place-items-center p-6 text-center text-[14px] font-medium leading-relaxed">
+            <div
+              role="alert"
+              className="absolute inset-0 grid place-items-center p-6 text-center text-[14px] font-medium leading-relaxed"
+            >
               {ld.err}
             </div>
           )}
           {hover >= 0 && links[hover] && (
             <div className="pointer-events-none absolute bottom-2.5 left-2.5 border border-[var(--ks-graphite-3)] bg-[var(--ks-graphite)] px-2.5 py-1 text-[12px] font-medium">
-              Go to {links[hover].detail ? `detail ${links[hover].detail} on ` : ""}
+              Go to{" "}
+              {links[hover].detail ? `detail ${links[hover].detail} on ` : ""}
               {links[hover].sheet}
               {links[hover].same ? " (this sheet)" : ""}
             </div>
@@ -1863,14 +2461,24 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
 
         {/* click-by-click hint */}
         {draft && POLY.includes(draft.kind) && !pending && (
-          <div role="status" className={cn(card, "left-1/2 top-3 flex max-w-[92vw] -translate-x-1/2 items-center gap-2.5 px-3 py-2 text-[12px] leading-snug")}>
+          <div
+            role="status"
+            className={cn(
+              card,
+              "left-1/2 top-3 flex max-w-[92vw] -translate-x-1/2 items-center gap-2.5 px-3 py-2 text-[12px] leading-snug"
+            )}
+          >
             <span>
               {draft.kind === "area"
                 ? "Click each corner. Click the first point, double-click or press Enter to close."
                 : "Click each item. Double-click or press Enter when done."}{" "}
               Backspace removes the last point.
             </span>
-            <button type="button" onClick={finishPoly} className="h-7 shrink-0 rounded-[3px] bg-[var(--ks-solid)] px-2.5 text-[12px] font-semibold text-white">
+            <button
+              type="button"
+              onClick={finishPoly}
+              className="h-7 shrink-0 rounded-[3px] bg-[var(--ks-solid)] px-2.5 text-[12px] font-semibold text-white"
+            >
               Finish ({draft.p.length})
             </button>
           </div>
@@ -1883,7 +2491,10 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
               e.preventDefault();
               void commitPending();
             }}
-            className={cn(card, "left-1/2 top-3 flex max-w-[92vw] -translate-x-1/2 flex-wrap items-center gap-2 px-3 py-2.5")}
+            className={cn(
+              card,
+              "left-1/2 top-3 flex max-w-[92vw] -translate-x-1/2 flex-wrap items-center gap-2 px-3 py-2.5"
+            )}
           >
             <label htmlFor="sv-label" className="text-[12px] font-semibold">
               {pending.kind === "cal"
@@ -1899,11 +2510,21 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
               autoFocus
               maxLength={500}
               value={label}
-              placeholder={pending.kind === "cal" ? `e.g. 20'-0"` : pending.kind === "length" && !fpu ? "Set a scale to get the length" : ""}
+              placeholder={
+                pending.kind === "cal"
+                  ? `e.g. 20'-0"`
+                  : pending.kind === "length" && !fpu
+                    ? "Set a scale to get the length"
+                    : ""
+              }
               onChange={e => setLabel(e.target.value)}
               className="h-[30px] w-[260px] max-w-[60vw] rounded-[3px] border border-[var(--ks-rule)] bg-[var(--ks-paper)] px-2 text-[13px] outline-none focus:border-[var(--ks-accent)]"
             />
-            {pending.kind === "area" && fpu && <span className="num text-[12px] text-[var(--ks-ink-2)]">{sqft(polyArea(pending.p) * fpu * fpu)}</span>}
+            {pending.kind === "area" && fpu && (
+              <span className="num text-[12px] text-[var(--ks-ink-2)]">
+                {sqft(polyArea(pending.p) * fpu * fpu)}
+              </span>
+            )}
             <button
               type="submit"
               disabled={saveM.isPending || scaleM.isPending}
@@ -1923,11 +2544,20 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
 
         {/* the selected markup */}
         {selM && !pending && (
-          <div className={cn(card, "bottom-3 right-3 flex w-[320px] max-w-[calc(100vw-24px)] flex-col gap-1.5 px-3 py-2.5")}>
+          <div
+            className={cn(
+              card,
+              "bottom-3 right-3 flex w-[320px] max-w-[calc(100vw-24px)] flex-col gap-1.5 px-3 py-2.5"
+            )}
+          >
             <span className="num text-[12px] font-semibold">
               {selM.label ? selM.label + " · " : ""}
               {KIND_NAMES[selM.kind] ?? selM.kind} · Rev {selM.rev}
-              {selM.kind === "length" || selM.kind === "area" || selM.kind === "count" ? ` · ${measureText(selM.kind, toPage(selM.points, W, H), fpu)}` : ""}
+              {selM.kind === "length" ||
+              selM.kind === "area" ||
+              selM.kind === "count"
+                ? ` · ${measureText(selM.kind, toPage(selM.points, W, H), fpu)}`
+                : ""}
             </span>
             {mayEditSel ? (
               <input
@@ -1941,33 +2571,50 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
                 }}
                 onBlur={e => {
                   const t = e.currentTarget.value.trim();
-                  if (t !== (selM.note ?? "") && !(selM.kind === "text" && !t)) void saveFields(selM, { note: t || null }, "note saved");
+                  if (t !== (selM.note ?? "") && !(selM.kind === "text" && !t))
+                    void saveFields(selM, { note: t || null }, "note saved");
                 }}
                 className="h-[30px] rounded-[3px] border border-[var(--ks-rule)] bg-[var(--ks-paper)] px-2 text-[13px] outline-none focus:border-[var(--ks-accent)]"
               />
             ) : (
-              <span className="text-[13px] leading-snug">{selM.note || "No note."}</span>
+              <span className="text-[13px] leading-snug">
+                {selM.note || "No note."}
+              </span>
             )}
             {mayEditSel && (
-              <span role="group" aria-label="Colour" className="flex items-center gap-1.5">
+              <span
+                role="group"
+                aria-label="Colour"
+                className="flex items-center gap-1.5"
+              >
                 {MARK_COLORS.map(c => (
                   <button
                     key={c.hex}
                     type="button"
                     aria-label={c.label}
                     aria-pressed={selM.color.toUpperCase() === c.hex}
-                    onClick={() => void saveFields(selM, { color: c.hex }, "recoloured")}
+                    onClick={() =>
+                      void saveFields(selM, { color: c.hex }, "recoloured")
+                    }
                     className={cn(
                       "size-[18px] rounded-full border-2",
-                      selM.color.toUpperCase() === c.hex ? "border-[var(--ks-ink)]" : "border-[var(--ks-rule)]"
+                      selM.color.toUpperCase() === c.hex
+                        ? "border-[var(--ks-ink)]"
+                        : "border-[var(--ks-rule)]"
                     )}
                     style={{ background: c.hex }}
                   />
                 ))}
                 {selM.kind !== "note" && selM.kind !== "text" && (
-                  <span className="text-[11px] text-[var(--ks-ink-2)]">Drag to move; drag a square to reshape.</span>
+                  <span className="text-[11px] text-[var(--ks-ink-2)]">
+                    Drag to move; drag a square to reshape.
+                  </span>
                 )}
-                {(selM.kind === "note" || selM.kind === "text") && <span className="text-[11px] text-[var(--ks-ink-2)]">Drag to move.</span>}
+                {(selM.kind === "note" || selM.kind === "text") && (
+                  <span className="text-[11px] text-[var(--ks-ink-2)]">
+                    Drag to move.
+                  </span>
+                )}
               </span>
             )}
             <span className="text-[11px] text-[var(--ks-ink-2)]">
@@ -1975,11 +2622,19 @@ export function SheetViewer({ projectId, sheets, sheetId, rev: initialRev, plugi
             </span>
             <span className="flex gap-3 text-[12px] font-semibold">
               {mayEditSel && (
-                <button type="button" onClick={() => void delMark(selM)} className="text-[var(--ks-red-strong)] hover:underline">
+                <button
+                  type="button"
+                  onClick={() => void delMark(selM)}
+                  className="text-[var(--ks-red-strong)] hover:underline"
+                >
                   Delete
                 </button>
               )}
-              <button type="button" onClick={() => setSel(null)} className="hover:underline">
+              <button
+                type="button"
+                onClick={() => setSel(null)}
+                className="hover:underline"
+              >
                 Close
               </button>
             </span>

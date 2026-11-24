@@ -12,7 +12,6 @@ Validation: `POSTING_TEST_MYSQL=mysql://root@127.0.0.1:33079 npx vitest run serv
 
 Operational bounds: five-minute leases have no heartbeat; a single recipient that takes longer than a lease is rejected and retried, while already committed recipients remain acknowledged. An edited or deleted occurrence's historical rows are retained as audit/idempotency evidence. Generation may repeat after a crash, but committed in-app publication cannot duplicate for the same occurrence and recipient. Authorization checks use the application's existing security reads; they are not a new global serializable authorization system.
 
-
 Retry budget: every claim durably increments attempts, including claims that subsequently crash. After five attempts, an expired/released occurrence is marked failed and its still-matching schedule is paused with a clear lastError that retains the previous error when available. Explicit edit/re-enable advances the existing monotonic revision and permits a new occurrence, while retaining failed history. The exhaustion and explicit-resume test exercises five crash-only attempts.
 
 Legacy scheduler behavior suite updated for durable semantics: 20/20 unit tests pass, preserving permissions, recipient-specific financial masking, edit/pause fencing, source privilege checks, generation failures, and missing reports. Added explicit notification opt-out and permission-change-during-generation cases. TypeScript check passes.

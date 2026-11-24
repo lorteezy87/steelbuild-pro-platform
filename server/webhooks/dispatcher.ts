@@ -15,13 +15,22 @@ import { db } from "../db";
  * Failed deliveries retry with exponential backoff (1, 4, 16, 64 min) up to 5 attempts.
  */
 
-
-
-export function signPayload(secret: string, timestamp: string, body: string): string {
-  return createHmac("sha256", secret).update(`${timestamp}.${body}`).digest("hex");
+export function signPayload(
+  secret: string,
+  timestamp: string,
+  body: string
+): string {
+  return createHmac("sha256", secret)
+    .update(`${timestamp}.${body}`)
+    .digest("hex");
 }
 
-export function verifySignature(secret: string, timestamp: string, body: string, signature: string): boolean {
+export function verifySignature(
+  secret: string,
+  timestamp: string,
+  body: string,
+  signature: string
+): boolean {
   const expected = Buffer.from(signPayload(secret, timestamp, body), "hex");
   const given = Buffer.from(signature, "hex");
   return expected.length === given.length && timingSafeEqual(expected, given);
@@ -29,11 +38,21 @@ export function verifySignature(secret: string, timestamp: string, body: string,
 
 export async function enqueueEvent(event: string, data: unknown) {
   const d = await db();
-  const hooks = await d.select().from(webhooks).where(eq(webhooks.isActive, true));
-  const targets = hooks.filter(h => (h.events ?? []).includes(event) || (h.events ?? []).includes("*"));
+  const hooks = await d
+    .select()
+    .from(webhooks)
+    .where(eq(webhooks.isActive, true));
+  const targets = hooks.filter(
+    h => (h.events ?? []).includes(event) || (h.events ?? []).includes("*")
+  );
   for (const h of targets) {
     const deliveryId = randomUUID();
-    const payload = { event, deliveryId, occurredAt: new Date().toISOString(), data };
+    const payload = {
+      event,
+      deliveryId,
+      occurredAt: new Date().toISOString(),
+      data,
+    };
     const res = await d.insert(webhookDeliveries).values({
       webhookId: h.id,
       deliveryId,
@@ -43,7 +62,9 @@ export async function enqueueEvent(event: string, data: unknown) {
       attempts: 0,
       nextAttemptAt: sql`CURRENT_TIMESTAMP`,
     });
-    const insertId = Number((res as unknown as [{ insertId: number }])[0].insertId);
+    const insertId = Number(
+      (res as unknown as [{ insertId: number }])[0].insertId
+    );
     await scheduleDeliveryAfterCommit(() => attemptDelivery(insertId));
   }
 }
@@ -52,9 +73,20 @@ export async function attemptDelivery(deliveryRowId: number, reset = false) {
   const d = await db();
   const row = await claimDelivery(d, deliveryRowId, reset);
   if (!row || !row.claimToken) return;
-  const [hook] = await d.select().from(webhooks).where(eq(webhooks.id, row.webhookId)).limit(1);
+  const [hook] = await d
+    .select()
+    .from(webhooks)
+    .where(eq(webhooks.id, row.webhookId))
+    .limit(1);
   if (!hook || !hook.isActive) {
-    await finishDelivery(d, row.id, row.claimToken, row.attempts, null, 'Webhook is missing or inactive');
+    await finishDelivery(
+      d,
+      row.id,
+      row.claimToken,
+      row.attempts,
+      null,
+      "Webhook is missing or inactive"
+    );
     return;
   }
   const body = JSON.stringify(row.payload);
@@ -63,14 +95,18 @@ export async function attemptDelivery(deliveryRowId: number, reset = false) {
   let code: number | null = null;
   let text = "";
   try {
-    const resp = await postWebhook(hook.url, {
+    const resp = await postWebhook(
+      hook.url,
+      {
         "Content-Type": "application/json",
         "User-Agent": "SteelBuild-Pro-Webhooks/1.0",
         "X-SteelBuild-Timestamp": timestamp,
         "X-SteelBuild-Signature": signature,
         "X-SteelBuild-Delivery-Id": row.deliveryId,
         "X-SteelBuild-Event": row.event,
-    }, body);
+      },
+      body
+    );
     code = resp.status;
     text = resp.text;
   } catch (e) {
@@ -89,8 +125,3 @@ export async function retryDueDeliveries() {
     .limit(50);
   for (const r of due) await attemptDelivery(r.id);
 }
-
-
-
-
-

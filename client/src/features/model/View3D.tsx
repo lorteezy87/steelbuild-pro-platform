@@ -1,30 +1,64 @@
 /** Lightweight facade: three.js is downloaded only when a WebGL 3D view is mounted. */
-import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from "react";
+import {
+  Component,
+  Suspense,
+  lazy,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
 import { SEL_COLOR, TONES, type Model, type Tone } from "./space";
 import { sequenceColor, type ColorBy, type ViewerProps } from "./three/types";
 export type { CamView, ColorBy } from "./three/types";
 
 export type ModelLabelMode = NonNullable<ViewerProps["labels"]>;
-export const MODEL_LABEL_NAMES: Record<ModelLabelMode, string> = { off: "Off", marks: "Marks", "marks+size": "Marks + size" };
+export const MODEL_LABEL_NAMES: Record<ModelLabelMode, string> = {
+  off: "Off",
+  marks: "Marks",
+  "marks+size": "Marks + size",
+};
 export function useModelLabels() {
   const [labels, setLabels] = useState<ModelLabelMode>(() => {
     try {
-      const saved = typeof window === "undefined" ? null : window.localStorage.getItem("sbp.model.labels");
+      const saved =
+        typeof window === "undefined"
+          ? null
+          : window.localStorage.getItem("sbp.model.labels");
       return saved === "off" || saved === "marks+size" ? saved : "marks";
-    } catch { return "marks"; }
+    } catch {
+      return "marks";
+    }
   });
   useEffect(() => {
-    try { window.localStorage.setItem("sbp.model.labels", labels); } catch { /* Private mode/storage blocked: use in-memory preference. */ }
+    try {
+      window.localStorage.setItem("sbp.model.labels", labels);
+    } catch {
+      /* Private mode/storage blocked: use in-memory preference. */
+    }
   }, [labels]);
   return [labels, setLabels] as const;
 }
-export function MarksControl({ value, onChange }: { value: ModelLabelMode; onChange: (value: ModelLabelMode) => void }) {
+export function MarksControl({
+  value,
+  onChange,
+}: {
+  value: ModelLabelMode;
+  onChange: (value: ModelLabelMode) => void;
+}) {
   return (
     <label className="inline-flex items-center gap-2 text-[12px] text-muted-foreground">
       Marks
-      <select aria-label="Marks" value={value} onChange={e => onChange(e.target.value as ModelLabelMode)}
-        className="rounded-md border border-[var(--ks-rule)] bg-[var(--ks-paper)] px-2 py-1 text-[12px] text-[var(--ks-ink)] focus-visible:outline-2 focus-visible:outline-[var(--ks-accent)]">
-        {Object.entries(MODEL_LABEL_NAMES).map(([mode, name]) => <option key={mode} value={mode}>{name}</option>)}
+      <select
+        aria-label="Marks"
+        value={value}
+        onChange={e => onChange(e.target.value as ModelLabelMode)}
+        className="rounded-md border border-[var(--ks-rule)] bg-[var(--ks-paper)] px-2 py-1 text-[12px] text-[var(--ks-ink)] focus-visible:outline-2 focus-visible:outline-[var(--ks-accent)]"
+      >
+        {Object.entries(MODEL_LABEL_NAMES).map(([mode, name]) => (
+          <option key={mode} value={mode}>
+            {name}
+          </option>
+        ))}
       </select>
     </label>
   );

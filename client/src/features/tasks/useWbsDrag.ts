@@ -1,4 +1,9 @@
-import { descendantIds, resolveDrop, zoneFor, type DropZone } from "@shared/taskOps";
+import {
+  descendantIds,
+  resolveDrop,
+  zoneFor,
+  type DropZone,
+} from "@shared/taskOps";
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import type { OpsTask } from "./useTaskOps";
 
@@ -20,13 +25,21 @@ export function useWbsDrag({
   enabled: boolean;
   selection: Set<number>;
   expanded: (id: number) => boolean;
-  onDrop: (ids: number[], parentId: number | null, beforeId: number | null) => void;
+  onDrop: (
+    ids: number[],
+    parentId: number | null,
+    beforeId: number | null
+  ) => void;
 }) {
   const [dragIds, setDragIds] = useState<number[] | null>(null);
   const [over, setOver] = useState<{ id: number; zone: DropZone } | null>(null);
   const overRef = useRef(over);
   overRef.current = over;
-  const hasKids = useMemo(() => new Set(tasks.map(t => t.parentId).filter((p): p is number => p != null)), [tasks]);
+  const hasKids = useMemo(
+    () =>
+      new Set(tasks.map(t => t.parentId).filter((p): p is number => p != null)),
+    [tasks]
+  );
   const blocked = useMemo(() => {
     const out = new Set<number>();
     for (const id of dragIds ?? []) {
@@ -35,7 +48,8 @@ export function useWbsDrag({
     }
     return out;
   }, [dragIds, tasks]);
-  const canNest = (t: OpsTask) => t.isSummary || t.kind === "sequence" || hasKids.has(t.id);
+  const canNest = (t: OpsTask) =>
+    t.isSummary || t.kind === "sequence" || hasKids.has(t.id);
 
   function clear() {
     setDragIds(null);
@@ -71,10 +85,18 @@ export function useWbsDrag({
         }
         event.stopPropagation();
         // Native listener on the source node still fires if React unmounts the row mid-drag.
-        event.currentTarget.addEventListener("dragend", () => clear(), { once: true });
-        const ids = selection.has(task.id) && selection.size > 1 ? Array.from(selection) : [task.id];
+        event.currentTarget.addEventListener("dragend", () => clear(), {
+          once: true,
+        });
+        const ids =
+          selection.has(task.id) && selection.size > 1
+            ? Array.from(selection)
+            : [task.id];
         event.dataTransfer.setData(WBS_DRAG_TYPE, JSON.stringify(ids));
-        event.dataTransfer.setData("text/plain", ids.length === 1 ? task.name : `${ids.length} tasks`);
+        event.dataTransfer.setData(
+          "text/plain",
+          ids.length === 1 ? task.name : `${ids.length} tasks`
+        );
         event.dataTransfer.effectAllowed = "move";
         const row = event.currentTarget.closest("tr");
         if (ids.length > 1) {
@@ -106,14 +128,20 @@ export function useWbsDrag({
         event.preventDefault();
         event.dataTransfer.dropEffect = "move";
         const rect = event.currentTarget.getBoundingClientRect();
-        const zone = zoneFor(event.clientY - rect.top, rect.height, canNest(task));
+        const zone = zoneFor(
+          event.clientY - rect.top,
+          rect.height,
+          canNest(task)
+        );
         const cur = overRef.current;
-        if (!cur || cur.id !== task.id || cur.zone !== zone) setOver({ id: task.id, zone });
+        if (!cur || cur.id !== task.id || cur.zone !== zone)
+          setOver({ id: task.id, zone });
       },
       onDrop(event: DragEvent<HTMLElement>) {
         event.preventDefault();
         const ids = dragIds;
-        const zone = overRef.current?.id === task.id ? overRef.current.zone : null;
+        const zone =
+          overRef.current?.id === task.id ? overRef.current.zone : null;
         clear();
         if (!ids || !zone || blocked.has(task.id)) return;
         const target = resolveDrop(tasks, task.id, zone, expanded);
@@ -126,8 +154,19 @@ export function useWbsDrag({
   function rowClass(id: number) {
     if (dragIds && blocked.has(id)) return "ks-dragging";
     if (over?.id !== id) return "";
-    return over.zone === "before" ? "ks-drop-before" : over.zone === "after" ? "ks-drop-after" : "ks-drop-into";
+    return over.zone === "before"
+      ? "ks-drop-before"
+      : over.zone === "after"
+        ? "ks-drop-after"
+        : "ks-drop-into";
   }
 
-  return { dragging: !!dragIds, dragIds, over, handleProps, rowProps, rowClass };
+  return {
+    dragging: !!dragIds,
+    dragIds,
+    over,
+    handleProps,
+    rowProps,
+    rowClass,
+  };
 }

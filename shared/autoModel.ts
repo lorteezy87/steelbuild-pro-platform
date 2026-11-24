@@ -13,7 +13,15 @@ const str = (n: number) => z.string().max(n);
 
 export const AUTO_VERSION = 1;
 /** What a sheet page is, for placing it and for saying why it is or is not in the model. */
-export const SHEET_ROLES = ["plan", "foundation", "elevation", "details", "isometric", "stair", "other"] as const;
+export const SHEET_ROLES = [
+  "plan",
+  "foundation",
+  "elevation",
+  "details",
+  "isometric",
+  "stair",
+  "other",
+] as const;
 export type SheetRole = (typeof SHEET_ROLES)[number];
 export const ROLE_TEXT: Record<SheetRole, string> = {
   plan: "framing plan",
@@ -32,7 +40,14 @@ export const autoViewSchema = z.object({
   tx: num(-1e5, 1e5),
   ty: num(-1e5, 1e5),
   tw: num(0, 1e5),
-  kind: z.enum(["plan", "elevation", "section", "detail", "isometric", "other"]),
+  kind: z.enum([
+    "plan",
+    "elevation",
+    "section",
+    "detail",
+    "isometric",
+    "other",
+  ]),
   /** top of steel for the view, feet; null: none found */
   tos: num(-2000, 20000).nullable(),
   /** the note it came from */
@@ -76,7 +91,8 @@ export function roleOfTitle(title: string | null | undefined): SheetRole {
   const t = String(title || "").toUpperCase();
   if (/\bSTAIRS?\b/.test(t)) return "stair";
   if (/\bISOMETRIC|\b3-?D\s+VIEW|\bAXONOMETRIC/.test(t)) return "isometric";
-  if (/ANCHOR\s*BOLT|\bFOUNDATION|\bBASE\s*PLATE|\bEMBED/.test(t)) return "foundation";
+  if (/ANCHOR\s*BOLT|\bFOUNDATION|\bBASE\s*PLATE|\bEMBED/.test(t))
+    return "foundation";
   if (/\bPLANS?\b/.test(t)) return "plan";
   if (/\bELEVATIONS?\b/.test(t)) return "elevation";
   if (/\bSECTIONS?\b|\bDETAILS?\b/.test(t)) return "details";
@@ -87,11 +103,14 @@ export function roleOfTitle(title: string | null | undefined): SheetRole {
  * Sheets the grid placement never places (the same sheets as before; only the reason given changed): stair and isometric
  * sheets, and elevations or sections whose title has no PLAN. → the reason, or null when the sheet may be placed.
  */
-export function notPlacedByTitle(title: string | null | undefined): string | null {
+export function notPlacedByTitle(
+  title: string | null | undefined
+): string | null {
   const t = String(title || "");
   if (/\bSTAIR/i.test(t)) return ROLE_TEXT.stair;
   if (/\bISOMETRIC/i.test(t)) return ROLE_TEXT.isometric;
-  if (!/\bPLAN\b/i.test(t) && /\bELEVATION/i.test(t)) return ROLE_TEXT.elevation;
+  if (!/\bPLAN\b/i.test(t) && /\bELEVATION/i.test(t))
+    return ROLE_TEXT.elevation;
   if (!/\bPLAN\b/i.test(t) && /\bSECTION/i.test(t)) return ROLE_TEXT.details;
   return null;
 }
@@ -101,7 +120,11 @@ export function notPlacedByTitle(title: string | null | undefined): string | nul
  * with horizontal distance from the title counted too (views side by side). Falls back to the nearest title.
  * → index into views, or -1 when there are none.
  */
-export function viewOf(views: readonly { tx: number; ty: number; tw: number }[], x: number, y: number): number {
+export function viewOf(
+  views: readonly { tx: number; ty: number; tw: number }[],
+  x: number,
+  y: number
+): number {
   let best = -1,
     bs = Infinity;
   views.forEach((v, i) => {

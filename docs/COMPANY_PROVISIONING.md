@@ -31,10 +31,16 @@ Save this example as an absolute private JSON file and replace every example val
     }
   },
   "database": {
-    "host": "127.0.0.1", "port": 3306, "schema": "keystonealpha",
-    "username": "ksalpha", "accountHost": "localhost"
+    "host": "127.0.0.1",
+    "port": 3306,
+    "schema": "keystonealpha",
+    "username": "ksalpha",
+    "accountHost": "localhost"
   },
-  "initialAdmin": { "openId": "verified-provider-subject", "name": "Company administrator" },
+  "initialAdmin": {
+    "openId": "verified-provider-subject",
+    "name": "Company administrator"
+  },
   "baseRegistry": "/private/operator/tenants.json",
   "candidateRegistry": "/private/operator/tenants-alpha-candidate.json"
 }

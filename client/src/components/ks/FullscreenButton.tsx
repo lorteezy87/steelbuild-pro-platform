@@ -28,7 +28,11 @@ export function FullscreenButton({
       title={hotkey ? `${text} (${active ? "Esc" : hotkey})` : text}
       onClick={onToggle}
     >
-      {active ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
+      {active ? (
+        <Minimize2 className="size-3.5" />
+      ) : (
+        <Maximize2 className="size-3.5" />
+      )}
       {label && <span className="hidden sm:inline">{text}</span>}
     </Button>
   );
@@ -59,7 +63,14 @@ export function FullscreenViewerBar({
       }}
     >
       {views.map(v => (
-        <Button key={v.label} type="button" size="sm" variant="outline" className="h-8" onClick={v.onClick}>
+        <Button
+          key={v.label}
+          type="button"
+          size="sm"
+          variant="outline"
+          className="h-8"
+          onClick={v.onClick}
+        >
           {v.label}
         </Button>
       ))}

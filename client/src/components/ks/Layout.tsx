@@ -18,26 +18,52 @@ export function PageHeader({
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-wrap items-end justify-between gap-3 border-b border-[var(--ks-rule)] bg-[var(--ks-paper)] px-6 pb-5 pt-6", className)}>
+    <div
+      className={cn(
+        "flex flex-wrap items-end justify-between gap-3 border-b border-[var(--ks-rule)] bg-[var(--ks-paper)] px-6 pb-5 pt-6",
+        className
+      )}
+    >
       <div className="min-w-0">
         {eyebrow && <div className="label-caps mb-1">{eyebrow}</div>}
-        <h1 className="ks-display truncate text-[24px] leading-tight text-[var(--ks-ink)]">{title}</h1>
-        {subtitle && <div className="mt-1 text-[14px] text-[var(--ks-muted)]">{subtitle}</div>}
+        <h1 className="ks-display truncate text-[24px] leading-tight text-[var(--ks-ink)]">
+          {title}
+        </h1>
+        {subtitle && (
+          <div className="mt-1 text-[14px] text-[var(--ks-muted)]">
+            {subtitle}
+          </div>
+        )}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && (
+        <div className="flex flex-wrap items-center gap-2">{actions}</div>
+      )}
     </div>
   );
 }
 
 /** Fact strip: label over value, hairline dividers. Pass cells as [label, value] pairs. */
-export function TitleBlock({ cells, className }: { cells: { label: string; value: ReactNode; wide?: boolean }[]; className?: string }) {
-  const cols = cells.map(c => (c.wide ? "minmax(220px,2.2fr)" : "minmax(110px,1fr)")).join(" ");
+export function TitleBlock({
+  cells,
+  className,
+}: {
+  cells: { label: string; value: ReactNode; wide?: boolean }[];
+  className?: string;
+}) {
+  const cols = cells
+    .map(c => (c.wide ? "minmax(220px,2.2fr)" : "minmax(110px,1fr)"))
+    .join(" ");
   return (
-    <div className={cn("title-block overflow-x-auto", className)} style={{ gridTemplateColumns: cols }}>
+    <div
+      className={cn("title-block overflow-x-auto", className)}
+      style={{ gridTemplateColumns: cols }}
+    >
       {cells.map((c, i) => (
         <div key={i}>
           <div className="label-caps">{c.label}</div>
-          <div className="mt-1 truncate text-[14px] font-medium text-[var(--ks-ink)]">{c.value}</div>
+          <div className="mt-1 truncate text-[14px] font-medium text-[var(--ks-ink)]">
+            {c.value}
+          </div>
         </div>
       ))}
     </div>
@@ -62,7 +88,9 @@ export function Panel({
       {(title || actions) && (
         <header className="ks-panel-head">
           <div className="ks-section-title min-w-0 truncate">{title}</div>
-          {actions && <div className="flex items-center gap-1.5">{actions}</div>}
+          {actions && (
+            <div className="flex items-center gap-1.5">{actions}</div>
+          )}
         </header>
       )}
       <div className={cn("min-h-0 flex-1", bodyClassName)}>{children}</div>
@@ -95,41 +123,93 @@ export function Kpi({
             ? "bg-[var(--ks-accent)]"
             : null;
   return (
-    <div className={cn("ks-panel min-w-0 px-3.5 py-3 sm:px-5 sm:py-4", className)}>
+    <div
+      className={cn("ks-panel min-w-0 px-3.5 py-3 sm:px-5 sm:py-4", className)}
+    >
       <div className="flex items-center gap-2 text-[12.5px] font-medium text-[var(--ks-muted)] sm:text-[13px]">
         {dot && <span className={cn("size-2 shrink-0 rounded-full", dot)} />}
         <span className="min-w-0">{label}</span>
       </div>
-      <div className="num mt-1.5 break-words text-[22px] font-semibold leading-tight tracking-[-0.02em] text-[var(--ks-ink)] sm:mt-2 sm:text-[28px] sm:leading-none">{value}</div>
-      {sub && <div className="mt-2 text-[12.5px] text-[var(--ks-muted)]">{sub}</div>}
+      <div className="num mt-1.5 break-words text-[22px] font-semibold leading-tight tracking-[-0.02em] text-[var(--ks-ink)] sm:mt-2 sm:text-[28px] sm:leading-none">
+        {value}
+      </div>
+      {sub && (
+        <div className="mt-2 text-[12.5px] text-[var(--ks-muted)]">{sub}</div>
+      )}
     </div>
   );
 }
 
-export function EmptyState({ icon, title, body, action, className }: { icon?: ReactNode; title: string; body?: ReactNode; action?: ReactNode; className?: string }) {
+export function EmptyState({
+  icon,
+  title,
+  body,
+  action,
+  className,
+}: {
+  icon?: ReactNode;
+  title: string;
+  body?: ReactNode;
+  action?: ReactNode;
+  className?: string;
+}) {
   return (
-    <div className={cn("flex flex-col items-center justify-center gap-2 px-6 py-12 text-center", className)}>
+    <div
+      className={cn(
+        "flex flex-col items-center justify-center gap-2 px-6 py-12 text-center",
+        className
+      )}
+    >
       {icon && <div className="text-[var(--ks-muted)]">{icon}</div>}
       <div className="ks-section-title">{title}</div>
-      {body && <div className="max-w-md text-[13.5px] text-[var(--ks-muted)]">{body}</div>}
+      {body && (
+        <div className="max-w-md text-[13.5px] text-[var(--ks-muted)]">
+          {body}
+        </div>
+      )}
       {action && <div className="mt-2">{action}</div>}
     </div>
   );
 }
 
-export function Loading({ label = "Loading…", className }: { label?: string; className?: string }) {
+export function Loading({
+  label = "Loading…",
+  className,
+}: {
+  label?: string;
+  className?: string;
+}) {
   return (
-    <div className={cn("flex items-center justify-center gap-2 py-12 text-[13.5px] text-[var(--ks-ink-2)]", className)}>
+    <div
+      className={cn(
+        "flex items-center justify-center gap-2 py-12 text-[13.5px] text-[var(--ks-ink-2)]",
+        className
+      )}
+    >
       <Loader2 className="size-4 animate-spin text-[var(--ks-accent)]" />
       {label}
     </div>
   );
 }
 
-export function ErrorState({ error, className }: { error: unknown; className?: string }) {
-  const msg = error && typeof error === "object" && "message" in error ? String((error as { message: string }).message) : "Failed to load";
+export function ErrorState({
+  error,
+  className,
+}: {
+  error: unknown;
+  className?: string;
+}) {
+  const msg =
+    error && typeof error === "object" && "message" in error
+      ? String((error as { message: string }).message)
+      : "Failed to load";
   return (
-    <div className={cn("m-6 flex items-start gap-2 rounded-lg border border-[color-mix(in_srgb,var(--ks-red-strong)_30%,white)] bg-[var(--ks-red-soft)] px-4 py-3 text-[13.5px] text-[var(--ks-red-strong)]", className)}>
+    <div
+      className={cn(
+        "m-6 flex items-start gap-2 rounded-lg border border-[color-mix(in_srgb,var(--ks-red-strong)_30%,white)] bg-[var(--ks-red-soft)] px-4 py-3 text-[13.5px] text-[var(--ks-red-strong)]",
+        className
+      )}
+    >
       <AlertTriangle className="mt-0.5 size-4 shrink-0" />
       <div>{msg}</div>
     </div>
@@ -137,7 +217,15 @@ export function ErrorState({ error, className }: { error: unknown; className?: s
 }
 
 /** Label + value row for detail drawers. */
-export function Field({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+export function Field({
+  label,
+  children,
+  className,
+}: {
+  label: string;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
     <div className={cn("min-w-0", className)}>
       <div className="label-caps mb-1">{label}</div>
@@ -147,9 +235,22 @@ export function Field({ label, children, className }: { label: string; children:
 }
 
 /** Horizontal tab strip for sub-pages: medium-weight labels, 2px navy underline. */
-export function TabStrip({ tabs, active, onSelect, className }: { tabs: { key: string; label: ReactNode; badge?: ReactNode }[]; active: string; onSelect: (key: string) => void; className?: string }) {
+export function TabStrip({
+  tabs,
+  active,
+  onSelect,
+  className,
+}: {
+  tabs: { key: string; label: ReactNode; badge?: ReactNode }[];
+  active: string;
+  onSelect: (key: string) => void;
+  className?: string;
+}) {
   return (
-    <ScrollTabs activeKey={active} className={cn("border-b border-[var(--ks-rule)]", className)}>
+    <ScrollTabs
+      activeKey={active}
+      className={cn("border-b border-[var(--ks-rule)]", className)}
+    >
       {tabs.map(t => (
         <button
           key={t.key}
@@ -158,7 +259,9 @@ export function TabStrip({ tabs, active, onSelect, className }: { tabs: { key: s
           onClick={() => onSelect(t.key)}
           className={cn(
             "-mb-px flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2.5 text-[13.5px] font-medium transition-colors",
-            active === t.key ? "border-[var(--ks-accent-ink)] text-[var(--ks-ink)]" : "border-transparent text-[var(--ks-muted)] hover:text-[var(--ks-ink)]"
+            active === t.key
+              ? "border-[var(--ks-accent-ink)] text-[var(--ks-ink)]"
+              : "border-transparent text-[var(--ks-muted)] hover:text-[var(--ks-ink)]"
           )}
         >
           {t.label}

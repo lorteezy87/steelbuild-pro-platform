@@ -33,7 +33,10 @@ export function ElevationView({
     observer.observe(el);
     window.addEventListener("resize", measure);
     measure();
-    return () => { observer.disconnect(); window.removeEventListener("resize", measure); };
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
   }, [fullHeight, staticMode, !!lift]);
   if (!lift)
     return (
@@ -130,7 +133,13 @@ export function ElevationView({
     );
   const width = fullHeight && !staticMode ? size.width : 800,
     height = fullHeight && !staticMode ? size.height : 350;
-  const scale = Math.max(0.01, Math.min(Math.max(1, width - 100) / radius, Math.max(1, height - 85) / (top - bottom))),
+  const scale = Math.max(
+      0.01,
+      Math.min(
+        Math.max(1, width - 100) / radius,
+        Math.max(1, height - 85) / (top - bottom)
+      )
+    ),
     sx = (x: number) => 55 + x * scale,
     sy = (z: number) => height - 50 - (z - bottom) * scale,
     color = (name: string) => `var(--ks-${name})`,
@@ -142,15 +151,37 @@ export function ElevationView({
       aria-label="Radial elevation through crane and current hook position"
       viewBox={`0 0 ${width} ${height}`}
       className="w-full bg-[var(--ks-surface)]"
-      style={{ height: fullHeight ? "100%" : undefined, minHeight: fullHeight ? 0 : staticMode ? 220 : 240 }}
+      style={{
+        height: fullHeight ? "100%" : undefined,
+        minHeight: fullHeight ? 0 : staticMode ? 220 : 240,
+      }}
     >
       <title>{`Elevation — ${pose.phase}, boom ${fmtNum(pose.boomAngle, 1)} degrees. Structures / lines crossing the current radial section only.`}</title>
-      {!staticMode && visible.grid && <g data-lift-overlay="grid" pointerEvents="none">
-        {Array.from({ length: Math.min(50, Math.ceil(top / 10)) }, (_, i) => (i + 1) * 10).map(z =>
-          <line key={z} x1={15} x2={width - 20} y1={sy(z)} y2={sy(z)} stroke={color("rule")} />)}
-        <path d={`M20 ${height - 25}h${10 * scale}`} stroke={color("ink")} strokeWidth={2} />
-        <text x={20} y={height - 30} fontSize={11} fill={color("ink")}>{fmtLength(10)}</text>
-      </g>}
+      {!staticMode && visible.grid && (
+        <g data-lift-overlay="grid" pointerEvents="none">
+          {Array.from(
+            { length: Math.min(50, Math.ceil(top / 10)) },
+            (_, i) => (i + 1) * 10
+          ).map(z => (
+            <line
+              key={z}
+              x1={15}
+              x2={width - 20}
+              y1={sy(z)}
+              y2={sy(z)}
+              stroke={color("rule")}
+            />
+          ))}
+          <path
+            d={`M20 ${height - 25}h${10 * scale}`}
+            stroke={color("ink")}
+            strokeWidth={2}
+          />
+          <text x={20} y={height - 30} fontSize={11} fill={color("ink")}>
+            {fmtLength(10)}
+          </text>
+        </g>
+      )}
       <line
         x1={15}
         y1={sy(0)}
@@ -175,22 +206,30 @@ export function ElevationView({
             />
           ) : (
             <>
-              {visible.powerLineWorkZones && <circle
-                data-lift-overlay="powerLineWorkZones"
-                cx={sx(s.x0)} cy={sy(s.height)} r={(s.kv! > 350 ? 50 : 20) * scale}
-                fill="none" stroke={color("amber")} strokeDasharray="8 5"
-              ><title>{`${s.kv! > 350 ? "50 ft" : "20 ft"} work-zone planning buffer`}</title></circle>}
-              {visible.powerLineClearance &&
-              <circle
-                data-lift-overlay="powerLineClearance"
-                cx={sx(s.x0)}
-                cy={sy(s.height)}
-                r={(tableAClearanceFt(s.kv!) ?? 0) * scale}
-                fill={color("red-soft")}
-                stroke={color("red")}
-                strokeDasharray="5 3"
-              />
-              }
+              {visible.powerLineWorkZones && (
+                <circle
+                  data-lift-overlay="powerLineWorkZones"
+                  cx={sx(s.x0)}
+                  cy={sy(s.height)}
+                  r={(s.kv! > 350 ? 50 : 20) * scale}
+                  fill="none"
+                  stroke={color("amber")}
+                  strokeDasharray="8 5"
+                >
+                  <title>{`${s.kv! > 350 ? "50 ft" : "20 ft"} work-zone planning buffer`}</title>
+                </circle>
+              )}
+              {visible.powerLineClearance && (
+                <circle
+                  data-lift-overlay="powerLineClearance"
+                  cx={sx(s.x0)}
+                  cy={sy(s.height)}
+                  r={(tableAClearanceFt(s.kv!) ?? 0) * scale}
+                  fill={color("red-soft")}
+                  stroke={color("red")}
+                  strokeDasharray="5 3"
+                />
+              )}
               <line
                 x1={sx(s.x0)}
                 y1={sy(s.height)}
@@ -207,21 +246,21 @@ export function ElevationView({
               />
             </>
           )}
-          {visible.obstacleLabels &&
-          <text
-            data-lift-overlay="obstacleLabels"
-            x={sx(s.x0) + 4}
-            y={sy(s.height) - 8}
-            fontSize={11}
-            fill={color(s.kv ? "red" : "ink-2")}
-          >
-            {s.label}
-            {s.kv
-              ? ` · ${s.kv} kV${staticMode || visible.powerLineClearance ? ` / ${tableAClearanceFt(s.kv) ?? "PE"} ft` : ""}`
-              : ""}
-            {!staticMode ? ` · h ${fmtLength(s.height)}` : ""}
-          </text>
-          }
+          {visible.obstacleLabels && (
+            <text
+              data-lift-overlay="obstacleLabels"
+              x={sx(s.x0) + 4}
+              y={sy(s.height) - 8}
+              fontSize={11}
+              fill={color(s.kv ? "red" : "ink-2")}
+            >
+              {s.label}
+              {s.kv
+                ? ` · ${s.kv} kV${staticMode || visible.powerLineClearance ? ` / ${tableAClearanceFt(s.kv) ?? "PE"} ft` : ""}`
+                : ""}
+              {!staticMode ? ` · h ${fmtLength(s.height)}` : ""}
+            </text>
+          )}
         </g>
       ))}
       <rect
@@ -269,17 +308,17 @@ export function ElevationView({
             stroke={color("ink-2")}
             strokeWidth={2}
           />
-          {visible.dimensions &&
-          <text
-            data-lift-overlay="dimensions"
-            x={sx(pose.radius) + 8}
-            y={sy(pose.tip.z) - 4}
-            fontSize={11}
-            fill={color("ink-2")}
-          >
-            Tip {fmtLength(pose.tip.z)}
-          </text>
-          }
+          {visible.dimensions && (
+            <text
+              data-lift-overlay="dimensions"
+              x={sx(pose.radius) + 8}
+              y={sy(pose.tip.z) - 4}
+              fontSize={11}
+              fill={color("ink-2")}
+            >
+              Tip {fmtLength(pose.tip.z)}
+            </text>
+          )}
           <line
             x1={sx(pose.radius) - 13}
             y1={sy(pose.hookMax!)}
@@ -322,48 +361,69 @@ export function ElevationView({
         fill={color("orange-soft")}
         stroke={color("orange")}
       />
-      {visible.dimensions && <g data-lift-overlay="dimensions">
+      {visible.dimensions && (
+        <g data-lift-overlay="dimensions">
+          <text
+            x={sx(pose.radius) + 8}
+            y={sy(pose.hook.z) + 4}
+            fontSize={11}
+            fill={color("ink-2")}
+          >
+            Hook {fmtLength(pose.hook.z)}
+          </text>
+          <line
+            x1={sx(0)}
+            y1={height - 20}
+            x2={sx(pose.radius)}
+            y2={height - 20}
+            stroke={color("muted")}
+          />
+          <line
+            x1={sx(0)}
+            y1={height - 25}
+            x2={sx(0)}
+            y2={height - 15}
+            stroke={color("muted")}
+          />
+          <line
+            x1={sx(pose.radius)}
+            y1={height - 25}
+            x2={sx(pose.radius)}
+            y2={height - 15}
+            stroke={color("muted")}
+          />
+          <text
+            x={(sx(0) + sx(pose.radius)) / 2}
+            y={height - 5}
+            fontSize={12}
+            textAnchor="middle"
+            fill={color("ink-2")}
+          >
+            Radius {fmtLength(pose.radius)}
+          </text>
+          <text x={25} y={22} fontSize={12} fill={color("ink-2")}>
+            Boom {fmtLength(L)} · {fmtNum(pose.boomAngle, 1)}°
+            {fullHeight && !staticMode ? "" : ` · ${pose.phase}`}
+          </text>
+        </g>
+      )}
       <text
-        x={sx(pose.radius) + 8}
-        y={sy(pose.hook.z) + 4}
+        data-lift-note="radial-section"
+        x={25}
+        y={39}
         fontSize={11}
-        fill={color("ink-2")}
+        fill={color("muted")}
       >
-        Hook {fmtLength(pose.hook.z)}
-      </text>
-      <line
-        x1={sx(0)}
-        y1={height - 20}
-        x2={sx(pose.radius)}
-        y2={height - 20}
-        stroke={color("muted")}
-      />
-      <line x1={sx(0)} y1={height - 25} x2={sx(0)} y2={height - 15} stroke={color("muted")} />
-      <line
-        x1={sx(pose.radius)}
-        y1={height - 25}
-        x2={sx(pose.radius)}
-        y2={height - 15}
-        stroke={color("muted")}
-      />
-      <text
-        x={(sx(0) + sx(pose.radius)) / 2}
-        y={height - 5}
-        fontSize={12}
-        textAnchor="middle"
-        fill={color("ink-2")}
-      >
-        Radius {fmtLength(pose.radius)}
-      </text>
-      <text x={25} y={22} fontSize={12} fill={color("ink-2")}>
-        Boom {fmtLength(L)} · {fmtNum(pose.boomAngle, 1)}°{fullHeight && !staticMode ? "" : ` · ${pose.phase}`}
-      </text>
-      </g>}
-      <text data-lift-note="radial-section" x={25} y={39} fontSize={11} fill={color("muted")}>
-        {fullHeight && !staticMode ? <>
-          <tspan x={25}>Current radial section only.</tspan>
-          <tspan x={25} dy={14}>All obstacles still checked.</tspan>
-        </> : "Radial section; obstacles outside this section remain checked along the full path."}
+        {fullHeight && !staticMode ? (
+          <>
+            <tspan x={25}>Current radial section only.</tspan>
+            <tspan x={25} dy={14}>
+              All obstacles still checked.
+            </tspan>
+          </>
+        ) : (
+          "Radial section; obstacles outside this section remain checked along the full path."
+        )}
       </text>
     </svg>
   );

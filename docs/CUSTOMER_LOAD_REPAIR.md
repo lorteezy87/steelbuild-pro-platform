@@ -20,12 +20,12 @@ Ten readers alternate recent history, deep keyset history, per-piece history, pr
 
 Configuration bounds prevent an accidental unbounded benchmark:
 
-| Environment | Default | Allowed |
-| --- | ---: | ---: |
-| LOAD_DURATION_SECONDS | 1800 | 10–1800 |
-| LOAD_READERS | 10 | 1–20 |
-| LOAD_ITERATIONS | 4500 per reader at default duration | 6–5000 |
-| LOAD_WRITES | 30 per company | 1–60 |
+| Environment           |                             Default | Allowed |
+| --------------------- | ----------------------------------: | ------: |
+| LOAD_DURATION_SECONDS |                                1800 | 10–1800 |
+| LOAD_READERS          |                                  10 |    1–20 |
+| LOAD_ITERATIONS       | 4500 per reader at default duration |  6–5000 |
+| LOAD_WRITES           |                      30 per company |    1–60 |
 
 For a shorter repeat, set `LOAD_DURATION_SECONDS=10`, `LOAD_ITERATIONS=12`, and `LOAD_WRITES=5`; full dataset seeding still runs. Default maximum simultaneous requests is 20 (10 reads plus 5 paired writes); maximum supported harness setting is 30. Each request has a 15-second timeout. The default offers 45,000 reads, 1,500 expected cross-company denials and 300 writes/retries over at least 1,800 seconds (26 requests/second). The timer remains active until the target duration even if all iterations finish early. Pacing controls offered load; measured throughput is completed requests divided by the test window, not maximum server throughput. A slow request can extend the window, but the request count is bounded.
 
@@ -41,18 +41,18 @@ Current evidence is under work/round7-review/logs/customer-load-long. The prior 
 
 Corrected final run on 2026-11-09 passed: 1,540 requests in the approximately 60-second paced window plus five successful post-restart replays; zero unexpected errors and all company/revision/progress assertions passed. Offered throughput was 25.67 completed requests/second. Worst operation p95 was 160.44 ms (100-project list); worst p99 was 272.03 ms (production context), with overall maximum 417.40 ms. No test-target performance violation was observed, so this workload did not justify a speculative runtime query change.
 
-| Operation | Requests | p50 ms | p95 ms | p99 ms |
-| --- | ---: | ---: | ---: | ---: |
-| Recent model history | 200 | 66.00 | 117.99 | 154.43 |
-| Deep model history | 200 | 53.61 | 85.41 | 108.59 |
-| Per-piece model history | 200 | 55.62 | 94.83 | 103.44 |
-| Production context | 200 | 70.87 | 114.79 | 272.03 |
-| Production history | 200 | 61.54 | 113.08 | 131.95 |
-| Project list | 200 | 99.58 | 160.44 | 192.16 |
-| Void mutation | 150 | 86.59 | 137.56 | 167.92 |
-| Concurrent retry | 150 | 88.18 | 143.62 | 169.89 |
-| Expected cross-company rejection | 40 | 8.49 | 20.30 | 28.33 |
-| Replay after process restart | 5 | 40.39 | 72.09 | 72.09 |
+| Operation                        | Requests | p50 ms | p95 ms | p99 ms |
+| -------------------------------- | -------: | -----: | -----: | -----: |
+| Recent model history             |      200 |  66.00 | 117.99 | 154.43 |
+| Deep model history               |      200 |  53.61 |  85.41 | 108.59 |
+| Per-piece model history          |      200 |  55.62 |  94.83 | 103.44 |
+| Production context               |      200 |  70.87 | 114.79 | 272.03 |
+| Production history               |      200 |  61.54 | 113.08 | 131.95 |
+| Project list                     |      200 |  99.58 | 160.44 | 192.16 |
+| Void mutation                    |      150 |  86.59 | 137.56 | 167.92 |
+| Concurrent retry                 |      150 |  88.18 | 143.62 | 169.89 |
+| Expected cross-company rejection |       40 |   8.49 |  20.30 |  28.33 |
+| Replay after process restart     |        5 |  40.39 |  72.09 |  72.09 |
 
 Machine: Windows 10.0.26300, Node v24.20.0, Snapdragon X X1E80100 (12 logical CPUs), 16.76 GB physical memory; dedicated loopback MySQL 8.4.11. Free memory before/after the whole fixture run was 0.81/1.85 GB. Maximum of the two sampled server working-set observations was 379.74 MB. These measurements include shared-workstation effects and are not continuous resource peaks.
 

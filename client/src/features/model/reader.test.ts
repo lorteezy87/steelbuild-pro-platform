@@ -12,7 +12,12 @@ describe("reader", () => {
     expect(out.v).toBe(5);
     expect(READER_VERSION).toBe(5);
     expect(out.scale.ptPerFt).toBe(9); // three dimension strings agree on 9 units a foot: 1/8" = 1'-0"
-    expect(out.grids.map(x => x.name).sort()).toEqual(["A_01", "A_02", "A_A", "A_B"]);
+    expect(out.grids.map(x => x.name).sort()).toEqual([
+      "A_01",
+      "A_02",
+      "A_A",
+      "A_B",
+    ]);
     const beams = out.members.filter(m => m.kind === "beam"),
       joists = out.members.filter(m => m.kind === "joist");
     expect(beams.map(b => b.label).sort()).toEqual(["W21X44", "W24X55"]);
@@ -62,8 +67,14 @@ describe("reader", () => {
     expect(out.columns.map(c => c.mark)).toEqual(["C1101"]);
     expect(out.members.some(m => m.label === "HSS6X6X")).toBe(false);
     const ld = out.members.find(m => m.label === "W16X26")!;
-    expect(ld && ld.via === "leader" && ld.dir === "V" && ld.lenFt === 40).toBe(true);
-    expect(out.unplaced.some(u => u.label === "26K" && /by others/.test(u.note || ""))).toBe(true);
+    expect(ld && ld.via === "leader" && ld.dir === "V" && ld.lenFt === 40).toBe(
+      true
+    );
+    expect(
+      out.unplaced.some(
+        u => u.label === "26K" && /by others/.test(u.note || "")
+      )
+    ).toBe(true);
     expect(out.members.some(m => m.label === "26K")).toBe(false);
   });
 
@@ -80,7 +91,10 @@ describe("reader", () => {
     put("B1301", 2600, 1800, 36);
     const out = read({ w: W, h: H, ...g }, 1);
     const kept = out.members.filter(m => /^B130/.test(m.mark || ""));
-    expect(kept.map(m => m.mark + " " + m.lenFt).sort()).toEqual(["B1300 20", "B1301 25"]);
+    expect(kept.map(m => m.mark + " " + m.lenFt).sort()).toEqual([
+      "B1300 20",
+      "B1301 25",
+    ]);
     expect(out.otherViews.map(o => o.mark).sort()).toEqual(["B1300", "B1301"]);
   });
 
@@ -90,12 +104,17 @@ describe("reader", () => {
     g.text.push(txt("W24x76 - ____ lbs", 1200, 300, 17));
     g.segs.push(seg(1150, 304, 1600, 304, 1.7));
     // a size followed by free text is someone's note, not a label
-    expect(read({ w: W, h: H, ...g }, 1).members.some(m => m.label === "W24X76")).toBe(false);
+    expect(
+      read({ w: W, h: H, ...g }, 1).members.some(m => m.label === "W24X76")
+    ).toBe(false);
   });
 
   it("a page without dimension strings has no scale: no lengths, and nothing breaks", () => {
     const g = sheet();
-    const out = read({ w: W, h: H, text: g.text.filter(t => !/'-/.test(t.s)), segs: g.segs }, 2);
+    const out = read(
+      { w: W, h: H, text: g.text.filter(t => !/'-/.test(t.s)), segs: g.segs },
+      2
+    );
     expect(out.page).toBe(2);
     expect(out.scale.ptPerFt).toBe(null);
     expect(out.members.length).toBeGreaterThan(0);
@@ -130,9 +149,22 @@ const BH = 11.8,
   FH = 10.3;
 type G = ReturnType<typeof sheet>;
 /** mark over size (the fraction stacked after it as two small items) over description rows */
-function block(g: G, x: number, y: number, mark: string | null, size: string, num: string, den: string, rows: string[]) {
+function block(
+  g: G,
+  x: number,
+  y: number,
+  mark: string | null,
+  size: string,
+  num: string,
+  den: string,
+  rows: string[]
+) {
   const s = txt(size, x, y, BH);
-  g.text.push(s, txt(num, x + s.w + 1.1, y - 2.6, FH), txt(den, x + s.w + 6.9, y + 1.3, FH));
+  g.text.push(
+    s,
+    txt(num, x + s.w + 1.1, y - 2.6, FH),
+    txt(den, x + s.w + 6.9, y + 1.3, FH)
+  );
   if (mark) g.text.push(txt(mark, x, y - 11.8, BH));
   rows.forEach((r, i) => g.text.push(txt(r, x, y + 11.6 * (i + 1), BH)));
 }
@@ -142,8 +174,12 @@ function spanCallout(g: G, n: number) {
     [rx, ry] = fromFrame(t, 0, 11.7);
   g.text.push(t, { ...txt("(7 PLC'S) (BELOW)", 0, 0, BH, -90), x: rx, y: ry });
   g.segs.push(seg(1852.8 + 15.6, 1284, 1852.8 + 15.6, 1500, 0.48));
-  for (let i = 0; i < n; i++) g.segs.push(seg(1700, 1284 + 36 * i, 2240, 1284 + 36 * i, 1.199));
-  g.segs.push(seg(1720, 1260, 1720, 1520, 1.7), seg(2220, 1260, 2220, 1520, 1.7));
+  for (let i = 0; i < n; i++)
+    g.segs.push(seg(1700, 1284 + 36 * i, 2240, 1284 + 36 * i, 1.199));
+  g.segs.push(
+    seg(1720, 1260, 1720, 1520, 1.7),
+    seg(2220, 1260, 2220, 1520, 1.7)
+  );
 }
 
 describe("reader v5: angles, every member callout, piece marks", () => {
@@ -153,7 +189,9 @@ describe("reader v5: angles, every member callout, piece marks", () => {
     g.segs.push(seg(1150, 1303, 1150 + 14.5 * FT, 1303, 1.2));
     const out = read({ w: W, h: H, ...g }, 1);
     const L = out.members.filter(m => m.label.startsWith("L"));
-    expect(L.map(m => [m.label, m.mark, m.desc, m.lenFt])).toEqual([["L4X4X1/2", "501AA101", "ANGLE ASM", 14.5]]);
+    expect(L.map(m => [m.label, m.mark, m.desc, m.lenFt])).toEqual([
+      ["L4X4X1/2", "501AA101", "ANGLE ASM", 14.5],
+    ]);
     expect(out.unplaced).toEqual([]);
   });
 
@@ -162,7 +200,9 @@ describe("reader v5: angles, every member callout, piece marks", () => {
     block(g, 1200, 1300, null, "HSS6X6X", "1", "2", ["COLUMN", "(BELOW)"]);
     g.segs.push(seg(1150, 1303, 1350, 1303, 1.2));
     const out = read({ w: W, h: H, ...g }, 1);
-    expect(out.columns.map(c => [c.label, c.desc])).toEqual([["HSS6X6X1/2", "COLUMN"]]);
+    expect(out.columns.map(c => [c.label, c.desc])).toEqual([
+      ["HSS6X6X1/2", "COLUMN"],
+    ]);
     expect(out.members.some(m => m.label.startsWith("HSS6"))).toBe(false);
   });
 
@@ -181,7 +221,13 @@ describe("reader v5: angles, every member callout, piece marks", () => {
     spanCallout(g2, 6);
     const out2 = read({ w: W, h: H, ...g2 }, 1);
     expect(out2.members.some(m => m.label.startsWith("HSS3"))).toBe(false);
-    expect(out2.unplaced.some(u => u.label === "HSS3-1/2X3-1/2X1/4" && /7 places, but 6 lines/.test(u.note || ""))).toBe(true);
+    expect(
+      out2.unplaced.some(
+        u =>
+          u.label === "HSS3-1/2X3-1/2X1/4" &&
+          /7 places, but 6 lines/.test(u.note || "")
+      )
+    ).toBe(true);
   });
 
   it("an angle read on a line through two bays is cut at the frame to its mark's usual length; nothing is set aside", () => {
@@ -194,9 +240,13 @@ describe("reader v5: angles, every member callout, piece marks", () => {
     put(1000, 1500, 14.5);
     put(1000, 1700, 14.5);
     put(1800, 1900, 29);
-    g.segs.push(seg(1800 + 14.5 * FT + 2, 1850, 1800 + 14.5 * FT + 2, 1950, 1.7));
+    g.segs.push(
+      seg(1800 + 14.5 * FT + 2, 1850, 1800 + 14.5 * FT + 2, 1950, 1.7)
+    );
     const out = read({ w: W, h: H, ...g }, 1);
-    const lens = out.members.filter(m => m.mark === "501AA102").map(m => m.lenFt!);
+    const lens = out.members
+      .filter(m => m.mark === "501AA102")
+      .map(m => m.lenFt!);
     expect(lens.length).toBe(4);
     lens.forEach(v => expect(Math.abs(v - 14.5)).toBeLessThan(0.5));
     expect(out.otherViews).toEqual([]);
@@ -208,11 +258,22 @@ describe("reader v5: angles, every member callout, piece marks", () => {
       g.text.push(txt("B1400", x, y - 12, 10), txt("W12X26", x, y, 10));
       g.segs.push(seg(x - 20, y + 3, x - 20 + ft * FT, y + 3, 1.2));
     };
-    [[1100, 900], [1100, 1100], [1100, 1300], [1500, 1100], [1500, 1300]].forEach(([x, y]) => put(x, y, 20));
+    [
+      [1100, 900],
+      [1100, 1100],
+      [1100, 1300],
+      [1500, 1100],
+      [1500, 1300],
+    ].forEach(([x, y]) => put(x, y, 20));
     put(900, 300, 12);
     put(2600, 1900, 12);
     const out = read({ w: W, h: H, ...g }, 1);
-    expect(out.members.filter(m => m.mark === "B1400").map(m => m.lenFt).sort()).toEqual([12, 12, 20, 20, 20, 20, 20]);
+    expect(
+      out.members
+        .filter(m => m.mark === "B1400")
+        .map(m => m.lenFt)
+        .sort()
+    ).toEqual([12, 12, 20, 20, 20, 20, 20]);
     expect(out.otherViews).toEqual([]);
     expect(out.members.filter(m => /^W2/.test(m.label)).length).toBe(2);
   });
@@ -227,7 +288,11 @@ describe("line work", () => {
         args.push(a);
       };
     op(OPS.setLineWidth, [2]);
-    op(OPS.constructPath, [[OPS.moveTo, OPS.lineTo, OPS.curveTo, OPS.lineTo], [0, 0, 100, 0, 1, 1, 2, 2, 150, 50, 150, 100], null]);
+    op(OPS.constructPath, [
+      [OPS.moveTo, OPS.lineTo, OPS.curveTo, OPS.lineTo],
+      [0, 0, 100, 0, 1, 1, 2, 2, 150, 50, 150, 100],
+      null,
+    ]);
     op(OPS.constructPath, [[OPS.lineTo], [200, 100], null]); // carries on from (150, 100)
     op(OPS.constructPath, [[OPS.closePath], [], null]); // back to where the path started, (0, 0)
     op(OPS.save, null);
@@ -250,7 +315,12 @@ describe("line work", () => {
     expect(S.some(g => g[2] === 999 || g[3] === 1)).toBe(false);
   });
   it("the pdf.js 5 packed path format reads the same, and text items come out in page units", () => {
-    const S = PDFGEO.lines([91], [[0, [new Float32Array([0, 10, 20, 1, 110, 20, 4])], null]], OPS, VT);
+    const S = PDFGEO.lines(
+      [91],
+      [[0, [new Float32Array([0, 10, 20, 1, 110, 20, 4])], null]],
+      OPS,
+      VT
+    );
     expect(S).toEqual([
       [10, 980, 110, 980, 1, 0, ""],
       [110, 980, 10, 980, 1, 0, ""],

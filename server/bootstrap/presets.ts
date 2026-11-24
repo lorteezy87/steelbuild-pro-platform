@@ -26,17 +26,25 @@ const PM_PRIVS: Privilege[] = [
   "comment.create",
 ];
 
-export const ROLE_PRESETS: { key: string; name: string; description: string; grant: Privilege[]; deny?: Privilege[] }[] = [
+export const ROLE_PRESETS: {
+  key: string;
+  name: string;
+  description: string;
+  grant: Privilege[];
+  deny?: Privilege[];
+}[] = [
   {
     key: "project_manager",
     name: "Project Manager",
-    description: "Full control of the job: schedule, team, financials, logs, approvals. Auto-applied to the job PM.",
+    description:
+      "Full control of the job: schedule, team, financials, logs, approvals. Auto-applied to the job PM.",
     grant: PM_PRIVS,
   },
   {
     key: "superintendent",
     name: "Superintendent",
-    description: "Field lead: schedule edits, progress, deliveries, daily reports (create + approve), all logs.",
+    description:
+      "Field lead: schedule edits, progress, deliveries, daily reports (create + approve), all logs.",
     grant: [
       "project.view",
       "task.edit",
@@ -55,7 +63,8 @@ export const ROLE_PRESETS: { key: string; name: string; description: string; gra
   {
     key: "foreman",
     name: "Foreman",
-    description: "Crew lead: progress updates, deliveries, daily reports, field logs.",
+    description:
+      "Crew lead: progress updates, deliveries, daily reports, field logs.",
     grant: [
       "project.view",
       "task.progress",
@@ -72,7 +81,14 @@ export const ROLE_PRESETS: { key: string; name: string; description: string; gra
     key: "accounting",
     name: "Accounting",
     description: "Financials, time and expense approval, invoicing.",
-    grant: ["project.view", "project.financials", "time.approve", "expense.approve", "log.view", "comment.create"],
+    grant: [
+      "project.view",
+      "project.financials",
+      "time.approve",
+      "expense.approve",
+      "log.view",
+      "comment.create",
+    ],
   },
   {
     key: "viewer",
@@ -91,13 +107,25 @@ export const ROLE_PRESETS: { key: string; name: string; description: string; gra
     key: "operations",
     name: "Operations Manager",
     description: "Portfolio-wide PM rights. Assign globally or per workspace.",
-    grant: [...PM_PRIVS, "project.create", "report.create", "resource.view", "bid.manage"],
+    grant: [
+      ...PM_PRIVS,
+      "project.create",
+      "report.create",
+      "resource.view",
+      "bid.manage",
+    ],
   },
   {
     key: "assignee",
     name: "Task Assignee (auto)",
     description: "Auto-applied to anyone assigned to a task on the job.",
-    grant: ["project.view", "task.progress", "log.view", "log.create", "comment.create"],
+    grant: [
+      "project.view",
+      "task.progress",
+      "log.view",
+      "log.create",
+      "comment.create",
+    ],
   },
 ];
 
@@ -176,7 +204,11 @@ export type AppPreset = {
   allowTimeLogging?: boolean;
   scoreFormula?: string;
   config?: WfAppConfig;
-  states: { name: string; category: "start" | "active" | "end"; color: string }[];
+  states: {
+    name: string;
+    category: "start" | "active" | "end";
+    color: string;
+  }[];
   transitions: { from: string; to: string; name: string }[];
   sla?: {
     state: string;
@@ -190,7 +222,11 @@ export type AppPreset = {
 };
 
 const opts = (pairs: [string, string, string?][]): FieldOption[] =>
-  pairs.map(([value, label, color]) => ({ value, label, ...(color ? { color } : {}) }));
+  pairs.map(([value, label, color]) => ({
+    value,
+    label,
+    ...(color ? { color } : {}),
+  }));
 
 const C = {
   gray: "#6B7280",
@@ -209,7 +245,8 @@ export const APP_PRESETS: AppPreset[] = [
     name: "RFI",
     pluralName: "RFIs",
     numberPrefix: "RFI",
-    description: "Requests for information to the GC, architect or EOR. One issue per RFI; always reference sheets/details and state schedule impact.",
+    description:
+      "Requests for information to the GC, architect or EOR. One issue per RFI; always reference sheets/details and state schedule impact.",
     color: C.blue,
     icon: "help-circle",
     scope: "project",
@@ -231,14 +268,57 @@ export const APP_PRESETS: AppPreset[] = [
     ],
     sla: [{ state: "Submitted", source: "due_date" }],
     fields: [
-      { key: "to_party", label: "To (GC PM / Architect / EOR)", fieldType: "text", showInList: true },
-      { key: "reference", label: "Reference (Sheet / Detail / Spec)", fieldType: "text", showInList: true, required: true },
-      { key: "question", label: "Question", fieldType: "richtext", required: true, helpText: "Clear description of the conflict or missing information. One issue per RFI." },
-      { key: "proposed_solution", label: "Proposed Solution", fieldType: "richtext" },
-      { key: "affected_area", label: "Schedule Impact — Sequence / Area", fieldType: "text" },
-      { key: "days_at_risk", label: "Schedule Impact — Days at Risk", fieldType: "number" },
-      { key: "cost_impact", label: "Potential Cost Impact", fieldType: "select", options: opts([["yes", "Yes", C.red], ["no", "No", C.green], ["tbd", "TBD", C.amber]]) },
-      { key: "attachments_ref", label: "Attachments (markups, photos, shop dwg excerpts)", fieldType: "text" },
+      {
+        key: "to_party",
+        label: "To (GC PM / Architect / EOR)",
+        fieldType: "text",
+        showInList: true,
+      },
+      {
+        key: "reference",
+        label: "Reference (Sheet / Detail / Spec)",
+        fieldType: "text",
+        showInList: true,
+        required: true,
+      },
+      {
+        key: "question",
+        label: "Question",
+        fieldType: "richtext",
+        required: true,
+        helpText:
+          "Clear description of the conflict or missing information. One issue per RFI.",
+      },
+      {
+        key: "proposed_solution",
+        label: "Proposed Solution",
+        fieldType: "richtext",
+      },
+      {
+        key: "affected_area",
+        label: "Schedule Impact — Sequence / Area",
+        fieldType: "text",
+      },
+      {
+        key: "days_at_risk",
+        label: "Schedule Impact — Days at Risk",
+        fieldType: "number",
+      },
+      {
+        key: "cost_impact",
+        label: "Potential Cost Impact",
+        fieldType: "select",
+        options: opts([
+          ["yes", "Yes", C.red],
+          ["no", "No", C.green],
+          ["tbd", "TBD", C.amber],
+        ]),
+      },
+      {
+        key: "attachments_ref",
+        label: "Attachments (markups, photos, shop dwg excerpts)",
+        fieldType: "text",
+      },
       { key: "answer", label: "Response", fieldType: "richtext" },
       { key: "answered_by", label: "Answered By", fieldType: "text" },
     ],
@@ -249,7 +329,8 @@ export const APP_PRESETS: AppPreset[] = [
     name: "Submittal",
     pluralName: "Submittals",
     numberPrefix: "SUB",
-    description: "Erector submittals: erection drawings, means & methods, lift plans, welding procedures, certifications.",
+    description:
+      "Erector submittals: erection drawings, means & methods, lift plans, welding procedures, certifications.",
     color: C.violet,
     icon: "stamp",
     scope: "project",
@@ -276,7 +357,12 @@ export const APP_PRESETS: AppPreset[] = [
     ],
     sla: [{ state: "Submitted", source: "fixed", hours: 240 }],
     fields: [
-      { key: "spec_section", label: "Spec Section", fieldType: "text", showInList: true },
+      {
+        key: "spec_section",
+        label: "Spec Section",
+        fieldType: "text",
+        showInList: true,
+      },
       {
         key: "submittal_type",
         label: "Type",
@@ -293,9 +379,18 @@ export const APP_PRESETS: AppPreset[] = [
           ["other", "Other"],
         ]),
       },
-      { key: "revision", label: "Revision", fieldType: "text", showInList: true },
+      {
+        key: "revision",
+        label: "Revision",
+        fieldType: "text",
+        showInList: true,
+      },
       { key: "submitted_to", label: "Submitted To", fieldType: "text" },
-      { key: "reviewer_comments", label: "Reviewer Comments", fieldType: "richtext" },
+      {
+        key: "reviewer_comments",
+        label: "Reviewer Comments",
+        fieldType: "richtext",
+      },
     ],
   },
   {
@@ -303,7 +398,8 @@ export const APP_PRESETS: AppPreset[] = [
     name: "Change Order",
     pluralName: "Change Orders",
     numberPrefix: "CO",
-    description: "Change orders and T&M tickets. Notice must go out within the contract notice window.",
+    description:
+      "Change orders and T&M tickets. Notice must go out within the contract notice window.",
     color: C.orange,
     icon: "file-diff",
     scope: "project",
@@ -330,21 +426,58 @@ export const APP_PRESETS: AppPreset[] = [
       { state: "Pricing", source: "project_notice" },
     ],
     fields: [
-      { key: "co_type", label: "CO Type", fieldType: "select", showInList: true, options: opts([["tm", "T&M"], ["lump_sum", "Lump Sum"], ["unit", "Unit Price"]]) },
-      { key: "gc_co_number", label: "GC CO / PCO #", fieldType: "text", showInList: true },
-      { key: "reason", label: "Reason / Scope", fieldType: "richtext", required: true },
-      { key: "amount_requested", label: "Amount Requested", fieldType: "currency", isFinancial: true, showInList: true },
-      { key: "amount_approved", label: "Amount Approved", fieldType: "currency", isFinancial: true, showInList: true },
+      {
+        key: "co_type",
+        label: "CO Type",
+        fieldType: "select",
+        showInList: true,
+        options: opts([
+          ["tm", "T&M"],
+          ["lump_sum", "Lump Sum"],
+          ["unit", "Unit Price"],
+        ]),
+      },
+      {
+        key: "gc_co_number",
+        label: "GC CO / PCO #",
+        fieldType: "text",
+        showInList: true,
+      },
+      {
+        key: "reason",
+        label: "Reason / Scope",
+        fieldType: "richtext",
+        required: true,
+      },
+      {
+        key: "amount_requested",
+        label: "Amount Requested",
+        fieldType: "currency",
+        isFinancial: true,
+        showInList: true,
+      },
+      {
+        key: "amount_approved",
+        label: "Amount Approved",
+        fieldType: "currency",
+        isFinancial: true,
+        showInList: true,
+      },
       { key: "schedule_days", label: "Schedule Days", fieldType: "number" },
     ],
-    config: { costField: "amount_requested", approvedField: "amount_approved", scheduleField: "schedule_days" },
+    config: {
+      costField: "amount_requested",
+      approvedField: "amount_approved",
+      scheduleField: "schedule_days",
+    },
   },
   {
     key: "delay",
     name: "Delay Notice",
     pluralName: "Delay Notices",
     numberPrefix: "DN",
-    description: "Delay / standby documentation. Goes Delayed when the contract notice window is exceeded.",
+    description:
+      "Delay / standby documentation. Goes Delayed when the contract notice window is exceeded.",
     color: C.red,
     icon: "alarm-clock",
     scope: "project",
@@ -366,10 +499,25 @@ export const APP_PRESETS: AppPreset[] = [
     ],
     sla: [{ state: "Identified", source: "project_notice" }],
     fields: [
-      { key: "event_date", label: "Event Date", fieldType: "date", required: true, showInList: true },
+      {
+        key: "event_date",
+        label: "Event Date",
+        fieldType: "date",
+        required: true,
+        showInList: true,
+      },
       { key: "event_time", label: "Event Time", fieldType: "text" },
-      { key: "notified_party", label: "Notified (name / company / method)", fieldType: "text" },
-      { key: "location", label: "Location (grid / level / area)", fieldType: "text", showInList: true },
+      {
+        key: "notified_party",
+        label: "Notified (name / company / method)",
+        fieldType: "text",
+      },
+      {
+        key: "location",
+        label: "Location (grid / level / area)",
+        fieldType: "text",
+        showInList: true,
+      },
       {
         key: "cause",
         label: "Cause",
@@ -387,22 +535,57 @@ export const APP_PRESETS: AppPreset[] = [
         ]),
       },
       { key: "crew_size", label: "Crew Size", fieldType: "number" },
-      { key: "crew_hours_lost", label: "Crew Hours Lost", fieldType: "decimal" },
-      { key: "crane_standby_hours", label: "Crane Standby Hours", fieldType: "decimal" },
-      { key: "labor_rate", label: "Blended Labor Rate ($/hr)", fieldType: "currency", isFinancial: true },
-      { key: "crane_rate", label: "Crane Standby Rate ($/hr)", fieldType: "currency", isFinancial: true },
+      {
+        key: "crew_hours_lost",
+        label: "Crew Hours Lost",
+        fieldType: "decimal",
+      },
+      {
+        key: "crane_standby_hours",
+        label: "Crane Standby Hours",
+        fieldType: "decimal",
+      },
+      {
+        key: "labor_rate",
+        label: "Blended Labor Rate ($/hr)",
+        fieldType: "currency",
+        isFinancial: true,
+      },
+      {
+        key: "crane_rate",
+        label: "Crane Standby Rate ($/hr)",
+        fieldType: "currency",
+        isFinancial: true,
+      },
       {
         key: "est_cost",
         label: "Estimated Cost Impact",
         fieldType: "formula",
-        formula: "roundTo(me.crew_hours_lost * me.labor_rate + me.crane_standby_hours * me.crane_rate, 2)",
+        formula:
+          "roundTo(me.crew_hours_lost * me.labor_rate + me.crane_standby_hours * me.crane_rate, 2)",
         isFinancial: true,
         showInList: true,
       },
-      { key: "schedule_days", label: "Schedule Impact (days)", fieldType: "number" },
-      { key: "affected_sequences", label: "Affected Sequences", fieldType: "text" },
-      { key: "references", label: "Photos / Docs (delivery tickets, survey, RFIs)", fieldType: "text" },
-      { key: "direction_requested", label: "Request for Direction / T&M or CO Approval", fieldType: "richtext" },
+      {
+        key: "schedule_days",
+        label: "Schedule Impact (days)",
+        fieldType: "number",
+      },
+      {
+        key: "affected_sequences",
+        label: "Affected Sequences",
+        fieldType: "text",
+      },
+      {
+        key: "references",
+        label: "Photos / Docs (delivery tickets, survey, RFIs)",
+        fieldType: "text",
+      },
+      {
+        key: "direction_requested",
+        label: "Request for Direction / T&M or CO Approval",
+        fieldType: "richtext",
+      },
     ],
     config: { costField: "est_cost", scheduleField: "schedule_days" },
   },
@@ -411,7 +594,8 @@ export const APP_PRESETS: AppPreset[] = [
     name: "Backcharge",
     pluralName: "Backcharges",
     numberPrefix: "BC",
-    description: "Costs caused by others (fab errors, detailing errors, missing material, field fixes) to recover.",
+    description:
+      "Costs caused by others (fab errors, detailing errors, missing material, field fixes) to recover.",
     color: "#B45309",
     icon: "receipt",
     scope: "project",
@@ -448,13 +632,45 @@ export const APP_PRESETS: AppPreset[] = [
           ["other", "Other"],
         ]),
       },
-      { key: "piece_marks", label: "Piece Marks / Location", fieldType: "text", showInList: true },
+      {
+        key: "piece_marks",
+        label: "Piece Marks / Location",
+        fieldType: "text",
+        showInList: true,
+      },
       { key: "labor_hours", label: "Labor Hours", fieldType: "decimal" },
-      { key: "labor_cost", label: "Labor $", fieldType: "currency", isFinancial: true },
-      { key: "equipment_cost", label: "Equipment $", fieldType: "currency", isFinancial: true },
-      { key: "material_cost", label: "Material $", fieldType: "currency", isFinancial: true },
-      { key: "total", label: "Total", fieldType: "formula", formula: "me.labor_cost + me.equipment_cost + me.material_cost", isFinancial: true, showInList: true },
-      { key: "recovered_amount", label: "Recovered $", fieldType: "currency", isFinancial: true },
+      {
+        key: "labor_cost",
+        label: "Labor $",
+        fieldType: "currency",
+        isFinancial: true,
+      },
+      {
+        key: "equipment_cost",
+        label: "Equipment $",
+        fieldType: "currency",
+        isFinancial: true,
+      },
+      {
+        key: "material_cost",
+        label: "Material $",
+        fieldType: "currency",
+        isFinancial: true,
+      },
+      {
+        key: "total",
+        label: "Total",
+        fieldType: "formula",
+        formula: "me.labor_cost + me.equipment_cost + me.material_cost",
+        isFinancial: true,
+        showInList: true,
+      },
+      {
+        key: "recovered_amount",
+        label: "Recovered $",
+        fieldType: "currency",
+        isFinancial: true,
+      },
     ],
     config: { costField: "total", approvedField: "recovered_amount" },
   },
@@ -463,7 +679,8 @@ export const APP_PRESETS: AppPreset[] = [
     name: "Delivery Issue",
     pluralName: "Delivery Issues",
     numberPrefix: "DI",
-    description: "Short, damaged, wrong or out-of-sequence loads from the fabricator.",
+    description:
+      "Short, damaged, wrong or out-of-sequence loads from the fabricator.",
     color: "#0E7490",
     icon: "truck",
     scope: "project",
@@ -474,13 +691,22 @@ export const APP_PRESETS: AppPreset[] = [
       { name: "Resolved", category: "end", color: C.green },
     ],
     transitions: [
-      { from: "Reported", to: "Fabricator Notified", name: "Notify Fabricator" },
+      {
+        from: "Reported",
+        to: "Fabricator Notified",
+        name: "Notify Fabricator",
+      },
       { from: "Fabricator Notified", to: "Resolved", name: "Resolve" },
       { from: "Reported", to: "Resolved", name: "Resolve" },
     ],
     sla: [{ state: "Reported", source: "fixed", hours: 24 }],
     fields: [
-      { key: "load_number", label: "Load #", fieldType: "text", showInList: true },
+      {
+        key: "load_number",
+        label: "Load #",
+        fieldType: "text",
+        showInList: true,
+      },
       {
         key: "issue_type",
         label: "Issue",
@@ -495,7 +721,12 @@ export const APP_PRESETS: AppPreset[] = [
         ]),
       },
       { key: "piece_marks", label: "Piece Marks", fieldType: "text" },
-      { key: "pieces_affected", label: "Pieces Affected", fieldType: "number", showInList: true },
+      {
+        key: "pieces_affected",
+        label: "Pieces Affected",
+        fieldType: "number",
+        showInList: true,
+      },
     ],
   },
   {
@@ -525,10 +756,24 @@ export const APP_PRESETS: AppPreset[] = [
         label: "Type",
         fieldType: "select",
         showInList: true,
-        options: opts([["hazard", "Hazard"], ["near_miss", "Near Miss"], ["incident", "Incident"], ["good_catch", "Good Catch"]]),
+        options: opts([
+          ["hazard", "Hazard"],
+          ["near_miss", "Near Miss"],
+          ["incident", "Incident"],
+          ["good_catch", "Good Catch"],
+        ]),
       },
-      { key: "location", label: "Location", fieldType: "text", showInList: true },
-      { key: "corrective_action", label: "Corrective Action", fieldType: "richtext" },
+      {
+        key: "location",
+        label: "Location",
+        fieldType: "text",
+        showInList: true,
+      },
+      {
+        key: "corrective_action",
+        label: "Corrective Action",
+        fieldType: "richtext",
+      },
     ],
   },
   {
@@ -552,13 +797,22 @@ export const APP_PRESETS: AppPreset[] = [
       { from: "Ready for Review", to: "Open", name: "Reject" },
     ],
     fields: [
-      { key: "location", label: "Location (grid / level)", fieldType: "text", showInList: true },
+      {
+        key: "location",
+        label: "Location (grid / level)",
+        fieldType: "text",
+        showInList: true,
+      },
       {
         key: "punch_scope",
         label: "Scope",
         fieldType: "select",
         showInList: true,
-        options: opts([["erector", "Erector"], ["fabricator", "Fabricator"], ["other_trade", "Other Trade"]]),
+        options: opts([
+          ["erector", "Erector"],
+          ["fabricator", "Fabricator"],
+          ["other_trade", "Other Trade"],
+        ]),
       },
     ],
   },
@@ -583,9 +837,25 @@ export const APP_PRESETS: AppPreset[] = [
       { from: "Identified", to: "Closed", name: "Close" },
     ],
     fields: [
-      { key: "probability", label: "Probability (1–5)", fieldType: "number", showInList: true },
-      { key: "impact", label: "Impact (1–5)", fieldType: "number", showInList: true },
-      { key: "exposure", label: "Exposure", fieldType: "formula", formula: "me.probability * me.impact", showInList: true },
+      {
+        key: "probability",
+        label: "Probability (1–5)",
+        fieldType: "number",
+        showInList: true,
+      },
+      {
+        key: "impact",
+        label: "Impact (1–5)",
+        fieldType: "number",
+        showInList: true,
+      },
+      {
+        key: "exposure",
+        label: "Exposure",
+        fieldType: "formula",
+        formula: "me.probability * me.impact",
+        showInList: true,
+      },
       { key: "mitigation", label: "Mitigation Plan", fieldType: "richtext" },
     ],
   },
@@ -594,7 +864,8 @@ export const APP_PRESETS: AppPreset[] = [
     name: "Bid",
     pluralName: "Bid Pipeline",
     numberPrefix: "BID",
-    description: "Opportunity intake. Weighted score ranks bids; convert awarded bids to jobs.",
+    description:
+      "Opportunity intake. Weighted score ranks bids; convert awarded bids to jobs.",
     color: "#0F766E",
     icon: "target",
     scope: "global",
@@ -618,7 +889,11 @@ export const APP_PRESETS: AppPreset[] = [
       { from: "Bid Submitted", to: "Awarded", name: "Awarded" },
       { from: "Bid Submitted", to: "Lost", name: "Lost" },
     ],
-    config: { convertStates: ["Awarded"], convertToStateName: "Converted", costField: "est_value" },
+    config: {
+      convertStates: ["Awarded"],
+      convertToStateName: "Converted",
+      costField: "est_value",
+    },
     fields: [
       { key: "gc_name", label: "GC", fieldType: "text", showInList: true },
       {
@@ -629,13 +904,41 @@ export const APP_PRESETS: AppPreset[] = [
         options: PROJECT_TYPE_PRESETS.map(p => ({ value: p, label: p })),
       },
       { key: "location", label: "Location", fieldType: "text" },
-      { key: "est_tons", label: "Est. Tons", fieldType: "decimal", showInList: true },
-      { key: "est_value", label: "Est. Contract Value", fieldType: "currency", isFinancial: true, showInList: true },
-      { key: "est_margin_pct", label: "Est. Margin %", fieldType: "decimal", isFinancial: true },
-      { key: "win_probability", label: "Win Probability %", fieldType: "number" },
-      { key: "strategic_fit", label: "Strategic Fit (1–5)", fieldType: "number" },
+      {
+        key: "est_tons",
+        label: "Est. Tons",
+        fieldType: "decimal",
+        showInList: true,
+      },
+      {
+        key: "est_value",
+        label: "Est. Contract Value",
+        fieldType: "currency",
+        isFinancial: true,
+        showInList: true,
+      },
+      {
+        key: "est_margin_pct",
+        label: "Est. Margin %",
+        fieldType: "decimal",
+        isFinancial: true,
+      },
+      {
+        key: "win_probability",
+        label: "Win Probability %",
+        fieldType: "number",
+      },
+      {
+        key: "strategic_fit",
+        label: "Strategic Fit (1–5)",
+        fieldType: "number",
+      },
       { key: "risk_rating", label: "Risk (1–5)", fieldType: "number" },
-      { key: "scope_notes", label: "Scope / Exclusions Notes", fieldType: "richtext" },
+      {
+        key: "scope_notes",
+        label: "Scope / Exclusions Notes",
+        fieldType: "richtext",
+      },
     ],
   },
 ];

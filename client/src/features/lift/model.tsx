@@ -10,9 +10,13 @@ export { liftFromPieces } from "./modelLoad";
 export const MODEL_HANDOFF_KEY = "sbp.liftModelPieces";
 export function useLiftModel(projectId: number) {
   const api = useModel(projectId);
-  const imported = trpc.modelImports.pieces.useQuery({ projectId }, {
-    retry: false, staleTime: 30_000,
-  });
+  const imported = trpc.modelImports.pieces.useQuery(
+    { projectId },
+    {
+      retry: false,
+      staleTime: 30_000,
+    }
+  );
   const catalog = useMemo(
     () => buildWorkspaceCatalog(api.sheets, api.recs, api.cfg),
     [api.sheets, api.recs, api.cfg]
@@ -22,10 +26,15 @@ export function useLiftModel(projectId: number) {
     [catalog, api.cfg.workspace]
   );
   const pieces = useMemo(
-    () => mergeLiftModelPieces(model.pieces, imported.data?.pieces, imported.error),
+    () =>
+      mergeLiftModelPieces(model.pieces, imported.data?.pieces, imported.error),
     [model.pieces, imported.data, imported.error]
   );
-  return { pieces, loading: api.loading || imported.isLoading, error: api.error };
+  return {
+    pieces,
+    loading: api.loading || imported.isLoading,
+    error: api.error,
+  };
 }
 export function LiftModelLoader({
   jobId,

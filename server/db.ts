@@ -3,40 +3,50 @@ import { drizzle } from "drizzle-orm/mysql2";
 import { InsertUser, users } from "../drizzle/schema";
 import { ENV } from "./_core/env";
 import { sharedHosting as sharedAuthMode } from "./tenancy";
-import { createPool } from 'mysql2';
-import { createTenantPool } from './tenantPool';
-import {scopedTransaction} from './transactionContext';
-import { sharedHosting, requireTenant } from './tenancy';
+import { createPool } from "mysql2";
+import { createTenantPool } from "./tenantPool";
+import { scopedTransaction } from "./transactionContext";
+import { sharedHosting, requireTenant } from "./tenancy";
 
 let _db: ReturnType<typeof drizzle> | null = null;
 const tenantDbs = new Map<string, ReturnType<typeof drizzle>>();
 const tenantPools = new Map<string, ReturnType<typeof createPool>>();
 /** Process shutdown / isolated integration-test cleanup. Never exposed as a customer API. */
 export async function closeTenantDatabases() {
-  await Promise.all([...tenantPools.values()].map(pool=>new Promise<void>((resolve,reject)=>pool.end(error=>error?reject(error):resolve()))));
-  tenantPools.clear();tenantDbs.clear();
+  await Promise.all(
+    [...tenantPools.values()].map(
+      pool =>
+        new Promise<void>((resolve, reject) =>
+          pool.end(error => (error ? reject(error) : resolve()))
+        )
+    )
+  );
+  tenantPools.clear();
+  tenantDbs.clear();
 }
 
 // Lazily create the drizzle instance so local tooling can run without a DB.
-export async function getDb():Promise<ReturnType<typeof drizzle>|null> {
-  const transaction=scopedTransaction();
-  if(transaction)return transaction;
+export async function getDb(): Promise<ReturnType<typeof drizzle> | null> {
+  const transaction = scopedTransaction();
+  if (transaction) return transaction;
   if (sharedHosting()) {
     const tenant = requireTenant();
     let scoped = tenantDbs.get(tenant.id);
     if (!scoped) {
       const pool = createTenantPool(tenant.databaseUrl);
       scoped = drizzle(pool);
-      tenantPools.set(tenant.id,pool);
+      tenantPools.set(tenant.id, pool);
       tenantDbs.set(tenant.id, scoped);
     }
     return scoped;
   }
   if (!_db && process.env.DATABASE_URL) {
     try {
-      if (process.env.LOCAL_MODE === 'true') {
+      if (process.env.LOCAL_MODE === "true") {
         const pool = createPool(process.env.DATABASE_URL);
-        pool.on('connection', connection => connection.query("SET time_zone = '+00:00'"));
+        pool.on("connection", connection =>
+          connection.query("SET time_zone = '+00:00'")
+        );
         _db = drizzle(pool);
       } else _db = drizzle(process.env.DATABASE_URL);
     } catch (error) {
@@ -66,9 +76,18 @@ export async function upsertUser(user: InsertUser): Promise<void> {
   const d = await db();
 
   try {
-    const existing = await d.select().from(users).where(eq(users.openId, user.openId)).limit(1);
+    const existing = await d
+      .select()
+      .from(users)
+      .where(eq(users.openId, user.openId))
+      .limit(1);
 
-    if (sharedAuthMode() && (!existing.length || !existing[0].isActive || existing[0].accessType === "passive")) {
+    if (
+      sharedAuthMode() &&
+      (!existing.length ||
+        !existing[0].isActive ||
+        existing[0].accessType === "passive")
+    ) {
       throw new Error("Active provisioned tenant membership required");
     }
     if (!sharedAuthMode() && !existing.length && user.email) {
@@ -92,11 +111,18 @@ export async function upsertUser(user: InsertUser): Promise<void> {
     }
 
     if (existing.length) {
-      const set: Partial<InsertUser> = { lastSignedIn: user.lastSignedIn ?? new Date() };
-      if (user.email !== undefined && !existing[0].email) set.email = user.email;
+      const set: Partial<InsertUser> = {
+        lastSignedIn: user.lastSignedIn ?? new Date(),
+      };
+      if (user.email !== undefined && !existing[0].email)
+        set.email = user.email;
       if (user.name && !existing[0].name) set.name = user.name;
       if (user.loginMethod !== undefined) set.loginMethod = user.loginMethod;
-      if (!sharedAuthMode() && user.openId === ENV.ownerOpenId && existing[0].role !== "admin") {
+      if (
+        !sharedAuthMode() &&
+        user.openId === ENV.ownerOpenId &&
+        existing[0].role !== "admin"
+      ) {
         set.role = "admin";
         set.accessType = "full";
       }
@@ -104,7 +130,11 @@ export async function upsertUser(user: InsertUser): Promise<void> {
       return;
     }
 
-    const anyAdmin = await d.select({ id: users.id }).from(users).where(eq(users.role, "admin")).limit(1);
+    const anyAdmin = await d
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.role, "admin"))
+      .limit(1);
     const makeAdmin = !anyAdmin.length || user.openId === ENV.ownerOpenId;
     await d.insert(users).values({
       openId: user.openId,
@@ -127,6 +157,10 @@ export async function getUserByOpenId(openId: string) {
     console.warn("[Database] Cannot get user: database not available");
     return undefined;
   }
-  const result = await d.select().from(users).where(eq(users.openId, openId)).limit(1);
+  const result = await d
+    .select()
+    .from(users)
+    .where(eq(users.openId, openId))
+    .limit(1);
   return result.length > 0 ? result[0] : undefined;
 }

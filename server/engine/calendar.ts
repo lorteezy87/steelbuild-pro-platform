@@ -47,7 +47,11 @@ export function todayIn(timeZone = "America/Phoenix"): string {
 }
 
 export function isValidDay(date: unknown): date is string {
-  return typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(parseDay(date));
+  return (
+    typeof date === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+    !Number.isNaN(parseDay(date))
+  );
 }
 
 export class WorkCalendar {
@@ -57,7 +61,9 @@ export class WorkCalendar {
 
   constructor(spec: CalendarSpec) {
     this.hoursPerDay = spec.hoursPerDay > 0 ? spec.hoursPerDay : 8;
-    const workDays = new Set(spec.workDays.length ? spec.workDays : [1, 2, 3, 4, 5]);
+    const workDays = new Set(
+      spec.workDays.length ? spec.workDays : [1, 2, 3, 4, 5]
+    );
     const overrides = new Map<number, boolean>();
     for (const ex of spec.exceptions ?? []) {
       if (isValidDay(ex.date)) overrides.set(parseDay(ex.date), ex.isWorking);
@@ -68,7 +74,8 @@ export class WorkCalendar {
     for (let k = 0; k < SPAN; k++) {
       const dayNum = BASE + k;
       const override = overrides.get(dayNum);
-      const isWork = override !== undefined ? override : workDays.has(isoWeekday(dayNum));
+      const isWork =
+        override !== undefined ? override : workDays.has(isoWeekday(dayNum));
       this.work[k] = isWork ? 1 : 0;
       this.cum[k] = count;
       if (isWork) count++;

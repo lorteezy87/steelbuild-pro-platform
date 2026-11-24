@@ -101,7 +101,11 @@ export const financialsRouter = router({
     .mutation(async ({ ctx, input }) => {
       await requireJobModule(ctx, input.projectId, "project.financials");
       const p = await getProjectOr404(input.projectId);
-      const result = await repriceUnpricedLabor(p.id, { id: ctx.user.id, name: ctx.user.name || `User ${ctx.user.id}` }, await orgToday());
+      const result = await repriceUnpricedLabor(
+        p.id,
+        { id: ctx.user.id, name: ctx.user.name || `User ${ctx.user.id}` },
+        await orgToday()
+      );
       if (result.repriced) await recomputeProject(p.id);
       return result;
     }),
@@ -140,7 +144,10 @@ export const financialsRouter = router({
         p.contractType === "lump_sum" ? revisedContract * pct : tmRevenue;
       // Same rule as the stored forecast (engine/projection.ts), computed live so it never lags recorded cost.
       const straightLine = straightLineCost(costs.total, p.percentComplete);
-      const eac = p.budget > 0 ? Math.max(p.budget, costs.total, straightLine ?? 0) : null;
+      const eac =
+        p.budget > 0
+          ? Math.max(p.budget, costs.total, straightLine ?? 0)
+          : null;
       const forecast = financialForecast(eac, costs.total, revisedContract);
       const billedToDate =
         Number(inv?.bill ?? 0) + Number(expInv?.bill ?? 0) + co.coBilled;
@@ -244,7 +251,9 @@ export const financialsRouter = router({
         forecastBasis:
           eac == null
             ? ("unavailable" as const)
-            : straightLine != null && straightLine > p.budget && straightLine >= costs.total
+            : straightLine != null &&
+                straightLine > p.budget &&
+                straightLine >= costs.total
               ? ("straight_line_overrun" as const)
               : costs.total > p.budget
                 ? ("actual_over_budget" as const)

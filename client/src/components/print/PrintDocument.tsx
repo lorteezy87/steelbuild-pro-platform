@@ -60,7 +60,9 @@ export function PrintDocument({
   className?: string;
 }) {
   useForceLightTheme();
-  const company = trpc.company.profile.useQuery(undefined, { staleTime: 300_000 });
+  const company = trpc.company.profile.useQuery(undefined, {
+    staleTime: 300_000,
+  });
   const { ref } = useRefData();
   const printed = useRef(false);
   const c = company.data;
@@ -80,20 +82,33 @@ export function PrintDocument({
     if (!ready || !company.data || company.error) return;
     let cancelled = false;
     const images = Array.from(sheetRef.current?.querySelectorAll("img") ?? []);
-    const waiting = images.map(img => img.complete ? Promise.resolve() : new Promise<void>(resolve => {
-      img.addEventListener("load", () => resolve(), { once: true });
-      img.addEventListener("error", () => resolve(), { once: true });
-    }));
-    void Promise.all([...waiting, document.fonts?.ready ?? Promise.resolve()]).then(() => {
+    const waiting = images.map(img =>
+      img.complete
+        ? Promise.resolve()
+        : new Promise<void>(resolve => {
+            img.addEventListener("load", () => resolve(), { once: true });
+            img.addEventListener("error", () => resolve(), { once: true });
+          })
+    );
+    void Promise.all([
+      ...waiting,
+      document.fonts?.ready ?? Promise.resolve(),
+    ]).then(() => {
       if (!cancelled) setAssetsReady(true);
     });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [ready, company.data, company.error, children]);
 
   useEffect(() => {
     if (!ready || !assetsReady || !company.data || printed.current) return;
-    if (new URLSearchParams(window.location.search).get("autoprint") !== "1") return;
-    const t = window.setTimeout(() => { printed.current = true; window.print(); }, 150);
+    if (new URLSearchParams(window.location.search).get("autoprint") !== "1")
+      return;
+    const t = window.setTimeout(() => {
+      printed.current = true;
+      window.print();
+    }, 150);
     return () => window.clearTimeout(t);
   }, [ready, assetsReady, company.data]);
 
@@ -102,21 +117,46 @@ export function PrintDocument({
     else window.location.assign("/");
   };
 
-  const contact = [c?.address, c?.phone, c?.email, c?.website].filter(Boolean).join("  ·  ");
+  const contact = [c?.address, c?.phone, c?.email, c?.website]
+    .filter(Boolean)
+    .join("  ·  ");
 
   return (
-    <div className={cn("ks-print-root min-h-dvh bg-neutral-300 text-neutral-900 print:bg-white", orientation === "landscape" && "ks-print-landscape")}>
+    <div
+      className={cn(
+        "ks-print-root min-h-dvh bg-neutral-300 text-neutral-900 print:bg-white",
+        orientation === "landscape" && "ks-print-landscape"
+      )}
+    >
       <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-neutral-300 bg-white px-3 py-2 print:hidden">
         <Button variant="outline" size="sm" onClick={goBack}>
           <ArrowLeft className="size-4" /> Back
         </Button>
-        <div className="min-w-0 flex-1 truncate text-sm font-semibold">{[docNumber, title].filter(Boolean).join(" · ")}</div>
-        <span className="hidden text-xs text-neutral-600 md:inline">Choose “Save as PDF” in the print dialog for a PDF copy.</span>
-        <Button size="sm" onClick={() => window.print()} disabled={!ready || !assetsReady || !!company.error}>
+        <div className="min-w-0 flex-1 truncate text-sm font-semibold">
+          {[docNumber, title].filter(Boolean).join(" · ")}
+        </div>
+        <span className="hidden text-xs text-neutral-600 md:inline">
+          Choose “Save as PDF” in the print dialog for a PDF copy.
+        </span>
+        <Button
+          size="sm"
+          onClick={() => window.print()}
+          disabled={!ready || !assetsReady || !!company.error}
+        >
           <Printer className="size-4" /> Print / PDF
         </Button>
       </div>
-      {company.error && <div role="alert" className="bg-red-50 p-3 text-sm text-red-900 print:hidden">Company letterhead could not be loaded. <button className="underline" onClick={() => void company.refetch()}>Retry</button></div>}
+      {company.error && (
+        <div
+          role="alert"
+          className="bg-red-50 p-3 text-sm text-red-900 print:hidden"
+        >
+          Company letterhead could not be loaded.{" "}
+          <button className="underline" onClick={() => void company.refetch()}>
+            Retry
+          </button>
+        </div>
+      )}
       <div className="overflow-x-auto print:overflow-visible">
         <article
           ref={sheetRef}
@@ -127,29 +167,65 @@ export function PrintDocument({
           )}
         >
           <header className="flex items-start gap-4 border-b-2 border-neutral-900 pb-3">
-            <img src={c?.logoUrl || DEFAULT_LOGO} alt="Company logo" onError={e => { if (!e.currentTarget.src.endsWith(DEFAULT_LOGO)) e.currentTarget.src = DEFAULT_LOGO; }} className="h-14 w-auto max-w-[160px] object-contain" />
+            <img
+              src={c?.logoUrl || DEFAULT_LOGO}
+              alt="Company logo"
+              onError={e => {
+                if (!e.currentTarget.src.endsWith(DEFAULT_LOGO))
+                  e.currentTarget.src = DEFAULT_LOGO;
+              }}
+              className="h-14 w-auto max-w-[160px] object-contain"
+            />
             <div className="min-w-0 flex-1">
-              <div className="text-base font-bold leading-tight">{c?.name ?? " "}</div>
-              {contact && <div className="mt-0.5 text-[10px] leading-snug text-neutral-700">{contact}</div>}
-              {c?.license && <div className="text-[10px] text-neutral-700">License {c.license}</div>}
+              <div className="text-base font-bold leading-tight">
+                {c?.name ?? " "}
+              </div>
+              {contact && (
+                <div className="mt-0.5 text-[10px] leading-snug text-neutral-700">
+                  {contact}
+                </div>
+              )}
+              {c?.license && (
+                <div className="text-[10px] text-neutral-700">
+                  License {c.license}
+                </div>
+              )}
             </div>
             <div className="text-right">
-              <div className="text-lg font-bold uppercase leading-tight tracking-wide">{title}</div>
-              {docNumber && <div className="font-mono text-sm font-semibold">{docNumber}</div>}
+              <div className="text-lg font-bold uppercase leading-tight tracking-wide">
+                {title}
+              </div>
+              {docNumber && (
+                <div className="font-mono text-sm font-semibold">
+                  {docNumber}
+                </div>
+              )}
             </div>
           </header>
-          {subtitle && <div className="mt-2 text-sm font-semibold">{subtitle}</div>}
+          {subtitle && (
+            <div className="mt-2 text-sm font-semibold">{subtitle}</div>
+          )}
           {meta.length > 0 && (
             <dl className="mt-3 grid grid-cols-4 border-l border-t border-neutral-500 text-[11px]">
               {meta.map((m, i) => (
-                <div key={i} className={cn("border-b border-r border-neutral-500 px-2 py-1", m.wide && "col-span-2")}>
-                  <dt className="text-[9px] font-semibold uppercase tracking-wider text-neutral-600">{m.label}</dt>
+                <div
+                  key={i}
+                  className={cn(
+                    "border-b border-r border-neutral-500 px-2 py-1",
+                    m.wide && "col-span-2"
+                  )}
+                >
+                  <dt className="text-[9px] font-semibold uppercase tracking-wider text-neutral-600">
+                    {m.label}
+                  </dt>
                   <dd className="mt-0.5 font-medium">{m.value ?? "—"}</dd>
                 </div>
               ))}
             </dl>
           )}
-          <div className="ks-print-body mt-4 text-[11px] leading-relaxed">{children}</div>
+          <div className="ks-print-body mt-4 text-[11px] leading-relaxed">
+            {children}
+          </div>
           <footer className="mt-6 flex items-end justify-between gap-4 border-t border-neutral-400 pt-2 text-[9px] text-neutral-600">
             <span>{c?.footerNote}</span>
             <span className="whitespace-nowrap">
@@ -164,7 +240,15 @@ export function PrintDocument({
 }
 
 /** Heading + content block that avoids splitting across pages where possible. */
-export function PrintSection({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
+export function PrintSection({
+  title,
+  children,
+  className,
+}: {
+  title: string;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
     <section className={cn("ks-print-section", className)}>
       <h2>{title}</h2>
@@ -176,7 +260,12 @@ export function PrintSection({ title, children, className }: { title: string; ch
 /** Signature lines for sign-off blocks (foreman, PM, GC). */
 export function PrintSignatures({ labels }: { labels: string[] }) {
   return (
-    <div className="ks-print-avoid-break mt-6 grid gap-6" style={{ gridTemplateColumns: `repeat(${Math.min(labels.length, 3)}, 1fr)` }}>
+    <div
+      className="ks-print-avoid-break mt-6 grid gap-6"
+      style={{
+        gridTemplateColumns: `repeat(${Math.min(labels.length, 3)}, 1fr)`,
+      }}
+    >
       {labels.map(l => (
         <div key={l}>
           <div className="h-8 border-b border-neutral-800" />

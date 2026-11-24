@@ -10,7 +10,15 @@ import { toast } from "sonner";
 export type CommentEntity = "project" | "task" | "logItem" | "dailyReport";
 
 /** Threaded comments with @mentions (type @Name). Following is automatic on comment. */
-export function CommentsPanel({ entityType, entityId, className }: { entityType: CommentEntity; entityId: number; className?: string }) {
+export function CommentsPanel({
+  entityType,
+  entityId,
+  className,
+}: {
+  entityType: CommentEntity;
+  entityId: number;
+  className?: string;
+}) {
   const utils = trpc.useUtils();
   const q = trpc.collab.comments.useQuery({ entityType, entityId });
   const add = trpc.collab.addComment.useMutation({
@@ -28,7 +36,11 @@ export function CommentsPanel({ entityType, entityId, className }: { entityType:
   const [body, setBody] = useState("");
   return (
     <div className={cn("flex flex-col gap-3", className)}>
-      {(q.data ?? []).length === 0 && !q.isLoading && <div className="text-[12.5px] text-muted-foreground">No comments yet.</div>}
+      {(q.data ?? []).length === 0 && !q.isLoading && (
+        <div className="text-[12.5px] text-muted-foreground">
+          No comments yet.
+        </div>
+      )}
       <ul className="flex flex-col gap-3">
         {(q.data ?? []).map(c => (
           <li key={c.id} className="group flex gap-2.5">
@@ -37,8 +49,12 @@ export function CommentsPanel({ entityType, entityId, className }: { entityType:
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline gap-2">
-                <span className="text-[12.5px] font-semibold">{c.userName ?? "User"}</span>
-                <span className="text-[11.5px] text-muted-foreground">{fmtAgo(c.createdAt)}</span>
+                <span className="text-[12.5px] font-semibold">
+                  {c.userName ?? "User"}
+                </span>
+                <span className="text-[11.5px] text-muted-foreground">
+                  {fmtAgo(c.createdAt)}
+                </span>
                 {c.mine && (
                   <button
                     type="button"
@@ -50,7 +66,9 @@ export function CommentsPanel({ entityType, entityId, className }: { entityType:
                   </button>
                 )}
               </div>
-              <div className="whitespace-pre-wrap text-[13px] leading-relaxed">{highlightMentions(c.body)}</div>
+              <div className="whitespace-pre-wrap text-[13px] leading-relaxed">
+                {highlightMentions(c.body)}
+              </div>
             </div>
           </li>
         ))}
@@ -63,11 +81,16 @@ export function CommentsPanel({ entityType, entityId, className }: { entityType:
           rows={2}
           className="bg-[var(--ks-paper)]"
           onKeyDown={e => {
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && body.trim()) add.mutate({ entityType, entityId, body });
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && body.trim())
+              add.mutate({ entityType, entityId, body });
           }}
         />
         <div className="flex justify-end">
-          <Button size="sm" disabled={!body.trim() || add.isPending} onClick={() => add.mutate({ entityType, entityId, body })}>
+          <Button
+            size="sm"
+            disabled={!body.trim() || add.isPending}
+            onClick={() => add.mutate({ entityType, entityId, body })}
+          >
             Comment
           </Button>
         </div>
@@ -89,11 +112,18 @@ function highlightMentions(text: string) {
   );
 }
 
-export function FollowButton({ entityType, entityId }: { entityType: CommentEntity; entityId: number }) {
+export function FollowButton({
+  entityType,
+  entityId,
+}: {
+  entityType: CommentEntity;
+  entityId: number;
+}) {
   const utils = trpc.useUtils();
   const q = trpc.collab.followState.useQuery({ entityType, entityId });
   const m = trpc.collab.setFollow.useMutation({
-    onSuccess: () => utils.collab.followState.invalidate({ entityType, entityId }),
+    onSuccess: () =>
+      utils.collab.followState.invalidate({ entityType, entityId }),
     onError: e => toast.error(errMsg(e)),
   });
   const following = q.data?.following ?? false;
@@ -104,27 +134,61 @@ export function FollowButton({ entityType, entityId }: { entityType: CommentEnti
       onClick={() => m.mutate({ entityType, entityId, follow: !following })}
       title={(q.data?.followers ?? []).map(f => f.name).join(", ")}
     >
-      {following ? <BellOff className="size-3.5" /> : <Bell className="size-3.5" />}
+      {following ? (
+        <BellOff className="size-3.5" />
+      ) : (
+        <Bell className="size-3.5" />
+      )}
       {following ? "Unfollow" : "Follow"}
-      <span className="num text-[11px] text-muted-foreground">{q.data?.followers.length ?? 0}</span>
+      <span className="num text-[11px] text-muted-foreground">
+        {q.data?.followers.length ?? 0}
+      </span>
     </Button>
   );
 }
 
 /** Activity stream for one job (or all visible jobs when projectId is omitted). */
-export function ActivityFeed({ projectId, limit = 40, className }: { projectId?: number; limit?: number; className?: string }) {
+export function ActivityFeed({
+  projectId,
+  limit = 40,
+  className,
+}: {
+  projectId?: number;
+  limit?: number;
+  className?: string;
+}) {
   const q = trpc.collab.activity.useQuery({ projectId, limit });
-  if (q.isLoading) return <div className="px-4 py-6 text-[12.5px] text-muted-foreground">Loading activity…</div>;
+  if (q.isLoading)
+    return (
+      <div className="px-4 py-6 text-[12.5px] text-muted-foreground">
+        Loading activity…
+      </div>
+    );
   const rows = q.data ?? [];
-  if (!rows.length) return <div className="px-4 py-6 text-[12.5px] text-muted-foreground">No activity yet.</div>;
+  if (!rows.length)
+    return (
+      <div className="px-4 py-6 text-[12.5px] text-muted-foreground">
+        No activity yet.
+      </div>
+    );
   return (
     <ol className={cn("flex flex-col", className)}>
       {rows.map(a => (
-        <li key={a.id} className="flex gap-3 border-b border-[var(--ks-rule-soft)] px-4 py-2 last:border-0">
-          <div className="num w-16 shrink-0 pt-0.5 text-[11px] text-muted-foreground">{fmtAgo(a.createdAt)}</div>
+        <li
+          key={a.id}
+          className="flex gap-3 border-b border-[var(--ks-rule-soft)] px-4 py-2 last:border-0"
+        >
+          <div className="num w-16 shrink-0 pt-0.5 text-[11px] text-muted-foreground">
+            {fmtAgo(a.createdAt)}
+          </div>
           <div className="min-w-0 text-[13px]">
-            <span className="font-semibold">{a.userName ?? "System"}</span> <span>{a.summary}</span>
-            {!projectId && a.projectCode && <span className="num ml-1.5 text-[11.5px] text-muted-foreground">· {a.projectCode}</span>}
+            <span className="font-semibold">{a.userName ?? "System"}</span>{" "}
+            <span>{a.summary}</span>
+            {!projectId && a.projectCode && (
+              <span className="num ml-1.5 text-[11.5px] text-muted-foreground">
+                · {a.projectCode}
+              </span>
+            )}
           </div>
         </li>
       ))}

@@ -1,6 +1,11 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { evaluateFormula } from "@shared/formula";
-import { customFieldDefs, customFieldValues, projects, tasks } from "../../drizzle/schema";
+import {
+  customFieldDefs,
+  customFieldValues,
+  projects,
+  tasks,
+} from "../../drizzle/schema";
 import { db } from "../db";
 import { bad } from "../routers/_util";
 
@@ -12,13 +17,21 @@ export async function getDefs(entityType: string, projectType?: string | null) {
   const rows = await d
     .select()
     .from(customFieldDefs)
-    .where(and(eq(customFieldDefs.entityType, entityType), eq(customFieldDefs.isActive, true)))
+    .where(
+      and(
+        eq(customFieldDefs.entityType, entityType),
+        eq(customFieldDefs.isActive, true)
+      )
+    )
     .orderBy(asc(customFieldDefs.sortOrder), asc(customFieldDefs.id));
   if (projectType === undefined) return rows;
   return rows.filter(r => !r.projectType || r.projectType === projectType);
 }
 
-export async function getValues(entityType: string, entityIds: number[]): Promise<Map<number, FieldValues>> {
+export async function getValues(
+  entityType: string,
+  entityIds: number[]
+): Promise<Map<number, FieldValues>> {
   const out = new Map<number, FieldValues>();
   if (!entityIds.length) return out;
   const d = await db();
@@ -27,7 +40,12 @@ export async function getValues(entityType: string, entityIds: number[]): Promis
   const rows = await d
     .select()
     .from(customFieldValues)
-    .where(and(eq(customFieldValues.entityType, entityType), inArray(customFieldValues.entityId, entityIds)));
+    .where(
+      and(
+        eq(customFieldValues.entityType, entityType),
+        inArray(customFieldValues.entityId, entityIds)
+      )
+    );
   for (const r of rows) {
     const def = byId.get(r.defId);
     if (!def) continue;
@@ -37,7 +55,11 @@ export async function getValues(entityType: string, entityIds: number[]): Promis
   return out;
 }
 
-export function maskFinancial(defs: FieldDef[], values: FieldValues, canFinancial: boolean): FieldValues {
+export function maskFinancial(
+  defs: FieldDef[],
+  values: FieldValues,
+  canFinancial: boolean
+): FieldValues {
   if (canFinancial) return values;
   const hidden = new Set(defs.filter(x => x.isFinancial).map(x => x.key));
   const out: FieldValues = {};
@@ -56,12 +78,14 @@ function coerce(def: FieldDef, v: unknown): unknown {
     case "number":
     case "decimal":
     case "currency": {
-      const n = typeof v === "number" ? v : Number(String(v).replace(/[$,\s]/g, ""));
+      const n =
+        typeof v === "number" ? v : Number(String(v).replace(/[$,\s]/g, ""));
       if (!Number.isFinite(n)) bad(`${def.label} must be a number`);
       return def.fieldType === "number" ? Math.round(n) : n;
     }
     case "date":
-      if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) bad(`${def.label} must be a date (YYYY-MM-DD)`);
+      if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v))
+        bad(`${def.label} must be a date (YYYY-MM-DD)`);
       return v;
     case "boolean":
       return Boolean(v);
@@ -102,10 +126,14 @@ export async function saveValues(opts: {
   preserveRollups?: boolean;
 }): Promise<FieldValues> {
   const d = await db();
-  const projectType = typeof opts.base.projectType === "string" || opts.base.projectType === null
-    ? opts.base.projectType : undefined;
+  const projectType =
+    typeof opts.base.projectType === "string" || opts.base.projectType === null
+      ? opts.base.projectType
+      : undefined;
   const defs = await getDefs(opts.entityType, projectType);
-  const current = (await getValues(opts.entityType, [opts.entityId])).get(opts.entityId) ?? {};
+  const current =
+    (await getValues(opts.entityType, [opts.entityId])).get(opts.entityId) ??
+    {};
   const merged: FieldValues = { ...current };
 
   for (const def of defs) {
@@ -117,9 +145,13 @@ export async function saveValues(opts: {
 
   if (opts.enforceRequired) {
     const missing = defs.filter(
-      x => x.required && x.fieldType !== "formula" && (merged[x.key] == null || merged[x.key] === "")
+      x =>
+        x.required &&
+        x.fieldType !== "formula" &&
+        (merged[x.key] == null || merged[x.key] === "")
     );
-    if (missing.length) bad(`Required: ${missing.map(m => m.label).join(", ")}`);
+    if (missing.length)
+      bad(`Required: ${missing.map(m => m.label).join(", ")}`);
   }
 
   // Formulas see standard fields + custom values; evaluated in definition order.
@@ -140,32 +172,67 @@ export async function saveValues(opts: {
   for (const def of defs) {
     if (!(def.key in merged)) continue;
     const value = merged[def.key];
-    const numValue = typeof value === "number" && Number.isFinite(value) ? value : null;
+    const numValue =
+      typeof value === "number" && Number.isFinite(value) ? value : null;
     const textValue =
-      value == null ? null : Array.isArray(value) ? value.join(",").slice(0, 500) : String(value).slice(0, 500);
+      value == null
+        ? null
+        : Array.isArray(value)
+          ? value.join(",").slice(0, 500)
+          : String(value).slice(0, 500);
     await d
       .insert(customFieldValues)
-      .values({ defId: def.id, entityType: opts.entityType, entityId: opts.entityId, value: value ?? null, numValue, textValue })
-      .onDuplicateKeyUpdate({ set: { value: value ?? null, numValue, textValue } });
+      .values({
+        defId: def.id,
+        entityType: opts.entityType,
+        entityId: opts.entityId,
+        value: value ?? null,
+        numValue,
+        textValue,
+      })
+      .onDuplicateKeyUpdate({
+        set: { value: value ?? null, numValue, textValue },
+      });
   }
   return merged;
 }
 
 /** Recompute formula fields only (e.g. after standard fields change). */
-export async function refreshFormulas(entityType: string, entityId: number, base: Record<string, unknown>, today: string) {
+export async function refreshFormulas(
+  entityType: string,
+  entityId: number,
+  base: Record<string, unknown>,
+  today: string
+) {
   const defs = await getDefs(entityType);
   if (!defs.some(x => x.fieldType === "formula")) return;
-  return saveValues({ entityType, entityId, values: {}, base, canFinancial: true, today, preserveRollups: base.isSummary === true });
+  return saveValues({
+    entityType,
+    entityId,
+    values: {},
+    base,
+    canFinancial: true,
+    today,
+    preserveRollups: base.isSummary === true,
+  });
 }
 
 /** Refresh formulas and numeric rollups in child-before-parent order after recompute. */
 export async function rollupTaskFields(projectId: number, today?: string) {
   const d = await db();
-  const [project] = await d.select({ projectType: projects.projectType }).from(projects).where(eq(projects.id, projectId)).limit(1);
+  const [project] = await d
+    .select({ projectType: projects.projectType })
+    .from(projects)
+    .where(eq(projects.id, projectId))
+    .limit(1);
   const allDefs = await getDefs("task", project?.projectType);
   const defs = allDefs.filter(x => x.rollup !== "none");
-  if (!defs.length && (!today || !allDefs.some(x => x.fieldType === "formula"))) return;
-  const rows = await d.select().from(tasks).where(eq(tasks.projectId, projectId));
+  if (!defs.length && (!today || !allDefs.some(x => x.fieldType === "formula")))
+    return;
+  const rows = await d
+    .select()
+    .from(tasks)
+    .where(eq(tasks.projectId, projectId));
   const byId = new Map(rows.map(r => [r.id, r]));
   const values = await getValues(
     "task",
@@ -187,24 +254,51 @@ export async function rollupTaskFields(projectId: number, today?: string) {
     if (ch.length) {
       const merged = { ...(values.get(id) ?? {}) };
       for (const def of defs) {
-        const nums = ch.map(child => values.get(child)?.[def.key])
-          .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+        const nums = ch
+          .map(child => values.get(child)?.[def.key])
+          .filter(
+            (v): v is number => typeof v === "number" && Number.isFinite(v)
+          );
         let out: number | null = null;
         if (nums.length) {
           if (def.rollup === "sum") out = nums.reduce((a, b) => a + b, 0);
-          if (def.rollup === "avg") out = nums.reduce((a, b) => a + b, 0) / nums.length;
+          if (def.rollup === "avg")
+            out = nums.reduce((a, b) => a + b, 0) / nums.length;
           if (def.rollup === "min") out = Math.min(...nums);
           if (def.rollup === "max") out = Math.max(...nums);
         }
         merged[def.key] = out;
-        await d.insert(customFieldValues)
-          .values({ defId: def.id, entityType: "task", entityId: id, value: out, numValue: out, textValue: out == null ? null : String(out) })
-          .onDuplicateKeyUpdate({ set: { value: out, numValue: out, textValue: out == null ? null : String(out) } });
+        await d
+          .insert(customFieldValues)
+          .values({
+            defId: def.id,
+            entityType: "task",
+            entityId: id,
+            value: out,
+            numValue: out,
+            textValue: out == null ? null : String(out),
+          })
+          .onDuplicateKeyUpdate({
+            set: {
+              value: out,
+              numValue: out,
+              textValue: out == null ? null : String(out),
+            },
+          });
       }
       values.set(id, merged);
     }
     if (today) {
-      const refreshed = await refreshFormulas("task", id, { ...byId.get(id)!, projectType: project?.projectType, isSummary: ch.length > 0 }, today);
+      const refreshed = await refreshFormulas(
+        "task",
+        id,
+        {
+          ...byId.get(id)!,
+          projectType: project?.projectType,
+          isSummary: ch.length > 0,
+        },
+        today
+      );
       if (refreshed) values.set(id, refreshed);
     }
   };
@@ -219,5 +313,10 @@ export async function deleteValues(entityType: string, entityIds: number[]) {
   const d = await db();
   await d
     .delete(customFieldValues)
-    .where(and(eq(customFieldValues.entityType, entityType), inArray(customFieldValues.entityId, entityIds)));
+    .where(
+      and(
+        eq(customFieldValues.entityType, entityType),
+        inArray(customFieldValues.entityId, entityIds)
+      )
+    );
 }

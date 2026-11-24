@@ -48,7 +48,10 @@ export type ContinuationRow = {
   overbilled: boolean;
 };
 
-export type ContinuationTotals = Omit<ContinuationRow, "sovLineId" | "section" | "itemNo" | "description" | "overbilled">;
+export type ContinuationTotals = Omit<
+  ContinuationRow,
+  "sovLineId" | "section" | "itemNo" | "description" | "overbilled"
+>;
 
 export type PayAppSummary = {
   /** 1. Original subcontract sum (base lines). */
@@ -83,15 +86,24 @@ export type PayAppSheet = {
   summary: PayAppSummary;
 };
 
-const cents = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
+const cents = (value: number) =>
+  Math.round((value + Number.EPSILON) * 100) / 100;
 const SECTION_ORDER: Record<SovSection, number> = { base: 0, change_order: 1 };
 
-export function sortSovLines<T extends { section: SovSection; itemNo: number; id: number }>(lines: T[]): T[] {
-  return [...lines].sort((a, b) => SECTION_ORDER[a.section] - SECTION_ORDER[b.section] || a.itemNo - b.itemNo || a.id - b.id);
+export function sortSovLines<
+  T extends { section: SovSection; itemNo: number; id: number },
+>(lines: T[]): T[] {
+  return [...lines].sort(
+    (a, b) =>
+      SECTION_ORDER[a.section] - SECTION_ORDER[b.section] ||
+      a.itemNo - b.itemNo ||
+      a.id - b.id
+  );
 }
 
 function totals(rows: ContinuationRow[]): ContinuationTotals {
-  const sum = (pick: (row: ContinuationRow) => number) => cents(rows.reduce((total, row) => total + pick(row), 0));
+  const sum = (pick: (row: ContinuationRow) => number) =>
+    cents(rows.reduce((total, row) => total + pick(row), 0));
   const scheduledValue = sum(row => row.scheduledValue);
   const totalToDate = sum(row => row.totalToDate);
   return {
@@ -115,7 +127,9 @@ function earnedLessRetainage(apps: PayAppInput[], upTo: PayAppInput): number {
     for (const entry of app.entries) work += entry.thisPeriod;
   }
   for (const entry of upTo.entries) stored += entry.stored;
-  const retainage = cents((work * upTo.retainagePct) / 100) + cents((stored * upTo.storedRetainagePct) / 100);
+  const retainage =
+    cents((work * upTo.retainagePct) / 100) +
+    cents((stored * upTo.storedRetainagePct) / 100);
   return cents(work + stored - retainage);
 }
 
@@ -123,13 +137,21 @@ function earnedLessRetainage(apps: PayAppInput[], upTo: PayAppInput): number {
  * The continuation sheet and summary for one application. `apps` is every application on the job (any order);
  * earlier numbers feed column D and line 7. Lines added to the SOV after an application simply show zero on it.
  */
-export function computePayApp(lines: SovLineInput[], apps: PayAppInput[], appId: number): PayAppSheet {
+export function computePayApp(
+  lines: SovLineInput[],
+  apps: PayAppInput[],
+  appId: number
+): PayAppSheet {
   const app = apps.find(candidate => candidate.id === appId);
   if (!app) throw new Error("Pay application not found");
   const earlier = apps.filter(candidate => candidate.number < app.number);
   const previousByLine = new Map<number, number>();
   for (const prior of earlier) {
-    for (const entry of prior.entries) previousByLine.set(entry.sovLineId, (previousByLine.get(entry.sovLineId) ?? 0) + entry.thisPeriod);
+    for (const entry of prior.entries)
+      previousByLine.set(
+        entry.sovLineId,
+        (previousByLine.get(entry.sovLineId) ?? 0) + entry.thisPeriod
+      );
   }
   const current = new Map(app.entries.map(entry => [entry.sovLineId, entry]));
   const rows = sortSovLines(lines).map((line): ContinuationRow => {
@@ -149,12 +171,17 @@ export function computePayApp(lines: SovLineInput[], apps: PayAppInput[], appId:
       totalToDate,
       pct: line.scheduledValue ? totalToDate / line.scheduledValue : null,
       balance: cents(line.scheduledValue - totalToDate),
-      retainage: cents(((previous + thisPeriod) * app.retainagePct) / 100 + (stored * app.storedRetainagePct) / 100),
+      retainage: cents(
+        ((previous + thisPeriod) * app.retainagePct) / 100 +
+          (stored * app.storedRetainagePct) / 100
+      ),
       overbilled: totalToDate > cents(line.scheduledValue) + 0.005,
     };
   });
   const base = totals(rows.filter(row => row.section === "base"));
-  const changeOrder = totals(rows.filter(row => row.section === "change_order"));
+  const changeOrder = totals(
+    rows.filter(row => row.section === "change_order")
+  );
   const grand = totals(rows);
 
   const work = cents(grand.previous + grand.thisPeriod);
@@ -162,7 +189,11 @@ export function computePayApp(lines: SovLineInput[], apps: PayAppInput[], appId:
   const retainageStored = cents((grand.stored * app.storedRetainagePct) / 100);
   const retainage = cents(retainageWork + retainageStored);
   const earned = cents(grand.totalToDate - retainage);
-  const prior = earlier.length ? earlier.reduce((latest, candidate) => (candidate.number > latest.number ? candidate : latest)) : null;
+  const prior = earlier.length
+    ? earlier.reduce((latest, candidate) =>
+        candidate.number > latest.number ? candidate : latest
+      )
+    : null;
   const previousCertificates = prior ? earnedLessRetainage(apps, prior) : 0;
   const sumToDate = cents(base.scheduledValue + changeOrder.scheduledValue);
   return {
@@ -188,7 +219,12 @@ export function computePayApp(lines: SovLineInput[], apps: PayAppInput[], appId:
 }
 
 /** This-period dollars that bring a line to `pctToDate` (0–100) complete, given what is already on it. */
-export function thisPeriodForPercent(scheduledValue: number, previous: number, stored: number, pctToDate: number): number {
+export function thisPeriodForPercent(
+  scheduledValue: number,
+  previous: number,
+  stored: number,
+  pctToDate: number
+): number {
   return cents((scheduledValue * pctToDate) / 100 - previous - stored);
 }
 
@@ -196,13 +232,21 @@ export function thisPeriodForPercent(scheduledValue: number, previous: number, s
  * Lines pasted from a spreadsheet: one per row, description then value, separated by a tab (Excel copy) or
  * by the last run of spaces before the number. "$", thousands commas and a leading item number are accepted.
  */
-export function parsePastedSovLines(text: string): { lines: { description: string; scheduledValue: number }[]; skipped: string[] } {
+export function parsePastedSovLines(text: string): {
+  lines: { description: string; scheduledValue: number }[];
+  skipped: string[];
+} {
   const lines: { description: string; scheduledValue: number }[] = [];
   const skipped: string[] = [];
   for (const raw of text.split(/\r?\n/)) {
     const row = raw.trim();
     if (!row) continue;
-    const cells = row.includes("\t") ? row.split("\t").map(cell => cell.trim()).filter(Boolean) : null;
+    const cells = row.includes("\t")
+      ? row
+          .split("\t")
+          .map(cell => cell.trim())
+          .filter(Boolean)
+      : null;
     let description = "";
     let valueText = "";
     if (cells && cells.length >= 2) {
@@ -211,7 +255,9 @@ export function parsePastedSovLines(text: string): { lines: { description: strin
       description = cells[start];
       valueText = cells.slice(start + 1).find(cell => /\d/.test(cell)) ?? "";
     } else {
-      const match = row.match(/^(?:\d{1,3}[.)]?\s+)?(.*?)[\s:]+\(?\$?\s*(-?[\d,]+(?:\.\d{1,2})?)\)?$/);
+      const match = row.match(
+        /^(?:\d{1,3}[.)]?\s+)?(.*?)[\s:]+\(?\$?\s*(-?[\d,]+(?:\.\d{1,2})?)\)?$/
+      );
       if (match) [, description, valueText] = match;
     }
     const value = Number(valueText.replace(/[$,\s]/g, ""));
@@ -219,7 +265,10 @@ export function parsePastedSovLines(text: string): { lines: { description: strin
       skipped.push(row.slice(0, 80));
       continue;
     }
-    lines.push({ description: description.slice(0, 300), scheduledValue: cents(value) });
+    lines.push({
+      description: description.slice(0, 300),
+      scheduledValue: cents(value),
+    });
   }
   return { lines, skipped };
 }

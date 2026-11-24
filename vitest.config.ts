@@ -20,6 +20,11 @@ export default defineConfig({
     // Individual concurrency regressions still launch their own racing operations.
     maxWorkers: 4,
     minWorkers: 1,
-    include: ["server/**/*.test.ts", "server/**/*.spec.ts", "client/src/**/*.test.ts", "shared/**/*.test.ts"],
+    include: [
+      "server/**/*.test.ts",
+      "server/**/*.spec.ts",
+      "client/src/**/*.test.ts",
+      "shared/**/*.test.ts",
+    ],
   },
 });

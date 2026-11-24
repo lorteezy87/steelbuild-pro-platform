@@ -14,9 +14,7 @@ const isNonEmptyString = (value: unknown): value is string =>
   typeof value === "string" && value.trim().length > 0;
 
 const buildEndpointUrl = (baseUrl: string): string => {
-  const normalizedBase = baseUrl.endsWith("/")
-    ? baseUrl
-    : `${baseUrl}/`;
+  const normalizedBase = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
   return new URL(
     "webdevtoken.v1.WebDevService/SendNotification",
     normalizedBase
@@ -68,16 +66,26 @@ export async function notifyOwner(
 ): Promise<boolean> {
   const { title, content } = validatePayload(payload);
 
-  if (process.env.LOCAL_MODE === 'true') {
+  if (process.env.LOCAL_MODE === "true") {
     const [{ db }, { users, notifications }, { and, eq }] = await Promise.all([
-      import('../db'), import('../../drizzle/schema'), import('drizzle-orm'),
+      import("../db"),
+      import("../../drizzle/schema"),
+      import("drizzle-orm"),
     ]);
     const d = await db();
-    const recipients = await d.select({ id: users.id }).from(users).where(and(eq(users.role, 'admin'), eq(users.isActive, true)));
+    const recipients = await d
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.role, "admin"), eq(users.isActive, true)));
     if (!recipients.length) return false;
-    await d.insert(notifications).values(recipients.map(user => ({
-      userId: user.id, title: title.slice(0, 255), body: title.length > 255 ? `${title}\n\n${content}` : content, link: '/',
-    })));
+    await d.insert(notifications).values(
+      recipients.map(user => ({
+        userId: user.id,
+        title: title.slice(0, 255),
+        body: title.length > 255 ? `${title}\n\n${content}` : content,
+        link: "/",
+      }))
+    );
     return true;
   }
 

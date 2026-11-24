@@ -1,6 +1,14 @@
 /** Markups drawn in SVG whose user units are page units. k = screen px per page unit (strokes and tags stay a fixed screen size). */
 import { memo, type ReactNode } from "react";
-import { HIGHLIGHT, centroid, cloudArcs, measureText, toPage, type Mark, type P2 } from "./marks";
+import {
+  HIGHLIGHT,
+  centroid,
+  cloudArcs,
+  measureText,
+  toPage,
+  type Mark,
+  type P2,
+} from "./marks";
 
 const HALO = "#fbfaf8";
 
@@ -21,7 +29,19 @@ export type ShapeProps = {
   live?: boolean;
 };
 
-export function Shape({ kind, pts, color: col, tag, note, k, W, H, fpu, selected, live }: ShapeProps) {
+export function Shape({
+  kind,
+  pts,
+  color: col,
+  tag,
+  note,
+  k,
+  W,
+  H,
+  fpu,
+  selected,
+  live,
+}: ShapeProps) {
   if (!pts.length) return null;
   const sw = 1.6 / k,
     sw2 = selected ? sw * 2.2 : sw * 1.4;
@@ -49,20 +69,69 @@ export function Shape({ kind, pts, color: col, tag, note, k, W, H, fpu, selected
   const tagEl =
     !live && tag ? (
       <g>
-        <rect x={a[0] + 4 / k} y={a[1] - 18 / k} width={(tag.length * 7 + 8) / k} height={15 / k} fill="#1b1f23" />
-        <text x={a[0] + 8 / k} y={a[1] - 7 / k} fontSize={11 / k} fill="#fbfaf8" fontFamily="IBM Plex Mono, ui-monospace, monospace">
+        <rect
+          x={a[0] + 4 / k}
+          y={a[1] - 18 / k}
+          width={(tag.length * 7 + 8) / k}
+          height={15 / k}
+          fill="#1b1f23"
+        />
+        <text
+          x={a[0] + 8 / k}
+          y={a[1] - 7 / k}
+          fontSize={11 / k}
+          fill="#fbfaf8"
+          fontFamily="IBM Plex Mono, ui-monospace, monospace"
+        >
           {tag}
         </text>
       </g>
     ) : null;
   let body: ReactNode = null;
-  if (kind === "rect") body = <rect x={x0} y={y0} width={w} height={h} fill="none" stroke={col} strokeWidth={sw2} />;
+  if (kind === "rect")
+    body = (
+      <rect
+        x={x0}
+        y={y0}
+        width={w}
+        height={h}
+        fill="none"
+        stroke={col}
+        strokeWidth={sw2}
+      />
+    );
   else if (kind === "highlight")
-    body = <rect x={x0} y={y0} width={w} height={h} fill={HIGHLIGHT} fillOpacity={0.35} stroke={selected ? col : "none"} strokeWidth={sw} />;
+    body = (
+      <rect
+        x={x0}
+        y={y0}
+        width={w}
+        height={h}
+        fill={HIGHLIGHT}
+        fillOpacity={0.35}
+        stroke={selected ? col : "none"}
+        strokeWidth={sw}
+      />
+    );
   else if (kind === "cloud") {
     const arcs = cloudArcs(x0, y0, w, h, W, H);
-    body = <path d={`M${x0} ${y0}` + arcs.map(q => ` A${q.r} ${q.r} 0 0 1 ${q.x} ${q.y}`).join("")} fill="none" stroke={col} strokeWidth={sw2} />;
-  } else if (kind === "arrow" || kind === "length" || kind === "cal" || kind.startsWith("plugin:")) {
+    body = (
+      <path
+        d={
+          `M${x0} ${y0}` +
+          arcs.map(q => ` A${q.r} ${q.r} 0 0 1 ${q.x} ${q.y}`).join("")
+        }
+        fill="none"
+        stroke={col}
+        strokeWidth={sw2}
+      />
+    );
+  } else if (
+    kind === "arrow" ||
+    kind === "length" ||
+    kind === "cal" ||
+    kind.startsWith("plugin:")
+  ) {
     const ang = Math.atan2(b[1] - a[1], b[0] - a[0]),
       hl = 12 / k;
     const head: P2[] | null =
@@ -76,13 +145,40 @@ export function Shape({ kind, pts, color: col, tag, note, k, W, H, fpu, selected
       const t = 6 / k,
         nx = -Math.sin(ang) * t,
         ny = Math.cos(ang) * t;
-      return <line x1={p[0] - nx} y1={p[1] - ny} x2={p[0] + nx} y2={p[1] + ny} stroke={col} strokeWidth={sw2} />;
+      return (
+        <line
+          x1={p[0] - nx}
+          y1={p[1] - ny}
+          x2={p[0] + nx}
+          y2={p[1] + ny}
+          stroke={col}
+          strokeWidth={sw2}
+        />
+      );
     };
-    const lab = kind === "length" ? measureText("length", pts, fpu) : kind === "cal" ? "known length" : "";
+    const lab =
+      kind === "length"
+        ? measureText("length", pts, fpu)
+        : kind === "cal"
+          ? "known length"
+          : "";
     body = (
       <>
-        <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={col} strokeWidth={kind.startsWith("plugin:") ? sw * 2 : sw2} strokeLinecap="round" />
-        {head && <polygon points={[b, ...head].map(p => p.join(",")).join(" ")} fill={col} />}
+        <line
+          x1={a[0]}
+          y1={a[1]}
+          x2={b[0]}
+          y2={b[1]}
+          stroke={col}
+          strokeWidth={kind.startsWith("plugin:") ? sw * 2 : sw2}
+          strokeLinecap="round"
+        />
+        {head && (
+          <polygon
+            points={[b, ...head].map(p => p.join(",")).join(" ")}
+            fill={col}
+          />
+        )}
         {!head && !kind.startsWith("plugin:") && tick(a)}
         {!head && !kind.startsWith("plugin:") && tick(b)}
         {lab && label(lab, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 6 / k])}
@@ -91,7 +187,14 @@ export function Shape({ kind, pts, color: col, tag, note, k, W, H, fpu, selected
   } else if (kind === "area") {
     body = (
       <>
-        <polygon points={pts.map(p => p.join(",")).join(" ")} fill={col} fillOpacity={0.12} stroke={col} strokeWidth={sw2} strokeLinejoin="round" />
+        <polygon
+          points={pts.map(p => p.join(",")).join(" ")}
+          fill={col}
+          fillOpacity={0.12}
+          stroke={col}
+          strokeWidth={sw2}
+          strokeLinejoin="round"
+        />
         {pts.length >= 3 && label(measureText("area", pts, fpu), centroid(pts))}
       </>
     );
@@ -99,23 +202,57 @@ export function Shape({ kind, pts, color: col, tag, note, k, W, H, fpu, selected
     body = pts.map((p, i) => (
       <g key={i}>
         <circle cx={p[0]} cy={p[1]} r={9 / k} fill={col} fillOpacity={0.9} />
-        <text x={p[0]} y={p[1] + 4 / k} fontSize={10 / k} textAnchor="middle" fill={HALO} fontFamily="IBM Plex Mono, ui-monospace, monospace">
+        <text
+          x={p[0]}
+          y={p[1] + 4 / k}
+          fontSize={10 / k}
+          textAnchor="middle"
+          fill={HALO}
+          fontFamily="IBM Plex Mono, ui-monospace, monospace"
+        >
           {i + 1}
         </text>
       </g>
     ));
   else if (kind === "pen")
-    body = <polyline points={pts.map(p => p.join(",")).join(" ")} fill="none" stroke={col} strokeWidth={sw2} strokeLinejoin="round" strokeLinecap="round" />;
+    body = (
+      <polyline
+        points={pts.map(p => p.join(",")).join(" ")}
+        fill="none"
+        stroke={col}
+        strokeWidth={sw2}
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
+    );
   else if (kind === "text") {
     const fs = Math.max(W, H) * 0.008,
       t = note || "…";
     body = (
       <>
-        <text x={a[0]} y={a[1]} fontSize={fs} fill={col} fontWeight={600} stroke={HALO} strokeWidth={Math.max(W, H) * 0.0025} paintOrder="stroke">
+        <text
+          x={a[0]}
+          y={a[1]}
+          fontSize={fs}
+          fill={col}
+          fontWeight={600}
+          stroke={HALO}
+          strokeWidth={Math.max(W, H) * 0.0025}
+          paintOrder="stroke"
+        >
           {t}
         </text>
         {selected && (
-          <rect x={a[0]} y={a[1] - fs * 1.1} width={fs * 0.55 * t.length} height={fs * 1.4} fill="none" stroke={col} strokeWidth={sw} strokeDasharray={4 / k} />
+          <rect
+            x={a[0]}
+            y={a[1] - fs * 1.1}
+            width={fs * 0.55 * t.length}
+            height={fs * 1.4}
+            fill="none"
+            stroke={col}
+            strokeWidth={sw}
+            strokeDasharray={4 / k}
+          />
         )}
       </>
     );
@@ -123,7 +260,12 @@ export function Shape({ kind, pts, color: col, tag, note, k, W, H, fpu, selected
     const r = (selected ? 11 : 9) / k;
     body = (
       <>
-        <path d={`M${a[0]} ${a[1]} l${-r * 0.7} ${-r * 1.4} a${r} ${r} 0 1 1 ${r * 1.4} 0 z`} fill={col} stroke={HALO} strokeWidth={1.5 / k} />
+        <path
+          d={`M${a[0]} ${a[1]} l${-r * 0.7} ${-r * 1.4} a${r} ${r} 0 1 1 ${r * 1.4} 0 z`}
+          fill={col}
+          stroke={HALO}
+          strokeWidth={1.5 / k}
+        />
         <circle cx={a[0]} cy={a[1] - r * 2} r={r * 0.4} fill={HALO} />
       </>
     );
@@ -169,7 +311,16 @@ type LayerProps = {
 };
 
 /** Every stored markup of the page (memoized: drawing a new shape doesn't redraw the rest). */
-export const MarkupLayer = memo(function MarkupLayer({ marks, W, H, k, fpu, sel, edit, rev }: LayerProps) {
+export const MarkupLayer = memo(function MarkupLayer({
+  marks,
+  W,
+  H,
+  k,
+  fpu,
+  sel,
+  edit,
+  rev,
+}: LayerProps) {
   return (
     <>
       {marks.map(m => (

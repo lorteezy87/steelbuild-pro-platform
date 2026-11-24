@@ -30,8 +30,13 @@ describe("financial forecast completeness", () => {
 
 describe("posted production basis", () => {
   it("retains small piece quantities rather than applying currency precision to tons", () => {
-    expect(postedProduction([{ tons: 8 / 2000, pieces: 1 }], 20, 1)).toMatchObject({
-      knownTons: 0.004, actualTons: 0.004, costPerTon: 5000, status: "recorded",
+    expect(
+      postedProduction([{ tons: 8 / 2000, pieces: 1 }], 20, 1)
+    ).toMatchObject({
+      knownTons: 0.004,
+      actualTons: 0.004,
+      costPerTon: 5000,
+      status: "recorded",
     });
   });
   it("sums posted approved tons rather than inferring production from planned tons or percent", () => {

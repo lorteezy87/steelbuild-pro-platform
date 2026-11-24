@@ -29,7 +29,12 @@ function DependencyRow({
 }) {
   const targetJob = trpc.projects.get.useQuery(
     { id: link.projectId ?? 0 },
-    { enabled: !link.restricted && direction === "successor" && link.projectId !== projectId }
+    {
+      enabled:
+        !link.restricted &&
+        direction === "successor" &&
+        link.projectId !== projectId,
+    }
   );
   const canEdit =
     direction === "predecessor" || link.projectId === projectId
@@ -50,7 +55,9 @@ function DependencyRow({
     <tr>
       <td>
         {link.restricted ? (
-          <span className="text-muted-foreground">Restricted external task</span>
+          <span className="text-muted-foreground">
+            Restricted external task
+          </span>
         ) : (
           <Link
             href={`/jobs/${link.projectId}/tasks?task=${id}`}
@@ -135,7 +142,12 @@ export function TaskDependencies({
   const canEdit = data.privileges.includes("task.edit");
   // Links are picked from this task's own job only (never the company-wide task list).
   const results = trpc.tasks.search.useQuery(
-    { q: search, leavesOnly: true, projectId: data.task.projectId, limit: 1000 },
+    {
+      q: search,
+      leavesOnly: true,
+      projectId: data.task.projectId,
+      limit: 1000,
+    },
     { enabled: adding }
   );
   const candidates = useMemo(
@@ -253,7 +265,11 @@ export function TaskDependencies({
               <SimpleSelect
                 value={selected}
                 onChange={setSelected}
-                placeholder={results.isLoading ? "Loading this job's tasks…" : "Select a task…"}
+                placeholder={
+                  results.isLoading
+                    ? "Loading this job's tasks…"
+                    : "Select a task…"
+                }
                 options={candidates.map(t => ({
                   value: String(t.id),
                   label: `${t.wbs} ${t.name}`,
@@ -261,7 +277,9 @@ export function TaskDependencies({
               />
               {results.data && !candidates.length && (
                 <p className="mt-1 text-[12px] text-muted-foreground">
-                  {search ? "No other tasks in this job match." : "No other tasks in this job to link."}
+                  {search
+                    ? "No other tasks in this job match."
+                    : "No other tasks in this job to link."}
                 </p>
               )}
             </Field>

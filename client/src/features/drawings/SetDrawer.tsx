@@ -10,27 +10,55 @@ import { useRefData } from "@/lib/ref";
 import { trpc } from "@/lib/trpc";
 import { SET_KINDS, pendingRev, setIssueState } from "@shared/drawings";
 import { IssueForm, SetForm, SheetForm } from "./Forms";
-import { STATUS_TONE, revLabel, revsOf, statusLabel, useDrawingsRefresh, type DSet, type Register } from "./model";
+import {
+  STATUS_TONE,
+  revLabel,
+  revsOf,
+  statusLabel,
+  useDrawingsRefresh,
+  type DSet,
+  type Register,
+} from "./model";
 
-export function SetDrawer({ reg, set, onClose, onOpenSheet }: { reg: Register & { projectId: number }; set: DSet; onClose: () => void; onOpenSheet: (id: number) => void }) {
+export function SetDrawer({
+  reg,
+  set,
+  onClose,
+  onOpenSheet,
+}: {
+  reg: Register & { projectId: number };
+  set: DSet;
+  onClose: () => void;
+  onOpenSheet: (id: number) => void;
+}) {
   const { userName } = useRefData();
   const refresh = useDrawingsRefresh(reg.projectId);
   const [edit, setEdit] = useState(false);
   const [issue, setIssue] = useState(false);
   const [addSheet, setAddSheet] = useState(false);
-  const history = trpc.drawings.history.useQuery({ kind: "drawingSet", id: set.id });
+  const history = trpc.drawings.history.useQuery({
+    kind: "drawingSet",
+    id: set.id,
+  });
   const remove = trpc.drawings.removeSet.useMutation({
     onSuccess: r => {
       void refresh();
-      toast.success(`Set ${set.number} deleted${r.moved ? ` — ${r.moved} sheet${r.moved === 1 ? "" : "s"} kept, not in a set` : ""}.`);
+      toast.success(
+        `Set ${set.number} deleted${r.moved ? ` — ${r.moved} sheet${r.moved === 1 ? "" : "s"} kept, not in a set` : ""}.`
+      );
       onClose();
     },
     onError: e => toast.error(errMsg(e)),
   });
 
   const kids = reg.sheets.filter(x => x.setId === set.id);
-  const issues = reg.issues.filter(q => q.setId === set.id).sort((a, b) => b.number - a.number);
-  const si = setIssueState(issues, kids.map(x => ({ ...x, revs: revsOf(x) })));
+  const issues = reg.issues
+    .filter(q => q.setId === set.id)
+    .sort((a, b) => b.number - a.number);
+  const si = setIssueState(
+    issues,
+    kids.map(x => ({ ...x, revs: revsOf(x) }))
+  );
   const last = issues[0];
   // Sheets whose issued revision differs from what the last set issue sent (or that it didn't send).
   const changed = last
@@ -42,9 +70,18 @@ export function SetDrawer({ reg, set, onClose, onOpenSheet }: { reg: Register & 
     : [];
   const pendK = kids.filter(x => pendingRev(x.revs));
   const allIss = si.issued > 0 && si.issued === si.total;
-  const stLabel = last ? `Issue ${last.number}` : allIss ? "Issued" : si.issued ? "Part issued" : "Not issued";
-  const stTone = last || (allIss && si.rel) ? "green" : si.issued ? "blue" : "gray";
-  const counts = (["REL", "REV", "RR", "HOLD", "DET"] as const).map(k => [k, kids.filter(x => x.status === k).length] as const).filter(([, n]) => n);
+  const stLabel = last
+    ? `Issue ${last.number}`
+    : allIss
+      ? "Issued"
+      : si.issued
+        ? "Part issued"
+        : "Not issued";
+  const stTone =
+    last || (allIss && si.rel) ? "green" : si.issued ? "blue" : "gray";
+  const counts = (["REL", "REV", "RR", "HOLD", "DET"] as const)
+    .map(k => [k, kids.filter(x => x.status === k).length] as const)
+    .filter(([, n]) => n);
 
   return (
     <RecordDrawer
@@ -62,12 +99,20 @@ export function SetDrawer({ reg, set, onClose, onOpenSheet }: { reg: Register & 
       actions={
         <>
           {reg.canEdit && (
-            <Button size="sm" onClick={() => setIssue(true)} disabled={!kids.length}>
+            <Button
+              size="sm"
+              onClick={() => setIssue(true)}
+              disabled={!kids.length}
+            >
               Record issue
             </Button>
           )}
           {reg.canUpload && (
-            <Button size="sm" variant="outline" onClick={() => setAddSheet(true)}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setAddSheet(true)}
+            >
               Add sheet
             </Button>
           )}
@@ -112,19 +157,31 @@ export function SetDrawer({ reg, set, onClose, onOpenSheet }: { reg: Register & 
         </div>
         {changed.length > 0 && (
           <div className="border border-[var(--ks-rule)] bg-[var(--ks-amber-soft)] px-3 py-2 text-[12.5px]">
-            {changed.length} sheet{changed.length === 1 ? "" : "s"} changed since issue {last!.number}: {changed.slice(0, 8).map(x => `${x.sheetNumber} R${x.currentRev}`).join(", ")}
+            {changed.length} sheet{changed.length === 1 ? "" : "s"} changed
+            since issue {last!.number}:{" "}
+            {changed
+              .slice(0, 8)
+              .map(x => `${x.sheetNumber} R${x.currentRev}`)
+              .join(", ")}
             {changed.length > 8 ? "…" : ""}.
           </div>
         )}
         {pendK.length > 0 && (
           <div className="text-[12.5px] text-muted-foreground">
-            {pendK.length} sheet{pendK.length === 1 ? "" : "s"} with a revision not yet issued: {pendK.slice(0, 8).map(x => x.sheetNumber).join(", ")}
+            {pendK.length} sheet{pendK.length === 1 ? "" : "s"} with a revision
+            not yet issued:{" "}
+            {pendK
+              .slice(0, 8)
+              .map(x => x.sheetNumber)
+              .join(", ")}
             {pendK.length > 8 ? "…" : ""}.
           </div>
         )}
 
         <section>
-          <div className="label-caps mb-2 text-[11px] text-[var(--ks-ink)]">Sheets</div>
+          <div className="label-caps mb-2 text-[11px] text-[var(--ks-ink)]">
+            Sheets
+          </div>
           {kids.length ? (
             <table className="ks-table">
               <thead>
@@ -139,15 +196,29 @@ export function SetDrawer({ reg, set, onClose, onOpenSheet }: { reg: Register & 
                 {kids.map(x => {
                   const p = pendingRev(x.revs);
                   return (
-                    <tr key={x.id} className="cursor-pointer" onClick={() => onOpenSheet(x.id)}>
+                    <tr
+                      key={x.id}
+                      className="cursor-pointer"
+                      onClick={() => onOpenSheet(x.id)}
+                    >
                       <td className="num font-medium">{x.sheetNumber}</td>
                       <td className="max-w-[260px] truncate">{x.title}</td>
                       <td className="num">
                         {revLabel(x)}
-                        {p && <span className="ml-1 text-[var(--ks-accent-ink)]">→{p.number}</span>}
+                        {p && (
+                          <span className="ml-1 text-[var(--ks-accent-ink)]">
+                            →{p.number}
+                          </span>
+                        )}
                       </td>
                       <td>
-                        <Pill tone={STATUS_TONE[x.status as keyof typeof STATUS_TONE] ?? "gray"} dot>
+                        <Pill
+                          tone={
+                            STATUS_TONE[x.status as keyof typeof STATUS_TONE] ??
+                            "gray"
+                          }
+                          dot
+                        >
                           {statusLabel(x.status)}
                         </Pill>
                       </td>
@@ -157,27 +228,43 @@ export function SetDrawer({ reg, set, onClose, onOpenSheet }: { reg: Register & 
               </tbody>
             </table>
           ) : (
-            <div className="text-[12.5px] text-muted-foreground">No sheets in this set yet.</div>
+            <div className="text-[12.5px] text-muted-foreground">
+              No sheets in this set yet.
+            </div>
           )}
         </section>
 
         <section>
-          <div className="label-caps mb-2 text-[11px] text-[var(--ks-ink)]">Issues</div>
+          <div className="label-caps mb-2 text-[11px] text-[var(--ks-ink)]">
+            Issues
+          </div>
           {issues.length ? (
             <div className="space-y-2">
               {issues.map(q => (
-                <details key={q.id} className="border border-[var(--ks-rule)] bg-[var(--ks-paper)] px-3 py-2 text-[12.5px]">
+                <details
+                  key={q.id}
+                  className="border border-[var(--ks-rule)] bg-[var(--ks-paper)] px-3 py-2 text-[12.5px]"
+                >
                   <summary className="cursor-pointer">
-                    <span className="font-semibold">Issue {q.number}</span> · {fmtDate(q.issueDate)} · {q.purpose} · {q.sheets.length} sheet{q.sheets.length === 1 ? "" : "s"}
+                    <span className="font-semibold">Issue {q.number}</span> ·{" "}
+                    {fmtDate(q.issueDate)} · {q.purpose} · {q.sheets.length}{" "}
+                    sheet{q.sheets.length === 1 ? "" : "s"}
                     {q.issuedBy ? ` · ${userName(q.issuedBy)}` : ""}
                   </summary>
-                  {q.note && <div className="mt-1 text-muted-foreground">{q.note}</div>}
+                  {q.note && (
+                    <div className="mt-1 text-muted-foreground">{q.note}</div>
+                  )}
                   <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
                     {q.sheets.map(s => (
                       <span key={s.sheetId} className="num">
                         {s.fileUrl ? (
-                          <a href={s.fileUrl} target={FILE_TAB} className="inline-flex items-center gap-0.5 text-[var(--ks-accent-ink)] hover:underline">
-                            {s.sheet} R{s.rev} <ExternalLink className="size-3" />
+                          <a
+                            href={s.fileUrl}
+                            target={FILE_TAB}
+                            className="inline-flex items-center gap-0.5 text-[var(--ks-accent-ink)] hover:underline"
+                          >
+                            {s.sheet} R{s.rev}{" "}
+                            <ExternalLink className="size-3" />
                           </a>
                         ) : (
                           `${s.sheet} R${s.rev}`
@@ -187,39 +274,75 @@ export function SetDrawer({ reg, set, onClose, onOpenSheet }: { reg: Register & 
                   </div>
                   {q.skipped.length > 0 && (
                     <div className="mt-1 text-muted-foreground">
-                      Left out: {q.skipped.slice(0, 6).map(s => `${s.sheet} (${s.why})`).join(", ")}
-                      {q.skipped.length > 6 ? ` and ${q.skipped.length - 6} more` : ""}
+                      Left out:{" "}
+                      {q.skipped
+                        .slice(0, 6)
+                        .map(s => `${s.sheet} (${s.why})`)
+                        .join(", ")}
+                      {q.skipped.length > 6
+                        ? ` and ${q.skipped.length - 6} more`
+                        : ""}
                     </div>
                   )}
                 </details>
               ))}
             </div>
           ) : (
-            <div className="text-[12.5px] text-muted-foreground">No set issue recorded yet.</div>
+            <div className="text-[12.5px] text-muted-foreground">
+              No set issue recorded yet.
+            </div>
           )}
         </section>
 
         <section>
-          <div className="label-caps mb-2 text-[11px] text-[var(--ks-ink)]">History</div>
+          <div className="label-caps mb-2 text-[11px] text-[var(--ks-ink)]">
+            History
+          </div>
           {history.data?.length ? (
             <ul className="space-y-1.5 text-[12.5px]">
               {history.data.map(h => (
                 <li key={h.id} className="flex gap-2">
-                  <span className="num w-[128px] shrink-0 text-muted-foreground">{fmtDateTime(h.createdAt)}</span>
+                  <span className="num w-[128px] shrink-0 text-muted-foreground">
+                    {fmtDateTime(h.createdAt)}
+                  </span>
                   <span>
-                    <span className="font-medium">{h.userName ?? "System"}</span> {h.summary}
+                    <span className="font-medium">
+                      {h.userName ?? "System"}
+                    </span>{" "}
+                    {h.summary}
                   </span>
                 </li>
               ))}
             </ul>
           ) : (
-            <div className="text-[12.5px] text-muted-foreground">{history.isLoading ? "Loading…" : "No history yet."}</div>
+            <div className="text-[12.5px] text-muted-foreground">
+              {history.isLoading ? "Loading…" : "No history yet."}
+            </div>
           )}
         </section>
       </div>
-      <SetForm projectId={reg.projectId} set={set} sets={reg.sets} open={edit} onOpenChange={setEdit} />
-      <IssueForm reg={reg} set={set} kids={kids} open={issue} onOpenChange={setIssue} />
-      <SheetForm reg={reg} sheet={null} defaultSetId={set.id} open={addSheet} onOpenChange={setAddSheet} onSaved={onOpenSheet} />
+      <SetForm
+        projectId={reg.projectId}
+        set={set}
+        sets={reg.sets}
+        open={edit}
+        onOpenChange={setEdit}
+      />
+      <IssueForm
+        reg={reg}
+        set={set}
+        kids={kids}
+        open={issue}
+        onOpenChange={setIssue}
+      />
+      <SheetForm
+        reg={reg}
+        sheet={null}
+        defaultSetId={set.id}
+        open={addSheet}
+        onOpenChange={setAddSheet}
+        onSaved={onOpenSheet}
+      />
     </RecordDrawer>
   );
 }

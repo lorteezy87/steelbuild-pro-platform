@@ -11,7 +11,10 @@ export type RefData = RouterOutputs["ref"]["all"];
  * Cached for 60 s; invalidate with utils.ref.all.invalidate() after admin edits.
  */
 export function useRefData() {
-  const q = trpc.ref.all.useQuery(undefined, { staleTime: 60_000, refetchOnWindowFocus: false });
+  const q = trpc.ref.all.useQuery(undefined, {
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+  });
   const helpers = useMemo(() => {
     const d = q.data;
     const userMap = new Map((d?.users ?? []).map(u => [u.id, u]));
@@ -21,15 +24,22 @@ export function useRefData() {
     const roleMap = new Map((d?.jobRoles ?? []).map(r => [r.id, r]));
     const equipMap = new Map((d?.equipment ?? []).map(e => [e.id, e]));
     return {
-      userName: (id: number | null | undefined) => (id ? userMap.get(id)?.name ?? `User ${id}` : "—"),
-      user: (id: number | null | undefined) => (id ? userMap.get(id) : undefined),
-      companyName: (id: number | null | undefined) => (id ? companyMap.get(id)?.name ?? "—" : "—"),
-      company: (id: number | null | undefined) => (id ? companyMap.get(id) : undefined),
+      userName: (id: number | null | undefined) =>
+        id ? (userMap.get(id)?.name ?? `User ${id}`) : "—",
+      user: (id: number | null | undefined) =>
+        id ? userMap.get(id) : undefined,
+      companyName: (id: number | null | undefined) =>
+        id ? (companyMap.get(id)?.name ?? "—") : "—",
+      company: (id: number | null | undefined) =>
+        id ? companyMap.get(id) : undefined,
       app: (key: string) => appMap.get(key),
       appById: (id: number) => appById.get(id),
-      jobRoleName: (id: number | null | undefined) => (id ? roleMap.get(id)?.name ?? "—" : "—"),
-      equipmentName: (id: number | null | undefined) => (id ? equipMap.get(id)?.name ?? "—" : "—"),
-      canGlobal: (p: string) => !!d && (d.me.isAdmin || d.me.globalPrivs.includes(p as never)),
+      jobRoleName: (id: number | null | undefined) =>
+        id ? (roleMap.get(id)?.name ?? "—") : "—",
+      equipmentName: (id: number | null | undefined) =>
+        id ? (equipMap.get(id)?.name ?? "—") : "—",
+      canGlobal: (p: string) =>
+        !!d && (d.me.isAdmin || d.me.globalPrivs.includes(p as never)),
       isAdmin: !!d?.me.isAdmin,
       today: d?.today ?? new Date().toISOString().slice(0, 10),
     };

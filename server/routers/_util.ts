@@ -20,7 +20,11 @@ export function bad(message: string): never {
 
 export async function getProjectOr404(projectId: number) {
   const d = await db();
-  const [p] = await d.select().from(projects).where(eq(projects.id, projectId)).limit(1);
+  const [p] = await d
+    .select()
+    .from(projects)
+    .where(eq(projects.id, projectId))
+    .limit(1);
   if (!p) notFound("Job");
   return p;
 }
@@ -35,7 +39,8 @@ export async function getTaskOr404(taskId: number) {
 /** Remove undefined keys so partial updates don't null out columns. */
 export function defined<T extends Record<string, unknown>>(obj: T): Partial<T> {
   const out: Partial<T> = {};
-  for (const [k, v] of Object.entries(obj)) if (v !== undefined) (out as Record<string, unknown>)[k] = v;
+  for (const [k, v] of Object.entries(obj))
+    if (v !== undefined) (out as Record<string, unknown>)[k] = v;
   return out;
 }
 

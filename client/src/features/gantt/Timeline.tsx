@@ -28,7 +28,10 @@ export type DragPreview = {
   changed: boolean;
   percentComplete?: number;
   /** Summary drag: per-task previewed dates (work-calendar shift; started tasks unchanged). */
-  shift?: { dates: Map<number, { start: string; finish: string }>; workDays: number };
+  shift?: {
+    dates: Map<number, { start: string; finish: string }>;
+    workDays: number;
+  };
 };
 export type TimelineProps = {
   rows: TaskRow[];
@@ -112,7 +115,9 @@ export function TimelineRuler({
           className="absolute top-0 h-[24px] overflow-hidden border-b border-l border-[var(--ks-rule)]"
           style={{ left: span.index * dayWidth, width: span.length * dayWidth }}
         >
-          <span className="sticky left-0 inline-block whitespace-nowrap px-2 pt-[5px] text-[12px] font-semibold leading-none text-[var(--ks-ink)]">{span.label}</span>
+          <span className="sticky left-0 inline-block whitespace-nowrap px-2 pt-[5px] text-[12px] font-semibold leading-none text-[var(--ks-ink)]">
+            {span.label}
+          </span>
         </div>
       ))}
       {segments.map(segment => (
@@ -126,17 +131,29 @@ export function TimelineRuler({
         >
           <div
             className="num truncate text-[11px] leading-tight text-[var(--ks-ink-2)]"
-            title={zoom === "week" ? `Week of ${fmtDate(segment.day, { year: true })}` : fmtDate(segment.day, { year: true })}
+            title={
+              zoom === "week"
+                ? `Week of ${fmtDate(segment.day, { year: true })}`
+                : fmtDate(segment.day, { year: true })
+            }
           >
             {zoom === "day" ? (
               <>
-                <span className="text-muted-foreground">{parseDay(segment.day).toLocaleDateString("en-US", { weekday: "narrow", timeZone: "UTC" })}</span>{" "}
+                <span className="text-muted-foreground">
+                  {parseDay(segment.day).toLocaleDateString("en-US", {
+                    weekday: "narrow",
+                    timeZone: "UTC",
+                  })}
+                </span>{" "}
                 {parseDay(segment.day).getUTCDate()}
               </>
             ) : zoom === "week" ? (
               parseDay(segment.day).getUTCDate()
             ) : (
-              parseDay(segment.day).toLocaleDateString("en-US", { month: "short", timeZone: "UTC" })
+              parseDay(segment.day).toLocaleDateString("en-US", {
+                month: "short",
+                timeZone: "UTC",
+              })
             )}
           </div>
         </div>
@@ -281,8 +298,7 @@ export function Timeline(props: TimelineProps) {
       <div
         className="pointer-events-none absolute inset-0"
         style={{
-          backgroundImage:
-            `linear-gradient(to bottom, transparent ${ROW_HEIGHT - 1}px, var(--ks-rule) ${ROW_HEIGHT - 1}px)`,
+          backgroundImage: `linear-gradient(to bottom, transparent ${ROW_HEIGHT - 1}px, var(--ks-rule) ${ROW_HEIGHT - 1}px)`,
           backgroundSize: `100% ${ROW_HEIGHT}px`,
         }}
       />
@@ -406,7 +422,15 @@ export function Timeline(props: TimelineProps) {
           preview?.taskId === task.id && preview.mode !== "link";
         const start = activePreview ? preview.start : task.startDate;
         const finish = activePreview ? preview.finish : task.finishDate;
-        const pct = Math.max(0, Math.min(100, activePreview && preview.mode === "progress" ? preview.percentComplete ?? task.percentComplete : task.percentComplete));
+        const pct = Math.max(
+          0,
+          Math.min(
+            100,
+            activePreview && preview.mode === "progress"
+              ? (preview.percentComplete ?? task.percentComplete)
+              : task.percentComplete
+          )
+        );
         const tone =
           task.kind === "sequence"
             ? "var(--ks-accent)"
@@ -528,36 +552,63 @@ export function Timeline(props: TimelineProps) {
                       <div className="hazard absolute inset-0" />
                     )}
                     {bar.width > 70 && (
-                      <span
-                        className="num absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[2px] bg-[var(--ks-paper)] px-1 text-[10px] text-[var(--ks-ink)]"
-                      >
+                      <span className="num absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[2px] bg-[var(--ks-paper)] px-1 text-[10px] text-[var(--ks-ink)]">
                         {Math.round(pct)}%
                       </span>
                     )}
                   </div>
                 )}
                 {/* The name rides beside its bar, so the chart reads without looking back at the grid. Tons show only when the task has any. */}
-                {(props.labels || (task.kind === "sequence" && !summary && (task.plannedTons > 0 || task.erectedTons > 0))) && (
-                  <span className={cn("pointer-events-none absolute left-full top-1/2 ml-4 max-w-[340px] -translate-y-1/2 truncate whitespace-nowrap text-[11.5px] leading-none", summary ? "font-semibold text-[var(--ks-ink)]" : "text-[var(--ks-ink-2)]")}>
-                    {props.labels && task.name}
-                    {task.kind === "sequence" && !summary && (task.plannedTons > 0 || task.erectedTons > 0) && (
-                      <span className="num ml-2 text-[10.5px] text-muted-foreground">{fmtTons(task.erectedTons)} / {fmtTons(task.plannedTons)}</span>
+                {(props.labels ||
+                  (task.kind === "sequence" &&
+                    !summary &&
+                    (task.plannedTons > 0 || task.erectedTons > 0))) && (
+                  <span
+                    className={cn(
+                      "pointer-events-none absolute left-full top-1/2 ml-4 max-w-[340px] -translate-y-1/2 truncate whitespace-nowrap text-[11.5px] leading-none",
+                      summary
+                        ? "font-semibold text-[var(--ks-ink)]"
+                        : "text-[var(--ks-ink-2)]"
                     )}
+                  >
+                    {props.labels && task.name}
+                    {task.kind === "sequence" &&
+                      !summary &&
+                      (task.plannedTons > 0 || task.erectedTons > 0) && (
+                        <span className="num ml-2 text-[10.5px] text-muted-foreground">
+                          {fmtTons(task.erectedTons)} /{" "}
+                          {fmtTons(task.plannedTons)}
+                        </span>
+                      )}
                   </span>
                 )}
-                {props.progressable && !props.busy && !summary && task.kind !== "milestone" && (
-                  <span
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`Set percent complete for ${task.name}. Drag to change, or Enter to open task progress.`}
-                    title={`Drag progress: ${Math.round(pct)}%`}
-                    className="absolute z-30 flex h-11 w-11 -translate-x-1/2 items-end justify-center pb-1 opacity-70 hover:opacity-100 focus:opacity-100 focus-visible:outline-2 focus-visible:outline-[var(--ks-accent)]"
-                    style={{ left: `${pct}%`, top: -10, touchAction: "none" }}
-                    onClick={event => event.stopPropagation()}
-                    onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.stopPropagation(); event.preventDefault(); props.onOpen(task.id); } }}
-                    onPointerDown={event => { event.stopPropagation(); props.onBegin(event, task, "progress"); }}
-                  ><span className="h-2 w-3 border border-[var(--ks-paper)] bg-[var(--ks-ink)] [clip-path:polygon(0_0,100%_0,50%_100%)]" /></span>
-                )}
+                {props.progressable &&
+                  !props.busy &&
+                  !summary &&
+                  task.kind !== "milestone" && (
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Set percent complete for ${task.name}. Drag to change, or Enter to open task progress.`}
+                      title={`Drag progress: ${Math.round(pct)}%`}
+                      className="absolute z-30 flex h-11 w-11 -translate-x-1/2 items-end justify-center pb-1 opacity-70 hover:opacity-100 focus:opacity-100 focus-visible:outline-2 focus-visible:outline-[var(--ks-accent)]"
+                      style={{ left: `${pct}%`, top: -10, touchAction: "none" }}
+                      onClick={event => event.stopPropagation()}
+                      onKeyDown={event => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.stopPropagation();
+                          event.preventDefault();
+                          props.onOpen(task.id);
+                        }
+                      }}
+                      onPointerDown={event => {
+                        event.stopPropagation();
+                        props.onBegin(event, task, "progress");
+                      }}
+                    >
+                      <span className="h-2 w-3 border border-[var(--ks-paper)] bg-[var(--ks-ink)] [clip-path:polygon(0_0,100%_0,50%_100%)]" />
+                    </span>
+                  )}
                 {editable && (
                   <>
                     {task.kind !== "milestone" && (
@@ -607,7 +658,9 @@ export function Timeline(props: TimelineProps) {
                 className="num pointer-events-none absolute z-30 whitespace-nowrap border border-[var(--ks-graphite)] bg-[var(--ks-paper)] px-2 py-0.5 text-[10px]"
                 style={{ left: Math.max(0, bar?.x ?? 0), top: -15 }}
               >
-                {preview.mode === "progress" ? <>{preview.percentComplete}% complete</> : preview.shift ? (
+                {preview.mode === "progress" ? (
+                  <>{preview.percentComplete}% complete</>
+                ) : preview.shift ? (
                   <>
                     Shift {preview.shift.workDays > 0 ? "+" : ""}
                     {preview.shift.workDays} work days ·{" "}

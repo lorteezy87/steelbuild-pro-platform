@@ -13,7 +13,10 @@ export default function Timesheet() {
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [jobFilter, setJobFilter] = useState("all");
-  const view = useSavedViews("timesheet", { filters: { jobFilter }, apply: c => setJobFilter(c.filters.jobFilter as string ?? "all") });
+  const view = useSavedViews("timesheet", {
+    filters: { jobFilter },
+    apply: c => setJobFilter((c.filters.jobFilter as string) ?? "all"),
+  });
   const start = selectedWeek ?? weekStart(today);
   const query = trpc.time.week.useQuery(
     { weekStart: start },
