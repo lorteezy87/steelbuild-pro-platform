@@ -58,7 +58,7 @@ export const DEFAULT_PLANS: Record<PlanKey, Plan> = {
   pro: {
     label: "Pro",
     seats: 1,
-    modules: ["assistant"],
+    modules: ["financials", "assistant"],
     assistantBudgetUsd: 10,
     purchasable: true,
   },

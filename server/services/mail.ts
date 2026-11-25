@@ -33,13 +33,131 @@ export function mailConfig(
   return { url, from };
 }
 
+/**
+ * Microsoft 365 without a mailbox password: the server signs in as a registered application and
+ * sends through Microsoft Graph. Used instead of SMTP when all three settings are present.
+ *
+ *   MS_GRAPH_TENANT_ID      Directory (tenant) ID of the Microsoft 365 organization
+ *   MS_GRAPH_CLIENT_ID      Application (client) ID of the app registration
+ *   MS_GRAPH_CLIENT_SECRET  A client secret of that registration
+ *   MAIL_FROM               The mailbox to send as, for example "SteelBuild Pro <nick@your-domain.com>"
+ *
+ * The registration needs the Microsoft Graph application permission Mail.Send, with admin consent.
+ */
+export type GraphMailConfig = {
+  tenantId: string;
+  clientId: string;
+  clientSecret: string;
+  from: string;
+  sender: string;
+};
+
+export function graphMailConfig(
+  env: NodeJS.ProcessEnv = process.env
+): GraphMailConfig | null {
+  const tenantId = env.MS_GRAPH_TENANT_ID?.trim();
+  const clientId = env.MS_GRAPH_CLIENT_ID?.trim();
+  const clientSecret = env.MS_GRAPH_CLIENT_SECRET?.trim();
+  const from = env.MAIL_FROM?.trim();
+  if (!tenantId && !clientId && !clientSecret) return null;
+  if (!tenantId || !clientId || !clientSecret || !from)
+    throw new Error(
+      "Microsoft email needs MS_GRAPH_TENANT_ID, MS_GRAPH_CLIENT_ID, MS_GRAPH_CLIENT_SECRET and MAIL_FROM together"
+    );
+  // The tenant goes into a URL path; allow only an ID or a domain name.
+  if (!/^[A-Za-z0-9.-]{1,253}$/.test(tenantId))
+    throw new Error("MS_GRAPH_TENANT_ID must be a tenant ID or domain");
+  const sender = /[^\s@<]+@[^\s@>]+\.[^\s@>]+/.exec(from)?.[0];
+  if (/[\r\n]/.test(from) || !sender)
+    throw new Error("MAIL_FROM must contain one email address");
+  return { tenantId, clientId, clientSecret, from, sender };
+}
+
 export const mailEnabled = () => {
   try {
-    return mailConfig() !== null;
+    return graphMailConfig() !== null || mailConfig() !== null;
   } catch {
     return false;
   }
 };
+
+let graphFetch: typeof fetch = (...args) => fetch(...args);
+let graphToken: { key: string; token: string; expiresAt: number } | undefined;
+/** Test hook: replace fetch for Microsoft calls; pass null to restore it. Clears the cached token. */
+export function setGraphFetch(replacement: typeof fetch | null) {
+  graphFetch = replacement ?? ((...args) => fetch(...args));
+  graphToken = undefined;
+}
+
+async function graphAccessToken(config: GraphMailConfig) {
+  const key = `${config.tenantId}/${config.clientId}`;
+  if (graphToken?.key === key && graphToken.expiresAt > Date.now() + 60_000)
+    return graphToken.token;
+  const response = await graphFetch(
+    `https://login.microsoftonline.com/${config.tenantId}/oauth2/v2.0/token`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "client_credentials",
+        client_id: config.clientId,
+        client_secret: config.clientSecret,
+        scope: "https://graph.microsoft.com/.default",
+      }).toString(),
+      signal: AbortSignal.timeout(15_000),
+    }
+  );
+  const payload = (await response.json().catch(() => null)) as {
+    access_token?: string;
+    expires_in?: number;
+    error?: string;
+  } | null;
+  if (!response.ok || !payload?.access_token)
+    // Microsoft's short error code only (for example invalid_client); never the response body.
+    throw new Error(
+      `Microsoft sign-in for email failed (${payload?.error ?? response.status})`
+    );
+  graphToken = {
+    key,
+    token: payload.access_token,
+    expiresAt: Date.now() + (payload.expires_in ?? 300) * 1000,
+  };
+  return graphToken.token;
+}
+
+async function sendWithGraph(config: GraphMailConfig, mail: Mail) {
+  const token = await graphAccessToken(config);
+  const response = await graphFetch(
+    `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(config.sender)}/sendMail`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        message: {
+          subject: oneLine(mail.subject).slice(0, 200),
+          body: mail.html
+            ? { contentType: "HTML", content: mail.html }
+            : { contentType: "Text", content: mail.text },
+          toRecipients: [{ emailAddress: { address: oneLine(mail.to) } }],
+        },
+        saveToSentItems: false,
+      }),
+      signal: AbortSignal.timeout(20_000),
+    }
+  );
+  if (response.status === 401) graphToken = undefined;
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => null)) as {
+      error?: { code?: string };
+    } | null;
+    throw new Error(
+      `Microsoft refused the email (${payload?.error?.code ?? response.status})`
+    );
+  }
+}
 
 export type Mail = { to: string; subject: string; text: string; html?: string };
 
@@ -67,6 +185,11 @@ const oneLine = (value: string) => value.replace(/[\r\n]+/g, " ").trim();
  * provider refuses, so callers can decide whether that matters.
  */
 export async function sendMail(mail: Mail): Promise<boolean> {
+  const graph = graphMailConfig();
+  if (graph) {
+    await sendWithGraph(graph, mail);
+    return true;
+  }
   const config = mailConfig();
   if (!config) return false;
   await transportFactory(config.url).sendMail({

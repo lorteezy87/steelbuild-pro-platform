@@ -142,15 +142,14 @@ describe("entitlements", () => {
   });
   it("gates modules by plan, on reads as well as writes", () => {
     const pro = account({ plan: "pro" });
-    expect(() =>
-      assertAllowed(pro, { path: "financials.summary", type: "query" }, now)
-    ).toThrow(/not included in the Pro plan/);
-    expect(() =>
-      assertAllowed(pro, { path: "sov.list", type: "query" }, now)
-    ).toThrow(/not included/);
+    assertAllowed(pro, { path: "financials.summary", type: "query" }, now);
+    assertAllowed(pro, { path: "sov.list", type: "query" }, now);
     expect(() =>
       assertAllowed(pro, { path: "model.get", type: "query" }, now)
-    ).toThrow(/not included/);
+    ).toThrow(/not included in the Pro plan/);
+    expect(() =>
+      assertAllowed(pro, { path: "integration.tokens", type: "query" }, now)
+    ).toThrow(/not included in the Pro plan/);
     assertAllowed(pro, { path: "assistant.chat", type: "mutation" }, now);
     assertAllowed(pro, { path: "tasks.update", type: "mutation" }, now);
     assertAllowed(

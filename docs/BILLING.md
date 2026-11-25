@@ -13,7 +13,7 @@ Prices are set in Stripe, not in code.
 | Plan       | Sign-in seats   | Financials, SOV, pay apps | 3D model | Assistant | API and webhooks | Assistant allowance |
 | ---------- | --------------- | ------------------------- | -------- | --------- | ---------------- | ------------------- |
 | Trial      | 5               | Yes                       | Yes      | Yes       | Yes              | $5 / month          |
-| Pro        | 1               | No                        | No       | Yes       | No               | $10 / month         |
+| Pro        | 1               | Yes                       | No       | Yes       | No               | $10 / month         |
 | Team       | Quantity bought | Yes                       | Yes      | Yes       | No               | $50 / month         |
 | Enterprise | Quantity bought | Yes                       | Yes      | Yes       | Yes              | $200 / month        |
 | Internal   | No limit        | Yes                       | Yes      | Yes       | Yes              | $50 / month         |
