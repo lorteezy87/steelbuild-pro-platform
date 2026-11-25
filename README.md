@@ -88,6 +88,8 @@ CI (`.github/workflows/verify.yml`) runs type check, lint, tests and build on Li
 
 The container image (`Dockerfile`) starts through `scripts/start-hosted.sh`, which drops root, takes an encrypted off-site backup when a migration is pending, applies migrations, then starts the server.
 
+Shared hosting can also run as a paid, self-serve service: a control database for the company registry ([docs/CONTROL_PLANE.md](docs/CONTROL_PLANE.md)), a signup flow with wildcard subdomains and recorded acceptance of the legal documents ([docs/SELF_SERVE_SIGNUP.md](docs/SELF_SERVE_SIGNUP.md)), and Stripe subscriptions with plan limits enforced by the server ([docs/BILLING.md](docs/BILLING.md)).
+
 Key environment variables for self-hosted mode: `DATABASE_URL`, `PUBLIC_ORIGIN`, `LOCAL_DATA_DIR`, `SETUP_TOKEN`, and the `BACKUP_*` set for off-site backups. The AI assistant is off until `ANTHROPIC_API_KEY` is set; see [docs/ASSISTANT.md](docs/ASSISTANT.md).
 
 Never commit `.env`, a tenant registry, session secrets, uploads or backups.

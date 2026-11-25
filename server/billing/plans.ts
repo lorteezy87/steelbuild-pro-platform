@@ -1,0 +1,110 @@
+import {
+  DEFAULT_PLANS,
+  MODULES,
+  PLAN_KEYS,
+  isPlanKey,
+  type ModuleKey,
+  type Plan,
+  type PlanKey,
+} from "../../shared/plans";
+
+/**
+ * The plan catalog in force: the defaults in shared/plans.ts with any PLAN_OVERRIDES applied.
+ * PLAN_OVERRIDES is JSON such as {"pro":{"seats":2},"team":{"assistantBudgetUsd":75}}.
+ * A malformed override stops the server at startup instead of silently selling the wrong thing.
+ */
+let cache: { raw: string; plans: Record<PlanKey, Plan> } | undefined;
+
+export function planCatalog(
+  env: NodeJS.ProcessEnv = process.env
+): Record<PlanKey, Plan> {
+  const raw = env.PLAN_OVERRIDES?.trim() ?? "";
+  if (cache?.raw === raw) return cache.plans;
+  const plans = structuredClone(DEFAULT_PLANS) as Record<PlanKey, Plan>;
+  if (raw) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      throw new Error("PLAN_OVERRIDES is not valid JSON");
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+      throw new Error("PLAN_OVERRIDES must be an object keyed by plan");
+    for (const [key, change] of Object.entries(parsed)) {
+      if (!isPlanKey(key))
+        throw new Error(`PLAN_OVERRIDES names an unknown plan: ${key}`);
+      if (!change || typeof change !== "object" || Array.isArray(change))
+        throw new Error(`PLAN_OVERRIDES.${key} must be an object`);
+      const c = change as Record<string, unknown>;
+      for (const field of Object.keys(c))
+        if (
+          !["label", "seats", "modules", "assistantBudgetUsd"].includes(field)
+        )
+          throw new Error(`PLAN_OVERRIDES.${key}.${field} is not adjustable`);
+      const plan = plans[key];
+      if (c.label !== undefined) {
+        if (typeof c.label !== "string" || !c.label.trim())
+          throw new Error(`PLAN_OVERRIDES.${key}.label must be text`);
+        plan.label = c.label.trim().slice(0, 40);
+      }
+      if (c.seats !== undefined) {
+        const ok =
+          c.seats === null ||
+          c.seats === "subscription" ||
+          (Number.isInteger(c.seats) && (c.seats as number) >= 1);
+        if (!ok)
+          throw new Error(
+            `PLAN_OVERRIDES.${key}.seats must be a whole number, "subscription" or null`
+          );
+        plan.seats = c.seats as Plan["seats"];
+      }
+      if (c.modules !== undefined) {
+        if (
+          !Array.isArray(c.modules) ||
+          c.modules.some(m => !(MODULES as readonly string[]).includes(m))
+        )
+          throw new Error(
+            `PLAN_OVERRIDES.${key}.modules must list only: ${MODULES.join(", ")}`
+          );
+        plan.modules = [...new Set(c.modules as ModuleKey[])];
+      }
+      if (c.assistantBudgetUsd !== undefined) {
+        if (
+          typeof c.assistantBudgetUsd !== "number" ||
+          !Number.isFinite(c.assistantBudgetUsd) ||
+          c.assistantBudgetUsd < 0
+        )
+          throw new Error(
+            `PLAN_OVERRIDES.${key}.assistantBudgetUsd must be zero or more`
+          );
+        plan.assistantBudgetUsd = c.assistantBudgetUsd;
+      }
+    }
+  }
+  cache = { raw, plans };
+  return plans;
+}
+
+/** Stripe price ID for each plan sold through checkout: STRIPE_PRICE_PRO, STRIPE_PRICE_TEAM, STRIPE_PRICE_ENTERPRISE. */
+export function planPrices(
+  env: NodeJS.ProcessEnv = process.env
+): Partial<Record<PlanKey, string>> {
+  const prices: Partial<Record<PlanKey, string>> = {};
+  for (const key of PLAN_KEYS) {
+    if (!planCatalog(env)[key].purchasable) continue;
+    const id = env[`STRIPE_PRICE_${key.toUpperCase()}`]?.trim();
+    if (id) prices[key] = id;
+  }
+  return prices;
+}
+
+export function planForPrice(
+  priceId: string | null | undefined,
+  env: NodeJS.ProcessEnv = process.env
+): PlanKey | null {
+  if (!priceId) return null;
+  const match = Object.entries(planPrices(env)).find(
+    ([, id]) => id === priceId
+  );
+  return match ? (match[0] as PlanKey) : null;
+}

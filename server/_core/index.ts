@@ -21,6 +21,15 @@ import {
 } from "../services/exportImport";
 import { sharedHosting, tenantMiddleware } from "../tenancy";
 import { validateSharedHostingStartup } from "../tenantStartup";
+import {
+  controlPlane,
+  loadTenantRegistry,
+  startRegistryReload,
+} from "../tenantRegistry";
+import { registerPlatform } from "../platform/routes";
+import { signupSettings, sweepSignups } from "../platform/signup";
+import { planCatalog } from "../billing/plans";
+import { httpAccessError } from "../billing/entitlements";
 import { registerStorageProxy } from "./storageProxy";
 import { sql } from "drizzle-orm";
 import { db } from "../db";
@@ -46,13 +55,29 @@ async function startServer() {
     onFatal: reason =>
       shutdown ? shutdown.shutdown(reason, 1) : process.exit(1),
   });
+  // Shared hosting: read the company registry (control database or file) before anything serves.
+  await loadTenantRegistry();
   await validateSharedHostingStartup();
+  // A malformed PLAN_OVERRIDES stops the boot here, not at a customer's first request.
+  if (controlPlane()) planCatalog();
   const app = express();
   const server = createServer(app);
   app.disable("x-powered-by");
   // gzip/brotli for JSON, scripts and model text. Crews on cell data were downloading every response uncompressed.
   app.use(compression({ threshold: 1024 }));
+  // Signup and the billing webhook answer on the platform's own hostname, ahead of company routing.
+  registerPlatform(app);
   app.use(tenantMiddleware);
+  // Uploads, file downloads and the REST API follow the same plan rules as the app's own calls
+  // (which are checked per procedure). Sign-in and public configuration always answer.
+  if (sharedHosting())
+    app.use("/api", (req, res, next) => {
+      if (/^\/(trpc|auth|oidc|oauth|platform|health)(\/|$)/.test(req.path))
+        return next();
+      const denied = httpAccessError({ method: req.method });
+      if (denied) return void res.status(denied.status).json(denied);
+      next();
+    });
   // Body parsing: 50 MB for signed-in sessions (uploads travel as JSON), 1 MB for everyone else.
   app.use(sessionAwareBodyParsers(token => sdk.verifySession(token)));
   await prepareLocal(app);
@@ -91,7 +116,19 @@ async function startServer() {
   registerModelImportFiles(app);
   registerExportRoutes(app);
   // REST API v2 (bearer tokens)
-  app.use("/api/v2", createApiV2Router());
+  app.use(
+    "/api/v2",
+    (req, res, next) => {
+      // Same plan rules as the app: the API is its own module, and a lapsed company is read-only.
+      const denied = httpAccessError({
+        method: req.method,
+        module: "integrations",
+      });
+      if (denied) return void res.status(denied.status).json(denied);
+      next();
+    },
+    createApiV2Router()
+  );
   // tRPC API
   app.use(
     "/api/trpc",
@@ -145,6 +182,11 @@ async function startServer() {
     () => {
       console.log(`Server listening on port ${port}`);
       startJobs();
+      // Pick up new companies and billing changes without a restart; close out unfinished signups.
+      startRegistryReload(async () => {
+        const signup = signupSettings();
+        if (signup.ok) await sweepSignups(signup.settings);
+      });
     }
   );
   shutdown = installGracefulShutdown(server);

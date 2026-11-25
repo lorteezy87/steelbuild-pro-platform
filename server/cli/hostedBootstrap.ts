@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { closeControlPool } from "../control/store";
 import { bootstrapSettings, ensureHostedCompany } from "../hostedBootstrap";
 
 /**
@@ -35,10 +36,12 @@ async function main() {
   }
 }
 
-main().catch(error => {
-  // Messages here are written by this module and contain no credentials.
-  console.error(
-    `[bootstrap] ${error instanceof Error ? error.message : "failed"}`
-  );
-  process.exit(1);
-});
+main()
+  .then(() => closeControlPool())
+  .catch(error => {
+    // Messages here are written by this module and contain no credentials.
+    console.error(
+      `[bootstrap] ${error instanceof Error ? error.message : "failed"}`
+    );
+    process.exit(1);
+  });

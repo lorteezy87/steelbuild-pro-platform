@@ -1,0 +1,217 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+/**
+ * Stripe over its REST API. A small client is used instead of the Stripe library so the only code
+ * that touches billing is in this folder and every call can be exercised in tests with a stand-in
+ * for fetch.
+ *
+ * Settings (all server-wide, never per company):
+ *   STRIPE_SECRET_KEY       restricted or secret API key
+ *   STRIPE_WEBHOOK_SECRET   signing secret of the webhook endpoint (whsec_...)
+ *   STRIPE_PRICE_<PLAN>     price ID for each plan sold (see plans.ts)
+ */
+export type StripeConfig = { secretKey: string; webhookSecret: string | null };
+
+export function stripeConfig(
+  env: NodeJS.ProcessEnv = process.env
+): StripeConfig | null {
+  const secretKey = env.STRIPE_SECRET_KEY?.trim();
+  if (!secretKey) return null;
+  return {
+    secretKey,
+    webhookSecret: env.STRIPE_WEBHOOK_SECRET?.trim() || null,
+  };
+}
+export const stripeEnabled = () => stripeConfig() !== null;
+
+export class StripeError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+    public code?: string
+  ) {
+    super(message);
+  }
+}
+
+type Params = { [key: string]: string | number | boolean | Params | undefined };
+
+/** Stripe's form encoding: nested objects become key[child]=value. */
+export function encodeForm(params: Params, prefix = ""): string {
+  const parts: string[] = [];
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined) continue;
+    const name = prefix ? `${prefix}[${key}]` : key;
+    if (typeof value === "object") {
+      const nested = encodeForm(value, name);
+      if (nested) parts.push(nested);
+    } else
+      parts.push(
+        `${encodeURIComponent(name)}=${encodeURIComponent(String(value))}`
+      );
+  }
+  return parts.join("&");
+}
+
+let fetchImpl: typeof fetch = (...args) => fetch(...args);
+/** Tests only. */
+export function setStripeFetch(replacement?: typeof fetch) {
+  fetchImpl = replacement ?? ((...args) => fetch(...args));
+}
+
+async function call<T>(
+  method: "GET" | "POST",
+  path: string,
+  params?: Params,
+  idempotencyKey?: string
+): Promise<T> {
+  const config = stripeConfig();
+  if (!config) throw new StripeError("Billing is not configured", 503);
+  const body = params ? encodeForm(params) : "";
+  const response = await fetchImpl(
+    `https://api.stripe.com/v1${path}${method === "GET" && body ? `?${body}` : ""}`,
+    {
+      method,
+      headers: {
+        Authorization: `Bearer ${config.secretKey}`,
+        ...(method === "POST"
+          ? { "Content-Type": "application/x-www-form-urlencoded" }
+          : {}),
+        ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
+      },
+      body: method === "POST" ? body : undefined,
+      signal: AbortSignal.timeout(20_000),
+    }
+  );
+  const payload = (await response.json().catch(() => null)) as
+    | (T & { error?: { message?: string; code?: string } })
+    | null;
+  if (!response.ok || !payload)
+    throw new StripeError(
+      // Stripe's messages are written for the account owner and carry no secrets.
+      payload?.error?.message ?? "The billing provider did not respond",
+      response.status,
+      payload?.error?.code
+    );
+  return payload;
+}
+
+export type StripeSubscription = {
+  id: string;
+  customer: string | { id: string };
+  status: string;
+  cancel_at_period_end?: boolean;
+  /** Older API versions put the period on the subscription; newer ones on each item. */
+  current_period_end?: number | null;
+  trial_end?: number | null;
+  metadata?: Record<string, string>;
+  items?: {
+    data: {
+      quantity?: number;
+      current_period_end?: number | null;
+      price?: { id: string };
+    }[];
+  };
+};
+
+export const createCustomer = (input: {
+  companyId: string;
+  name: string;
+  email?: string | null;
+}) =>
+  call<{ id: string }>(
+    "POST",
+    "/customers",
+    {
+      name: input.name,
+      email: input.email ?? undefined,
+      metadata: { companyId: input.companyId },
+    },
+    // One Stripe customer per company even if two administrators click at once.
+    `customer:${input.companyId}`
+  );
+
+export const createCheckoutSession = (input: {
+  companyId: string;
+  customerId: string;
+  priceId: string;
+  quantity: number;
+  successUrl: string;
+  cancelUrl: string;
+}) =>
+  call<{ id: string; url: string | null }>("POST", "/checkout/sessions", {
+    mode: "subscription",
+    customer: input.customerId,
+    client_reference_id: input.companyId,
+    success_url: input.successUrl,
+    cancel_url: input.cancelUrl,
+    line_items: { "0": { price: input.priceId, quantity: input.quantity } },
+    subscription_data: { metadata: { companyId: input.companyId } },
+    allow_promotion_codes: true,
+  });
+
+export const createPortalSession = (input: {
+  customerId: string;
+  returnUrl: string;
+}) =>
+  call<{ url: string }>("POST", "/billing_portal/sessions", {
+    customer: input.customerId,
+    return_url: input.returnUrl,
+  });
+
+export const retrieveSubscription = (id: string) =>
+  call<StripeSubscription>("GET", `/subscriptions/${encodeURIComponent(id)}`);
+
+export type StripeEvent = {
+  id: string;
+  type: string;
+  data: { object: Record<string, unknown> };
+};
+
+/**
+ * Verifies the Stripe-Signature header against the exact bytes received and returns the event.
+ * Rejects anything older than five minutes so a captured request cannot be replayed later.
+ */
+export function verifyWebhook(
+  rawBody: Buffer,
+  signatureHeader: string | undefined,
+  secret: string,
+  nowMs = Date.now(),
+  toleranceSeconds = 300
+): StripeEvent {
+  const fields = (signatureHeader ?? "").split(",").map(part => part.trim());
+  const timestamp = fields.find(f => f.startsWith("t="))?.slice(2);
+  const signatures = fields
+    .filter(f => f.startsWith("v1="))
+    .map(f => f.slice(3));
+  if (!timestamp || !/^\d+$/.test(timestamp) || !signatures.length)
+    throw new StripeError("Missing webhook signature", 400);
+  if (Math.abs(nowMs / 1000 - Number(timestamp)) > toleranceSeconds)
+    throw new StripeError(
+      "Webhook timestamp is outside the allowed window",
+      400
+    );
+  const expected = createHmac("sha256", secret)
+    .update(`${timestamp}.`)
+    .update(rawBody)
+    .digest();
+  const valid = signatures.some(candidate => {
+    if (!/^[0-9a-f]{64}$/i.test(candidate)) return false;
+    return timingSafeEqual(Buffer.from(candidate, "hex"), expected);
+  });
+  if (!valid) throw new StripeError("Webhook signature does not match", 400);
+  let event: StripeEvent;
+  try {
+    event = JSON.parse(rawBody.toString("utf8")) as StripeEvent;
+  } catch {
+    throw new StripeError("Webhook body is not JSON", 400);
+  }
+  if (
+    typeof event?.id !== "string" ||
+    typeof event?.type !== "string" ||
+    !event.data ||
+    typeof event.data.object !== "object"
+  )
+    throw new StripeError("Webhook body is not an event", 400);
+  return event;
+}

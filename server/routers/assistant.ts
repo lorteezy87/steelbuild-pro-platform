@@ -8,7 +8,10 @@ import {
   runChat,
 } from "../services/assistant/chat";
 import { AssistantError } from "../services/assistant/claude";
-import { assistantConfig } from "../services/assistant/config";
+import {
+  assistantConfig,
+  withCompanyBudget,
+} from "../services/assistant/config";
 import {
   forget,
   forgetAllMine,
@@ -46,7 +49,7 @@ const asTrpc = (e: unknown): never => {
 export const assistantRouter = router({
   /** Whether to show the assistant at all, whether it has a key, and this month's estimated spend. */
   status: protectedProcedure.query(async ({ ctx }) => {
-    const c = assistantConfig();
+    const c = withCompanyBudget(assistantConfig());
     const enabled = mayUseAssistant(c, ctx.user.id);
     if (!enabled) return { enabled: false as const };
     const month = (await orgToday()).slice(0, 7);

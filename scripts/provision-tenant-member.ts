@@ -1,3 +1,4 @@
+import { loadTenantRegistry } from "../server/tenantRegistry";
 import "dotenv/config";
 import { createConnection } from "mysql2/promise";
 import { configuredTenants, sharedHosting } from "../server/tenancy";
@@ -31,6 +32,8 @@ if (
     "Usage: SHARED_HOSTING=true npx tsx scripts/provision-tenant-member.ts --action grant|revoke --tenant ID --open-id VERIFIED_PROVIDER_ID --operator NAME --reason TEXT --verification IDENTITY_VERIFICATION_REFERENCE [--role user|admin] [--name NAME] [--email DISPLAY_EMAIL]"
   );
 }
+// With a control database the registry is loaded from it; with a registry file this is a no-op read.
+await loadTenantRegistry();
 const tenant = configuredTenants().find(t => t.id === tenantId);
 if (!tenant) throw new Error("Unknown configured tenant");
 const connection = await createConnection(tenant.databaseUrl);

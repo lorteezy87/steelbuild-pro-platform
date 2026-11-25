@@ -24,6 +24,7 @@ import Demo from "@/features/admin/Demo";
 import CompanyProfile from "@/features/admin/CompanyProfile";
 import PrefDefaults from "@/features/admin/PrefDefaults";
 import DataExport from "@/features/admin/DataExport";
+import Billing from "@/features/admin/Billing";
 const sections = [
   { key: "users", label: "People", group: "Access", component: Users },
   { key: "roles", label: "Security roles", group: "Access", component: Roles },
@@ -110,6 +111,12 @@ const sections = [
     label: "Data export & backup",
     group: "Configuration",
     component: DataExport,
+  },
+  {
+    key: "billing",
+    label: "Billing & plan",
+    group: "Configuration",
+    component: Billing,
   },
   {
     key: "demo",

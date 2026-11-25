@@ -1,0 +1,162 @@
+import { escapeHtml } from "../services/mail";
+import type { FieldErrors, SignupSettings } from "./signup";
+
+/**
+ * Server-rendered pages for the platform host (signup and its status). Plain HTML and CSS with no
+ * script, so they work under a strict Content-Security-Policy and do not depend on the app bundle.
+ */
+const e = escapeHtml;
+
+export function page(
+  title: string,
+  body: string,
+  options: { refreshSeconds?: number } = {}
+) {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+${options.refreshSeconds ? `<meta http-equiv="refresh" content="${options.refreshSeconds}">` : ""}
+<title>${e(title)} · SteelBuild Pro</title>
+<style>
+:root{color-scheme:light dark;--bg:#f5f6f8;--card:#fff;--ink:#14181f;--muted:#5b6472;--line:#d5dae2;--accent:#1f5fbf;--bad:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1318;--card:#171c23;--ink:#e8ebf0;--muted:#9aa4b2;--line:#2a323d;--accent:#6aa5ff;--bad:#ff8a80}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:34rem;margin:0 auto;padding:2.5rem 1.25rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:1.5rem}
+h1{font-size:1.5rem;margin:0 0 .25rem}
+p{margin:.5rem 0}
+.muted{color:var(--muted);font-size:.9rem}
+label{display:block;font-weight:600;margin:1rem 0 .25rem}
+input[type=text],input[type=email],input[type=password]{width:100%;padding:.6rem .7rem;font:inherit;color:inherit;background:transparent;border:1px solid var(--line);border-radius:6px}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.addr{display:flex;align-items:center;gap:.4rem}
+.addr input{flex:1}
+.check{display:flex;gap:.6rem;align-items:flex-start;margin-top:1.1rem;font-weight:400}
+.check input{margin-top:.3rem}
+.err{color:var(--bad);font-size:.9rem;margin:.25rem 0 0}
+.alert{border:1px solid var(--bad);border-radius:6px;padding:.6rem .75rem;color:var(--bad)}
+button,.button{display:inline-block;margin-top:1.25rem;padding:.65rem 1.1rem;font:inherit;font-weight:600;color:#fff;background:#1f5fbf;border:0;border-radius:6px;cursor:pointer;text-decoration:none}
+a{color:var(--accent)}
+ol{padding-left:1.25rem}
+</style>
+</head>
+<body><main><div class="card">
+${body}
+</div><p class="muted" style="text-align:center;margin-top:1rem">SteelBuild Pro</p></main></body></html>`;
+}
+
+const error = (message: string | undefined, id: string) =>
+  message ? `<p class="err" id="${id}">${e(message)}</p>` : "";
+
+export function signupForm(
+  settings: SignupSettings,
+  values: Partial<Record<"companyName" | "slug" | "email", string>> = {},
+  errors: FieldErrors = {}
+) {
+  const documents = settings.documents
+    .map(
+      d =>
+        `<a href="${e(d.url)}" target="_blank" rel="noopener noreferrer">${e(d.label)}</a>`
+    )
+    .join(", ");
+  const field = (
+    name: "companyName" | "slug" | "email",
+    type: string,
+    extra: string
+  ) =>
+    `<input type="${type}" id="${name}" name="${name}" value="${e(values[name] ?? "")}" required ${extra}${errors[name] ? ` aria-invalid="true" aria-describedby="${name}-err"` : ""}>`;
+  return page(
+    "Create your workspace",
+    `<h1>Create your workspace</h1>
+<p class="muted">${settings.trialDays}-day trial. No card needed to start.</p>
+${errors.form ? `<p class="alert" role="alert">${e(errors.form)}</p>` : ""}
+<form method="post" action="/signup" novalidate>
+<label for="companyName">Company name</label>
+${field("companyName", "text", 'maxlength="120" autocomplete="organization"')}
+${error(errors.companyName, "companyName-err")}
+<label for="slug">Workspace address</label>
+<div class="addr">${field("slug", "text", 'maxlength="40" autocapitalize="none" spellcheck="false"')}<span class="muted">.${e(settings.baseDomain)}</span></div>
+${error(errors.slug, "slug-err")}
+<label for="email">Your work email</label>
+${field("email", "email", 'maxlength="254" autocomplete="email"')}
+<p class="muted">You become the administrator. Sign in with this same address the first time.</p>
+${error(errors.email, "email-err")}
+${
+  settings.accessCode
+    ? `<label for="accessCode">Access code</label>
+<input type="password" id="accessCode" name="accessCode" required autocomplete="off"${errors.accessCode ? ' aria-invalid="true" aria-describedby="accessCode-err"' : ""}>
+${error(errors.accessCode, "accessCode-err")}`
+    : ""
+}
+<label class="check" for="acceptTerms"><input type="checkbox" id="acceptTerms" name="acceptTerms" value="yes" required${errors.terms ? ' aria-invalid="true" aria-describedby="terms-err"' : ""}>
+<span>I have read and accept the ${documents} (version ${e(settings.termsVersion)}) on behalf of this company.</span></label>
+${error(errors.terms, "terms-err")}
+<button type="submit">Create workspace</button>
+</form>`
+  );
+}
+
+export const checkEmailPage = (email: string) =>
+  page(
+    "Check your email",
+    `<h1>Check your email</h1>
+<p>We sent a confirmation link to <strong>${e(email)}</strong>. Open it to create the workspace.</p>
+<p class="muted">The link works for 24 hours. Nothing is created until you confirm.</p>`
+  );
+
+export function statusPage(status: {
+  status: string;
+  companyName: string;
+  email: string;
+  address: string;
+  error: string | null;
+}) {
+  if (status.status === "ready")
+    return page(
+      "Your workspace is ready",
+      `<h1>${e(status.companyName)} is ready</h1>
+<ol>
+<li>Open your workspace: <a href="${e(status.address)}">${e(status.address.replace(/^https:\/\/|\/$/g, ""))}</a></li>
+<li>Sign in or create your login with <strong>${e(status.email)}</strong>. That address becomes the administrator.</li>
+<li>Invite your team under Administration.</li>
+</ol>
+<a class="button" href="${e(status.address)}">Open workspace</a>`
+    );
+  if (status.status === "provisioning")
+    return page(
+      "Creating your workspace",
+      `<h1>Creating your workspace</h1>
+<p role="status">This takes about a minute. This page updates on its own.</p>
+<p class="muted">If it does not, <a href="">reload the page</a>.</p>`,
+      { refreshSeconds: 4 }
+    );
+  if (status.status === "pending_verification")
+    return checkEmailPage(status.email);
+  if (status.status === "expired")
+    return page(
+      "Link expired",
+      `<h1>That link has expired</h1><p>Nothing was created. <a href="/signup">Start again</a>.</p>`
+    );
+  return page(
+    "Something went wrong",
+    `<h1>The workspace was not created</h1>
+<p class="alert" role="alert">${e(status.error ?? "The workspace could not be created.")}</p>
+<p><a href="/signup">Start again</a></p>`
+  );
+}
+
+export const closedPage = () =>
+  page(
+    "Signups are closed",
+    `<h1>Signups are closed</h1><p>New workspaces cannot be created here right now.</p>`
+  );
+
+export const notFoundPage = () =>
+  page(
+    "Not found",
+    `<h1>Page not found</h1><p><a href="/signup">Create a workspace</a></p>`
+  );

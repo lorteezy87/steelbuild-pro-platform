@@ -1,3 +1,4 @@
+import { assertSeatAvailable } from "../billing/entitlements";
 import { createHash, randomBytes } from "node:crypto";
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
@@ -224,6 +225,7 @@ export async function approveInvite(
         code: "PRECONDITION_FAILED",
         message: "Role preset unavailable",
       });
+    await assertSeatAvailable(tx);
     const [{ id: userId }] = await tx
       .insert(users)
       .values({

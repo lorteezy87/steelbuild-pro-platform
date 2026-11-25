@@ -1,0 +1,124 @@
+# Billing, plans and limits
+
+Stripe takes the money. The control database records the result. The server enforces what each
+plan allows, on every request, so no screen can bypass it.
+
+Needs the control database (`CONTROL_PLANE.md`) and the platform host (`SELF_SERVE_SIGNUP.md`).
+
+## Plans
+
+Defined in `shared/plans.ts`. **The packaging below is a starting point, not a pricing decision.**
+Prices are set in Stripe, not in code.
+
+| Plan       | Sign-in seats   | Financials, SOV, pay apps | 3D model | Assistant | API and webhooks | Assistant allowance |
+| ---------- | --------------- | ------------------------- | -------- | --------- | ---------------- | ------------------- |
+| Trial      | 5               | Yes                       | Yes      | Yes       | Yes              | $5 / month          |
+| Pro        | 1               | No                        | No       | Yes       | No               | $10 / month         |
+| Team       | Quantity bought | Yes                       | Yes      | Yes       | No               | $50 / month         |
+| Enterprise | Quantity bought | Yes                       | Yes      | Yes       | Yes              | $200 / month        |
+| Internal   | No limit        | Yes                       | Yes      | Yes       | Yes              | $50 / month         |
+
+Every plan includes scheduling, daily reports, drawings, deliveries, lift plans, time and expenses.
+Internal is for operator-owned companies and is never billed.
+
+Change the packaging without a code change:
+
+```
+PLAN_OVERRIDES={"pro":{"seats":2,"modules":["assistant","financials"]},"team":{"assistantBudgetUsd":75}}
+```
+
+Adjustable per plan: `label`, `seats` (a number, `"subscription"`, or `null` for no limit),
+`modules` (`financials`, `model`, `assistant`, `integrations`), `assistantBudgetUsd`. A malformed
+value stops the server at startup.
+
+## Stripe setup (test mode first)
+
+1. Stripe → Product catalog: create one recurring price per plan you sell. For Team and
+   Enterprise use a per-unit price (the quantity is the seat count).
+2. Stripe → Developers → API keys: create a **restricted key** with write access to Customers,
+   Checkout Sessions, Customer portal, and read access to Subscriptions.
+3. Stripe → Developers → Webhooks → Add endpoint:
+   `https://PLATFORM_HOST/api/billing/stripe/webhook`, with these events:
+   `checkout.session.completed`, `customer.subscription.created`,
+   `customer.subscription.updated`, `customer.subscription.deleted`,
+   `customer.subscription.paused`, `customer.subscription.resumed`, `invoice.paid`,
+   `invoice.payment_failed`.
+4. Stripe → Settings → Billing → Customer portal: turn on plan switching (list the same prices),
+   quantity changes, payment method updates, invoice history and cancellation.
+5. Set on the server:
+
+| Setting                                                            | Value                                                            |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| `STRIPE_SECRET_KEY`                                                | The restricted key (`rk_test_...` or `sk_test_...`)              |
+| `STRIPE_WEBHOOK_SECRET`                                            | The endpoint's signing secret (`whsec_...`)                      |
+| `STRIPE_PRICE_PRO`, `STRIPE_PRICE_TEAM`, `STRIPE_PRICE_ENTERPRISE` | Price IDs (`price_...`). A plan with no price ID is not offered. |
+
+Never paste these values into chat or commit them. Enter them in Railway → Variables.
+
+## What administrators see
+
+Administration → Billing & plan:
+
+- current plan, status, renewal or end date, seats in use, modules, assistant allowance;
+- **Choose a plan** (while there is no subscription): goes to Stripe Checkout;
+- **Manage billing** (once there is a billing account): goes to the Stripe customer portal to
+  change plan or seats, update the card, download invoices, or cancel;
+- the agreements accepted at signup.
+
+Checkout refuses to sell fewer seats than are already in use.
+
+## What the server enforces
+
+| State                                                              | Result                                                                                                                                                                             |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Active, trialing, or past due                                      | Full access to the plan. Past due keeps access while Stripe is still retrying the card.                                                                                            |
+| Cancelled, unpaid, payment never completed, paused, or trial ended | **Read-only.** Everyone can still sign in, read and export. Every change is refused by the API, except billing and personal display settings. A banner says why.                   |
+| Suspended by the operator                                          | **Blocked.** Only billing and sign-out respond.                                                                                                                                    |
+| Module not on the plan                                             | That part of the API refuses reads and writes with "not included in the … plan". The REST API (`/api/v2`) counts as the `integrations` module.                                     |
+| All seats in use                                                   | Adding a person who can sign in, approving an invitation, or re-activating someone is refused. Crew kept only for time and cost records (access type "Passive") do not use a seat. |
+
+Known gap: a module that is not on the plan is refused by the server, but its menu entry is still
+shown and opens to an error message. Hiding those entries is a client-only follow-up.
+
+## Webhook behavior
+
+- The signature is checked against the exact bytes received; events older than five minutes are
+  refused.
+- Each event ID is recorded once. A redelivery is acknowledged and does nothing.
+- The event's contents are not trusted for state. The handler asks Stripe for the subscription as
+  it is now and stores that, so late or out-of-order events cannot roll a company back.
+- If applying an event fails, the server answers 500, records the error in `billing_events`, and
+  Stripe delivers again later.
+- A price ID with no matching `STRIPE_PRICE_<PLAN>` updates status and seats but leaves the plan
+  as it was, and logs `billing_price_unmapped`.
+
+Check recent events:
+
+```sql
+SELECT id, type, companyId, receivedAt, processedAt, error FROM billing_events ORDER BY receivedAt DESC LIMIT 20;
+```
+
+## Assistant metering
+
+Assistant spend was already recorded in each company's own database. The monthly stop is now the
+company's plan allowance instead of one server-wide `ASSISTANT_MONTHLY_BUDGET_USD`. On a server
+without the control database, `ASSISTANT_MONTHLY_BUDGET_USD` applies as before.
+
+The Anthropic API key is still one key for the whole server, so the Anthropic Console limit remains
+the hard stop for total spend.
+
+## Test checklist (Stripe test mode)
+
+Use card `4242 4242 4242 4242` unless noted.
+
+1. Sign up a company. Billing shows Trial with an end date.
+2. Choose Team with 3 seats. After payment, Billing shows Team, Active, 3 seats.
+3. Portal → change quantity to 5. Billing shows 5 seats within a minute.
+4. Portal → switch to Pro. Billing shows Pro; the Financials API now refuses.
+5. Portal → cancel immediately. Billing shows Cancelled; saving anything is refused; reading works.
+6. Subscribe again with card `4000 0000 0000 0341` (attaches, then fails on charge). Status shows
+   "Payment not completed" or "Payment past due".
+7. Stripe → Webhooks → resend any delivered event. The response is `{"received":true,"duplicate":true}`.
+
+Steps 2 to 7 are covered by automated tests against a stand-in for Stripe. They have not been run
+against a real Stripe account yet.

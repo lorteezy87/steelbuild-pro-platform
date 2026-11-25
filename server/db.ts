@@ -25,6 +25,14 @@ export async function closeTenantDatabases() {
   tenantDbs.clear();
 }
 
+/** Drop one company's connections, for a company that was removed or re-pointed while running. */
+export async function closeTenantDatabase(id: string) {
+  const pool = tenantPools.get(id);
+  tenantPools.delete(id);
+  tenantDbs.delete(id);
+  if (pool) await new Promise<void>(resolve => pool.end(() => resolve()));
+}
+
 // Lazily create the drizzle instance so local tooling can run without a DB.
 export async function getDb(): Promise<ReturnType<typeof drizzle> | null> {
   const transaction = scopedTransaction();

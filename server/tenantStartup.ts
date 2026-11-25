@@ -25,6 +25,52 @@ export function assertTenantGrants(grants: string[], tenant: Tenant) {
       );
   }
 }
+/**
+ * Proves one company's database is what the registry says: reachable, the expected schema, an
+ * account limited to that schema, and migrated. Returns keys that identify the real schema and
+ * account so the caller can detect two companies resolving to the same place.
+ */
+export async function verifyTenantDatabase(tenant: Tenant) {
+  const connection = await mysql.createConnection(tenant.databaseUrl);
+  try {
+    const [rows] = await connection.query<mysql.RowDataPacket[]>(
+      "SHOW GRANTS FOR CURRENT_USER()"
+    );
+    assertTenantGrants(
+      rows.map(row => String(Object.values(row)[0])),
+      tenant
+    );
+    const [db] = await connection.query<mysql.RowDataPacket[]>(
+      "SELECT DATABASE() selectedDatabase, @@server_uuid serverId, CURRENT_USER() account"
+    );
+    if (
+      db[0]?.selectedDatabase !== new URL(tenant.databaseUrl).pathname.slice(1)
+    )
+      throw new Error("Unexpected company database");
+    for (const table of [
+      "tenant_membership_audit",
+      "model_workspace_pieces",
+      "model_workspace_events",
+      "model_workspace_receipts",
+      "tenant_invitations",
+      "report_schedule_runs",
+      "report_schedule_receipts",
+    ])
+      await connection.query(`SELECT id FROM ${table} LIMIT 0`);
+    await connection.query(
+      "SELECT claimToken,leaseExpiresAt,claimedAt FROM webhook_deliveries LIMIT 0"
+    );
+    await connection.query(
+      "SELECT recomputeAttempts,recomputeFailedAt,recomputeNextAttemptAt FROM daily_report_postings LIMIT 0"
+    );
+    return {
+      schemaKey: `${db[0].serverId}/${String(db[0].selectedDatabase).toLowerCase()}`,
+      accountKey: `${db[0].serverId}/${db[0].account}`,
+    };
+  } finally {
+    await connection.end();
+  }
+}
 export async function validateSharedHostingStartup() {
   if (!sharedHosting()) return;
   if (process.env.NODE_ENV === "development")
@@ -41,50 +87,14 @@ export async function validateSharedHostingStartup() {
       ...tenant,
       storageRoot: await realpath(tenant.storageRoot),
     });
-    const connection = await mysql.createConnection(tenant.databaseUrl);
-    try {
-      const [rows] = await connection.query<mysql.RowDataPacket[]>(
-        "SHOW GRANTS FOR CURRENT_USER()"
+    const { schemaKey, accountKey } = await verifyTenantDatabase(tenant);
+    if (actualSchemas.has(schemaKey) || actualAccounts.has(accountKey))
+      throw new Error(
+        "Company database aliases resolve to a shared schema or account"
       );
-      assertTenantGrants(
-        rows.map(row => String(Object.values(row)[0])),
-        tenant
-      );
-      const [db] = await connection.query<mysql.RowDataPacket[]>(
-        "SELECT DATABASE() selectedDatabase, @@server_uuid serverId, CURRENT_USER() account"
-      );
-      if (
-        db[0]?.selectedDatabase !==
-        new URL(tenant.databaseUrl).pathname.slice(1)
-      )
-        throw new Error("Unexpected company database");
-      const schemaKey = `${db[0].serverId}/${String(db[0].selectedDatabase).toLowerCase()}`,
-        accountKey = `${db[0].serverId}/${db[0].account}`;
-      if (actualSchemas.has(schemaKey) || actualAccounts.has(accountKey))
-        throw new Error(
-          "Company database aliases resolve to a shared schema or account"
-        );
-      actualSchemas.add(schemaKey);
-      actualAccounts.add(accountKey);
-      for (const table of [
-        "tenant_membership_audit",
-        "model_workspace_pieces",
-        "model_workspace_events",
-        "model_workspace_receipts",
-        "tenant_invitations",
-        "report_schedule_runs",
-        "report_schedule_receipts",
-      ])
-        await connection.query(`SELECT id FROM ${table} LIMIT 0`);
-      await connection.query(
-        "SELECT claimToken,leaseExpiresAt,claimedAt FROM webhook_deliveries LIMIT 0"
-      );
-      await connection.query(
-        "SELECT recomputeAttempts,recomputeFailedAt,recomputeNextAttemptAt FROM daily_report_postings LIMIT 0"
-      );
-    } finally {
-      await connection.end();
-    }
+    actualSchemas.add(schemaKey);
+    actualAccounts.add(accountKey);
   }
-  validateTenants(canonical);
+  // A control-plane server may start before its first company signs up.
+  if (canonical.length) validateTenants(canonical);
 }

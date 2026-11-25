@@ -18,6 +18,7 @@ import {
   assistantConfig,
   estimateUsageCostUsd,
   totalInputTokens,
+  withCompanyBudget,
   type AssistantConfig,
 } from "./config";
 import { loadMemory, type MemoryRow } from "./memory";
@@ -176,7 +177,7 @@ export async function runChat(
   input: { messages: ChatTurn[]; projectId: number | null },
   deps: { fetchImpl?: typeof fetch; config?: AssistantConfig } = {}
 ) {
-  const c = deps.config ?? assistantConfig();
+  const c = withCompanyBudget(deps.config ?? assistantConfig());
   if (!mayUseAssistant(c, ctx.user.id))
     throw new AssistantError(
       "forbidden",
@@ -185,10 +186,14 @@ export async function runChat(
   const today = await orgToday();
   const month = today.slice(0, 7);
   const spent = await monthSpend(month);
-  if (c.monthlyBudgetUsd > 0 && spent >= c.monthlyBudgetUsd)
+  // A server-wide setting of 0 means "no app-side stop"; a plan allowance of 0 means none.
+  if (
+    (c.budgetFromPlan || c.monthlyBudgetUsd > 0) &&
+    spent >= c.monthlyBudgetUsd
+  )
     throw new AssistantError(
       "budget",
-      `This month's assistant budget ($${c.monthlyBudgetUsd.toFixed(0)}) is used up (about $${spent.toFixed(2)}). It resets on the 1st, or raise ASSISTANT_MONTHLY_BUDGET_USD.`
+      `This month's assistant budget ($${c.monthlyBudgetUsd.toFixed(0)}) is used up (about $${spent.toFixed(2)}). It resets on the 1st${c.budgetFromPlan ? "; a higher plan raises it" : ", or raise ASSISTANT_MONTHLY_BUDGET_USD"}.`
     );
 
   const timezone =
@@ -283,16 +288,14 @@ export async function runChat(
     });
     const cost = estimateUsageCostUsd(c, res.usage);
     costUsd += cost;
-    await d
-      .insert(assistantUsage)
-      .values({
-        userId: ctx.user.id,
-        month,
-        model: c.model,
-        inputTokens: totalInputTokens(res.usage),
-        outputTokens: res.usage.output_tokens,
-        costUsd: cost,
-      });
+    await d.insert(assistantUsage).values({
+      userId: ctx.user.id,
+      month,
+      model: c.model,
+      inputTokens: totalInputTokens(res.usage),
+      outputTokens: res.usage.output_tokens,
+      costUsd: cost,
+    });
     collectSources(res.content, sources);
     if (res.content.some(b => b.type === "server_tool_use"))
       used.push("web_search");

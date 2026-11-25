@@ -198,26 +198,53 @@ export function validateTenants(input: unknown): Tenant[] {
     });
   });
 }
-let registry: { file: string; tenants: Tenant[] } | undefined;
+let registry: { source: string; tenants: Tenant[] } | undefined;
+const controlSource = () => !!process.env.CONTROL_DATABASE_URL?.trim();
+/**
+ * The company registry in force. With a control database it is whatever the registry loader last
+ * installed (see tenantRegistry.ts); otherwise it is read once from the registry file.
+ */
 export function configuredTenants(): Tenant[] {
   if (!sharedHosting()) return [];
   if (process.env.LOCAL_MODE === "true")
     throw new Error("Shared hosting cannot enable local authentication");
+  if (controlSource()) {
+    if (registry?.source !== "control")
+      throw new Error("The company registry has not been loaded yet");
+    return [...registry.tenants];
+  }
+  const file = registryFile();
+  if (registry?.source !== `file:${file}`)
+    registry = { source: `file:${file}`, tenants: readRegistryFile(file) };
+  return [...registry.tenants];
+}
+function registryFile() {
   const file = process.env.TENANTS_CONFIG_FILE;
   if (!file || !path.isAbsolute(file))
     throw new Error(
       "TENANTS_CONFIG_FILE must identify a private absolute registry path"
     );
-  if (registry?.file !== file) {
-    let input: unknown;
-    try {
-      input = JSON.parse(readFileSync(file, "utf8"));
-    } catch {
-      throw new Error("Company registry cannot be read as valid JSON");
-    }
-    registry = { file, tenants: validateTenants(input) };
+  return file;
+}
+/** Reads and validates the registry file without installing it. */
+export function readRegistryFile(file = registryFile()): Tenant[] {
+  let input: unknown;
+  try {
+    input = JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    throw new Error("Company registry cannot be read as valid JSON");
   }
-  return [...registry.tenants];
+  return validateTenants(input);
+}
+/**
+ * Swap the registry in one step. Callers validate first; a request already in flight keeps the
+ * company object it started with, and the next request sees the new set.
+ */
+export function installTenants(source: "control" | "file", tenants: Tenant[]) {
+  registry = {
+    source: source === "control" ? "control" : `file:${registryFile()}`,
+    tenants: [...tenants],
+  };
 }
 export function tenantEnvironment(): NodeJS.ProcessEnv {
   return sharedHosting() ? requireTenant().env : process.env;

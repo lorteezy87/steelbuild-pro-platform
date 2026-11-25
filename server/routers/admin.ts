@@ -1,3 +1,4 @@
+import { assertSeatAvailable } from "../billing/entitlements";
 import { CHARGE_BASES, CHARGE_BASIS_KEYS } from "@shared/equipmentPricing";
 import { randomUUID } from "node:crypto";
 import { TRPCError } from "@trpc/server";
@@ -105,6 +106,11 @@ export const adminRouter = router({
         if (dup.length) bad("A user with this email already exists");
       }
       return d.transaction(async tx => {
+        if (
+          (input.isActive ?? true) &&
+          (input.accessType ?? "team_member") !== "passive"
+        )
+          await assertSeatAvailable(tx);
         const [{ id }] = await tx
           .insert(users)
           .values({
@@ -160,6 +166,12 @@ export const adminRouter = router({
             .where(eq(users.id, id))
             .limit(1);
           if (!current) bad("User not found");
+          const couldSignIn =
+            current.isActive && current.accessType !== "passive";
+          const canSignIn =
+            (rest.isActive ?? current.isActive) &&
+            (rest.accessType ?? current.accessType) !== "passive";
+          if (canSignIn && !couldSignIn) await assertSeatAvailable(tx, id);
           const email =
             (rest.email === undefined ? current.email : rest.email)
               ?.trim()

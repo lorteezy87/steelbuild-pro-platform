@@ -1,3 +1,4 @@
+import { PlanBanner } from "./PlanBanner";
 import { SetupWelcome } from "@/features/onboarding/SetupWelcome";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -832,6 +833,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
         <main className="ks-touch min-h-0 flex-1 overflow-y-auto">
+          <PlanBanner />
           <SetupWelcome />
           {children}
         </main>

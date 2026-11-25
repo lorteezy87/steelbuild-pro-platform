@@ -1,3 +1,4 @@
+import { loadTenantRegistry } from "../server/tenantRegistry";
 import "dotenv/config";
 import {
   configuredTenants,
@@ -13,6 +14,8 @@ const args = process.argv.slice(2),
 try {
   if (!sharedHosting() || !args.includes("--tenant"))
     throw new Error("Shared company required");
+  // With a control database the registry is loaded from it; with a registry file this is a no-op read.
+  await loadTenantRegistry();
   const tenant = configuredTenants().find(t => t.id === opt("tenant"));
   if (!tenant) throw new Error("Company required");
   const result = await runWithTenant(tenant, async () => {

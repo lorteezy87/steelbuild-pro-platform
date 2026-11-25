@@ -1,3 +1,4 @@
+import { assistantBudgetUsd } from "../../billing/entitlements";
 /** Assistant settings, all from the environment (Railway → web → Variables). Nothing here is a secret default. */
 const num = (v: string | undefined, fallback: number) => {
   const n = Number(v);
@@ -41,7 +42,22 @@ export function assistantConfig(env: NodeJS.ProcessEnv = process.env) {
     maxOutputTokens: 4096,
   };
 }
-export type AssistantConfig = ReturnType<typeof assistantConfig>;
+export type AssistantConfig = ReturnType<typeof assistantConfig> & {
+  /** True when the monthly stop comes from the company's plan, not the server-wide setting. */
+  budgetFromPlan?: boolean;
+};
+
+/**
+ * On a multi-company server each company gets its plan's monthly stop instead of the one
+ * server-wide figure. Spend is already recorded in the company's own database, so the meter and
+ * the stop are both per company.
+ */
+export function withCompanyBudget(c: AssistantConfig): AssistantConfig {
+  const budget = assistantBudgetUsd();
+  return budget === null
+    ? c
+    : { ...c, monthlyBudgetUsd: budget, budgetFromPlan: true };
+}
 
 export type Usage = {
   input_tokens: number;

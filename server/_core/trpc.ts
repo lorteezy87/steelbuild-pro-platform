@@ -3,6 +3,7 @@ import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
 import type { TrpcContext } from "./context";
 import { ensureBootstrap } from "../bootstrap";
+import { assertAllowed, currentAccount } from "../billing/entitlements";
 
 const t = initTRPC.context<TrpcContext>().create({
   transformer: superjson,
@@ -26,6 +27,9 @@ const requireUser = t.middleware(async opts => {
         "Your account is not enabled for sign-in. Contact your administrator.",
     });
   }
+
+  // Plan and subscription limits, decided here so no screen can bypass them.
+  assertAllowed(currentAccount(), { path: opts.path, type: opts.type });
 
   return next({
     ctx: {

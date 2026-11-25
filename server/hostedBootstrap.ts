@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import {
   chmodSync,
   existsSync,
@@ -8,8 +7,21 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
-import mysql from "mysql2/promise";
+import {
+  controlEnabled,
+  ensureControlSchema,
+  insertCompany,
+  listServedCompanies,
+  updateCompanyConfig,
+} from "./control/store";
+import {
+  createCompanyDatabase,
+  databaseNameFor,
+  newSecret as secret,
+} from "./provisioning";
 import { validateTenants } from "./tenancy";
+
+export { databaseNameFor };
 
 /**
  * Hosted bootstrap: lets a container platform (Railway, Docker) stand up shared hosting from settings
@@ -89,82 +101,6 @@ function writeRegistry(file: string, entries: Entry[]) {
   chmodSync(file, 0o600);
 }
 
-/** Schema and account name: letters and digits only (no grant wildcards), within MySQL's 32-character limit. */
-export function databaseNameFor(companyId: string) {
-  return `sbp${companyId.replace(/[^a-z0-9]/g, "")}`.slice(0, 32);
-}
-
-const secret = (bytes: number) => randomBytes(bytes).toString("base64url");
-
-async function connectWhenReady(url: string, attempts = 24) {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await mysql.createConnection(url);
-    } catch (error) {
-      const code = (error as { code?: string }).code ?? "";
-      // Wrong credentials or a bad URL will not fix themselves; only wait for a server still starting.
-      const waiting = [
-        "ECONNREFUSED",
-        "ENOTFOUND",
-        "ETIMEDOUT",
-        "EAI_AGAIN",
-        "ECONNRESET",
-        "PROTOCOL_CONNECTION_LOST",
-      ].includes(code);
-      if (!waiting || attempt >= attempts)
-        throw new Error(
-          `Cannot reach the database with BOOTSTRAP_ADMIN_DATABASE_URL (${code || "connection failed"})`
-        );
-      console.log(
-        `[bootstrap] database not ready; retrying in 5s (${attempt}/${attempts})`
-      );
-      await new Promise(resolve => setTimeout(resolve, 5000));
-    }
-  }
-}
-
-/**
- * Creates the company's schema and its own account, limited to that schema. If the account already
- * exists (an earlier boot got this far but the registry was lost), its password is reset: this code is
- * the only writer of that account name and the old password is unrecoverable.
- */
-async function createCompanyDatabase(adminUrl: string, name: string) {
-  let admin: URL;
-  try {
-    admin = new URL(adminUrl);
-  } catch {
-    throw new Error("BOOTSTRAP_ADMIN_DATABASE_URL is not a valid URL");
-  }
-  if (admin.protocol !== "mysql:" || !admin.hostname)
-    throw new Error("BOOTSTRAP_ADMIN_DATABASE_URL must be a mysql:// URL");
-  if (!/^[a-z0-9]+$/.test(name)) throw new Error("Invalid company schema name");
-  const password = secret(24);
-  const connection = await connectWhenReady(adminUrl);
-  try {
-    // `name` is validated to letters and digits above, so it is safe as an identifier.
-    await connection.query(
-      `CREATE DATABASE IF NOT EXISTS \`${name}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci`
-    );
-    await connection.query("CREATE USER IF NOT EXISTS ?@'%' IDENTIFIED BY ?", [
-      name,
-      password,
-    ]);
-    await connection.query("ALTER USER ?@'%' IDENTIFIED BY ?", [
-      name,
-      password,
-    ]);
-    await connection.query(`GRANT ALL PRIVILEGES ON \`${name}\`.* TO ?@'%'`, [
-      name,
-    ]);
-  } finally {
-    await connection.end();
-  }
-  const url = new URL(`mysql://${admin.host}/${name}`);
-  url.username = name;
-  url.password = password;
-  return url.toString();
-}
-
 /**
  * Ensure the configured company exists in the registry and return every company to migrate.
  * Safe to run on every boot: an existing company keeps its database, password and session secret, and
@@ -176,7 +112,37 @@ export async function ensureHostedCompany(
   created: boolean;
   companies: { id: string; databaseUrl: string }[];
 }> {
-  const entries = readRegistry(settings.registryFile);
+  const control = controlEnabled();
+  let entries: Entry[];
+  if (control) {
+    await ensureControlSchema();
+    // One-time move: companies still listed only in the registry file are copied into the control
+    // database as operator-owned (never billed). The file is left in place as a record.
+    const known = new Set((await listServedCompanies()).map(c => c.id));
+    for (const entry of readRegistry(settings.registryFile)) {
+      if (known.has(entry.id)) continue;
+      validateTenants([entry]);
+      await insertCompany({
+        id: entry.id,
+        name: entry.id,
+        hosts: entry.hosts,
+        storageRoot: entry.storageRoot,
+        config: { databaseUrl: entry.databaseUrl, env: entry.env },
+        plan: "internal",
+        subscriptionStatus: "none",
+      });
+      console.log(
+        `[bootstrap] company "${entry.id}" moved into the control database`
+      );
+    }
+    entries = (await listServedCompanies()).map(c => ({
+      id: c.id,
+      hosts: c.hosts,
+      databaseUrl: c.config.databaseUrl,
+      storageRoot: c.storageRoot,
+      env: c.config.env,
+    }));
+  } else entries = readRegistry(settings.registryFile);
   let created = false;
   if (settings.companyId) {
     const id = settings.companyId;
@@ -224,7 +190,8 @@ export async function ensureHostedCompany(
       console.log(`[bootstrap] creating company "${id}"`);
       const databaseUrl = await createCompanyDatabase(
         settings.adminDatabaseUrl,
-        name
+        name,
+        { setting: "BOOTSTRAP_ADMIN_DATABASE_URL", exclusive: false }
       );
       entries.push({
         id,
@@ -241,8 +208,22 @@ export async function ensureHostedCompany(
     }
     // Refuse to save anything the server itself would reject at startup.
     validateTenants(entries);
-    writeRegistry(settings.registryFile, entries);
-  } else if (!entries.length) {
+    if (control) {
+      const entry = entries.find(e => e.id === id)!;
+      const config = { databaseUrl: entry.databaseUrl, env: entry.env };
+      if (created)
+        await insertCompany({
+          id,
+          name: id,
+          hosts: entry.hosts,
+          storageRoot: entry.storageRoot,
+          config,
+          plan: "internal",
+          subscriptionStatus: "none",
+        });
+      else await updateCompanyConfig(id, { hosts: entry.hosts, config });
+    } else writeRegistry(settings.registryFile, entries);
+  } else if (!entries.length && !control) {
     throw new Error(
       "Shared hosting has no companies: set BOOTSTRAP_COMPANY_ID (with BOOTSTRAP_HOST and the sign-in settings) or provide a registry"
     );

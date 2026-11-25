@@ -10,7 +10,7 @@
     "start:local": "node scripts/start-local.mjs",
     "backup:local": "node scripts/backup-local.mjs",
     "dev": "node scripts/run.mjs development",
-    "build": "vite build && esbuild server/_core/index.ts --platform=node --packages=external --bundle --format=esm --outdir=dist && esbuild server/cli/preMigrationBackup.ts --platform=node --packages=external --bundle --format=esm --outfile=dist/pre-migration-backup.js && esbuild server/cli/hostedBootstrap.ts --platform=node --packages=external --bundle --format=esm --outfile=dist/hosted-bootstrap.js",
+    "build": "vite build && esbuild server/_core/index.ts --platform=node --packages=external --bundle --format=esm --outdir=dist && esbuild server/cli/preMigrationBackup.ts --platform=node --packages=external --bundle --format=esm --outfile=dist/pre-migration-backup.js && esbuild server/cli/hostedBootstrap.ts --platform=node --packages=external --bundle --format=esm --outfile=dist/hosted-bootstrap.js && esbuild server/cli/control.ts --platform=node --packages=external --bundle --format=esm --outfile=dist/control.js",
     "start": "node scripts/run.mjs production",
     "check": "tsc --noEmit && tsc --noEmit -p tsconfig.scripts.json",
     "lint": "eslint .",

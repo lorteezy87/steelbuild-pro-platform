@@ -1,0 +1,176 @@
+import express, { type Express, type Request, type Response } from "express";
+import { registerStripeWebhook } from "../billing/webhook";
+import { controlEnabled } from "../control/store";
+import { configuredTenants, sharedHosting } from "../tenancy";
+import {
+  checkEmailPage,
+  closedPage,
+  notFoundPage,
+  signupForm,
+  statusPage,
+} from "./pages";
+import {
+  platformHost,
+  signupSettings,
+  signupStatus,
+  startSignup,
+  validateSignupInput,
+  verifySignup,
+} from "./signup";
+
+/**
+ * The platform host (PLATFORM_HOST) is the one hostname that belongs to the service, not to a
+ * company: signup and the Stripe webhook live there. It is matched on the exact Host header before
+ * company routing, and it never reaches any company's data.
+ */
+const hostOf = (req: Request) =>
+  (req.headers.host ?? "").replace(/:\d+$/, "").toLowerCase();
+
+/**
+ * Address for rate limits and the acceptance record. Behind the hosting provider's proxy
+ * (PLATFORM_TRUST_PROXY=true) the last X-Forwarded-For entry is the one that proxy wrote; earlier
+ * entries are whatever the caller claimed and are ignored.
+ */
+export function clientAddress(req: Request) {
+  if (process.env.PLATFORM_TRUST_PROXY === "true") {
+    const forwarded = String(req.headers["x-forwarded-for"] ?? "")
+      .split(",")
+      .map(part => part.trim())
+      .filter(Boolean);
+    const last = forwarded.at(-1);
+    if (last && /^[0-9a-f:.]{3,45}$/i.test(last)) return last;
+  }
+  return req.socket.remoteAddress ?? null;
+}
+
+/** Fixed window, in memory: enough to stop one address or a burst from filling the database with signups. */
+const windows = new Map<string, { start: number; count: number }>();
+export function allowAttempt(key: string, limit: number, now = Date.now()) {
+  const HOUR = 3_600_000;
+  if (windows.size > 5000)
+    for (const [k, w] of windows) if (now - w.start > HOUR) windows.delete(k);
+  const current = windows.get(key);
+  if (!current || now - current.start > HOUR) {
+    windows.set(key, { start: now, count: 1 });
+    return true;
+  }
+  current.count++;
+  return current.count <= limit;
+}
+export const resetAttempts = () => windows.clear();
+
+const html = (res: Response, status: number, body: string) =>
+  res
+    .status(status)
+    .set({
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Content-Security-Policy":
+        "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "no-referrer",
+      "X-Frame-Options": "DENY",
+    })
+    .send(body);
+
+const token = (req: Request) => {
+  const value = req.query.token;
+  return typeof value === "string" && /^[A-Za-z0-9_-]{20,128}$/.test(value)
+    ? value
+    : null;
+};
+
+export function createPlatformRouter() {
+  const router = express.Router();
+  router.get("/api/health", (_req, res) => void res.json({ status: "ok" }));
+  if (controlEnabled()) registerStripeWebhook(router as unknown as Express);
+  router.get("/", (_req, res) => res.redirect(302, "/signup"));
+
+  router.get("/signup", (_req, res) => {
+    const config = signupSettings();
+    html(res, 200, config.ok ? signupForm(config.settings) : closedPage());
+  });
+
+  router.post(
+    "/signup",
+    express.urlencoded({ extended: false, limit: "16kb", parameterLimit: 20 }),
+    async (req, res) => {
+      const config = signupSettings();
+      if (!config.ok) return void html(res, 403, closedPage());
+      const settings = config.settings;
+      const origin = req.headers.origin;
+      // A form on another site must not be able to submit this one on a visitor's behalf.
+      if (origin && origin !== `https://${settings.platformHost}`)
+        return void html(res, 403, closedPage());
+      const raw = (req.body ?? {}) as Record<string, unknown>;
+      const { input, errors } = validateSignupInput(raw, settings);
+      const address = clientAddress(req);
+      if (
+        !allowAttempt(`ip:${address ?? "unknown"}`, 10) ||
+        !allowAttempt("all", 120)
+      )
+        return void html(
+          res,
+          429,
+          signupForm(settings, input, {
+            form: "Too many attempts. Wait an hour and try again.",
+          })
+        );
+      if (Object.keys(errors).length)
+        return void html(res, 400, signupForm(settings, input, errors));
+      const started = await startSignup(settings, input, {
+        ip: address,
+        userAgent: req.headers["user-agent"]?.slice(0, 400) ?? null,
+      });
+      if (!started.ok)
+        return void html(res, 409, signupForm(settings, input, started.errors));
+      if (started.next === "verify_email")
+        return void html(res, 200, checkEmailPage(input.email));
+      res.redirect(303, `/signup/status?token=${started.token}`);
+    }
+  );
+
+  router.get("/signup/verify", async (req, res) => {
+    const config = signupSettings();
+    const value = token(req);
+    if (!config.ok || !value) return void html(res, 404, notFoundPage());
+    const status = await verifySignup(config.settings, value);
+    if (!status) return void html(res, 404, notFoundPage());
+    res.redirect(303, `/signup/status?token=${value}`);
+  });
+
+  router.get("/signup/status", async (req, res) => {
+    const config = signupSettings();
+    const value = token(req);
+    if (!config.ok || !value) return void html(res, 404, notFoundPage());
+    const status = await signupStatus(config.settings, value);
+    if (!status) return void html(res, 404, notFoundPage());
+    html(res, 200, statusPage(status));
+  });
+
+  router.use(
+    "/api",
+    (_req, res) => void res.status(404).json({ error: "Not found" })
+  );
+  router.use((_req, res) => void html(res, 404, notFoundPage()));
+  return router;
+}
+
+/** Mount before company routing. Does nothing unless PLATFORM_HOST is set on a shared-hosting server. */
+export function registerPlatform(app: Express) {
+  const host = platformHost();
+  if (!sharedHosting() || !host) return false;
+  if (configuredTenants().some(tenant => tenant.hosts.includes(host)))
+    throw new Error("PLATFORM_HOST is already a company's hostname");
+  const router = createPlatformRouter();
+  app.use((req, res, next) =>
+    hostOf(req) === host ? router(req, res, next) : next()
+  );
+  const signup = signupSettings();
+  console.log(
+    signup.ok
+      ? `[platform] signup is open on ${host}`
+      : `[platform] signup is closed (${signup.reason})`
+  );
+  return true;
+}

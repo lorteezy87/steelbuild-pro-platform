@@ -1,4 +1,5 @@
 /** Read-only inventory. Does not load .env, write files, copy data or download URLs. */
+import { loadTenantRegistry } from "../server/tenantRegistry";
 import mysql from "mysql2/promise";
 import path from "node:path";
 import { lstat, realpath } from "node:fs/promises";
@@ -68,6 +69,7 @@ export async function main() {
   };
   const sourceRoot = option("--source-root");
   const tenantId = option("--tenant");
+  if (tenantId) await loadTenantRegistry();
   const tenant = tenantId
     ? configuredTenants().find(t => t.id === tenantId)
     : undefined;
