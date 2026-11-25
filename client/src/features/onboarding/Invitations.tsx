@@ -27,7 +27,11 @@ export default function Invitations() {
       setLink(new URL(result.joinPath, window.location.origin).href);
       setEmail("");
       await refresh();
-      toast.success("Invitation link created");
+      toast.success(
+        result.emailed
+          ? "Invitation emailed. The link is also shown below."
+          : "Invitation link created"
+      );
     },
     onError: e => toast.error(e.message),
   });

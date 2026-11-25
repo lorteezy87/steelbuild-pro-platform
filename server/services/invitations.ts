@@ -13,6 +13,7 @@ import {
 } from "../../drizzle/schema";
 import { requireTenant, sharedHosting } from "../tenancy";
 import { invalidateRoleCache } from "../security/guard";
+import { escapeHtml, sendMail } from "./mail";
 
 export const INVITE_COOKIE = "__Host-keystone_invite";
 export const INVITE_ROLES = [
@@ -80,22 +81,20 @@ export async function createInvite(
         createdBy: actorId,
       })
       .$returningId();
-    await tx
-      .insert(tenantMembershipAudit)
-      .values({
-        tenantId: tenant.id,
-        operatorName: `user:${actorId}`,
-        action: "invite_create",
-        openId: "pending",
-        reason: `Invitation ${id}`,
-        verificationReference: "Admin copy-link invitation",
-        afterState: {
-          id,
-          roleKey: input.roleKey,
-          projectId: input.projectId,
-          email: input.email,
-        },
-      });
+    await tx.insert(tenantMembershipAudit).values({
+      tenantId: tenant.id,
+      operatorName: `user:${actorId}`,
+      action: "invite_create",
+      openId: "pending",
+      reason: `Invitation ${id}`,
+      verificationReference: "Admin copy-link invitation",
+      afterState: {
+        id,
+        roleKey: input.roleKey,
+        projectId: input.projectId,
+        email: input.email,
+      },
+    });
     return id;
   });
   return { id, joinPath: `/join#token=${token}`, expiresAt };
@@ -133,17 +132,15 @@ export async function claimInvite(
       .update(tenantInvitations)
       .set({ ...evidence, status: "claimed", claimedAt: new Date() })
       .where(eq(tenantInvitations.id, invite.id));
-    await tx
-      .insert(tenantMembershipAudit)
-      .values({
-        tenantId: tenant.id,
-        operatorName: "oauth-claim",
-        action: "invite_claim",
-        openId: identity.openId,
-        reason: `Invitation ${invite.id}`,
-        verificationReference: "OAuth stable identity; email NOT verified",
-        afterState: evidence,
-      });
+    await tx.insert(tenantMembershipAudit).values({
+      tenantId: tenant.id,
+      operatorName: "oauth-claim",
+      action: "invite_claim",
+      openId: identity.openId,
+      reason: `Invitation ${invite.id}`,
+      verificationReference: "OAuth stable identity; email NOT verified",
+      afterState: evidence,
+    });
     return { id: invite.id };
   });
 }
@@ -208,17 +205,15 @@ export async function approveInvite(
         .from(rolePrivileges)
         .where(eq(rolePrivileges.roleId, reviewer.id));
       if (!existingPrivs.length)
-        await tx
-          .insert(rolePrivileges)
-          .values(
-            ["project.view", "dailyreport.approve", "log.view"].map(
-              privilege => ({
-                roleId: reviewer.id,
-                privilege,
-                effect: "grant" as const,
-              })
-            )
-          );
+        await tx.insert(rolePrivileges).values(
+          ["project.view", "dailyreport.approve", "log.view"].map(
+            privilege => ({
+              roleId: reviewer.id,
+              privilege,
+              effect: "grant" as const,
+            })
+          )
+        );
     }
     const [role] = await tx
       .select()
@@ -241,34 +236,30 @@ export async function approveInvite(
         isActive: true,
       })
       .$returningId();
-    await tx
-      .insert(roleAssignments)
-      .values({
-        userId,
-        roleId: role.id,
-        scopeType: "project",
-        scopeId: invite.projectId,
-      });
+    await tx.insert(roleAssignments).values({
+      userId,
+      roleId: role.id,
+      scopeType: "project",
+      scopeId: invite.projectId,
+    });
     await tx
       .update(tenantInvitations)
       .set({ status: "approved", approvedBy: actorId, approvedAt: new Date() })
       .where(eq(tenantInvitations.id, id));
-    await tx
-      .insert(tenantMembershipAudit)
-      .values({
-        tenantId: tenant.id,
-        operatorName: `user:${actorId}`,
-        action: "invite_approve",
-        openId: invite.claimedOpenId,
-        reason: `Invitation ${id}`,
-        verificationReference:
-          "Administrator explicitly confirmed claimed stable provider identity",
-        afterState: {
-          userId,
-          roleKey: invite.roleKey,
-          projectId: invite.projectId,
-        },
-      });
+    await tx.insert(tenantMembershipAudit).values({
+      tenantId: tenant.id,
+      operatorName: `user:${actorId}`,
+      action: "invite_approve",
+      openId: invite.claimedOpenId,
+      reason: `Invitation ${id}`,
+      verificationReference:
+        "Administrator explicitly confirmed claimed stable provider identity",
+      afterState: {
+        userId,
+        roleKey: invite.roleKey,
+        projectId: invite.projectId,
+      },
+    });
     return { userId };
   });
   invalidateRoleCache();
@@ -288,16 +279,57 @@ export async function revokeInvite(actorId: number, id: number) {
       .update(tenantInvitations)
       .set({ status: "revoked", revokedAt: new Date() })
       .where(eq(tenantInvitations.id, id));
-    await tx
-      .insert(tenantMembershipAudit)
-      .values({
-        tenantId: tenant.id,
-        operatorName: `user:${actorId}`,
-        action: "invite_revoke",
-        openId: invite.claimedOpenId || "pending",
-        reason: `Invitation ${id}`,
-        verificationReference: "Administrator revoked unapproved invitation",
-      });
+    await tx.insert(tenantMembershipAudit).values({
+      tenantId: tenant.id,
+      operatorName: `user:${actorId}`,
+      action: "invite_revoke",
+      openId: invite.claimedOpenId || "pending",
+      reason: `Invitation ${id}`,
+      verificationReference: "Administrator revoked unapproved invitation",
+    });
     return { ok: true };
   });
+}
+
+/**
+ * Email the join link to the invited address. The link is the same one the administrator sees, built
+ * on this company's own registered hostname. Delivery is a convenience: a failure never undoes the
+ * invitation, and the administrator can still copy the link. Access is unchanged either way, because
+ * the invited person must sign in and an administrator must still approve the claim.
+ */
+export async function emailInvite(input: {
+  host: string | undefined;
+  email: string;
+  joinPath: string;
+  expiresAt: Date;
+  companyName?: string | null;
+}): Promise<boolean> {
+  const tenant = requireInvitations();
+  const host = String(input.host ?? "").toLowerCase();
+  if (!tenant.hosts.includes(host.replace(/:\d+$/, ""))) return false;
+  const link = `https://${host}${input.joinPath}`;
+  const company = input.companyName?.trim() || "a company";
+  const expires = input.expiresAt.toISOString().slice(0, 10);
+  try {
+    return await sendMail({
+      to: input.email,
+      subject: `You have been invited to ${company} on SteelBuild Pro`,
+      text: [
+        `You have been invited to join ${company} on SteelBuild Pro.`,
+        "",
+        `Open this link to accept: ${link}`,
+        "",
+        `The link can be used once and expires on ${expires}. After you sign in, an administrator approves your access.`,
+        "If you were not expecting this, you can ignore this email.",
+      ].join("\n"),
+      html: `<p>You have been invited to join <strong>${escapeHtml(company)}</strong> on SteelBuild Pro.</p><p><a href="${escapeHtml(link)}">Accept the invitation</a></p><p>The link can be used once and expires on ${expires}. After you sign in, an administrator approves your access.</p><p>If you were not expecting this, you can ignore this email.</p>`,
+    });
+  } catch (error) {
+    // The provider's message can echo the recipient; log the kind of failure only.
+    console.error(
+      "[mail] invitation email failed:",
+      (error as { code?: string }).code ?? "send error"
+    );
+    return false;
+  }
 }

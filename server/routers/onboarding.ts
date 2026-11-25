@@ -17,6 +17,7 @@ import {
   INVITE_ROLES,
   checkInvite,
   createInvite,
+  emailInvite,
   approveInvite,
   revokeInvite,
   requireInvitations,
@@ -161,7 +162,18 @@ export const onboardingRouter = router({
           expiresInDays: z.number().int().min(1).max(14).default(7),
         })
       )
-      .mutation(({ ctx, input }) => createInvite(ctx.user.id, input)),
+      .mutation(async ({ ctx, input }) => {
+        const invite = await createInvite(ctx.user.id, input);
+        const org = await getSetting<{ name: string }>("org", { name: "" });
+        const emailed = await emailInvite({
+          host: ctx.req.headers.host,
+          email: input.email,
+          joinPath: invite.joinPath,
+          expiresAt: invite.expiresAt,
+          companyName: org.name,
+        });
+        return { ...invite, emailed };
+      }),
     approve: adminProcedure
       .input(idInput.extend({ confirmedOpenId: z.string().min(1).max(64) }))
       .mutation(({ ctx, input }) =>
