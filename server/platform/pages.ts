@@ -10,7 +10,7 @@ const e = escapeHtml;
 export function page(
   title: string,
   body: string,
-  options: { refreshSeconds?: number } = {}
+  options: { refreshSeconds?: number; wide?: boolean } = {}
 ) {
   return `<!doctype html>
 <html lang="en">
@@ -26,6 +26,14 @@ ${options.refreshSeconds ? `<meta http-equiv="refresh" content="${options.refres
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:34rem;margin:0 auto;padding:2.5rem 1.25rem}
+main.wide{max-width:50rem}
+h2{font-size:1.2rem;margin:1.75rem 0 .25rem}
+h3{font-size:1.05rem;margin:1.25rem 0 .25rem}
+li{margin:.2rem 0}
+.table{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{border:1px solid var(--line);padding:.45rem .6rem;text-align:left;vertical-align:top}
+.docs{display:flex;flex-wrap:wrap;gap:.25rem 1rem;margin:0 0 1rem;padding:0;list-style:none;font-size:.9rem}
 .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:1.5rem}
 h1{font-size:1.5rem;margin:0 0 .25rem}
 p{margin:.5rem 0}
@@ -44,7 +52,7 @@ a{color:var(--accent)}
 ol{padding-left:1.25rem}
 </style>
 </head>
-<body><main><div class="card">
+<body><main${options.wide ? ' class="wide"' : ""}><div class="card">
 ${body}
 </div><p class="muted" style="text-align:center;margin-top:1rem">SteelBuild Pro</p></main></body></html>`;
 }
@@ -159,4 +167,22 @@ export const notFoundPage = () =>
   page(
     "Not found",
     `<h1>Page not found</h1><p><a href="/signup">Create a workspace</a></p>`
+  );
+
+export const legalPage = (
+  title: string,
+  html: string,
+  links: { href: string; label: string; current: boolean }[]
+) =>
+  page(
+    title,
+    `<nav aria-label="Legal documents"><ul class="docs">${links
+      .map(link =>
+        link.current
+          ? `<li aria-current="page"><strong>${e(link.label)}</strong></li>`
+          : `<li><a href="${e(link.href)}">${e(link.label)}</a></li>`
+      )
+      .join("")}</ul></nav>
+${html}`,
+    { wide: true }
   );

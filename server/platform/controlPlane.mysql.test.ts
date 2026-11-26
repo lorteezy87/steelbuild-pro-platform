@@ -292,6 +292,10 @@ describe.skipIf(!enabled)(
         (await call("unknown.example.test", "GET", "/signup")).status
       ).toBe(421);
       expect((await call(PLATFORM, "GET", "/whoami")).status).toBe(404);
+      const terms = await call(PLATFORM, "GET", "/legal/terms");
+      expect(terms.status).toBe(200);
+      expect(terms.text).toContain("Terms of Service");
+      expect((await call(PLATFORM, "GET", "/legal/other")).status).toBe(404);
     });
 
     it("turns a signup into a working, isolated company with no restart", async () => {

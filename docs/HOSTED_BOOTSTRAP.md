@@ -45,3 +45,11 @@ Use an address only you control, at a provider that verifies email ownership. Af
 ## Verified
 
 Run against MySQL 8.0 in development: first boot created the schema, restricted account and registry and applied all migrations; the server started and passed its shared-hosting startup checks; an unknown hostname returned 421; a repeat boot kept the password and session secret; the first-administrator claim granted exactly one of two simultaneous attempts and refused wrong, unverified and later attempts. Not verified here: a live sign-in through a real provider, and behavior on Railway itself.
+
+## Use an explicit hostname for `BOOTSTRAP_HOST`
+
+Set `BOOTSTRAP_HOST` to a literal hostname, for example `pilot.example.com` or the service's
+`*.up.railway.app` address. Do not set it to Railway's `${{RAILWAY_PUBLIC_DOMAIN}}` reference: once a
+wildcard custom domain is added to the service, that reference resolves to `*.example.com`, the
+bootstrap refuses it ("Company hostnames must be explicit, unique and lowercase"), and the service
+restarts in a loop until the variable is corrected.

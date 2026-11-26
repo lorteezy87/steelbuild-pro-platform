@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { setMailTransportFactory } from "../services/mail";
-import { checkEmailPage, signupForm, statusPage } from "./pages";
+import { legalHtml, renderMarkdown } from "./legal";
+import { checkEmailPage, legalPage, signupForm, statusPage } from "./pages";
 import { allowAttempt, resetAttempts } from "./routes";
 import {
   signupSettings,
@@ -60,9 +61,13 @@ describe("signup settings", () => {
     expect(closed({ CONTROL_DATABASE_URL: undefined })).toMatch(
       /CONTROL_DATABASE_URL/
     );
-    expect(closed({ TERMS_VERSION: undefined, DPA_URL: undefined })).toMatch(
-      /missing TERMS_VERSION, DPA_URL/
-    );
+    expect(
+      closed({
+        TERMS_VERSION: undefined,
+        DPA_URL: undefined,
+        LEGAL_DIR: "/nonexistent",
+      })
+    ).toMatch(/missing TERMS_VERSION, DPA_URL/);
     expect(closed({ PRIVACY_URL: "http://example.test/privacy" })).toMatch(
       /PRIVACY_URL must be an https/
     );
@@ -198,5 +203,72 @@ describe("signup rate limit", () => {
     expect(allowAttempt("ip:1", 3, t + 10)).toBe(false);
     expect(allowAttempt("ip:2", 3, t + 10)).toBe(true);
     expect(allowAttempt("ip:1", 3, t + 3_600_001)).toBe(true);
+  });
+});
+
+describe("legal documents", () => {
+  it("publishes all three from the repository and links them by default", () => {
+    for (const doc of ["terms", "privacy", "dpa"] as const) {
+      const html = legalHtml(doc);
+      expect(html, doc).toContain("<h1>");
+      expect(html, doc).toContain("Pilot version");
+      // Nothing left over from the draft templates or the earlier product build.
+      expect(html, doc).not.toMatch(
+        /\[[A-Z][^\]]*\]|Supabase|OpenAI|RFI Copilot|MCP|Legal Entity Name/
+      );
+    }
+    const { TERMS_URL: _t, PRIVACY_URL: _p, DPA_URL: _d, ...rest } = base;
+    expect(open(rest).documents.map(d => d.url)).toEqual([
+      "https://signup.example.test/legal/terms",
+      "https://signup.example.test/legal/privacy",
+      "https://signup.example.test/legal/dpa",
+    ]);
+    // An explicit link still wins.
+    expect(open(base).documents[0].url).toBe(base.TERMS_URL);
+  });
+  it("renders the supported Markdown and escapes everything else", () => {
+    const html = renderMarkdown(
+      [
+        "# Title",
+        "",
+        "First line",
+        "continues. **Bold** and *italic* and [a link](https://example.test/x).",
+        "",
+        "- one <script>alert(1)</script>",
+        "- two",
+        "",
+        "1. first",
+        "2. second",
+        "",
+        "| Provider | Purpose |",
+        "| --- | --- |",
+        "| Railway | Hosting & files |",
+        "",
+        "[bad](javascript:alert(1))",
+      ].join("\n")
+    );
+    expect(html).toContain("<h1>Title</h1>");
+    expect(html).toContain(
+      '<p>First line continues. <strong>Bold</strong> and <em>italic</em> and <a href="https://example.test/x" rel="noopener noreferrer">a link</a>.</p>'
+    );
+    expect(html).toContain(
+      "<ul><li>one &lt;script&gt;alert(1)&lt;/script&gt;</li><li>two</li></ul>"
+    );
+    expect(html).toContain("<ol><li>first</li><li>second</li></ol>");
+    expect(html).toContain('<th scope="col">Provider</th>');
+    expect(html).toContain("<td>Hosting &amp; files</td>");
+    expect(html).not.toContain("<script>");
+    expect(html).not.toContain('href="javascript');
+  });
+  it("marks the current document in the navigation", () => {
+    const html = legalPage("Privacy Policy", "<p>x</p>", [
+      { href: "/legal/terms", label: "Terms of Service", current: false },
+      { href: "/legal/privacy", label: "Privacy Policy", current: true },
+    ]);
+    expect(html).toContain('<a href="/legal/terms">Terms of Service</a>');
+    expect(html).toContain(
+      '<li aria-current="page"><strong>Privacy Policy</strong></li>'
+    );
+    expect(html).toContain('class="wide"');
   });
 });

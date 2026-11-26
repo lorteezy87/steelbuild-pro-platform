@@ -18,6 +18,7 @@ import {
   newSecret,
 } from "../provisioning";
 import { escapeHtml, mailEnabled, sendMail } from "../services/mail";
+import { legalDocumentExists, type LegalDocument } from "./legal";
 import { reloadTenants } from "../tenantRegistry";
 
 /**
@@ -63,6 +64,17 @@ export function signupSettings(
       ok: false,
       reason: "signup needs SHARED_HOSTING=true and CONTROL_DATABASE_URL",
     };
+  // The three documents default to the copies this server publishes on the platform host.
+  const documentUrl = (key: string, doc: LegalDocument) =>
+    value(key) ||
+    (value("PLATFORM_HOST") && legalDocumentExists(doc, env)
+      ? `https://${value("PLATFORM_HOST").toLowerCase()}/legal/${doc}`
+      : "");
+  const urls: Record<string, string> = {
+    TERMS_URL: documentUrl("TERMS_URL", "terms"),
+    PRIVACY_URL: documentUrl("PRIVACY_URL", "privacy"),
+    DPA_URL: documentUrl("DPA_URL", "dpa"),
+  };
   const missing = [
     "PLATFORM_HOST",
     "TENANT_BASE_DOMAIN",
@@ -71,10 +83,9 @@ export function signupSettings(
     "OIDC_CLIENT_ID",
     "OIDC_CLIENT_SECRET",
     "TERMS_VERSION",
-    "TERMS_URL",
-    "PRIVACY_URL",
-    "DPA_URL",
-  ].filter(key => !value(key));
+  ]
+    .filter(key => !value(key))
+    .concat(Object.keys(urls).filter(key => !urls[key]));
   if (missing.length)
     return { ok: false, reason: `missing ${missing.join(", ")}` };
   const host = value("PLATFORM_HOST").toLowerCase();
@@ -87,7 +98,7 @@ export function signupSettings(
   for (const key of ["TERMS_URL", "PRIVACY_URL", "DPA_URL", "OIDC_ISSUER"]) {
     let url: URL | undefined;
     try {
-      url = new URL(value(key));
+      url = new URL(urls[key] ?? value(key));
     } catch {
       /* reported below */
     }
@@ -127,12 +138,12 @@ export function signupSettings(
         clientSecret: value("OIDC_CLIENT_SECRET"),
       },
       documents: [
-        { key: "terms", label: "Terms of Service", url: value("TERMS_URL") },
-        { key: "privacy", label: "Privacy Policy", url: value("PRIVACY_URL") },
+        { key: "terms", label: "Terms of Service", url: urls.TERMS_URL },
+        { key: "privacy", label: "Privacy Policy", url: urls.PRIVACY_URL },
         {
           key: "dpa",
           label: "Data Processing Agreement",
-          url: value("DPA_URL"),
+          url: urls.DPA_URL,
         },
       ],
       termsVersion: value("TERMS_VERSION").slice(0, 64),

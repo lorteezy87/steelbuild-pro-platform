@@ -3,8 +3,15 @@ import { registerStripeWebhook } from "../billing/webhook";
 import { controlEnabled } from "../control/store";
 import { configuredTenants, sharedHosting } from "../tenancy";
 import {
+  isLegalDocument,
+  LEGAL_DOCUMENTS,
+  legalHtml,
+  type LegalDocument,
+} from "./legal";
+import {
   checkEmailPage,
   closedPage,
+  legalPage,
   notFoundPage,
   signupForm,
   statusPage,
@@ -146,6 +153,26 @@ export function createPlatformRouter() {
     const status = await signupStatus(config.settings, value);
     if (!status) return void html(res, 404, notFoundPage());
     html(res, 200, statusPage(status));
+  });
+
+  router.get("/legal/:document", (req, res) => {
+    const key = req.params.document;
+    const body = isLegalDocument(key) ? legalHtml(key) : null;
+    if (!isLegalDocument(key) || !body)
+      return void html(res, 404, notFoundPage());
+    html(
+      res,
+      200,
+      legalPage(
+        LEGAL_DOCUMENTS[key],
+        body,
+        (Object.keys(LEGAL_DOCUMENTS) as LegalDocument[]).map(doc => ({
+          href: `/legal/${doc}`,
+          label: LEGAL_DOCUMENTS[doc],
+          current: doc === key,
+        }))
+      )
+    );
   });
 
   router.use(
