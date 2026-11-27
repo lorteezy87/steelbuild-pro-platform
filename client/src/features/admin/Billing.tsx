@@ -23,8 +23,15 @@ const DOCUMENTS: Record<string, string> = {
   privacy: "Privacy Policy",
   dpa: "Data Processing Agreement",
 };
-const day = (value: Date | string | null | undefined) =>
-  value ? fmtDate(new Date(value).toISOString().slice(0, 10)) : "";
+// The calendar day in the reader's own time zone: a renewal at 7:50 PM local must not show as tomorrow.
+const day = (value: Date | string | null | undefined) => {
+  if (!value) return "";
+  const d = new Date(value);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return fmtDate(
+    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+  );
+};
 
 export default function Billing() {
   const { isAdmin } = useRefData();
