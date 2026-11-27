@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "wouter";
+import { BillingNote } from "@/components/shell/BillingNote";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { useRefData } from "@/lib/ref";
@@ -21,9 +22,7 @@ export default function GettingStarted() {
       <div className="space-y-5 p-4 md:p-6">
         {isAdmin ? <CompanySetup /> : <TeamGuide />}
         <Panel title="Billing" bodyClassName="p-4">
-          <p className="text-sm text-muted-foreground">
-            Billing is disabled. No payment setup is required.
-          </p>
+          <BillingNote />
         </Panel>
       </div>
     </div>

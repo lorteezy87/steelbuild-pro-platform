@@ -6,6 +6,7 @@ import { PreferenceControls } from "@/features/settings/PreferenceControls";
 import { Profile } from "@/features/settings/Profile";
 import { NotificationList } from "@/features/settings/NotificationList";
 import { Link, useSearch } from "wouter";
+import { BillingNote } from "@/components/shell/BillingNote";
 export default function Settings() {
   const {
     prefs,
@@ -80,9 +81,9 @@ export default function Settings() {
           >
             Getting started and company setup
           </Link>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Billing is disabled. No payment setup is required.
-          </p>
+          <div className="mt-2">
+            <BillingNote />
+          </div>
         </div>
       </div>
     </div>

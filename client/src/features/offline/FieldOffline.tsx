@@ -1087,7 +1087,7 @@ export default function FieldOffline() {
         remove data; export important unsynced recovery. Photos are encrypted
         locally and uploaded whole-file on retry (8 MiB limit), not in resumable
         chunks. This workspace saves draft reports; submit and approval remain
-        online. Billing is disabled for the pilot.
+        online.
       </p>
     </main>
   );
