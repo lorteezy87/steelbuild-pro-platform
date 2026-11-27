@@ -75,7 +75,7 @@ const html = (res: Response, status: number, body: string) =>
       "Content-Security-Policy":
         "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
       "X-Content-Type-Options": "nosniff",
-      "Referrer-Policy": "no-referrer",
+      "Referrer-Policy": "same-origin",
       "X-Frame-Options": "DENY",
     })
     .send(body);
@@ -105,10 +105,29 @@ export function createPlatformRouter() {
       const config = signupSettings();
       if (!config.ok) return void html(res, 403, closedPage());
       const settings = config.settings;
-      const origin = req.headers.origin;
       // A form on another site must not be able to submit this one on a visitor's behalf.
-      if (origin && origin !== `https://${settings.platformHost}`)
-        return void html(res, 403, closedPage());
+      // Browsers state where a request came from in Sec-Fetch-Site, which a page cannot forge.
+      // Origin is the fallback for older browsers; some send "null" for it on a same-site form,
+      // so it is only trusted when it names this host exactly.
+      const site = req.headers["sec-fetch-site"];
+      const origin = req.headers.origin;
+      const sameSite =
+        site === "same-origin" ||
+        (site === undefined &&
+          (origin === undefined ||
+            origin === `https://${settings.platformHost}`));
+      if (!sameSite)
+        return void html(
+          res,
+          403,
+          signupForm(
+            settings,
+            {},
+            {
+              form: "This form has to be submitted from this page. Reload the page and try again.",
+            }
+          )
+        );
       const raw = (req.body ?? {}) as Record<string, unknown>;
       const { input, errors } = validateSignupInput(raw, settings);
       const address = clientAddress(req);

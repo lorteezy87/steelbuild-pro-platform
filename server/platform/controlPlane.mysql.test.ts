@@ -425,6 +425,36 @@ describe.skipIf(!enabled)(
         },
       });
       expect(elsewhere.status).toBe(403);
+      // Browsers may send Origin: null on a same-site form; Sec-Fetch-Site settles it either way.
+      const post = (headers: Record<string, string>) =>
+        call(PLATFORM, "POST", "/signup", {
+          ...form({
+            companyName: "X",
+            slug: "admin",
+            email: "a@b.test",
+            acceptTerms: "yes",
+            accessCode: CODE,
+          }),
+          headers: {
+            "content-type": "application/x-www-form-urlencoded",
+            ...headers,
+          },
+        });
+      expect(
+        (await post({ origin: "null", "sec-fetch-site": "same-origin" })).status
+      ).toBe(400);
+      expect(
+        (await post({ origin: "null", "sec-fetch-site": "cross-site" })).status
+      ).toBe(403);
+      expect(
+        (
+          await post({
+            origin: `https://${PLATFORM}`,
+            "sec-fetch-site": "same-site",
+          })
+        ).status
+      ).toBe(403);
+      expect((await post({ origin: "null" })).status).toBe(403);
       expect(await schemaExists(databaseNameFor(slug("beta")))).toBe(false);
     }, 60_000);
 
