@@ -81,9 +81,13 @@ export function billingFromSubscription(
     subscriptionStatus: subscription.status,
     stripeSubscriptionId: subscription.id,
     stripeCustomerId: idOf(subscription.customer),
-    cancelAtPeriodEnd: !!subscription.cancel_at_period_end,
+    // Either field means "this subscription will not renew"; the date shown is when it ends.
+    cancelAtPeriodEnd:
+      !!subscription.cancel_at_period_end || subscription.cancel_at != null,
     currentPeriodEnd: date(
-      item?.current_period_end ?? subscription.current_period_end
+      subscription.cancel_at ??
+        item?.current_period_end ??
+        subscription.current_period_end
     ),
     trialEndsAt: date(subscription.trial_end),
     seats: Math.max(1, item?.quantity ?? 1),

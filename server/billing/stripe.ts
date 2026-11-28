@@ -101,6 +101,11 @@ export type StripeSubscription = {
   customer: string | { id: string };
   status: string;
   cancel_at_period_end?: boolean;
+  /**
+   * When the subscription is set to end. Newer Stripe billing modes record a customer's
+   * "cancel at the end of the period" here and leave cancel_at_period_end false.
+   */
+  cancel_at?: number | null;
   /** Older API versions put the period on the subscription; newer ones on each item. */
   current_period_end?: number | null;
   trial_end?: number | null;

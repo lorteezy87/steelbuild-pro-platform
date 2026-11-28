@@ -351,4 +351,35 @@ describe("Stripe event mapping", () => {
     expect(old.seats).toBe(1);
     expect(old.plan).toBeUndefined();
   });
+
+  it("reads a portal cancellation that Stripe records as an end date", () => {
+    // Seen from the customer portal in flexible billing mode: cancel_at is set, cancel_at_period_end stays false.
+    const cancelling = billingFromSubscription({
+      id: "sub_3",
+      customer: "cus_3",
+      status: "active",
+      cancel_at_period_end: false,
+      cancel_at: 1_798_339_973,
+      items: {
+        data: [
+          {
+            quantity: 3,
+            current_period_end: 1_798_339_973,
+            price: { id: "price_team" },
+          },
+        ],
+      },
+    });
+    expect(cancelling.cancelAtPeriodEnd).toBe(true);
+    expect(cancelling.currentPeriodEnd).toEqual(new Date(1_798_339_973_000));
+    const renewed = billingFromSubscription({
+      id: "sub_3",
+      customer: "cus_3",
+      status: "active",
+      cancel_at_period_end: false,
+      cancel_at: null,
+      items: { data: [{ quantity: 3, current_period_end: 1_798_339_973 }] },
+    });
+    expect(renewed.cancelAtPeriodEnd).toBe(false);
+  });
 });
