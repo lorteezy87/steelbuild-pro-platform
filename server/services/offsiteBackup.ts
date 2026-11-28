@@ -217,6 +217,13 @@ function encryptor(key: Buffer) {
   });
 }
 
+/**
+ * What the archive's data folder holds. Absent: a self-hosted site's whole data directory (uploads
+ * under data/uploads). "company": one shared-hosting company's private files, directly under data/.
+ * "control": the shared server's company registry and its key.
+ */
+export type ArchiveKind = "company" | "control";
+
 /** Builds the encrypted archive locally. Caller removes `workDir`. */
 export async function createArchive(opts: {
   databaseUrl: string;
@@ -224,6 +231,7 @@ export async function createArchive(opts: {
   key: Buffer;
   workDir: string;
   appVersion?: string;
+  kind?: ArchiveKind;
 }) {
   const staging = path.join(opts.workDir, "staging");
   await rm(staging, { recursive: true, force: true });
@@ -240,6 +248,7 @@ export async function createArchive(opts: {
     format: "SBBK1",
     createdAt,
     appVersion: opts.appVersion ?? null,
+    ...(opts.kind ? { kind: opts.kind } : {}),
     database: db,
     data,
   };
@@ -289,17 +298,23 @@ export async function createArchive(opts: {
   return { archive, manifest, bytes: (await stat(archive)).size };
 }
 
-const isBackupObject = (o: _Object) =>
-  !!o.Key?.startsWith(PREFIX) && o.Key.endsWith(".sbbk");
-
-export async function listBackups(client: S3Client, bucket: string) {
+export async function listBackups(
+  client: S3Client,
+  bucket: string,
+  prefix: string = PREFIX
+) {
+  // Only archives directly under the prefix: one site's listing never includes another's.
+  const isBackupObject = (o: _Object) =>
+    !!o.Key?.startsWith(prefix) &&
+    o.Key.endsWith(".sbbk") &&
+    !o.Key.slice(prefix.length).includes("/");
   const objects: _Object[] = [];
   let token: string | undefined;
   do {
     const page = await client.send(
       new ListObjectsV2Command({
         Bucket: bucket,
-        Prefix: PREFIX,
+        Prefix: prefix,
         ContinuationToken: token,
       })
     );
@@ -313,17 +328,28 @@ export async function listBackups(client: S3Client, bucket: string) {
 /** Creates, uploads and prunes one backup. Returns the uploaded object key. */
 export async function runOffsiteBackup(
   c: BackupConfig,
-  opts: { databaseUrl: string; dataDir: string; appVersion?: string }
+  opts: {
+    databaseUrl: string;
+    dataDir: string;
+    appVersion?: string;
+    /** Where this site's archives live in the bucket. Pruning never looks outside it. */
+    prefix?: string;
+    kind?: ArchiveKind;
+  }
 ) {
+  const prefix = opts.prefix ?? PREFIX;
   const workDir = await mkdtemp(path.join(tmpdir(), "sbbk-"));
   try {
     const { archive, manifest, bytes } = await createArchive({
-      ...opts,
+      databaseUrl: opts.databaseUrl,
+      dataDir: opts.dataDir,
+      appVersion: opts.appVersion,
+      kind: opts.kind,
       key: c.key,
       workDir,
     });
     const client = s3Client(c);
-    const objectKey = PREFIX + path.basename(archive);
+    const objectKey = prefix + path.basename(archive);
     await client.send(
       new PutObjectCommand({
         Bucket: c.bucket,
@@ -338,7 +364,7 @@ export async function runOffsiteBackup(
         },
       })
     );
-    const existing = await listBackups(client, c.bucket);
+    const existing = await listBackups(client, c.bucket, prefix);
     if (!existing.some(o => o.Key === objectKey))
       throw new Error("Uploaded backup is not visible in the bucket listing");
     for (const old of existing.slice(c.keep))

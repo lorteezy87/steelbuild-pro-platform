@@ -11,7 +11,7 @@ A self-hosted single-company site (see [RAILWAY_SELF_HOSTED.md](RAILWAY_SELF_HOS
 
 ## Before you start
 
-1. On the shared server, set the source site's five backup settings so it can read the archive: `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY`, `BACKUP_ENCRYPTION_KEY`. The shared server only reads with them. Remove them when the move is finished.
+1. On the shared server, set the source site's five backup settings so it can read the archive: `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY`, `BACKUP_ENCRYPTION_KEY`. The same settings turn on the shared server's own backups (see [SHARED_BACKUP.md](SHARED_BACKUP.md)), which use separate folders in the bucket.
 2. The administrator must already have signed in to some company on the shared server with the same email address (for example the empty company created by signing up). That proves the identity; an email address alone is never accepted.
 
 ## Rehearse
@@ -41,7 +41,7 @@ node dist/control.js import-backup fmsteel --admin-email owner@example.com --rep
 `--replace` is refused when the company already has a job. The company is suspended while its tables are swapped and reactivated at the end. Its hostnames, plan, subscription, seats and accepted agreements are kept. Files already in its folder are moved aside to `<folder>.before-import-<stamp>`, not deleted. If the run is interrupted the company stays suspended; run the same command again to finish.
 
 4. Sign in, check the work, then invite the people listed under `needInvitation`.
-5. Remove the rehearsal company's access (`node dist/control.js suspend fmsteel-rehearsal`) and remove the five backup settings from the shared server.
+5. Remove the rehearsal company's access (`node dist/control.js suspend fmsteel-rehearsal`).
 
 ## Options
 

@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { createServer, type Server } from "node:http";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -20,6 +21,12 @@ import {
   migrateCompanyDatabase,
 } from "../provisioning";
 import { createArchive } from "../services/offsiteBackup";
+import {
+  companyPrefix,
+  CONTROL_PREFIX,
+  runSharedBackups,
+  sharedBackupConfig,
+} from "../services/sharedBackup";
 import {
   loadTenantRegistry,
   reloadTenants,
@@ -44,6 +51,9 @@ describe.skipIf(!enabled)(
     let root: mysql.Connection;
     let dataDir: string;
     let archive: string;
+    /** A stand-in bucket: just enough of the storage API for list, put, get and delete. */
+    const bucket = new Map<string, { body: Buffer; at: Date }>();
+    let storage: Server;
     const made: string[] = [sourceSchema];
 
     const inCompany = async <T>(
@@ -80,16 +90,57 @@ describe.skipIf(!enabled)(
         TERMS_VERSION: "2026-09-21",
         BACKUP_ENCRYPTION_KEY: randomBytes(32).toString("base64"),
       });
-      for (const key of [
-        "LOCAL_MODE",
-        "DATABASE_URL",
-        "BOOTSTRAP_COMPANY_ID",
-        "BACKUP_S3_ENDPOINT",
-        "BACKUP_S3_BUCKET",
-        "BACKUP_S3_ACCESS_KEY_ID",
-        "BACKUP_S3_SECRET_ACCESS_KEY",
-      ])
+      for (const key of ["LOCAL_MODE", "DATABASE_URL", "BOOTSTRAP_COMPANY_ID"])
         delete process.env[key];
+      storage = createServer((req, res) => {
+        const url = new URL(req.url ?? "/", "http://127.0.0.1");
+        const key = decodeURIComponent(
+          url.pathname.replace(/^\/backups\/?/, "")
+        );
+        const chunks: Buffer[] = [];
+        req.on("data", c => chunks.push(c));
+        req.on("end", () => {
+          if (req.method === "PUT") {
+            bucket.set(key, { body: Buffer.concat(chunks), at: new Date() });
+            return void res.writeHead(200, { ETag: '"x"' }).end();
+          }
+          if (req.method === "DELETE") {
+            bucket.delete(key);
+            return void res.writeHead(204).end();
+          }
+          if (req.method === "GET" && !key) {
+            const prefix = url.searchParams.get("prefix") ?? "";
+            const items = [...bucket.entries()]
+              .filter(([k]) => k.startsWith(prefix))
+              .map(
+                ([k, v]) =>
+                  `<Contents><Key>${k}</Key><LastModified>${v.at.toISOString()}</LastModified><Size>${v.body.length}</Size></Contents>`
+              )
+              .join("");
+            return void res
+              .writeHead(200, { "content-type": "application/xml" })
+              .end(
+                `<?xml version="1.0" encoding="UTF-8"?><ListBucketResult><IsTruncated>false</IsTruncated>${items}</ListBucketResult>`
+              );
+          }
+          const found = bucket.get(key);
+          if (!found) return void res.writeHead(404).end();
+          res
+            .writeHead(200, { "content-length": String(found.body.length) })
+            .end(found.body);
+        });
+      });
+      await new Promise<void>(resolve =>
+        storage.listen(0, "127.0.0.1", resolve)
+      );
+      const address = storage.address();
+      Object.assign(process.env, {
+        BACKUP_S3_ENDPOINT: `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`,
+        BACKUP_S3_BUCKET: "backups",
+        BACKUP_S3_ACCESS_KEY_ID: "id",
+        BACKUP_S3_SECRET_ACCESS_KEY: "secret",
+        BACKUP_KEEP: "1",
+      });
       root = await mysql.createConnection(admin);
       await ensureControlSchema();
       resetTenantRegistryState();
@@ -183,6 +234,7 @@ describe.skipIf(!enabled)(
         await root.query("DROP USER IF EXISTS ?@'%'", [name]);
       }
       await root.end();
+      await new Promise(resolve => storage.close(resolve));
       await rm(dataDir, { recursive: true, force: true });
       for (const key of Object.keys(process.env))
         if (!(key in saved)) delete process.env[key];
@@ -326,6 +378,103 @@ describe.skipIf(!enabled)(
           source: { file: archive },
         })
       ).rejects.toThrow(/refusing to replace real work/);
+    }, 180_000);
+
+    it("backs up every company and the registry, each in its own folder", async () => {
+      // A self-hosted site sharing the bucket must never be listed or pruned from here.
+      bucket.set("steelbuild/backup-2026-01-01T00-00-00-000Z.sbbk", {
+        body: Buffer.from("someone else's"),
+        at: new Date(),
+      });
+      const config = sharedBackupConfig()!;
+      expect(config).toMatchObject({ intervalDays: 1, keep: 1 });
+      const first = await runSharedBackups(config);
+      expect(first.map(r => r.id).sort()).toEqual(
+        [existing, rehearsal, "control"].sort()
+      );
+      expect(first.every(r => r.uploaded && !r.error)).toBe(true);
+      // Fresh archives exist, so the next hourly pass uploads nothing.
+      const second = await runSharedBackups(config);
+      expect(second.every(r => !r.uploaded && !r.error && r.newestAt)).toBe(
+        true
+      );
+      // A forced run replaces the single kept archive of that company only.
+      await new Promise(resolve => setTimeout(resolve, 5));
+      const forced = await runSharedBackups(config, {
+        force: true,
+        only: existing,
+      });
+      expect(forced).toHaveLength(1);
+      const keys = [...bucket.keys()];
+      expect(
+        keys.filter(k => k.startsWith(companyPrefix(existing)))
+      ).toHaveLength(1);
+      expect(
+        keys.filter(k => k.startsWith(companyPrefix(rehearsal)))
+      ).toHaveLength(1);
+      expect(keys.filter(k => k.startsWith(CONTROL_PREFIX))).toHaveLength(1);
+      expect(keys).toContain("steelbuild/backup-2026-01-01T00-00-00-000Z.sbbk");
+    }, 180_000);
+
+    it("restores a company from its own backup", async () => {
+      await inCompany(existing, c =>
+        c.query(
+          "INSERT INTO projects (name, code) VALUES ('Mistake', '99-999')"
+        )
+      );
+      const config = await readCompanyConfig(existing);
+      await rm(path.join(config!.storageRoot, "docs", "s-301.pdf"));
+      // Without the explicit flag, real work is never discarded.
+      await expect(
+        importBackup({
+          companyId: existing,
+          adminEmail: EMAIL,
+          replace: true,
+          source: { latestOf: existing },
+        })
+      ).rejects.toThrow(/refusing to replace real work/);
+      const report = await importBackup({
+        companyId: existing,
+        adminEmail: EMAIL,
+        replace: true,
+        discardCurrentWork: true,
+        source: { latestOf: existing },
+      });
+      expect(report).toMatchObject({ mode: "replaced", files: { copied: 1 } });
+      expect(report.counts.projects).toBe(1);
+      expect(
+        await readFile(
+          path.join(config!.storageRoot, "docs", "s-301.pdf"),
+          "utf8"
+        )
+      ).toBe("drawing bytes");
+      await inCompany(existing, async c => {
+        const [users] = await c.query<mysql.RowDataPacket[]>(
+          "SELECT openId FROM users WHERE role = 'admin'"
+        );
+        expect(users).toEqual([expect.objectContaining({ openId: PROVEN })]);
+        // No second re-link record: the backup already held the provider identity.
+        const [audit] = await c.query<mysql.RowDataPacket[]>(
+          "SELECT COUNT(*) AS n FROM tenant_membership_audit"
+        );
+        expect(Number(audit[0].n)).toBe(1);
+      });
+      expect(await getCompanyAccount(existing)).toMatchObject({
+        plan: "team",
+        status: "active",
+      });
+      // The registry archive is refused as a company.
+      const controlKey = [...bucket.keys()].find(k =>
+        k.startsWith(CONTROL_PREFIX)
+      )!;
+      await expect(
+        importBackup({
+          companyId: existing,
+          adminEmail: EMAIL,
+          replace: true,
+          source: { key: controlKey },
+        })
+      ).rejects.toThrow(/company registry/);
     }, 180_000);
   }
 );

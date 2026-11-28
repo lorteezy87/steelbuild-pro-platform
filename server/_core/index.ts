@@ -34,6 +34,8 @@ import { registerStorageProxy } from "./storageProxy";
 import { sql } from "drizzle-orm";
 import { db } from "../db";
 import { backupStatus } from "../services/offsiteBackup";
+import { sharedBackupStatus } from "../services/sharedBackup";
+import { controlPool } from "../control/store";
 import { sessionAwareBodyParsers } from "./bodyLimit";
 import { registerReadiness } from "./readiness";
 import { sdk } from "./sdk";
@@ -97,6 +99,13 @@ async function startServer() {
     registerReadiness(app, {
       pingDatabase: async () => (await db()).execute(sql`select 1`),
       backupHealth: () => backupStatus().health,
+      isClosing: () => shutdown?.isClosing() ?? false,
+    });
+  // With a control database, readiness means the registry answers; the backup word is the worst case across companies.
+  else if (process.env.CONTROL_DATABASE_URL)
+    registerReadiness(app, {
+      pingDatabase: () => controlPool().query("select 1"),
+      backupHealth: () => sharedBackupStatus().health,
       isClosing: () => shutdown?.isClosing() ?? false,
     });
   // While shutting down, ask clients to drop keep-alive so their next request reaches the new instance.

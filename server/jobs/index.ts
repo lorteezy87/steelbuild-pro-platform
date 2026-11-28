@@ -12,6 +12,7 @@ import { retryDueDeliveries } from "../webhooks/dispatcher";
 import { runReportSchedules } from "../services/reportSchedules";
 import { runNotificationDigests } from "../services/digest";
 import { startOffsiteBackups } from "../services/offsiteBackup";
+import { startSharedBackups } from "../services/sharedBackup";
 import { alertBackupFailure } from "../services/backupAlert";
 import { isLocal } from "../local";
 
@@ -107,4 +108,6 @@ export function startJobs() {
   // Single-company deployments (desktop or self-hosted) can opt into off-site backup.
   if (isLocal() && !sharedHosting())
     startOffsiteBackups({ onFailure: alertBackupFailure });
+  // Shared hosting backs up every company and the registry when the same settings are present.
+  if (sharedHosting()) startSharedBackups();
 }

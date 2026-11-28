@@ -9,6 +9,12 @@ import {
 } from "../control/store";
 import { importBackup, isImportPlan } from "../migration/importBackup";
 import { signupSettings, sweepSignups } from "../platform/signup";
+import { listBackups, s3Client } from "../services/offsiteBackup";
+import {
+  backupTargets,
+  runSharedBackups,
+  sharedBackupConfig,
+} from "../services/sharedBackup";
 
 /**
  * Operator tool for the control database (built to dist/control.js). The running server picks up
@@ -20,13 +26,15 @@ import { signupSettings, sweepSignups } from "../platform/signup";
  *   node dist/control.js suspend <company>                  block everything except billing
  *   node dist/control.js activate <company>
  *   node dist/control.js sweep                              close out unfinished signups now
+ *   node dist/control.js backup [company|control]            back up now (everything when no name is given)
+ *   node dist/control.js backups [company|control]           newest backup and count for each
  *   node dist/control.js import-backup <company> --admin-email <address> [--admin-from <company>]
  *        [--name <display name>] [--plan <plan>] [--latest | --key <object key> | --file <path>] [--replace]
  *        move a self-hosted site in from its own off-site backup (see docs/MOVE_SELF_HOSTED.md)
  *
  * It prints plan and status only. It never prints a database URL or any secret.
  */
-const usage = `Usage: node dist/control.js list | show <company> | plan <company> <${PLAN_KEYS.join("|")}> [seats] | suspend <company> | activate <company> | sweep | import-backup <company> --admin-email <address> [options]`;
+const usage = `Usage: node dist/control.js list | show <company> | plan <company> <${PLAN_KEYS.join("|")}> [seats] | suspend <company> | activate <company> | sweep | backup [company] | backups [company] | import-backup <company> --admin-email <address> [options]`;
 
 async function main(args: string[]) {
   const [command, id, ...rest] = args;
@@ -100,6 +108,45 @@ async function main(args: string[]) {
       );
       return;
     }
+    case "backup": {
+      const config = sharedBackupConfig();
+      if (!config)
+        throw new Error(
+          "Off-site backup is not configured (BACKUP_S3_* and BACKUP_ENCRYPTION_KEY)"
+        );
+      const results = await runSharedBackups(config, { force: true, only: id });
+      if (!results.length)
+        throw new Error(`Nothing to back up named: ${id ?? "(all)"}`);
+      for (const r of results)
+        console.log(
+          r.error ? `${r.id}: FAILED: ${r.error}` : `${r.id}: ${r.uploaded}`
+        );
+      if (results.some(r => r.error)) process.exitCode = 1;
+      return;
+    }
+    case "backups": {
+      const config = sharedBackupConfig();
+      if (!config) throw new Error("Off-site backup is not configured");
+      const rows: Record<string, unknown>[] = [];
+      for (const target of await backupTargets()) {
+        if (id && target.id !== id) continue;
+        const found = await listBackups(
+          s3Client(config),
+          config.bucket,
+          target.prefix
+        );
+        rows.push({
+          id: target.id,
+          archives: found.length,
+          newest: found[0]?.LastModified?.toISOString() ?? "none",
+          newestMB: found[0]?.Size
+            ? Number((found[0].Size / 1_048_576).toFixed(1))
+            : 0,
+        });
+      }
+      console.table(rows);
+      return;
+    }
     case "import-backup": {
       const opt = (name: string) => {
         const i = rest.indexOf(`--${name}`);
@@ -111,6 +158,7 @@ async function main(args: string[]) {
         throw new Error(usage);
       const file = opt("file");
       const key = opt("key");
+      const latestOf = opt("from-company");
       const report = await importBackup({
         companyId: id,
         name: opt("name"),
@@ -118,7 +166,14 @@ async function main(args: string[]) {
         adminEmail,
         adminFrom: opt("admin-from"),
         replace: rest.includes("--replace"),
-        source: file ? { file } : key ? { key } : { latest: true },
+        source: file
+          ? { file }
+          : key
+            ? { key }
+            : latestOf
+              ? { latestOf }
+              : { latest: true },
+        discardCurrentWork: rest.includes("--discard-current-work"),
         log: line => console.log(line),
       });
       console.log(JSON.stringify(report, null, 2));

@@ -43,6 +43,7 @@ import {
   s3Client,
   STATEMENT_SEPARATOR,
 } from "../services/offsiteBackup";
+import { companyPrefix } from "../services/sharedBackup";
 
 /**
  * Brings a single-company (self-hosted) site into shared hosting from one of its own off-site
@@ -64,6 +65,8 @@ const MAGIC = Buffer.from("SBBK1");
 export type Manifest = {
   format: string;
   createdAt: string;
+  /** "company": a shared-hosting company's own backup. Absent: a self-hosted site. */
+  kind?: string;
   database: { sha256: string; rowCounts: Record<string, number> };
   data: { files: number; bytes: number };
 };
@@ -78,7 +81,14 @@ export type ImportOptions = {
   /** Company on this server whose member with `adminEmail` supplies the proven sign-in identity. */
   adminFrom?: string;
   replace?: boolean;
-  source: { file: string } | { key: string } | { latest: true };
+  /** `latestOf`: the newest backup this server took of that company. */
+  source:
+    | { file: string }
+    | { key: string }
+    | { latest: true }
+    | { latestOf: string };
+  /** Replace a company even though it holds jobs. Only for restoring a company from its own backup. */
+  discardCurrentWork?: boolean;
   env?: NodeJS.ProcessEnv;
   log?: (line: string) => void;
 };
@@ -168,7 +178,15 @@ export async function openArchive(
     const objectKey =
       "key" in source
         ? source.key
-        : (await listBackups(client, config.bucket))[0]?.Key;
+        : "latestOf" in source
+          ? (
+              await listBackups(
+                client,
+                config.bucket,
+                companyPrefix(source.latestOf)
+              )
+            )[0]?.Key
+          : (await listBackups(client, config.bucket))[0]?.Key;
     if (!objectKey) throw new Error("No backup was found in the bucket");
     const res = await client.send(
       new GetObjectCommand({ Bucket: config.bucket, Key: objectKey })
@@ -198,7 +216,11 @@ export async function openArchive(
     label,
     manifest,
     sqlFile,
-    uploads: path.join(extracted, "data", "uploads"),
+    // A self-hosted site keeps uploads in a subfolder of its data directory; a company archive is only its files.
+    uploads:
+      manifest.kind === "company"
+        ? path.join(extracted, "data")
+        : path.join(extracted, "data", "uploads"),
   };
 }
 
@@ -362,7 +384,7 @@ async function linkAdministrator(
   databaseUrl: string,
   companyId: string,
   email: string,
-  openId: string
+  openId: string | null
 ) {
   const conn = await mysql.createConnection({ uri: databaseUrl });
   try {
@@ -378,23 +400,25 @@ async function linkAdministrator(
       );
     const userId = Number(admins[0].id);
     await conn.beginTransaction();
-    await conn.query(
-      "UPDATE users SET openId = ?, loginMethod = 'oidc' WHERE id = ?",
-      [openId, userId]
-    );
-    await conn.query(
-      `INSERT INTO tenant_membership_audit
+    if (openId)
+      await conn.query(
+        "UPDATE users SET openId = ?, loginMethod = 'oidc' WHERE id = ?",
+        [openId, userId]
+      );
+    if (openId)
+      await conn.query(
+        `INSERT INTO tenant_membership_audit
         (tenantId, operatorName, action, openId, reason, verificationReference, beforeState, afterState)
        VALUES (?, 'import-backup', 'grant', ?, ?, ?, ?, ?)`,
-      [
-        companyId,
-        openId,
-        "Administrator re-linked after moving the company from a self-hosted site",
-        "Identity already proven by the sign-in provider on this server for the same email address",
-        JSON.stringify({ openId: String(admins[0].openId).slice(0, 12) }),
-        JSON.stringify({ role: "admin", accessType: "full", isActive: true }),
-      ]
-    );
+        [
+          companyId,
+          openId,
+          "Administrator re-linked after moving the company from a self-hosted site",
+          "Identity already proven by the sign-in provider on this server for the same email address",
+          JSON.stringify({ openId: String(admins[0].openId).slice(0, 12) }),
+          JSON.stringify({ role: "admin", accessType: "full", isActive: true }),
+        ]
+      );
     await conn.commit();
     const [others] = await conn.query<mysql.RowDataPacket[]>(
       "SELECT name, email FROM users WHERE isActive = 1 AND accessType <> 'passive' AND id <> ? ORDER BY name",
@@ -447,18 +471,6 @@ export async function importBackup(
       `Company ${id} already exists; choose a new ID, or pass --replace to restore over it`
     );
 
-  // The identity must already be proven on this server; an address alone is never enough.
-  const identitySource = await readCompanyConfig(options.adminFrom ?? id);
-  if (!identitySource)
-    throw new Error(
-      "Name a company on this server (--admin-from) where the administrator has already signed in"
-    );
-  const openId = await provenIdentity(identitySource.config.databaseUrl, email);
-  if (!openId)
-    throw new Error(
-      "That email address is not a signed-in administrator of the company named for the identity"
-    );
-
   const work = await mkdtemp(path.join(tmpdir(), "sbp-import-"));
   let createdDatabase: string | null = null;
   let registered = false;
@@ -471,6 +483,25 @@ export async function importBackup(
       (a, b) => a + b,
       0
     );
+    if (archive.manifest.kind === "control")
+      throw new Error("That archive is the company registry, not a company");
+    const ownBackup = archive.manifest.kind === "company";
+    // A self-hosted site's password logins do not carry over, so its administrator is re-linked to
+    // an identity already proven on this server; an address alone is never enough. A company's
+    // own backup already holds provider identities and needs no linking.
+    let openId: string | null = null;
+    if (!ownBackup) {
+      const identitySource = await readCompanyConfig(options.adminFrom ?? id);
+      if (!identitySource)
+        throw new Error(
+          "Name a company on this server (--admin-from) where the administrator has already signed in"
+        );
+      openId = await provenIdentity(identitySource.config.databaseUrl, email);
+      if (!openId)
+        throw new Error(
+          "That email address is not a signed-in administrator of the company named for the identity"
+        );
+    }
     log(
       `Backup ${archive.label} from ${archive.manifest.createdAt}: ${tables.length} tables, ${rows} rows, ${archive.manifest.data.files} files. Checksum OK.`
     );
@@ -492,7 +523,7 @@ export async function importBackup(
         const jobs = await tableCount(conn, "projects").finally(() =>
           conn.end().catch(() => undefined)
         );
-        if (jobs > 0)
+        if (jobs > 0 && !(ownBackup && options.discardCurrentWork))
           throw new Error(
             `Company ${id} already has ${jobs} job(s); refusing to replace real work`
           );
