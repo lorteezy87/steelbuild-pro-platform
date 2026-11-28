@@ -1,3 +1,4 @@
+import { usePlanModules } from "@/lib/plan";
 import { WatchItems } from "@/features/assistant/WatchItems";
 import { Button } from "@/components/ui/button";
 import { ErrorState, Loading } from "@/components/ks/Layout";
@@ -135,6 +136,7 @@ export default function JobLayout({
     error: refError,
   } = useRefData();
   const utils = trpc.useUtils();
+  const onPlan = usePlanModules();
   const { prefs, update, saving } = usePrefs();
   const pinned = prefs.home.pinnedJobIds.includes(id);
   const phone = useIsMobile();
@@ -170,7 +172,10 @@ export default function JobLayout({
   const gc = companies.find(c => c.role === "gc");
   const fab = companies.find(c => c.role === "fabricator");
   const tabs = TABS.filter(
-    t => (moduleAccess || t.key === "logs") && (!t.fin || canFinancials)
+    t =>
+      (moduleAccess || t.key === "logs") &&
+      (!t.fin || (canFinancials && onPlan("financials"))) &&
+      (t.key !== "model" || onPlan("model"))
   );
   const active = tabs.find(t => t.key === tabKey) ?? tabs[0];
   const Active = active.component;

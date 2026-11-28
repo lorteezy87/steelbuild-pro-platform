@@ -1,3 +1,4 @@
+import { usePlanModules } from "@/lib/plan";
 import { Link } from "wouter";
 import { Shield, ChevronRight } from "lucide-react";
 import {
@@ -25,7 +26,7 @@ import CompanyProfile from "@/features/admin/CompanyProfile";
 import PrefDefaults from "@/features/admin/PrefDefaults";
 import DataExport from "@/features/admin/DataExport";
 import Billing from "@/features/admin/Billing";
-const sections = [
+const allSections = [
   { key: "users", label: "People", group: "Access", component: Users },
   { key: "roles", label: "Security roles", group: "Access", component: Roles },
   {
@@ -132,6 +133,11 @@ export default function AdminLayout({
 }) {
   const { ref, isAdmin, isLoading, error } = useRefData();
   const key = params?.section ?? "users";
+  const onPlan = usePlanModules();
+  // An integrations page that every call would refuse is left out of the menu.
+  const sections = allSections.filter(
+    s => s.key !== "integrations" || onPlan("integrations")
+  );
   const current = sections.find(s => s.key === key);
   if (isLoading) return <Loading />;
   if (error) return <ErrorState error={error} />;

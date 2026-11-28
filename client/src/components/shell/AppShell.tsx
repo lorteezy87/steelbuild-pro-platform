@@ -78,6 +78,7 @@ import { Link, useLocation } from "wouter";
 import { Wordmark } from "../ks/Status";
 import { QuickToolsButton } from "@/features/tools/QuickTools";
 import { AssistantButton } from "@/features/assistant/AssistantPanel";
+import { usePlanModules } from "@/lib/plan";
 
 type NavItem = {
   href: string;
@@ -89,6 +90,8 @@ type NavItem = {
 
 function useNav(customize = true): { section: string; items: NavItem[] }[] {
   const { ref, canGlobal, isAdmin } = useRefData();
+  const onPlan = usePlanModules();
+  const apiOnPlan = onPlan("integrations");
   const { prefs } = usePrefs();
   const choices = trpc.prefs.homeChoices.useQuery(undefined, {
     enabled: customize && prefs.home.pinnedJobIds.length > 0,
@@ -263,11 +266,12 @@ function useNav(customize = true): { section: string; items: NavItem[] }[] {
         icon: <Settings2 className="size-4" />,
         match: p => p.startsWith("/admin"),
       });
-    sys.push({
-      href: "/api-docs",
-      label: "API",
-      icon: <Code2 className="size-4" />,
-    });
+    if (apiOnPlan)
+      sys.push({
+        href: "/api-docs",
+        label: "API",
+        icon: <Code2 className="size-4" />,
+      });
     sections.push({ section: "System", items: sys });
     if (!customize) return sections;
     const visible = (it: NavItem) =>
@@ -315,6 +319,7 @@ function useNav(customize = true): { section: string; items: NavItem[] }[] {
     prefs.home,
     choices.data,
     customize,
+    apiOnPlan,
   ]);
 }
 
@@ -775,6 +780,7 @@ function ThemeButton() {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const onPlan = usePlanModules();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [path] = useLocation();
   useEffect(() => setMobileOpen(false), [path]);
@@ -818,7 +824,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Link>
           <GlobalSearch />
           <div className="ml-auto flex shrink-0 items-center gap-1">
-            <AssistantButton />
+            {onPlan("assistant") && <AssistantButton />}
             <QuickToolsButton />
             <ThemeButton />
             <Tooltip>
