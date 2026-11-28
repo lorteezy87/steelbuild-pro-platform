@@ -5,6 +5,7 @@ import {
   isPlanKey,
   type ModuleKey,
   type Plan,
+  type BillingInterval,
   type PlanKey,
 } from "../../shared/plans";
 
@@ -38,7 +39,13 @@ export function planCatalog(
       const c = change as Record<string, unknown>;
       for (const field of Object.keys(c))
         if (
-          !["label", "seats", "modules", "assistantBudgetUsd"].includes(field)
+          ![
+            "label",
+            "seats",
+            "minSeats",
+            "modules",
+            "assistantBudgetUsd",
+          ].includes(field)
         )
           throw new Error(`PLAN_OVERRIDES.${key}.${field} is not adjustable`);
       const plan = plans[key];
@@ -57,6 +64,17 @@ export function planCatalog(
             `PLAN_OVERRIDES.${key}.seats must be a whole number, "subscription" or null`
           );
         plan.seats = c.seats as Plan["seats"];
+      }
+      if (c.minSeats !== undefined) {
+        if (
+          !Number.isInteger(c.minSeats) ||
+          (c.minSeats as number) < 1 ||
+          (c.minSeats as number) > 500
+        )
+          throw new Error(
+            `PLAN_OVERRIDES.${key}.minSeats must be a whole number from 1 to 500`
+          );
+        plan.minSeats = c.minSeats as number;
       }
       if (c.modules !== undefined) {
         if (
@@ -85,26 +103,36 @@ export function planCatalog(
   return plans;
 }
 
-/** Stripe price ID for each plan sold through checkout: STRIPE_PRICE_PRO, STRIPE_PRICE_TEAM, STRIPE_PRICE_ENTERPRISE. */
+/**
+ * Stripe price IDs for each plan sold through checkout:
+ *   STRIPE_PRICE_PRO, STRIPE_PRICE_TEAM, STRIPE_PRICE_ENTERPRISE            billed monthly
+ *   STRIPE_PRICE_PRO_ANNUAL, STRIPE_PRICE_TEAM_ANNUAL, ..._ENTERPRISE_ANNUAL  billed yearly
+ * A plan is offered for an interval only when that price ID is set.
+ */
+export type PlanPrices = Partial<Record<BillingInterval, string>>;
+
 export function planPrices(
   env: NodeJS.ProcessEnv = process.env
-): Partial<Record<PlanKey, string>> {
-  const prices: Partial<Record<PlanKey, string>> = {};
+): Partial<Record<PlanKey, PlanPrices>> {
+  const prices: Partial<Record<PlanKey, PlanPrices>> = {};
   for (const key of PLAN_KEYS) {
     if (!planCatalog(env)[key].purchasable) continue;
-    const id = env[`STRIPE_PRICE_${key.toUpperCase()}`]?.trim();
-    if (id) prices[key] = id;
+    const month = env[`STRIPE_PRICE_${key.toUpperCase()}`]?.trim();
+    const year = env[`STRIPE_PRICE_${key.toUpperCase()}_ANNUAL`]?.trim();
+    if (month || year)
+      prices[key] = { ...(month ? { month } : {}), ...(year ? { year } : {}) };
   }
   return prices;
 }
 
+/** The plan a Stripe price belongs to, whichever interval it bills on. */
 export function planForPrice(
   priceId: string | null | undefined,
   env: NodeJS.ProcessEnv = process.env
 ): PlanKey | null {
   if (!priceId) return null;
-  const match = Object.entries(planPrices(env)).find(
-    ([, id]) => id === priceId
+  const match = Object.entries(planPrices(env)).find(([, ids]) =>
+    Object.values(ids).includes(priceId)
   );
   return match ? (match[0] as PlanKey) : null;
 }

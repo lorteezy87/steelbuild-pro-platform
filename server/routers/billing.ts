@@ -1,6 +1,11 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { MODULES, MODULE_LABELS, PLAN_KEYS } from "../../shared/plans";
+import {
+  BILLING_INTERVALS,
+  MODULES,
+  MODULE_LABELS,
+  PLAN_KEYS,
+} from "../../shared/plans";
 import { adminProcedure, protectedProcedure, router } from "../_core/trpc";
 import {
   accessFor,
@@ -92,6 +97,8 @@ export const billingRouter = router({
         seats: catalog[key].seats,
         modules: catalog[key].modules.map(m => MODULE_LABELS[m]),
         assistantBudgetUsd: catalog[key].assistantBudgetUsd,
+        minSeats: catalog[key].minSeats ?? 1,
+        intervals: BILLING_INTERVALS.filter(i => prices[key]?.[i]),
       })),
       terms: await listTermsAcceptances(account.id),
     };
@@ -103,6 +110,7 @@ export const billingRouter = router({
       z.object({
         plan: z.enum(PLAN_KEYS),
         seats: z.number().int().min(1).max(500).optional(),
+        interval: z.enum(BILLING_INTERVALS).default("month"),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -114,7 +122,7 @@ export const billingRouter = router({
         });
       const account = (await getCompanyAccount(cached.id)) ?? cached;
       const plan = planCatalog()[input.plan];
-      const priceId = planPrices()[input.plan];
+      const priceId = planPrices()[input.plan]?.[input.interval];
       if (!plan.purchasable || !priceId)
         throw new TRPCError({
           code: "BAD_REQUEST",
@@ -129,7 +137,14 @@ export const billingRouter = router({
           message:
             "This company already has a subscription. Use Manage billing to change or cancel it.",
         });
-      const quantity = plan.seats === "subscription" ? (input.seats ?? 1) : 1;
+      const minimum = plan.minSeats ?? 1;
+      const quantity =
+        plan.seats === "subscription" ? (input.seats ?? minimum) : 1;
+      if (plan.seats === "subscription" && quantity < minimum)
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: `The ${plan.label} plan starts at ${minimum} seats.`,
+        });
       // Never sell fewer seats than are already in use; the limit would lock people out on day one.
       const used = await seatsInUse();
       const needed = typeof plan.seats === "number" ? plan.seats : quantity;

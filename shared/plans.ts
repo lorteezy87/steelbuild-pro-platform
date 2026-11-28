@@ -27,7 +27,12 @@ export type Plan = {
   assistantBudgetUsd: number;
   /** Sold through checkout. Trial and internal are not. */
   purchasable: boolean;
+  /** Fewest seats that can be bought, for plans priced per seat. */
+  minSeats?: number;
 };
+
+export const BILLING_INTERVALS = ["month", "year"] as const;
+export type BillingInterval = (typeof BILLING_INTERVALS)[number];
 
 export const PLAN_KEYS = [
   "internal",
@@ -65,6 +70,7 @@ export const DEFAULT_PLANS: Record<PlanKey, Plan> = {
   team: {
     label: "Team",
     seats: "subscription",
+    minSeats: 3,
     modules: ["financials", "model", "assistant"],
     assistantBudgetUsd: 50,
     purchasable: true,
@@ -72,6 +78,7 @@ export const DEFAULT_PLANS: Record<PlanKey, Plan> = {
   enterprise: {
     label: "Enterprise",
     seats: "subscription",
+    minSeats: 10,
     modules: MODULES,
     assistantBudgetUsd: 200,
     purchasable: true,

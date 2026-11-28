@@ -27,7 +27,9 @@ Change the packaging without a code change:
 PLAN_OVERRIDES={"pro":{"seats":2,"modules":["assistant","financials"]},"team":{"assistantBudgetUsd":75}}
 ```
 
-Adjustable per plan: `label`, `seats` (a number, `"subscription"`, or `null` for no limit),
+Team starts at 3 seats and Enterprise at 10 (`minSeats`). Checkout refuses fewer. The Stripe customer portal has its own quantity limits; set the same minimums there (Settings → Billing → Customer portal → Subscriptions → quantity limits), because a seat change made in the portal does not pass through this check.
+
+Adjustable per plan: `label`, `seats`, `minSeats` (a number, `"subscription"`, or `null` for no limit),
 `modules` (`financials`, `model`, `assistant`, `integrations`), `assistantBudgetUsd`. A malformed
 value stops the server at startup.
 
@@ -47,11 +49,12 @@ value stops the server at startup.
    quantity changes, payment method updates, invoice history and cancellation.
 5. Set on the server:
 
-| Setting                                                            | Value                                                            |
-| ------------------------------------------------------------------ | ---------------------------------------------------------------- |
-| `STRIPE_SECRET_KEY`                                                | The restricted key (`rk_test_...` or `sk_test_...`)              |
-| `STRIPE_WEBHOOK_SECRET`                                            | The endpoint's signing secret (`whsec_...`)                      |
-| `STRIPE_PRICE_PRO`, `STRIPE_PRICE_TEAM`, `STRIPE_PRICE_ENTERPRISE` | Price IDs (`price_...`). A plan with no price ID is not offered. |
+| Setting                                                                                 | Value                                                                                                                                                     |
+| --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `STRIPE_SECRET_KEY`                                                                     | The restricted key (`rk_test_...` or `sk_test_...`)                                                                                                       |
+| `STRIPE_WEBHOOK_SECRET`                                                                 | The endpoint's signing secret (`whsec_...`)                                                                                                               |
+| `STRIPE_PRICE_PRO`, `STRIPE_PRICE_TEAM`, `STRIPE_PRICE_ENTERPRISE`                      | Monthly price IDs (`price_...`).                                                                                                                          |
+| `STRIPE_PRICE_PRO_ANNUAL`, `STRIPE_PRICE_TEAM_ANNUAL`, `STRIPE_PRICE_ENTERPRISE_ANNUAL` | Yearly price IDs. Optional. A plan is offered for an interval only when that price ID is set; with both set, the administrator chooses Monthly or Yearly. |
 
 Never paste these values into chat or commit them. Enter them in Railway → Variables.
 

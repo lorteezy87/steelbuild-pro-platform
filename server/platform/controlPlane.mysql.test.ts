@@ -832,6 +832,32 @@ describe.skipIf(!enabled)(
       expect(sent.get("success_url")).toBe(
         `https://${id}.example.test/admin/billing?checkout=success`
       );
+      // Seat minimums and yearly billing.
+      await expect(
+        inCompany(id, () => api.billing.checkout({ plan: "team", seats: 2 }))
+      ).rejects.toThrow(/starts at 3 seats/);
+      await expect(
+        inCompany(id, () =>
+          api.billing.checkout({ plan: "team", seats: 4, interval: "year" })
+        )
+      ).rejects.toThrow(/not available/);
+      process.env.STRIPE_PRICE_TEAM_ANNUAL = "price_team_year";
+      stripeCalls.length = 0;
+      await inCompany(id, () =>
+        api.billing.checkout({ plan: "team", seats: 4, interval: "year" })
+      );
+      expect(
+        new URLSearchParams(
+          stripeCalls.find(c => c.path === "/v1/checkout/sessions")!.body
+        ).get("line_items[0][price]")
+      ).toBe("price_team_year");
+      const offered = await inCompany(id, () => api.billing.status());
+      expect(
+        offered.managed && offered.plans.find(p => p.key === "team")
+      ).toMatchObject({
+        minSeats: 3,
+        intervals: ["month", "year"],
+      });
       const portal = await inCompany(id, () => api.billing.portal());
       expect(portal.url).toBe("https://billing.stripe.test/p_1");
 

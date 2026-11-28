@@ -40,6 +40,7 @@ export default function Billing() {
     refetchOnWindowFocus: true,
   });
   const [seats, setSeats] = useState<Record<string, number>>({});
+  const [yearly, setYearly] = useState<Record<string, boolean>>({});
   const leave = (url: string) => {
     window.location.assign(url);
   };
@@ -192,9 +193,13 @@ export default function Billing() {
               {s.plans.map(p => {
                 const perSeat = p.seats === "subscription";
                 const count = Math.max(
-                  seats[p.key] ?? Math.max(s.seats.used, 1),
-                  1
+                  seats[p.key] ?? Math.max(s.seats.used, p.minSeats),
+                  p.minSeats
                 );
+                const canYear = p.intervals.includes("year");
+                const canMonth = p.intervals.includes("month");
+                const interval =
+                  canYear && (yearly[p.key] || !canMonth) ? "year" : "month";
                 return (
                   <li
                     key={p.key}
@@ -216,13 +221,16 @@ export default function Billing() {
                     </ul>
                     {perSeat && (
                       <label className="text-sm">
-                        <span className="label-caps">Seats</span>
+                        <span className="label-caps">
+                          Seats
+                          {p.minSeats > 1 ? ` (minimum ${p.minSeats})` : ""}
+                        </span>
                         <input
                           type="number"
                           inputMode="numeric"
-                          min={1}
+                          min={p.minSeats}
                           max={500}
-                          value={count}
+                          value={seats[p.key] ?? count}
                           onChange={e =>
                             setSeats(v => ({
                               ...v,
@@ -236,6 +244,32 @@ export default function Billing() {
                         />
                       </label>
                     )}
+                    {canYear && canMonth && (
+                      <fieldset className="text-sm">
+                        <legend className="label-caps">Billing</legend>
+                        <div className="mt-1 flex flex-wrap gap-x-5 gap-y-2">
+                          {(["month", "year"] as const).map(option => (
+                            <label
+                              key={option}
+                              className="flex min-h-10 items-center gap-2"
+                            >
+                              <input
+                                type="radio"
+                                name={`interval-${p.key}`}
+                                checked={interval === option}
+                                onChange={() =>
+                                  setYearly(v => ({
+                                    ...v,
+                                    [p.key]: option === "year",
+                                  }))
+                                }
+                              />
+                              {option === "month" ? "Monthly" : "Yearly"}
+                            </label>
+                          ))}
+                        </div>
+                      </fieldset>
+                    )}
                     <Button
                       className="mt-auto min-h-12"
                       disabled={busy}
@@ -243,6 +277,7 @@ export default function Billing() {
                         checkout.mutate({
                           plan: p.key,
                           seats: perSeat ? count : undefined,
+                          interval,
                         })
                       }
                     >

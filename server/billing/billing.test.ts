@@ -61,6 +61,10 @@ describe("plan catalog", () => {
     expect(planCatalog().pro.seats).toBe(2);
     expect(planCatalog().pro.modules).toEqual(["assistant", "financials"]);
     expect(planCatalog().team.assistantBudgetUsd).toBe(75);
+    expect(planCatalog().team.minSeats).toBe(3);
+    expect(planCatalog().enterprise.minSeats).toBe(10);
+    process.env.PLAN_OVERRIDES = JSON.stringify({ team: { minSeats: 2 } });
+    expect(planCatalog().team.minSeats).toBe(2);
     for (const bad of [
       "{",
       "[]",
@@ -69,6 +73,7 @@ describe("plan catalog", () => {
       '{"pro":{"modules":["payroll"]}}',
       '{"pro":{"purchasable":false}}',
       '{"pro":{"assistantBudgetUsd":-1}}',
+      '{"team":{"minSeats":0}}',
     ]) {
       process.env.PLAN_OVERRIDES = bad;
       expect(() => planCatalog(), bad).toThrow(/PLAN_OVERRIDES/);
@@ -78,7 +83,15 @@ describe("plan catalog", () => {
     process.env.STRIPE_PRICE_PRO = "price_pro";
     process.env.STRIPE_PRICE_TEAM = "price_team";
     process.env.STRIPE_PRICE_TRIAL = "price_trial";
-    expect(planPrices()).toEqual({ pro: "price_pro", team: "price_team" });
+    process.env.STRIPE_PRICE_TEAM_ANNUAL = "price_team_year";
+    process.env.STRIPE_PRICE_ENTERPRISE_ANNUAL = "price_ent_year";
+    expect(planPrices()).toEqual({
+      pro: { month: "price_pro" },
+      team: { month: "price_team", year: "price_team_year" },
+      enterprise: { year: "price_ent_year" },
+    });
+    expect(planForPrice("price_team_year")).toBe("team");
+    expect(planForPrice("price_ent_year")).toBe("enterprise");
     expect(planForPrice("price_team")).toBe("team");
     expect(planForPrice("price_trial")).toBeNull();
     expect(planForPrice(undefined)).toBeNull();
