@@ -124,7 +124,13 @@ export default function Billing() {
                 {s.plan === "trial" && s.trialEndsAt
                   ? ` · ends ${day(s.trialEndsAt)}`
                   : ""}
-                {s.plan !== "trial" && s.currentPeriodEnd
+                {/* A date only while a subscription is running: an ended one neither renews nor ends. */}
+                {s.plan !== "trial" &&
+                s.plan !== "internal" &&
+                s.currentPeriodEnd &&
+                ["active", "trialing", "past_due"].includes(
+                  s.subscriptionStatus
+                )
                   ? s.cancelAtPeriodEnd
                     ? ` · ends ${day(s.currentPeriodEnd)}`
                     : ` · renews ${day(s.currentPeriodEnd)}`
