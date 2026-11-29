@@ -110,3 +110,23 @@ Check whether schema `sbp<name>` exists and is empty, then drop it and its accou
 - Re-acceptance when `TERMS_VERSION` changes.
 - Companies bringing their own domain or their own sign-in provider through the form. An operator
   can still set either by hand.
+
+## One address for everyone
+
+People do not need to know their company's address. The service's own hostnames (`PLATFORM_HOST` plus any in `PLATFORM_ALIASES`, for example the bare domain and `www`) show a front page with **Sign in** and, when signup is open, **Start a workspace**.
+
+**Sign in** sends the person to the sign-in provider. When they come back, the proven identity is looked up in every active company:
+
+- one company: the browser goes straight to that company's workspace and is signed in there;
+- several: a short list to choose from;
+- none: a page explaining how to get an invitation or start a workspace.
+
+Someone who has just created a company and not signed in to it yet is matched on the provider-verified email address the signup recorded. Nothing about which companies or addresses exist is shown before the provider has vouched for the person. The front door keeps no session and cannot reach company data; each company still decides for itself when the browser arrives.
+
+Setup:
+
+1. Set `PLATFORM_ALIASES` to the extra hostnames, comma separated.
+2. Point those hostnames at the server (DNS, and a custom domain at the host).
+3. Add `https://<hostname>/api/oidc/callback` for each one to the sign-in provider's allowed redirect addresses.
+
+Company addresses (`<company>.<TENANT_BASE_DOMAIN>`) keep working and are what the browser shows after sign-in. The lookup asks each company's database in turn; that is fine for hundreds of companies and is the first thing to index when there are thousands.

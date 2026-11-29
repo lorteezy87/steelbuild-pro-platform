@@ -10,14 +10,14 @@ const e = escapeHtml;
 export function page(
   title: string,
   body: string,
-  options: { refreshSeconds?: number; wide?: boolean } = {}
+  options: { refreshSeconds?: number; wide?: boolean; index?: boolean } = {}
 ) {
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
+${options.index ? `<meta name="description" content="Project management for structural steel erectors and fabricators: schedules, drawings, daily reports, lift plans and job cost in one place.">` : `<meta name="robots" content="noindex">`}
 ${options.refreshSeconds ? `<meta http-equiv="refresh" content="${options.refreshSeconds}">` : ""}
 <title>${e(title)} · SteelBuild Pro</title>
 <style>
@@ -157,6 +157,49 @@ export function statusPage(status: {
   );
 }
 
+/** The front door: one address for everyone. Signing in finds the person's company for them. */
+export const frontPage = (signupOpen: boolean) =>
+  page(
+    "Project management for structural steel",
+    `<h1>SteelBuild Pro</h1>
+<p>Schedules, drawings, daily reports, lift plans and job cost for structural steel crews, in one place.</p>
+<p><a class="button" href="/signin">Sign in</a></p>
+<p class="muted">Sign in with your company account. You are taken to your company's workspace automatically.</p>
+${
+  signupOpen
+    ? `<h2>New here?</h2><p><a href="/signup">Start a workspace for your company</a></p>`
+    : ""
+}
+<ul class="docs" style="margin-top:1.5rem"><li><a href="/legal/terms">Terms</a></li><li><a href="/legal/privacy">Privacy</a></li><li><a href="/legal/dpa">Data processing</a></li></ul>`,
+    { index: true }
+  );
+
+export const chooseWorkspacePage = (
+  companies: { name: string; url: string }[]
+) =>
+  page(
+    "Choose a workspace",
+    `<h1>Choose a workspace</h1><p>Your account belongs to more than one company.</p><ul>${companies
+      .map(c => `<li><a href="${e(c.url)}">${e(c.name)}</a></li>`)
+      .join("")}</ul>`
+  );
+
+export const noWorkspacePage = (signupOpen: boolean) =>
+  page(
+    "No workspace found",
+    `<h1>No workspace found for this account</h1>
+<p>You signed in, but this account has not been added to a company yet.</p>
+<ol><li>If your company already uses SteelBuild Pro, ask its administrator for an invitation and open the link in that message.</li>
+<li>If you used a different email address before, <a href="/signin">sign in again</a> with that one.</li>
+${signupOpen ? `<li>To set up a new company, <a href="/signup">start a workspace</a>.</li>` : ""}</ol>`
+  );
+
+export const signInFailedPage = () =>
+  page(
+    "Sign-in did not finish",
+    `<h1>Sign-in did not finish</h1><p>Nothing was changed. <a href="/signin">Try again</a>.</p>`
+  );
+
 export const closedPage = () =>
   page(
     "Signups are closed",
@@ -166,7 +209,7 @@ export const closedPage = () =>
 export const notFoundPage = () =>
   page(
     "Not found",
-    `<h1>Page not found</h1><p><a href="/signup">Create a workspace</a></p>`
+    `<h1>Page not found</h1><p><a href="/">Go to the start page</a></p>`
   );
 
 export const legalPage = (

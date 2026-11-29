@@ -2,6 +2,7 @@ import express, { type Express, type Request, type Response } from "express";
 import { registerStripeWebhook } from "../billing/webhook";
 import { controlEnabled } from "../control/store";
 import { configuredTenants, sharedHosting } from "../tenancy";
+import { platformHosts, registerFrontDoor } from "./frontDoor";
 import {
   isLegalDocument,
   LEGAL_DOCUMENTS,
@@ -91,7 +92,7 @@ export function createPlatformRouter() {
   const router = express.Router();
   router.get("/api/health", (_req, res) => void res.json({ status: "ok" }));
   if (controlEnabled()) registerStripeWebhook(router as unknown as Express);
-  router.get("/", (_req, res) => res.redirect(302, "/signup"));
+  registerFrontDoor(router, html);
 
   router.get("/signup", (_req, res) => {
     const config = signupSettings();
@@ -115,7 +116,7 @@ export function createPlatformRouter() {
         site === "same-origin" ||
         (site === undefined &&
           (origin === undefined ||
-            origin === `https://${settings.platformHost}`));
+            platformHosts().some(h => origin === `https://${h}`)));
       if (!sameSite)
         return void html(
           res,
@@ -206,12 +207,21 @@ export function createPlatformRouter() {
 export function registerPlatform(app: Express) {
   const host = platformHost();
   if (!sharedHosting() || !host) return false;
-  if (configuredTenants().some(tenant => tenant.hosts.includes(host)))
-    throw new Error("PLATFORM_HOST is already a company's hostname");
+  const hosts = platformHosts();
+  if (
+    configuredTenants().some(tenant =>
+      tenant.hosts.some(h => hosts.includes(h))
+    )
+  )
+    throw new Error(
+      "PLATFORM_HOST or a PLATFORM_ALIASES entry is already a company's hostname"
+    );
   const router = createPlatformRouter();
   app.use((req, res, next) =>
-    hostOf(req) === host ? router(req, res, next) : next()
+    hosts.includes(hostOf(req)) ? router(req, res, next) : next()
   );
+  if (hosts.length > 1)
+    console.log(`[platform] also answering on ${hosts.slice(1).join(", ")}`);
   const signup = signupSettings();
   console.log(
     signup.ok

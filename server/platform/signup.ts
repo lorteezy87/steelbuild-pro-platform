@@ -198,7 +198,11 @@ export function validateSignupInput(
   else if (
     RESERVED.has(input.slug) ||
     RESERVED.has(bare) ||
-    `${input.slug}.${settings.baseDomain}` === settings.platformHost
+    `${input.slug}.${settings.baseDomain}` === settings.platformHost ||
+    (process.env.PLATFORM_ALIASES ?? "")
+      .split(",")
+      .map(h => h.trim().toLowerCase())
+      .includes(`${input.slug}.${settings.baseDomain}`)
   )
     errors.slug = "That address is reserved. Choose another.";
   if (

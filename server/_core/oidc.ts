@@ -198,11 +198,18 @@ const txCookieOptions = {
 type Transaction = { state: string; nonce: string; verifier: string };
 
 /** Start a login: remember the one-time values in an HttpOnly cookie and return the provider URL. */
+/**
+ * The platform's own front door signs people in before any company is known, so it supplies its
+ * provider settings and its own, already validated, callback address instead of a company's.
+ */
+export type OidcOverride = { config: OidcConfig; callbackUrl: string };
+
 export async function beginOidcLogin(
   req: Request,
-  res: Response
+  res: Response,
+  override?: OidcOverride
 ): Promise<string> {
-  const config = oidcConfig();
+  const config = override?.config ?? oidcConfig();
   if (!config) throw new Error("Standards-based sign-in is not configured");
   const discovery = await discover(config);
   const tx: Transaction = {
@@ -217,7 +224,10 @@ export async function beginOidcLogin(
   const url = new URL(discovery.authorizationEndpoint);
   url.searchParams.set("response_type", "code");
   url.searchParams.set("client_id", config.clientId);
-  url.searchParams.set("redirect_uri", oidcCallbackUrl(req));
+  url.searchParams.set(
+    "redirect_uri",
+    override?.callbackUrl ?? oidcCallbackUrl(req)
+  );
   url.searchParams.set("scope", "openid profile email");
   url.searchParams.set("state", tx.state);
   url.searchParams.set("nonce", tx.nonce);
@@ -262,9 +272,10 @@ const text = (value: unknown, max: number) =>
  */
 export async function completeOidcLogin(
   req: Request,
-  res: Response
+  res: Response,
+  override?: OidcOverride
 ): Promise<OidcIdentity> {
-  const config = oidcConfig();
+  const config = override?.config ?? oidcConfig();
   if (!config) throw new Error("Standards-based sign-in is not configured");
   const tx = readTransaction(req);
   res.clearCookie(OIDC_TX_COOKIE, txCookieOptions);
@@ -285,7 +296,7 @@ export async function completeOidcLogin(
     body: new URLSearchParams({
       grant_type: "authorization_code",
       code,
-      redirect_uri: oidcCallbackUrl(req),
+      redirect_uri: override?.callbackUrl ?? oidcCallbackUrl(req),
       client_id: config.clientId,
       client_secret: config.clientSecret,
       code_verifier: tx.verifier,
