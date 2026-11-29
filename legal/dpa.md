@@ -1,6 +1,6 @@
 # Data Processing Agreement
 
-_Pilot version 2026-11-26. Effective November 26, 2026._
+_Pilot version 2026-11-28. Effective November 28, 2026._
 
 _This is a pilot version for invited customers. Passages marked "Open item" are still under attorney review and will be finalized before general availability._
 
@@ -180,7 +180,7 @@ Following the end of a trial or subscription, Customer Content is kept, read-onl
 
 A workspace administrator may ask SteelBuild Pro in writing to delete the workspace sooner. SteelBuild Pro will delete the workspace's database and stored files within 30 days of a verified request.
 
-Backup and recovery commitments are not part of this pilot version. Customer should use the export functions to keep its own copies.
+SteelBuild Pro currently takes an encrypted off-site backup of each customer's data once a day and keeps about 14 days of them. This describes current practice during the pilot; it is not a recovery-time or recovery-point commitment. Customer should still use the export functions to keep its own copies.
 
 SteelBuild Pro may retain information:
 
@@ -298,7 +298,7 @@ Multi-factor authentication is available through the authentication provider. It
 
 **Backup and recovery**
 
-Backup and recovery commitments are not part of this pilot version. Customer can export its data at any time.
+SteelBuild Pro currently takes an encrypted off-site backup of each customer's data once a day and keeps about 14 days of them. This describes current practice during the pilot; it is not a recovery-time or recovery-point commitment. Customer can export its data at any time.
 
 **Secure development**
 

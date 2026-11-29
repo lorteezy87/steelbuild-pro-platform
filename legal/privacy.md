@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Pilot version 2026-11-26. Effective November 26, 2026._
+_Pilot version 2026-11-28. Effective November 28, 2026._
 
 _This is a pilot version for invited customers. Passages marked "Open item" are still under review and will be finalized before general availability._
 
@@ -215,7 +215,7 @@ Following the end of a trial or subscription, Customer Content is kept, read-onl
 
 A workspace administrator may ask us in writing to delete the workspace sooner. We will delete the workspace's database and stored files within 30 days of a verified request.
 
-Backup and recovery commitments are not part of this pilot version.
+SteelBuild Pro currently takes an encrypted off-site backup of each customer's data once a day and keeps about 14 days of them. This describes current practice during the pilot; it is not a recovery-time or recovery-point commitment.
 
 ### Billing and Acceptance Records
 
@@ -287,6 +287,7 @@ We will update the version date when changes are made and provide additional not
 
 ## 19. Contact Us
 
-Nick Lortz, doing business as SteelBuild Pro, Arizona
+Nick Lortz, doing business as SteelBuild Pro  
+31603 N Shady Pasture Ln, San Tan Valley, AZ 85143
 
 Privacy requests, security reports, and legal notices: nick@steelbuild-pro.com

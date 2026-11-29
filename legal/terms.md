@@ -1,12 +1,12 @@
 # Terms of Service
 
-_Pilot version 2026-11-26. Effective November 26, 2026._
+_Pilot version 2026-11-28. Effective November 28, 2026._
 
 _This is a pilot version for invited customers. Passages marked "Open item" are still under attorney review and will be finalized before general availability._
 
 These Terms of Service ("Terms") govern access to and use of SteelBuild Pro, including its websites, applications, APIs, integrations, AI-enabled features, and related services (collectively, the "Service").
 
-The Service is provided by Nick Lortz, an individual doing business as SteelBuild Pro, located in Arizona ("SteelBuild Pro," "we," "us," or "our").
+The Service is provided by Nick Lortz, an individual doing business as SteelBuild Pro, 31603 N Shady Pasture Ln, San Tan Valley, AZ 85143 ("SteelBuild Pro," "we," "us," or "our").
 
 By creating an account, accepting an order form, or accessing or using the Service, you agree to these Terms. If you use the Service on behalf of a company or other organization, you represent that you have authority to bind that organization, and "Customer" or "you" refers to that organization.
 
@@ -187,7 +187,7 @@ Following the end of a trial or subscription, Customer Content is kept, read-onl
 
 Customer may ask SteelBuild Pro in writing to delete its workspace sooner. SteelBuild Pro will delete the workspace's database and stored files within 30 days of a verified request from a workspace administrator.
 
-Backup and recovery commitments are not part of this pilot version. Customer should use the export functions to keep its own copies of anything it cannot afford to lose.
+SteelBuild Pro currently takes an encrypted off-site backup of each customer's data once a day and keeps about 14 days of them. This describes current practice during the pilot; it is not a recovery-time or recovery-point commitment. Customer should still use the export functions to keep its own copies of anything it cannot afford to lose.
 
 These periods do not apply where retention is required by law or where data has been aggregated or de-identified so that it no longer identifies Customer or an individual.
 
@@ -293,6 +293,7 @@ These Terms, applicable order forms, and the DPA constitute the agreement concer
 
 ## 27. Contact
 
-Nick Lortz, doing business as SteelBuild Pro, Arizona
+Nick Lortz, doing business as SteelBuild Pro  
+31603 N Shady Pasture Ln, San Tan Valley, AZ 85143
 
 Support, privacy requests, security reports, and legal notices: nick@steelbuild-pro.com
