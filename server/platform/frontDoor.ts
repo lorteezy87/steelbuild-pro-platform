@@ -8,9 +8,9 @@ import {
   type OidcOverride,
 } from "../_core/oidc";
 import { listServedCompanies } from "../control/store";
+import { landingPage, landingPolicy } from "./landing";
 import {
   chooseWorkspacePage,
-  frontPage,
   noWorkspacePage,
   signInFailedPage,
 } from "./pages";
@@ -107,13 +107,42 @@ export async function findWorkspaces(identity: {
   return found.sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** Where the front page sends people who want to talk to someone. CONTACT_EMAIL overrides it. */
+const EMAIL = /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/;
+export function contactEmail(env: NodeJS.ProcessEnv = process.env) {
+  const value = env.CONTACT_EMAIL?.trim() ?? "";
+  return EMAIL.test(value) ? value : "nick@steelbuild-pro.com";
+}
+
 export function registerFrontDoor(
   router: Router,
   html: (res: Response, status: number, body: string) => unknown
 ) {
   const signupOpen = () => signupSettings().ok;
 
-  router.get("/", (_req, res) => void html(res, 200, frontPage(signupOpen())));
+  // The public front page. It is the same for every visitor, so it may be revalidated instead of
+  // refetched, and it carries its own policy that adds same-origin fonts and images and nothing else.
+  router.get("/", (_req, res) => {
+    const signup = signupSettings();
+    res
+      .status(200)
+      .set({
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-cache",
+        "Content-Security-Policy": landingPolicy,
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "same-origin",
+        "X-Frame-Options": "DENY",
+      })
+      .send(
+        landingPage({
+          signupOpen: signup.ok,
+          needsCode: signup.ok && signup.settings.accessCode != null,
+          trialDays: signup.ok ? signup.settings.trialDays : 14,
+          contactEmail: contactEmail(),
+        })
+      );
+  });
 
   router.get("/signin", async (req, res) => {
     const settings = override(req);

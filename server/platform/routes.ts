@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import express, { type Express, type Request, type Response } from "express";
 import { registerStripeWebhook } from "../billing/webhook";
 import { controlEnabled } from "../control/store";
@@ -74,7 +76,7 @@ const html = (res: Response, status: number, body: string) =>
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",
       "Content-Security-Policy":
-        "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+        "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
       "X-Content-Type-Options": "nosniff",
       "Referrer-Policy": "same-origin",
       "X-Frame-Options": "DENY",
@@ -88,11 +90,32 @@ const token = (req: Request) => {
     : null;
 };
 
+/**
+ * Fonts and the icon for the front page. In the built server they sit in dist/public/site (Vite copies
+ * client/public); from source they are read where they live.
+ */
+export function siteDirectory() {
+  const here = import.meta.dirname;
+  return (
+    [
+      path.resolve(here, "public", "site"),
+      path.resolve(here, "../../client/public/site"),
+      path.resolve(here, "../../dist/public/site"),
+    ].find(dir => fs.existsSync(dir)) ?? null
+  );
+}
+
 export function createPlatformRouter() {
   const router = express.Router();
   router.get("/api/health", (_req, res) => void res.json({ status: "ok" }));
   if (controlEnabled()) registerStripeWebhook(router as unknown as Express);
   registerFrontDoor(router, html);
+  const site = siteDirectory();
+  if (site)
+    router.use(
+      "/site",
+      express.static(site, { index: false, maxAge: "7d", dotfiles: "ignore" })
+    );
 
   router.get("/signup", (_req, res) => {
     const config = signupSettings();

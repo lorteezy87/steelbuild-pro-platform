@@ -98,6 +98,17 @@ describe("the front door", () => {
       // The front page is the one platform page search engines may index.
       expect(page.text).not.toContain("noindex");
     }
+    // The page's fonts and icon come from this host and nowhere else.
+    expect((await get("example.test", "/site/icon.png")).status).toBe(200);
+    expect(
+      (
+        await get(
+          "example.test",
+          "/site/fonts/big-shoulders-display-latin-800-normal.woff2"
+        )
+      ).status
+    ).toBe(200);
+    expect((await get("example.test", "/site/missing.woff2")).status).toBe(404);
     // Any other hostname still goes to company routing.
     expect((await get("acme.example.test", "/")).status).toBe(418);
   });

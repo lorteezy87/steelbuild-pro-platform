@@ -130,3 +130,18 @@ Setup:
 3. Add `https://<hostname>/api/oidc/callback` for each one to the sign-in provider's allowed redirect addresses.
 
 Company addresses (`<company>.<TENANT_BASE_DOMAIN>`) keep working and are what the browser shows after sign-in. The lookup asks each company's database in turn; that is fine for hundreds of companies and is the first thing to index when there are thousands.
+
+## The public front page
+
+`/` on the platform address is the marketing page (`server/platform/landing.ts`). It is plain HTML and
+CSS with no script, served with its own Content-Security-Policy that allows fonts and images from this
+origin only. Fonts and the icon are in `client/public/site/` and are served at `/site/`.
+
+- **Prices** on the page come from `LIST_PRICES` in `landing.ts`. Stripe does the charging, so when a
+  price changes in Stripe, change it there too. Seats, minimums and what each plan includes are read
+  from `shared/plans.ts`.
+- **The main button** is "Start a trial" only when signup is open with no access code. With an access
+  code set it becomes "Ask for access" (an email link) and the page offers the signup form to people who
+  already have a code. With signup closed there is no link to signup at all.
+- **`CONTACT_EMAIL`** sets the address the page shows. It defaults to `nick@steelbuild-pro.com`.
+- The job in the drawing, the look-ahead and the pay application is an invented example.
