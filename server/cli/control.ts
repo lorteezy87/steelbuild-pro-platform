@@ -8,6 +8,7 @@ import {
   listServedCompanies,
   updateCompanyBilling,
 } from "../control/store";
+import { controlKeySource } from "../control/crypto";
 import { copyDiskToStore, fileStore } from "../fileStore";
 import { importBackup, isImportPlan } from "../migration/importBackup";
 import { signupSettings, sweepSignups } from "../platform/signup";
@@ -33,12 +34,13 @@ import {
  *   node dist/control.js import-backup <company> --admin-email <address> [--admin-from <company>]
  *        [--name <display name>] [--plan <plan>] [--latest | --key <object key> | --file <path>] [--replace]
  *        move a self-hosted site in from its own off-site backup (see docs/MOVE_SELF_HOSTED.md)
+ *   node dist/control.js secrets                            where each secret and the files come from (never the values)
  *   node dist/control.js files [company]                    where each company's files are: disk and bucket counts
  *   node dist/control.js files-to-bucket [company]          copy files from disk into object storage (safe to rerun)
  *
  * It prints plan and status only. It never prints a database URL or any secret.
  */
-const usage = `Usage: node dist/control.js list | show <company> | plan <company> <${PLAN_KEYS.join("|")}> [seats] | suspend <company> | activate <company> | sweep | backup [company] | backups [company] | files [company] | files-to-bucket [company] | import-backup <company> --admin-email <address> [options]`;
+const usage = `Usage: node dist/control.js list | show <company> | plan <company> <${PLAN_KEYS.join("|")}> [seats] | suspend <company> | activate <company> | sweep | backup [company] | backups [company] | secrets | files [company] | files-to-bucket [company] | import-backup <company> --admin-email <address> [options]`;
 
 async function main(args: string[]) {
   const [command, id, ...rest] = args;
@@ -149,6 +151,30 @@ async function main(args: string[]) {
         });
       }
       console.table(rows);
+      return;
+    }
+    case "secrets": {
+      // Sources only. Nothing here reads or prints a secret.
+      console.table([
+        {
+          secret: "key that opens company settings",
+          source:
+            controlKeySource() === "configuration"
+              ? "CONTROL_SECRET_KEY"
+              : "file on this server's disk",
+          readyForSecondProcess: controlKeySource() === "configuration",
+        },
+        {
+          secret: "each company's session secret",
+          source: "control database (sealed)",
+          readyForSecondProcess: true,
+        },
+        {
+          secret: "uploaded files",
+          source: fileStore() ? "bucket" : "this server's disk",
+          readyForSecondProcess: !!fileStore(),
+        },
+      ]);
       return;
     }
     case "files":

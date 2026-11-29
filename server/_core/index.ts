@@ -46,6 +46,7 @@ import {
   forwardAsyncRouteErrors,
   installProcessErrorHandlers,
 } from "./errors";
+import { controlKeySource } from "../control/crypto";
 import { fileStoreConfig } from "../fileStore";
 import { flushMonitoring, initMonitoring, reportError } from "./monitoring";
 import { requestLog } from "./requestLog";
@@ -74,6 +75,20 @@ async function startServer() {
       JSON.stringify({
         event: "file_storage",
         mode: fileStoreConfig() ? "bucket" : "disk",
+      })
+    );
+  // Where the key that opens company settings comes from. On disk means this server cannot be joined
+  // by a second process; REQUIRE_CONFIGURED_SECRETS=true makes that a refusal instead of a note.
+  if (controlPlane())
+    console.log(
+      JSON.stringify({
+        event: "control_key",
+        source: controlKeySource(),
+        ...(controlKeySource() === "file"
+          ? {
+              note: "set CONTROL_SECRET_KEY before running more than one process",
+            }
+          : {}),
       })
     );
   // A malformed PLAN_OVERRIDES stops the boot here, not at a customer's first request.

@@ -39,7 +39,7 @@ import {
   reloadTenants,
   resetTenantRegistryState,
 } from "../tenantRegistry";
-import { registerPlatform, resetAttempts } from "./routes";
+import { allowSharedAttempt, registerPlatform, resetAttempts } from "./routes";
 import {
   setSignupHooks,
   signupSettings,
@@ -279,6 +279,32 @@ describe.skipIf(!enabled)(
       await rm(dataDir, { recursive: true, force: true });
       process.env = { ...saved };
     }, 60_000);
+
+    it("counts signup attempts in the control database, so the limit holds across app processes", async () => {
+      resetAttempts();
+      const hour = 3_600_000;
+      const t = Math.floor(Date.now() / hour) * hour + 1000;
+      // Three attempts from one address are allowed, whichever process counts them; the fourth is not.
+      for (let i = 0; i < 3; i++)
+        expect(await allowSharedAttempt("ip:203.0.113.7", 3, t + i)).toBe(true);
+      expect(await allowSharedAttempt("ip:203.0.113.7", 3, t + 10)).toBe(false);
+      // The count is in the database, not in this process: direct counting continues from it.
+      const [rows] = await controlPool().query<
+        import("mysql2/promise").RowDataPacket[]
+      >("SELECT bucket, hits FROM rate_windows");
+      expect(rows.some(r => Number(r.hits) === 4)).toBe(true);
+      // Only a hash is stored, never the address.
+      expect(JSON.stringify(rows)).not.toContain("203.0.113.7");
+      expect(rows.every(r => /^[0-9a-f]{64}$/.test(String(r.bucket)))).toBe(
+        true
+      );
+      // Another address is unaffected, and the next clock hour starts over.
+      expect(await allowSharedAttempt("ip:203.0.113.8", 3, t + 10)).toBe(true);
+      expect(await allowSharedAttempt("ip:203.0.113.7", 3, t + hour)).toBe(
+        true
+      );
+      resetAttempts();
+    });
 
     it("starts with no companies and shows the signup form on the platform host only", async () => {
       expect(configuredTenants()).toEqual([]);

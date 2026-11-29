@@ -19,7 +19,19 @@ import path from "node:path";
  *
  * The key comes from CONTROL_SECRET_KEY. When that is not set, a key is generated once and kept in
  * the private data directory (owner-only), which is how the registry file was protected before.
+ *
+ * A key on disk ties the server to that one disk: a second app process without the same volume would
+ * make a different key and could open no company. REQUIRE_CONFIGURED_SECRETS=true refuses the disk
+ * key outright, and is what a server with more than one process should run with.
  */
+export type ControlKeySource = "configuration" | "file";
+
+/** Where the key comes from, without reading it. */
+export const controlKeySource = (
+  env: NodeJS.ProcessEnv = process.env
+): ControlKeySource =>
+  env.CONTROL_SECRET_KEY?.trim() ? "configuration" : "file";
+
 let cached: { source: string; key: Buffer } | undefined;
 
 export function controlKey(env: NodeJS.ProcessEnv = process.env): Buffer {
@@ -36,6 +48,10 @@ export function controlKey(env: NodeJS.ProcessEnv = process.env): Buffer {
     if (configured.length < 32)
       throw new Error("CONTROL_SECRET_KEY must be at least 32 characters");
     material = configured;
+  } else if (env.REQUIRE_CONFIGURED_SECRETS?.trim() === "true") {
+    throw new Error(
+      "CONTROL_SECRET_KEY must be set: REQUIRE_CONFIGURED_SECRETS is on, so the key may not be kept on this server's disk"
+    );
   } else if (existsSync(file)) {
     material = readFileSync(file, "utf8").trim();
     if (material.length < 32)

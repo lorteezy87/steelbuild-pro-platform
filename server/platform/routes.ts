@@ -1,8 +1,9 @@
+import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import express, { type Express, type Request, type Response } from "express";
 import { registerStripeWebhook } from "../billing/webhook";
-import { controlEnabled } from "../control/store";
+import { controlEnabled, countAttempt } from "../control/store";
 import { configuredTenants, sharedHosting } from "../tenancy";
 import { platformHosts, registerFrontDoor } from "./frontDoor";
 import {
@@ -53,7 +54,7 @@ export function clientAddress(req: Request) {
   return req.socket.remoteAddress ?? null;
 }
 
-/** Fixed window, in memory: enough to stop one address or a burst from filling the database with signups. */
+/** Fixed window, in memory. Used directly only when there is no control database; see allowSharedAttempt. */
 const windows = new Map<string, { start: number; count: number }>();
 export function allowAttempt(key: string, limit: number, now = Date.now()) {
   const HOUR = 3_600_000;
@@ -67,7 +68,45 @@ export function allowAttempt(key: string, limit: number, now = Date.now()) {
   current.count++;
   return current.count <= limit;
 }
-export const resetAttempts = () => windows.clear();
+let attemptEpoch = "";
+/** Tests only: forget every count, here and (by changing the bucket names) in the control database. */
+export const resetAttempts = () => {
+  windows.clear();
+  attemptEpoch = randomBytes(8).toString("hex");
+};
+
+const HOUR_MS = 3_600_000;
+/**
+ * The same hourly limit, counted in the control database so it holds across every app process. A
+ * limit kept in one process's memory is multiplied by the number of processes behind the balancer.
+ * Without a control database, or if it cannot be reached, the in-memory count is used: a brief
+ * database fault must not shut signups, and each process still limits what reaches it.
+ */
+export async function allowSharedAttempt(
+  key: string,
+  limit: number,
+  now = Date.now()
+): Promise<boolean> {
+  if (!controlEnabled()) return allowAttempt(key, limit, now);
+  try {
+    // Addresses are personal data; only a hash of the key is stored.
+    const bucket = createHash("sha256")
+      .update(`${attemptEpoch}\n${key}`)
+      .digest("hex");
+    return (await countAttempt(bucket, HOUR_MS, now)) <= limit;
+  } catch (error) {
+    console.warn(
+      JSON.stringify({
+        event: "attempt_count_failed",
+        message: (error instanceof Error ? error.message : String(error)).slice(
+          0,
+          200
+        ),
+      })
+    );
+    return allowAttempt(key, limit, now);
+  }
+}
 
 const html = (res: Response, status: number, body: string) =>
   res
@@ -156,8 +195,8 @@ export function createPlatformRouter() {
       const { input, errors } = validateSignupInput(raw, settings);
       const address = clientAddress(req);
       if (
-        !allowAttempt(`ip:${address ?? "unknown"}`, 10) ||
-        !allowAttempt("all", 120)
+        !(await allowSharedAttempt(`ip:${address ?? "unknown"}`, 10)) ||
+        !(await allowSharedAttempt("all", 120))
       )
         return void html(
           res,

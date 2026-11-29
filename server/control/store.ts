@@ -70,6 +70,12 @@ const STATEMENTS = [
     companyId VARCHAR(63) NOT NULL,
     KEY company_hosts_company (companyId)
   )`,
+  // Attempt counters shared by every app process (signup limits). The bucket is a hash, never an address.
+  `CREATE TABLE IF NOT EXISTS rate_windows (
+    bucket CHAR(64) NOT NULL PRIMARY KEY,
+    windowStart BIGINT NOT NULL,
+    hits INT NOT NULL
+  )`,
   `CREATE TABLE IF NOT EXISTS billing_events (
     id VARCHAR(255) NOT NULL PRIMARY KEY,
     type VARCHAR(96) NOT NULL,
@@ -519,4 +525,37 @@ export async function removeUnservedCompany(id: string) {
   } finally {
     connection.release();
   }
+}
+
+/**
+ * Count one attempt in a fixed window and return the count so far, across every app process. Windows
+ * are aligned to the clock, so all processes agree on where one ends without talking to each other.
+ */
+export async function countAttempt(
+  bucket: string,
+  windowMs: number,
+  now = Date.now()
+): Promise<number> {
+  const windowStart = Math.floor(now / windowMs) * windowMs;
+  const q = controlPool();
+  // hits is assigned first, so it still sees the stored windowStart when deciding whether to start over.
+  await q.query(
+    `INSERT INTO rate_windows (bucket, windowStart, hits) VALUES (?, ?, 1)
+     ON DUPLICATE KEY UPDATE
+       hits = IF(windowStart = VALUES(windowStart), hits + 1, 1),
+       windowStart = VALUES(windowStart)`,
+    [bucket, windowStart]
+  );
+  const [rows] = await q.query<mysql.RowDataPacket[]>(
+    "SELECT hits FROM rate_windows WHERE bucket = ? AND windowStart = ?",
+    [bucket, windowStart]
+  );
+  // About one call in fifty also clears out windows that ended long ago.
+  if (Math.random() < 0.02)
+    void q
+      .query("DELETE FROM rate_windows WHERE windowStart < ?", [
+        windowStart - 2 * windowMs,
+      ])
+      .catch(() => undefined);
+  return Number(rows[0]?.hits ?? 1);
 }
