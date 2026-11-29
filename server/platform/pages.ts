@@ -23,18 +23,19 @@ ${options.refreshSeconds ? `<meta http-equiv="refresh" content="${options.refres
 <title>${e(title)} · SteelBuild Pro</title>
 <link rel="icon" href="/site/icon.png">
 <style>
-@font-face{font-family:"Big Shoulders Display";font-weight:800;font-display:swap;src:url(/site/fonts/big-shoulders-display-latin-800-normal.woff2) format("woff2")}
-@font-face{font-family:"IBM Plex Sans";font-weight:400;font-display:swap;src:url(/site/fonts/ibm-plex-sans-latin-400-normal.woff2) format("woff2")}
-@font-face{font-family:"IBM Plex Sans";font-weight:600;font-display:swap;src:url(/site/fonts/ibm-plex-sans-latin-600-normal.woff2) format("woff2")}
-:root{--bg:#eef1f2;--card:#fff;--ink:#17212b;--muted:#4a5a69;--line:#cfd7dd;--accent:#1f4e79;--bad:#a3260f}
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(/site/fonts/barlow-condensed-latin-700.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(/site/fonts/barlow-condensed-latin-600.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:400;font-display:swap;src:url(/site/fonts/barlow-latin-400.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(/site/fonts/barlow-latin-600.woff2) format("woff2")}
+:root{color-scheme:dark;--bg:#0B0E11;--card:#12161B;--ink:#E8EAED;--muted:#9AA3AE;--line:#2A313A;--accent:#D4AF5A;--bad:#FF9C8A}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.55 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-.mark{display:flex;align-items:center;gap:.55rem;max-width:34rem;margin:0 auto;padding:1.5rem 1.25rem 0;font:800 1.45rem/1 "Big Shoulders Display","Arial Narrow",sans-serif;letter-spacing:.02em;color:var(--ink);text-decoration:none}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.6 Barlow,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.mark{display:block;max-width:34rem;margin:0 auto;padding:1.5rem 1.25rem 0;line-height:0}
 .mark.wide{max-width:50rem}
-.mark svg{width:1.5rem;height:1rem}
-main{max-width:34rem;margin:0 auto;padding:1.5rem 1.25rem 2.5rem}
+.mark img{height:3.75rem;width:auto}
+main{max-width:34rem;margin:0 auto;padding:1.25rem 1.25rem 2.5rem}
 main.wide{max-width:50rem}
-h1{font:800 2.3rem/1 "Big Shoulders Display","Arial Narrow",sans-serif;letter-spacing:.005em;margin:0 0 .5rem}
+h1{font:700 2.5rem/1 "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase;letter-spacing:.02em;color:#F2F3F5;margin:0 0 .6rem}
 h2{font-size:1.2rem;margin:1.75rem 0 .25rem}
 h3{font-size:1.05rem;margin:1.25rem 0 .25rem}
 li{margin:.2rem 0}
@@ -42,25 +43,25 @@ li{margin:.2rem 0}
 table{border-collapse:collapse;width:100%;font-size:.95rem}
 th,td{border:1px solid var(--line);padding:.45rem .6rem;text-align:left;vertical-align:top}
 .docs{display:flex;flex-wrap:wrap;gap:.25rem 1rem;margin:0 0 1rem;padding:0;list-style:none;font-size:.9rem}
-.card{background:var(--card);border:1px solid var(--ink);padding:1.75rem}
+.card{background:var(--card);border:1px solid var(--line);border-top:2px solid var(--accent);padding:1.75rem}
 p{margin:.5rem 0}
 .muted{color:var(--muted);font-size:.9rem}
 label{display:block;font-weight:600;margin:1rem 0 .25rem}
-input[type=text],input[type=email],input[type=password]{width:100%;padding:.65rem .7rem;font:inherit;color:inherit;background:#fff;border:1px solid #8a9cad;border-radius:3px}
-input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input[type=text],input[type=email],input[type=password]{width:100%;padding:.7rem .75rem;font:inherit;color:inherit;background:#0B0E11;border:1px solid #4A535E;border-radius:2px}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .addr{display:flex;align-items:center;gap:.4rem}
 .addr input{flex:1}
 .check{display:flex;gap:.6rem;align-items:flex-start;margin-top:1.1rem;font-weight:400}
-.check input{margin-top:.3rem}
+.check input{margin-top:.35rem;accent-color:#D4AF5A}
 .err{color:var(--bad);font-size:.9rem;margin:.25rem 0 0}
-.alert{border:1px solid var(--bad);border-radius:3px;padding:.6rem .75rem;color:var(--bad)}
-button,.button{display:inline-block;margin-top:1.25rem;padding:.8rem 1.2rem;font:inherit;font-weight:600;color:var(--ink);background:#f5bb00;border:2px solid #f5bb00;border-radius:3px;cursor:pointer;text-decoration:none}
-button:hover,.button:hover{background:var(--ink);border-color:var(--ink);color:#fff}
+.alert{border:1px solid var(--bad);border-radius:2px;padding:.6rem .75rem;color:var(--bad)}
+button,.button{display:inline-flex;align-items:center;min-height:3rem;margin-top:1.4rem;padding:0 1.6rem;font:600 1.05rem/1 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#14110A;background:linear-gradient(180deg,#E2BF68,#B8923C);border:0;border-radius:2px;cursor:pointer;text-decoration:none}
+button:hover,.button:hover{filter:brightness(1.08)}
 a{color:var(--accent);text-underline-offset:.18em}
 ol{padding-left:1.25rem}
 </style>
 </head>
-<body><a class="mark${options.wide ? " wide" : ""}" href="/" aria-label="SteelBuild Pro home"><svg viewBox="0 0 32 21" aria-hidden="true"><path d="M16 1 31 10.5 16 20 1 10.5Z" fill="#f5bb00" stroke="#17212b" stroke-width="2"/></svg>SteelBuild Pro</a>
+<body><a class="mark${options.wide ? " wide" : ""}" href="/" aria-label="SteelBuild Pro home"><img src="/site/badge.webp" width="480" height="317" alt="SteelBuild Pro"></a>
 <main${options.wide ? ' class="wide"' : ""}><div class="card">
 ${body}
 </div></main></body></html>`;

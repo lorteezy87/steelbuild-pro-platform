@@ -3,8 +3,11 @@ import { escapeHtml } from "../services/mail";
 
 /**
  * The public front page at the platform address. Server-rendered HTML and CSS with no script: the
- * billing toggle is two radio buttons and the questions are <details>. The page is sent with its own
- * Content-Security-Policy (see landingPolicy) that adds only same-origin fonts and images.
+ * billing toggle is two radio buttons. The page is sent with its own Content-Security-Policy (see
+ * landingPolicy) that adds only same-origin fonts and images.
+ *
+ * The look follows the owner's design of 2026-11-29: graphite plate, gold, Barlow Condensed
+ * capitals and the SteelBuild Pro badge.
  *
  * Everything the page says about the product is read from the code where it can be (plan seats and
  * modules come from shared/plans.ts). The example job in the drawings and tables is invented.
@@ -31,6 +34,8 @@ export type LandingOptions = {
   needsCode: boolean;
   trialDays: number;
   contactEmail: string;
+  /** https://host of this page, so link previews can fetch the image. */
+  origin?: string;
 };
 
 /** Fonts and images from this origin only; still no script, no frames, no outside requests. */
@@ -134,7 +139,7 @@ function erectionPlan() {
   ]
     .map(
       (label, i) =>
-        `<text class="zl${i === 3 ? " hold" : ""}" x="${(GX[i] + GX[i + 1]) / 2}" y="${bottom + 30}" text-anchor="middle">${label}</text>`
+        `<text class="zl s${i + 1}" x="${(GX[i] + GX[i + 1]) / 2}" y="${bottom + 30}" text-anchor="middle">${label}</text>`
     )
     .join("");
 
@@ -275,7 +280,7 @@ function continuationSheet() {
 <tbody>${rows
     .map(
       r =>
-        `<tr${r.e || r.f ? ' class="now"' : ""}><td>${r.item}</td><th scope="row">${e(r.description)}</th><td>${usd(r.c)}</td><td>${usd(r.d)}</td><td>${usd(r.e)}</td><td>${usd(r.f)}</td><td>${usd(r.g)}</td><td>${pct(r.g, r.c)}</td><td>${usd(r.h)}</td><td>${usd(r.i)}</td></tr>`
+        `<tr${r.e || r.f ? ' class="now"' : ""}><td>${r.item}</td><th scope="row">${e(r.description)}</th><td>${usd(r.c)}</td><td>${usd(r.d)}</td><td${r.e ? ' class="hl"' : ""}>${usd(r.e)}</td><td${r.f ? ' class="hl"' : ""}>${usd(r.f)}</td><td>${usd(r.g)}</td><td>${pct(r.g, r.c)}</td><td>${usd(r.h)}</td><td>${usd(r.i)}</td></tr>`
     )
     .join("")}</tbody>
 <tfoot><tr><td></td><th scope="row">Total</th><td>${usd(sum("c"))}</td><td>${usd(sum("d"))}</td><td>${usd(sum("e"))}</td><td>${usd(sum("f"))}</td><td>${usd(sum("g"))}</td><td>${pct(sum("g"), sum("c"))}</td><td>${usd(sum("h"))}</td><td>${usd(sum("i"))}</td></tr></tfoot>
@@ -291,7 +296,7 @@ const PLAN_BLURB: Record<"pro" | "team" | "enterprise", string> = {
   enterprise: "Larger contractors that connect it to their other systems.",
 };
 
-function planColumn(key: "pro" | "team" | "enterprise") {
+function planColumn(key: "pro" | "team" | "enterprise", cta: string) {
   const plan = DEFAULT_PLANS[key as PlanKey];
   const price = LIST_PRICES[key];
   const perSeat = plan.seats === "subscription";
@@ -304,204 +309,245 @@ function planColumn(key: "pro" | "team" | "enterprise") {
       ? "Assistant that answers from your job data"
       : MODULE_LABELS[m]
   );
-  return `<section class="plan-col" aria-labelledby="plan-${key}">
-<h3 id="plan-${key}">${e(plan.label)}</h3>
+  // Team is the plan the page leads with: the first one that puts office, yard and field together.
+  const featured = key === "team";
+  return `<section class="plan-col${featured ? " featured" : ""}" aria-labelledby="plan-${key}">
+${featured ? BOLTS : ""}<h3 id="plan-${key}">${e(plan.label)}</h3>
 <p class="plan-for">${e(PLAN_BLURB[key])}</p>
 <p class="price mo"><b>$${price.month}</b> a month${unit}</p>
 <p class="price yr"><b>$${price.year}</b> a year${unit}</p>
 <p class="seats">${e(seats)}</p>
 <ul>${extras.map(x => `<li>${e(x)}</li>`).join("")}</ul>
+${cta.replace('class="btn go"', `class="btn ${featured ? "go" : "line"} wide"`)}
 </section>`;
 }
+
+/** The four corner bolts on a plate. */
+const BOLTS = `<span class="bolt tl"></span><span class="bolt tr"></span><span class="bolt bl"></span><span class="bolt br"></span>`;
 
 // ---------------------------------------------------------------------------------------------
 // The page.
 // ---------------------------------------------------------------------------------------------
+const FONT = (family: string, weight: number, file: string) =>
+  `@font-face{font-family:"${family}";font-weight:${weight};font-display:swap;src:url(/site/fonts/${file}.woff2) format("woff2")}`;
+
 const CSS = `
-@font-face{font-family:"Big Shoulders Display";font-weight:700;font-display:swap;src:url(/site/fonts/big-shoulders-display-latin-700-normal.woff2) format("woff2")}
-@font-face{font-family:"Big Shoulders Display";font-weight:800;font-display:swap;src:url(/site/fonts/big-shoulders-display-latin-800-normal.woff2) format("woff2")}
-@font-face{font-family:"IBM Plex Sans";font-weight:400;font-display:swap;src:url(/site/fonts/ibm-plex-sans-latin-400-normal.woff2) format("woff2")}
-@font-face{font-family:"IBM Plex Sans";font-weight:500;font-display:swap;src:url(/site/fonts/ibm-plex-sans-latin-500-normal.woff2) format("woff2")}
-@font-face{font-family:"IBM Plex Sans";font-weight:600;font-display:swap;src:url(/site/fonts/ibm-plex-sans-latin-600-normal.woff2) format("woff2")}
-:root{--bond:#eef1f2;--sheet:#fff;--ink:#17212b;--soft:#4a5a69;--line:#8a9cad;--rule:#cfd7dd;--plate:#16202b;--plate2:#1f2c3a;--yellow:#f5bb00;--blue:#1f4e79;--red:#b3361f;--green:#1f7a45;
---display:"Big Shoulders Display","Arial Narrow",Impact,sans-serif;--text:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+${FONT("Barlow", 400, "barlow-latin-400")}
+${FONT("Barlow", 500, "barlow-latin-500")}
+${FONT("Barlow", 600, "barlow-latin-600")}
+${FONT("Barlow Condensed", 500, "barlow-condensed-latin-500")}
+${FONT("Barlow Condensed", 600, "barlow-condensed-latin-600")}
+${FONT("Barlow Condensed", 700, "barlow-condensed-latin-700")}
+:root{--bg:#0B0E11;--band:#10141A;--panel:#12161B;--rule:#1F252C;--edge:#2A313A;--text:#E8EAED;--bright:#F2F3F5;--soft:#B8C0CA;--muted:#9AA3AE;--dim:#8E98A4;--gold:#D4AF5A;--orange:#E5793B;--orange2:#F0915A;--blue:#8FAED0;
+--cond:"Barlow Condensed","Arial Narrow",Impact,sans-serif;--body:Barlow,system-ui,-apple-system,"Segoe UI",sans-serif}
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
-body{margin:0;background:var(--bond);color:var(--ink);font:400 1.0625rem/1.6 var(--text);-webkit-font-smoothing:antialiased}
-a{color:var(--blue);text-underline-offset:.18em}
-a:focus-visible,summary:focus-visible,label:focus-within{outline:3px solid var(--blue);outline-offset:3px}
-.wrap{max-width:74rem;margin:0 auto;padding:0 1.5rem}
-h1,h2{font-family:var(--display);font-weight:800;line-height:.95;letter-spacing:.002em;margin:0;text-wrap:balance}
-h1{font-size:clamp(3.1rem,7.4vw,6.4rem)}
-h2{font-size:clamp(2.3rem,4.4vw,3.75rem)}
-h3{font:600 1.0625rem/1.3 var(--text);margin:0}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;scroll-padding-top:5.5rem}
+body{margin:0;background:var(--bg);color:var(--text);font:400 1.0625rem/1.6 var(--body);-webkit-font-smoothing:antialiased}
+a{color:var(--gold);text-underline-offset:.18em}a:hover{color:#EBCB7C}
+a:focus-visible,label:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 p{margin:0}
-.lede{font-size:1.1875rem;line-height:1.55;color:var(--soft);max-width:34rem}
-.skip{position:absolute;left:-999px}.skip:focus{left:1rem;top:1rem;background:var(--sheet);padding:.5rem .75rem;z-index:5}
+.wrap{max-width:75rem;margin:0 auto;padding-inline:2rem}
+.h{font-family:var(--cond);font-weight:600;text-transform:uppercase;letter-spacing:.02em;line-height:1;margin:0;color:var(--bright);text-wrap:balance}
+h1.h{font-size:clamp(3.4rem,7.4vw,6.5rem);font-weight:700;line-height:.92}
+h1 em{font-style:normal;color:var(--gold)}
+h2.h{font-size:clamp(2.5rem,4.6vw,3.875rem)}
+.eye{font:600 .875rem/1.2 var(--cond);letter-spacing:.22em;text-transform:uppercase;color:var(--gold);display:flex;align-items:center;gap:.875rem;margin:0 0 1.375rem}
+.eye::before{content:"";width:2.25rem;height:2px;background:var(--gold);flex:none}
+.lede{color:var(--soft);max-width:35rem}
+.plate{background-color:var(--band);background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.022) 0 2px,transparent 2px 14px),repeating-linear-gradient(-45deg,rgba(255,255,255,.022) 0 2px,transparent 2px 14px)}
+.band{border-bottom:1px solid var(--rule)}
+.band>.wrap{padding-block:7rem}
+.bolt{position:absolute;width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#F0D58A,#8C6A22);box-shadow:0 0 0 1px var(--bg)}
+.bolt.tl{top:8px;left:8px}.bolt.tr{top:8px;right:8px}.bolt.bl{bottom:8px;left:8px}.bolt.br{bottom:8px;right:8px}
+.skip{position:absolute;left:-999px}.skip:focus{left:1rem;top:1rem;background:var(--panel);padding:.5rem .75rem;z-index:20}
 
-.btn{display:inline-block;font:600 1rem/1 var(--text);padding:.95rem 1.35rem;border-radius:3px;text-decoration:none;border:2px solid var(--ink);color:var(--ink);background:transparent}
-.btn.go{background:var(--yellow);border-color:var(--yellow)}
-.btn:hover{background:var(--ink);border-color:var(--ink);color:#fff}
-.dark .btn{border-color:#fff;color:#fff}.dark .btn.go{color:var(--ink);border-color:var(--yellow)}.dark .btn:hover{background:#fff;border-color:#fff;color:var(--ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:3rem;padding:0 1.625rem;font:600 1.0625rem/1 var(--cond);letter-spacing:.12em;text-transform:uppercase;text-decoration:none;border-radius:2px;text-align:center}
+.btn.go{background:linear-gradient(180deg,#E2BF68,#B8923C);color:#14110A}.btn.go:hover{color:#14110A;filter:brightness(1.08)}
+.btn.line{border:1px solid #4A535E;color:var(--text)}.btn.line:hover{border-color:var(--gold);color:#fff}
+.btn.wide{width:100%}
+.btn.small{min-height:2.75rem;padding:0 1.25rem;font-size:.9375rem}
 
-.top{display:flex;align-items:center;gap:2rem;padding-block:1.4rem}
-.mark{display:flex;align-items:center;gap:.6rem;font:800 1.6rem/1 var(--display);letter-spacing:.02em;color:var(--ink);text-decoration:none;margin-right:auto}
-.mark svg{width:1.6rem;height:1.05rem;flex:none}
-.top nav{display:flex;gap:1.75rem}
-.top nav a{color:var(--ink);text-decoration:none;font-weight:500;font-size:.975rem}
-.top nav a:hover{text-decoration:underline}
-.top .btn{padding:.7rem 1rem;font-size:.95rem}
+.top{position:sticky;top:0;z-index:10;background:rgba(11,14,17,.94);border-bottom:1px solid var(--rule)}
+.top .wrap{display:flex;align-items:center;gap:.75rem 1.75rem;padding-block:.625rem}
+.logo{display:block;margin-right:auto;line-height:0}
+.logo img{height:4rem;width:auto;display:block}
+.top nav{display:flex;align-items:center;gap:.25rem 1.75rem}
+.top nav a{color:var(--soft);text-decoration:none;font-size:.9375rem;font-weight:500;padding:.75rem .25rem}
+.top nav a:hover{color:#fff}
 
-.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:3rem;align-items:center;padding-block:2.5rem 5rem}
-.hero .lede{margin-top:1.6rem}
-.cta{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:2.1rem}
-.fine{margin-top:1rem;font-size:.9375rem;color:var(--soft)}
-.sheet{background:var(--sheet);border:1px solid var(--ink);padding:.9rem;box-shadow:10px 10px 0 rgba(23,33,43,.08)}
-.sheet figcaption{font-size:.875rem;color:var(--soft);padding:.7rem .3rem .1rem;max-width:40rem}
-.plan{display:block;width:100%;height:auto;font-family:var(--text)}
-.plan .grid{stroke:var(--line);stroke-width:.8;stroke-dasharray:14 4 2 4;fill:none}
-.plan .bub{fill:var(--sheet);stroke:var(--ink);stroke-width:1.2}
-.plan .bt{font-weight:600;font-size:15px;fill:var(--ink)}
-.plan .dim{stroke:var(--soft);stroke-width:1;fill:none}
-.plan .dt,.plan .mk{font-size:11.5px;fill:var(--soft)}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,11fr) minmax(0,12fr);gap:3.5rem 4rem;align-items:center;padding-block:5rem 5.5rem}
+.hero .lede{margin-top:1.875rem;font-size:1.1875rem;max-width:33.75rem}
+.cta{display:flex;flex-wrap:wrap;gap:.875rem;margin-top:2.375rem}
+.fine{margin-top:1.375rem;font-size:.90625rem;color:var(--dim);max-width:29rem}
+.sheet{position:relative;margin:0;background:var(--panel);border:1px solid var(--edge);padding:1.375rem 1.375rem 1.125rem;box-shadow:0 30px 60px rgba(0,0,0,.5)}
+.sheet figcaption{margin-top:.875rem;padding-top:.875rem;border-top:1px solid var(--edge);font-size:.90625rem;color:var(--muted)}
+.plan{display:block;width:100%;height:auto;font-family:var(--body)}
+.plan .grid{stroke:#333C46;stroke-width:1;stroke-dasharray:3 4;fill:none}
+.plan .bub{fill:var(--panel);stroke:#5B6672;stroke-width:1}
+.plan .bt{font-weight:500;font-size:14px;fill:var(--muted)}
+.plan .dim{stroke:#5B6672;stroke-width:1;fill:none}
+.plan .dt,.plan .mk{font-size:11.5px;fill:var(--dim)}
+.plan .mk{paint-order:stroke;stroke:var(--panel);stroke-width:4px}
 .plan .zone{fill:none}
-.plan .z2{fill:rgba(245,187,0,.16)}
-.plan .z4{fill:rgba(179,54,31,.05)}
-.plan .zl{font-size:13px;font-weight:500;fill:var(--soft)}
-.plan .zl.hold,.plan .note{fill:var(--red)}
-.plan .m,.plan .col{fill:none;stroke:var(--ink);stroke-width:3.2;stroke-linecap:butt}
-.plan .col{stroke-width:2.6}
-.plan .site{stroke:var(--line);stroke-width:1.8}
-.plan .out,.plan .yard{stroke:var(--line);stroke-width:1.5;stroke-dasharray:5 5}
-.plan .set{animation:set .5s ease-out both;animation-delay:calc(.7s + var(--i)*.19s)}
-@keyframes set{from{stroke:var(--line);stroke-width:1.5;stroke-dasharray:5 5}60%{stroke:#c79500;stroke-width:4.4;stroke-dasharray:none}to{stroke:var(--ink);stroke-width:3.2;stroke-dasharray:none}}
-.plan .cloud,.plan .lead{fill:none;stroke:var(--red);stroke-width:1.4}
-.plan .delta{fill:var(--sheet);stroke:var(--red);stroke-width:1.2}
-.plan .dn{font-size:10px;font-weight:600;fill:var(--red)}
-.plan .note{font-size:13.5px;font-weight:600;paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round}
-.plan .mk{paint-order:stroke;stroke:#fff;stroke-width:4px}
-.plan .note.sub{font-weight:400;font-size:12.5px}
-.plan .tb rect,.plan .tb path{fill:var(--sheet);stroke:var(--ink);stroke-width:1}
-.plan .tl{font-size:8.5px;fill:var(--soft)}
-.plan .tv{font-size:11.5px;font-weight:600;fill:var(--ink)}
+.plan .z2{fill:rgba(212,175,90,.16)}
+.plan .z4{fill:rgba(229,121,59,.1)}
+.plan .zl{font-size:13px;font-weight:600}
+.plan .s1{fill:#DDE1E6}.plan .s2{fill:var(--gold)}.plan .s3{fill:var(--blue)}.plan .s4{fill:var(--orange2)}
+.plan .m,.plan .col{fill:none;stroke:#DDE1E6;stroke-width:3;stroke-linecap:butt}
+.plan .col{stroke-width:2.4}
+.plan .site{stroke:#6F8FB3;stroke-width:2}
+.plan .col.site{stroke:#6F8FB3}
+.plan .out{stroke:var(--orange);stroke-width:1.6;stroke-dasharray:6 5}
+.plan .yard{stroke:#8C7A45;stroke-width:1.6;stroke-dasharray:5 5}
+.plan .set{stroke:var(--gold);animation:set .5s ease-out both;animation-delay:calc(.7s + var(--i)*.19s)}
+@keyframes set{from{stroke:#8C7A45;stroke-width:1.6;stroke-dasharray:5 5}55%{stroke:#FFE9A8;stroke-width:4.6;stroke-dasharray:none}to{stroke:var(--gold);stroke-width:3;stroke-dasharray:none}}
+.plan .cloud,.plan .lead{fill:none;stroke:var(--orange);stroke-width:1.5}
+.plan .delta{fill:var(--panel);stroke:var(--orange);stroke-width:1.2}
+.plan .dn{font-size:10px;font-weight:600;fill:var(--orange2)}
+.plan .note{font-size:13.5px;font-weight:600;fill:var(--orange2);paint-order:stroke;stroke:var(--panel);stroke-width:5px;stroke-linejoin:round}
+.plan .note.sub{font-weight:400;font-size:12.5px;fill:var(--soft)}
+.plan .tb rect,.plan .tb path{fill:var(--panel);stroke:#3A424C;stroke-width:1}
+.plan .tl{font-size:8.5px;fill:var(--dim)}
+.plan .tv{font-size:11.5px;font-weight:500;fill:var(--soft)}
 
-.band{padding:6rem 0}
-.dark{background:var(--plate);color:#eef2f5}
-.dark .lede{color:#b9c6d2}
-.split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:3.5rem;align-items:start}
-.split .lede{margin-top:1.4rem}
-.checks{list-style:none;padding:0;margin:2rem 0 0;display:grid;gap:1.1rem;max-width:30rem}
-.checks li{padding-left:1.1rem;border-left:3px solid var(--yellow)}
-.checks b{display:block;font-weight:600}
-.checks span{color:#b9c6d2;font-size:1rem}
+.strip{background:var(--band);border-block:1px solid var(--rule)}
+.strip .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.625rem 1.75rem;padding-block:1.5rem;font:500 1rem/1 var(--cond);letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
 
-.la{background:var(--plate2);border:1px solid #33465a;font-size:.9375rem}
-.la-head{display:grid;grid-template-columns:repeat(3,1fr);padding:.75rem 1.25rem;font-size:.8125rem;color:#9fb0c0;border-bottom:1px solid #33465a}
-.la-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.7rem 1.5rem;padding:1rem 1.25rem .95rem}
-.la-row+.la-row{border-top:1px solid #2b3b4d}
-.la-name{color:#b9c6d2;line-height:1.35}
-.la-name strong{display:block;color:#fff;font-weight:600}
-.la-track{grid-column:1/-1;display:grid;grid-template-columns:repeat(15,1fr);height:.9rem;background:linear-gradient(90deg,#263648 calc(33.333% - 1px),#16202b calc(33.333% - 1px),#16202b calc(33.333% + 1px),#263648 calc(33.333% + 1px),#263648 calc(66.666% - 1px),#16202b calc(66.666% - 1px),#16202b calc(66.666% + 1px),#263648 calc(66.666% + 1px))}
-.la-track i{background:#8fa5b8}
-.held .la-track i{background:repeating-linear-gradient(135deg,#ee8d76 0 6px,#b3361f 6px 12px)}
-.la-state{line-height:1.35}
-.la-state em{font-style:normal;color:#8fd3a8}
-.la-state b{display:block;color:#ffb4a2;font-weight:600}
-.la-state span{color:#b9c6d2;font-size:.875rem}
+.split{display:grid;grid-template-columns:minmax(0,9fr) minmax(0,14fr);gap:3.5rem 4rem;align-items:start}
+.split .lede{margin:1.625rem 0 2.125rem}
+.points{border-top:1px solid var(--edge)}
+.points>div{padding:1.25rem 0 1.375rem;border-bottom:1px solid var(--edge)}
+.points h3,.cols h4,.qa h3{margin:0 0 .375rem;font:600 1rem/1.4 var(--body);color:var(--text)}
+.points p,.cols p{font-size:.9375rem;line-height:1.55;color:var(--muted)}
 
-.record h2{max-width:46rem}
-.record .lede{margin-top:1.4rem;max-width:40rem}
-.phases{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3rem;margin-top:3.5rem}
-.phase{border-top:3px solid var(--ink);padding-top:1.1rem}
-.phase h3{font:700 1.9rem/1 var(--display);letter-spacing:.01em}
-.phase dl{margin:1.4rem 0 0}
-.phase dt{font-weight:600;margin-top:1.15rem}
-.phase dd{margin:.15rem 0 0;color:var(--soft);font-size:1rem;line-height:1.5}
+.la{background:var(--panel);border:1px solid var(--edge)}
+.la-head{display:grid;grid-template-columns:repeat(3,1fr);padding:1rem 1.5rem;border-bottom:1px solid var(--edge);font:500 .875rem/1 var(--cond);letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.la-row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.25rem 1.25rem;padding:1.25rem 1.5rem}
+.la-row+.la-row{border-top:1px solid var(--rule)}
+.la-name{color:var(--muted);font-size:.9375rem;white-space:nowrap}
+.la-name strong{color:var(--text);font-weight:600;font-size:1.0625rem;margin-right:.5rem}
+.la-state{font-size:.9375rem;text-align:right;text-wrap:balance}
+.la-state em{font-style:normal;color:var(--blue)}
+.la-state b{color:var(--orange2);font-weight:600;margin-right:.5rem}
+.la-state span{color:var(--orange2)}
+.la-track{grid-column:1/-1;display:grid;grid-template-columns:repeat(15,1fr);height:10px;margin-top:.5rem;background:#1B2128}
+.la-track i{background:var(--blue)}
+.held .la-track i{background:repeating-linear-gradient(-45deg,#E5793B 0 6px,#7A3A18 6px 12px)}
 
-.paid{background:var(--sheet);border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
-.pay-top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:3.5rem;margin-bottom:3rem}
-.sheet-scroll{overflow-x:auto;border:1px solid var(--ink)}
-.g703{border-collapse:collapse;width:100%;min-width:50rem;font-size:.9375rem;font-variant-numeric:tabular-nums;background:var(--sheet)}
-.g703 caption{caption-side:bottom;text-align:left;padding:.7rem .8rem;color:var(--soft);font-size:.875rem;border-top:1px solid var(--rule)}
-.g703 th,.g703 td{padding:.55rem .7rem;text-align:right;border-bottom:1px solid var(--rule);white-space:nowrap}
-.g703 thead th{font-weight:500;font-size:.78rem;color:var(--soft);vertical-align:bottom;white-space:normal;line-height:1.25;border-bottom:1px solid var(--ink)}
+.two{margin-top:3.5rem;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--edge);background:var(--panel)}
+.two>div{padding:2.25rem 2.25rem 1.5rem}
+.two>div+div{border-left:1px solid var(--edge);background:#171C22;position:relative}
+.two h3{font:600 1.75rem/1 var(--cond);letter-spacing:.02em;text-transform:uppercase;margin:0 0 1.5rem;padding-bottom:1rem;border-bottom:2px solid #4A535E;color:var(--soft)}
+.two>div+div h3{color:var(--gold);border-color:var(--gold)}
+.two ul{list-style:none;margin:0;padding:0}
+.two li{position:relative;padding:0 0 1.125rem 1.75rem;font-size:1rem;line-height:1.5;color:var(--muted)}
+.two>div+div li{color:var(--soft)}
+.two li::before{content:"";position:absolute;left:0;top:.7em;width:.875rem;height:2px;background:#4A535E}
+.two>div+div li::before{background:var(--gold)}
+
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2.5rem 3rem;margin-top:3.5rem}
+.cols h3{font:600 1.75rem/1 var(--cond);letter-spacing:.02em;text-transform:uppercase;color:var(--gold);margin:0 0 1.5rem;padding-bottom:1rem;border-bottom:2px solid var(--gold)}
+.cols p{margin-bottom:1.375rem}
+
+.light{background:#E9ECEF;color:#14181D;border-bottom:0}
+.light .h{color:#14181D}
+.light .eye{color:#7A5A12}.light .eye::before{background:#7A5A12}
+.light a{color:#7A5A12}
+.pay-top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:2rem 4.5rem;align-items:start;margin-bottom:3.5rem;color:#38414B}
+.pay-top ul{margin:1.125rem 0 0;padding-left:1.25rem;display:grid;gap:.5rem;font-size:1rem}
+.sheet-scroll{overflow-x:auto;background:#fff;border:1px solid #B9C0C8;box-shadow:0 18px 40px rgba(20,24,29,.12)}
+.g703{width:100%;min-width:56rem;border-collapse:collapse;font-size:.9375rem;font-variant-numeric:tabular-nums}
+.g703 caption{caption-side:bottom;text-align:left;padding:.875rem .75rem;font-size:.90625rem;color:#4A535E;border-top:1px solid #DDE1E6}
+.g703 th,.g703 td{padding:.8125rem .75rem;text-align:right;white-space:nowrap;border-bottom:1px solid #DDE1E6}
+.g703 thead th{background:#14181D;color:#DDE1E6;font:500 .8125rem/1.2 var(--cond);letter-spacing:.12em;text-transform:uppercase;border-bottom:0}
 .g703 th[scope=row],.g703 thead th:nth-child(2),.g703 td:first-child,.g703 thead th:first-child{text-align:left}
-.g703 th[scope=row]{font-weight:500}
-.g703 .now td:nth-child(5),.g703 .now td:nth-child(6){background:rgba(245,187,0,.2);font-weight:600}
-.g703 tfoot td,.g703 tfoot th{font-weight:600;border-top:2px solid var(--ink);border-bottom:0}
-.paid ul{margin:1.4rem 0 0;padding-left:1.1rem;color:var(--soft);max-width:30rem}
-.paid li{margin:.45rem 0}
+.g703 th[scope=row]{font-weight:600}
+.g703 td.hl{background:#F4E7BF;font-weight:600}
+.g703 tbody tr:last-child th,.g703 tbody tr:last-child td{border-bottom:2px solid #14181D}
+.g703 tfoot td,.g703 tfoot th{font-weight:600;background:#F3F5F7;border-bottom:0}
 
-.field{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3rem}
-.field h3{font:700 2.1rem/1.05 var(--display);letter-spacing:.01em}
-.field p{margin-top:.9rem;color:var(--soft);max-width:31rem}
-.field small{display:block;margin-top:.8rem;font-size:.875rem;color:var(--soft);max-width:31rem}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.75rem}
+.card{background:var(--panel);border:1px solid var(--edge);border-top:2px solid var(--gold);padding:2.125rem 2rem 1.75rem}
+.card h3{font:600 1.875rem/1 var(--cond);letter-spacing:.02em;text-transform:uppercase;color:var(--bright);margin:0 0 1rem}
+.card p{color:var(--soft);font-size:1rem}
+.card small{display:block;margin-top:1rem;font-size:.90625rem;color:var(--muted)}
 
-.pricing .lede{margin-top:1.2rem}
+.steps{counter-reset:step;list-style:none;margin:3.5rem 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2rem 3rem}
+.steps li{counter-increment:step;border-top:1px solid var(--edge);padding-top:1.5rem}
+.steps li::before{content:counter(step);display:block;font:700 4rem/.9 var(--cond);color:var(--gold);margin-bottom:1rem}
+.steps h3{font:600 1.5rem/1.05 var(--cond);letter-spacing:.02em;text-transform:uppercase;color:var(--bright);margin:0 0 .625rem}
+.steps p{color:var(--muted);font-size:1rem}
+.start-cta{margin-top:3rem;display:flex;flex-wrap:wrap;align-items:center;gap:1rem 1.5rem}
+.start-cta span{color:var(--dim);font-size:.9375rem}
+
+.price-top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:1.75rem 3rem}
+.price-top .lede{margin-top:1.25rem;max-width:29rem}
 .bill{position:absolute;opacity:0;pointer-events:none}
-.toggle{display:inline-flex;margin-top:2.2rem;border:2px solid var(--ink);border-radius:3px}
-.toggle label{padding:.6rem 1.1rem;font-weight:600;font-size:.95rem;cursor:pointer}
-#bill-month:checked~.toggle label[for=bill-month],#bill-year:checked~.toggle label[for=bill-year]{background:var(--ink);color:#fff}
-#bill-month:focus-visible~.toggle label[for=bill-month],#bill-year:focus-visible~.toggle label[for=bill-year]{outline:3px solid var(--blue);outline-offset:3px}
-.toggle-note{display:inline-block;margin-left:1rem;font-size:.9375rem;color:var(--soft)}
-.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:2rem;background:var(--sheet);border:1px solid var(--ink)}
-.plan-col{padding:2rem 1.75rem 2.2rem}
-.plan-col+.plan-col{border-left:1px solid var(--rule)}
-.plan-col h3{font:800 2.2rem/1 var(--display);letter-spacing:.01em}
-.plan-for{margin-top:.6rem;color:var(--soft);font-size:1rem;min-height:3.1em}
-.price{margin-top:1.3rem;color:var(--soft)}
-.price b{font:800 3.4rem/1 var(--display);color:var(--ink);margin-right:.35rem}
+.toggle-row{display:flex;flex-wrap:wrap;align-items:center;gap:.875rem 1.125rem;margin-top:2.25rem}
+.toggle{display:inline-flex;border:1px solid #4A535E;border-radius:2px}
+.toggle label{display:flex;align-items:center;min-height:2.75rem;padding:0 1.375rem;cursor:pointer;font:600 .9375rem/1 var(--cond);letter-spacing:.14em;text-transform:uppercase;color:var(--soft)}
+#bill-month:checked~.toggle-row label[for=bill-month],#bill-year:checked~.toggle-row label[for=bill-year]{background:var(--gold);color:#14110A}
+#bill-month:focus-visible~.toggle-row label[for=bill-month],#bill-year:focus-visible~.toggle-row label[for=bill-year]{outline:2px solid #fff;outline-offset:3px}
+.toggle-note{font-size:.90625rem;color:var(--muted)}
+.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.5rem;margin-top:2.25rem;align-items:stretch}
+.plan-col{position:relative;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--edge);padding:2.25rem 2rem}
+.plan-col.featured{background:#171C22;border-color:var(--gold)}
+.plan-col h3{font:600 2.125rem/1 var(--cond);letter-spacing:.02em;text-transform:uppercase;color:var(--bright);margin:0}
+.plan-col.featured h3{color:var(--gold)}
+.plan-for{margin:.625rem 0 1.625rem;font-size:.96875rem;color:var(--muted);min-height:3.1em}
+.price{color:var(--muted);font-size:.9375rem}
+.price b{font:700 4.25rem/1 var(--cond);color:var(--bright);margin-right:.5rem}
 .yr{display:none}
 #bill-year:checked~.plans .yr{display:block}
 #bill-year:checked~.plans .mo{display:none}
-.seats{margin-top:.5rem;font-weight:600}
-.plan-col ul{list-style:none;padding:1.2rem 0 0;margin:1.2rem 0 0;border-top:1px solid var(--rule);font-size:.975rem}
-.plan-col li{margin:.5rem 0;padding-left:1.3rem;position:relative}
-.plan-col li::before{content:"";position:absolute;left:0;top:.62em;width:.6rem;height:2px;background:var(--ink)}
-.every{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:3rem;margin-top:2.5rem}
-.every p{color:var(--soft)}
-.every strong{color:var(--ink)}
+.seats{margin:.75rem 0 1.625rem;padding-bottom:1.625rem;border-bottom:1px solid var(--edge);font-weight:600;font-size:.96875rem}
+.plan-col ul{margin:0 0 2rem;padding-left:1.25rem;display:grid;gap:.625rem;font-size:.96875rem;color:var(--soft)}
+.plan-col .btn{margin-top:auto}
+.every{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem 3.5rem;margin-top:2.25rem;font-size:.96875rem;color:var(--muted)}
+.every strong{color:var(--text);font-weight:600}
 
-.faq{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:3.5rem}
-.faq details{border-top:1px solid var(--line);padding:1.15rem 0}
-.faq details:last-child{border-bottom:1px solid var(--line)}
-.faq summary{cursor:pointer;font-weight:600;font-size:1.125rem;list-style:none;display:flex;justify-content:space-between;gap:1rem}
-.faq summary::-webkit-details-marker{display:none}
-.faq summary::after{content:"+";font:700 1.6rem/.8 var(--display);flex:none}
-.faq details[open] summary::after{content:"–"}
-.faq details p{margin-top:.7rem;color:var(--soft);max-width:40rem}
+.qa-wrap{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,9fr);gap:2.5rem 4.5rem}
+.qa{border-top:1px solid var(--edge)}
+.qa>div{padding:1.5rem 0 1.625rem;border-bottom:1px solid var(--edge)}
+.qa h3{font-size:1.125rem}
+.qa p{font-size:1rem;color:var(--muted);max-width:42rem}
 
-.close{padding:5.5rem 0}
-.close h2{max-width:40rem}
-.close .lede{margin-top:1.3rem}
-.from{margin-top:3.5rem;padding-top:1.5rem;border-top:1px solid #33465a;max-width:40rem;color:#b9c6d2;font-size:1rem}
-footer{background:var(--plate);color:#9fb0c0;font-size:.9375rem;padding:0 0 3rem}
-footer .wrap{display:flex;flex-wrap:wrap;gap:.6rem 2rem;border-top:1px solid #33465a;padding-top:1.6rem}
-footer a{color:#d6dee6}
-footer span:first-child{margin-right:auto}
+.close .wrap{display:flex;flex-direction:column;align-items:center;text-align:center;padding-block:7rem 6.5rem}
+.close img{width:15rem;max-width:70%;height:auto}
+.close h2.h{margin-top:2.25rem;font-size:clamp(2.9rem,6vw,5.25rem);font-weight:700}
+.close .lede{margin:1.5rem 0 2.25rem;max-width:32.5rem;font-size:1.1875rem}
+.close .cta{justify-content:center;margin-top:0}
+.from{margin-top:3.5rem;padding-top:1.75rem;border-top:1px solid var(--edge);max-width:35rem;font-size:.9375rem;color:var(--muted)}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.5rem 2rem;padding-block:1.25rem;font-size:.90625rem;color:var(--dim)}
+footer nav{display:flex;flex-wrap:wrap;gap:.25rem 1.75rem}
+footer a{color:var(--soft);text-decoration:none;padding:.5rem 0}footer a:hover{color:#fff}
 
-@media (min-width:88rem){.sheet{margin-right:-5rem}}
-@media (max-width:60rem){
-.top nav{display:none}
-.hero,.split,.field,.faq,.every,.pay-top{grid-template-columns:minmax(0,1fr);gap:2.5rem}
-.hero{padding-block:1.5rem 3.5rem}
-.band{padding:4rem 0}
-.phases{grid-template-columns:minmax(0,1fr);gap:2.5rem}
-.plans{grid-template-columns:minmax(0,1fr)}
-.plan-col+.plan-col{border-left:0;border-top:1px solid var(--rule)}
+@media (max-width:66rem){
+.top nav .link{display:none}
+.hero .wrap,.split,.pay-top,.qa-wrap{grid-template-columns:minmax(0,1fr)}
+.hero .wrap{padding-block:3.5rem 4rem}
+.band>.wrap{padding-block:4.5rem}
+.cols,.cards,.steps,.plans{grid-template-columns:minmax(0,1fr)}
+.cards,.plans{gap:1.25rem}
 .plan-for{min-height:0}
-.toggle-note{display:block;margin:.8rem 0 0}
 }
-@media (max-width:40rem){
+@media (max-width:46rem){
 body{font-size:1rem}
-.wrap{padding:0 1.15rem}
-.top{gap:.6rem;padding-block:1rem}.mark{font-size:1.4rem}.top .btn{padding:.6rem .85rem}
-.hero h1{font-size:clamp(2.9rem,15vw,4rem)}
-.sheet{overflow-x:auto;margin:0 -1.15rem;border-left:0;border-right:0;box-shadow:none}
-.sheet .plan{width:39rem;max-width:none}
-.sheet figcaption{position:sticky;left:0;max-width:calc(100vw - 2rem)}
-.la-head{font-size:.75rem;padding:.6rem .9rem}
-.la-row{grid-template-columns:minmax(0,1fr);gap:.4rem;padding:.9rem}
+.wrap{padding-inline:1.25rem}
+.logo img{height:2.75rem}
+.top nav{gap:.5rem}
+.top .btn.small{padding:0 .875rem;letter-spacing:.08em}
+.two,.every{grid-template-columns:minmax(0,1fr)}
+.two>div{padding:1.75rem 1.25rem 1rem}
+.two>div+div{border-left:0;border-top:1px solid var(--edge)}
+.sheet{padding:.875rem .875rem .75rem;overflow-x:auto}
+.sheet .plan{width:38rem;max-width:none}
+.sheet figcaption{position:sticky;left:0;max-width:calc(100vw - 4.5rem)}
+.la-head{padding:.75rem 1rem;font-size:.75rem;letter-spacing:.1em}
+.la-row{grid-template-columns:minmax(0,1fr);padding:1rem}
+.la-name{white-space:normal}
+.la-state{text-align:left}
+.strip .wrap{justify-content:flex-start}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.plan .set{animation:none}}
 `;
@@ -510,15 +556,22 @@ export function landingPage(options: LandingOptions) {
   const { trialDays, contactEmail } = options;
   const selfServe = options.signupOpen && !options.needsCode;
   const mail = `mailto:${e(contactEmail)}?subject=${encodeURIComponent("SteelBuild Pro access")}`;
-  const primary = selfServe
-    ? `<a class="btn go" href="/signup">Start a ${trialDays}-day trial</a>`
-    : `<a class="btn go" href="${mail}">Ask for access</a>`;
+  const primaryLabel = selfServe
+    ? `Start a ${trialDays}-day trial`
+    : "Ask for access";
+  const primaryHref = selfServe ? "/signup" : mail;
+  const primary = `<a class="btn go" href="${primaryHref}">${primaryLabel}</a>`;
   const fine = selfServe
     ? `No card to start. The trial has every module and ${DEFAULT_PLANS.trial.seats} seats.`
     : options.signupOpen
       ? `We are bringing steel contractors on a few at a time. Already have an access code? <a href="/signup">Create your workspace</a>.`
       : `We are bringing steel contractors on a few at a time. Write to <a href="${mail}">${e(contactEmail)}</a>.`;
   const trial = DEFAULT_PLANS.trial;
+  const team = DEFAULT_PLANS.team;
+  const exampleSeats = 5;
+  const firstStep = selfServe
+    ? `<h3>Start the trial</h3><p>Name your company and sign in. ${trialDays} days, every module, ${trial.seats} seats, no card.</p>`
+    : `<h3>Ask for access</h3><p>Write to us and we send you an access code. Then ${trialDays} days, every module, ${trial.seats} seats, no card.</p>`;
 
   return `<!doctype html>
 <html lang="en">
@@ -527,81 +580,107 @@ export function landingPage(options: LandingOptions) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SteelBuild Pro: project management for steel erectors and fabricators</title>
 <meta name="description" content="Schedule, drawings, deliveries, lift plans, daily reports and pay applications on one job record. The look-ahead flags the open RFI, unreleased drawing or late load before it costs a crane day.">
-<meta property="og:title" content="SteelBuild Pro">
-<meta property="og:description" content="Project management for steel erectors and fabricators. Know what is holding up the iron.">
+<meta property="og:title" content="SteelBuild Pro: know what is holding up the iron">
+<meta property="og:description" content="Project management for steel erectors and fabricators. One job record from the first drawing to the last pay application.">
 <meta property="og:type" content="website">
-<meta name="theme-color" content="#16202b">
+<meta property="og:image" content="${e(options.origin ?? "")}/site/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0B0E11">
 <link rel="icon" href="/site/icon.png">
-<link rel="preload" href="/site/fonts/big-shoulders-display-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/site/fonts/barlow-condensed-latin-700.woff2" as="font" type="font/woff2" crossorigin>
 <style>${CSS}</style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="wrap top">
-<a class="mark" href="/" aria-label="SteelBuild Pro home"><svg viewBox="0 0 32 21" aria-hidden="true"><path d="M16 1 31 10.5 16 20 1 10.5Z" fill="#f5bb00" stroke="#17212b" stroke-width="2" stroke-linejoin="miter"/></svg>SteelBuild Pro</a>
-<nav aria-label="Page"><a href="#lookahead">Look-ahead</a><a href="#record">What it covers</a><a href="#pricing">Pricing</a><a href="#questions">Questions</a></nav>
-<a class="btn signin" href="/signin">Sign in</a>
+<header class="top">
+<div class="wrap">
+<a class="logo" href="/" aria-label="SteelBuild Pro home"><img src="/site/badge.webp" width="480" height="317" alt="SteelBuild Pro"></a>
+<nav aria-label="Page"><a class="link" href="#lookahead">Look-ahead</a><a class="link" href="#covers">What it covers</a><a class="link" href="#payapp">Pay applications</a><a class="link" href="#pricing">Pricing</a><a class="link" href="#questions">Questions</a><a class="btn line small" href="/signin">Sign in</a></nav>
+</div>
 </header>
 <main id="main">
-<div class="wrap hero">
+<section class="hero plate band" id="top">
+<div class="wrap">
 <div>
-<h1>Know what is holding up the iron.</h1>
+<p class="eye">Project management for structural steel</p>
+<h1 class="h">Know what is holding up <em>the iron.</em></h1>
 <p class="lede">SteelBuild Pro is project management for steel erectors and fabricators. The schedule, drawings, loads, lift plans, daily reports and pay applications sit on one job record, so an open RFI or a late load shows up on the look-ahead before it costs you a crane day.</p>
-<div class="cta">${primary}<a class="btn" href="#lookahead">See how it works</a></div>
+<div class="cta">${primary}<a class="btn line" href="#lookahead">See how it works</a></div>
 <p class="fine">${fine}</p>
 </div>
-<figure class="sheet">${erectionPlan()}<figcaption>An example job. Sequence 2 is going up, sequence 3 is waiting on an RFI answer and sequence 4 is waiting on a load.</figcaption></figure>
+<figure class="sheet">${BOLTS}${erectionPlan()}<figcaption>An example job. Sequence 2 is going up, sequence 3 is waiting on an RFI answer and sequence 4 is waiting on a load.</figcaption></figure>
 </div>
+</section>
 
-<section class="band dark" id="lookahead" aria-labelledby="la-h">
-<div class="wrap split">
+<div class="strip" aria-hidden="true"><div class="wrap"><span>Schedule</span><span>Drawings</span><span>RFIs</span><span>Deliveries</span><span>Lift plans</span><span>Daily reports</span><span>Pay applications</span></div></div>
+
+<section class="band" id="lookahead" aria-labelledby="la-h">
+<div class="wrap">
+<div class="split">
 <div>
-<h2 id="la-h">The three-week look-ahead checks itself.</h2>
+<p class="eye">Look-ahead</p>
+<h2 class="h" id="la-h">The three-week look-ahead checks itself.</h2>
 <p class="lede">Every activity in the next three weeks is checked against the rest of the job. If something is in the way, the look-ahead says what it is and links to it.</p>
-<ul class="checks">
-<li><b>Open RFIs</b><span>An unanswered RFI tied to the work holds it.</span></li>
-<li><b>Drawings that are not released</b><span>Sheets still in detailing, in review or sent back for revision.</span></li>
-<li><b>Late and at-risk loads</b><span>A load past its need-on-site date, promised after it, or received short or damaged.</span></li>
-</ul>
+<div class="points">
+<div><h3>Open RFIs</h3><p>An unanswered RFI holds the work it is tied to.</p></div>
+<div><h3>Drawings that are not released</h3><p>Sheets still in detailing, in review or sent back for revision.</p></div>
+<div><h3>Late and at-risk loads</h3><p>A load past its need-on-site date, promised after it, or received short or damaged.</p></div>
+</div>
 </div>
 ${lookahead()}
 </div>
+<div class="two">
+<div><h3>The job on spreadsheets</h3><ul>
+<li>The RFI log is one file and the schedule is another. Nobody connects RFI 014 to sequence 3 until the crew is standing by.</li>
+<li>The fabricator's promise date for a load lives in an email thread.</li>
+<li>Friday's daily report is a photo of a paper form, sent Monday.</li>
+<li>This month's pay application is rebuilt from last month's spreadsheet, and the retainage is checked by hand.</li>
+</ul></div>
+<div>${BOLTS}<h3>The job on one record</h3><ul>
+<li>The look-ahead marks sequence 3 as held the day the RFI is tied to it, and links to the RFI.</li>
+<li>Every load sits against the date its sequence needs it. A promise after that date shows as at risk.</li>
+<li>The foreman files the daily report from the deck, with photos, signal or not.</li>
+<li>Application 4 starts where application 3 ended. Retainage and totals work themselves out.</li>
+</ul></div>
+</div>
+</div>
 </section>
 
-<section class="band record" id="record" aria-labelledby="rec-h">
+<section class="band plate" id="covers" aria-labelledby="cov-h">
 <div class="wrap">
-<h2 id="rec-h">One record from the first drawing to the last pay application.</h2>
-<p class="lede">Each part of the job feeds the next one. Nobody retypes a need date from the schedule into a delivery log.</p>
-<div class="phases">
-<section class="phase" aria-labelledby="ph1"><h3 id="ph1">Before steel ships</h3><dl>
-<dt>Schedule</dt><dd>Tasks, links, constraints and baselines. Bring an existing schedule in from Microsoft Project or a spreadsheet.</dd>
-<dt>Drawings</dt><dd>A sheet log for erection and shop sets with revisions, and a status on every sheet from detailing through released.</dd>
-<dt>RFIs, submittals and change orders</dt><dd>Logged per job and tied to the work they affect.</dd>
-<dt>Readiness</dt><dd>Drawing approval, material, shop fabrication and site readiness tracked as gates on the tasks that wait on them.</dd>
-<dt>3D model</dt><dd>Load an IFC or GLB model and work from it in the browser.</dd>
-</dl></section>
-<section class="phase" aria-labelledby="ph2"><h3 id="ph2">While it goes up</h3><dl>
-<dt>Sequences and tasks</dt><dd>The job broken into erection sequences, with the tasks, drawings and loads that belong to each.</dd>
-<dt>Deliveries</dt><dd>Every load against the date its sequence needs it on site, with what was promised and what arrived.</dd>
-<dt>Lift plans</dt><dd>Draft, review and issue crane lift plans, with checks against the load chart and the lift path. A planning aid; the operator still works from the crane's own chart.</dd>
-<dt>Daily reports</dt><dd>Crew, work done and photos from the field. Reports can be saved on the device without a signal and sent when it comes back.</dd>
-<dt>Timesheets and equipment</dt><dd>Hours and equipment kept next to the work they were spent on.</dd>
-</dl></section>
-<section class="phase" aria-labelledby="ph3"><h3 id="ph3">Getting paid</h3><dl>
-<dt>Schedule of values</dt><dd>Base contract lines and change orders in one schedule.</dd>
-<dt>Pay applications</dt><dd>Built in the G702 and G703 layout, with previous billing, this period, stored material and retainage worked out for you.</dd>
-<dt>Job cost</dt><dd>Expenses and financials for the job in the same place as the billing.</dd>
-<dt>Reports and dashboards</dt><dd>Job and company reports you can lay out yourself, and print.</dd>
-</dl></section>
+<p class="eye">What it covers</p>
+<h2 class="h" id="cov-h" style="max-width:47.5rem">One record from the first drawing to the last pay application.</h2>
+<p class="lede" style="margin-top:1.625rem;max-width:38.75rem">Each part of the job feeds the next one. Nobody retypes a need date from the schedule into a delivery log.</p>
+<div class="cols">
+<div><h3>Before steel ships</h3>
+<h4>Schedule</h4><p>Tasks, links, constraints and baselines. Bring an existing schedule in from Microsoft Project or a spreadsheet.</p>
+<h4>Drawings</h4><p>A sheet log for erection and shop sets with revisions, and a status on every sheet from detailing through released.</p>
+<h4>RFIs, submittals and change orders</h4><p>Logged per job and tied to the work they affect.</p>
+<h4>Readiness</h4><p>Drawing approval, material, shop fabrication and site readiness tracked as gates on the tasks that wait on them.</p>
+<h4>3D model</h4><p>Load an IFC or GLB model and work from it in the browser.</p>
+</div>
+<div><h3>While it goes up</h3>
+<h4>Sequences and tasks</h4><p>The job broken into erection sequences, with the tasks, drawings and loads that belong to each.</p>
+<h4>Deliveries</h4><p>Every load against the date its sequence needs it on site, with what was promised and what arrived.</p>
+<h4>Lift plans</h4><p>Draft, review and issue crane lift plans, with checks against the load chart and the lift path. A planning aid; the operator still works from the crane's own chart.</p>
+<h4>Daily reports</h4><p>Crew, work done and photos from the field. Reports can be saved on the device without a signal and sent when it comes back.</p>
+<h4>Timesheets and equipment</h4><p>Hours and equipment kept next to the work they were spent on.</p>
+</div>
+<div><h3>Getting paid</h3>
+<h4>Schedule of values</h4><p>Base contract lines and change orders in one schedule.</p>
+<h4>Pay applications</h4><p>Built in the G702 and G703 layout, with previous billing, this period, stored material and retainage worked out for you.</p>
+<h4>Job cost</h4><p>Expenses and financials for the job in the same place as the billing.</p>
+<h4>Reports and dashboards</h4><p>Job and company reports you can lay out yourself, and print.</p>
+</div>
 </div>
 </div>
 </section>
 
-<section class="band paid" aria-labelledby="pay-h">
+<section class="band light" id="payapp" aria-labelledby="pay-h">
 <div class="wrap">
 <div class="pay-top">
-<h2 id="pay-h">The pay app adds up before you send it.</h2>
-<div><p class="lede">Enter what was done this period and what is stored. Previous applications carry forward, and the continuation sheet, retainage and cover-sheet totals follow.</p>
+<div><p class="eye">Pay applications</p><h2 class="h" id="pay-h">The pay app adds up before you send it.</h2></div>
+<div><p>Enter what was done this period and what is stored. Previous applications carry forward, and the continuation sheet, retainage and cover-sheet totals follow.</p>
 <ul>
 <li>Change orders sit in their own section of the schedule of values.</li>
 <li>Retainage is set separately for completed work and stored material.</li>
@@ -613,53 +692,70 @@ ${continuationSheet()}
 </section>
 
 <section class="band" aria-label="In the field, in the office and your data">
-<div class="wrap field">
-<div><h3>For the trailer and the deck</h3><p>The foreman files the daily report from a phone or tablet. The project manager sees it on the job the same day, next to the schedule and the loads it refers to.</p><small>Saving without a signal covers daily reports and photos. The rest of the app needs a connection.</small></div>
-<div><h3>Ask the job a question</h3><p>The assistant answers from your live job data, reads the text of drawings and documents, and drafts letters and reports for you to edit.</p><small>It can look things up and write drafts. It cannot change job records.</small></div>
-<div><h3>Your data stays yours</h3><p>Every company gets its own workspace and its own database. An encrypted off-site backup of each company's data is taken once a day and about 14 days of them are kept.</p><small>That describes current practice. It is not a recovery-time commitment; the <a href="/legal/terms">terms</a> have the details.</small></div>
+<div class="wrap cards">
+<div class="card"><h3>For the trailer and the deck</h3><p>The foreman files the daily report from a phone or tablet. The project manager sees it on the job the same day, next to the schedule and the loads it refers to.</p><small>Saving without a signal covers daily reports and photos. The rest of the app needs a connection.</small></div>
+<div class="card"><h3>Ask the job a question</h3><p>The assistant answers from your live job data, reads the text of drawings and documents, and drafts letters and reports for you to edit.</p><small>It can look things up and write drafts. It cannot change job records.</small></div>
+<div class="card"><h3>Your data stays yours</h3><p>Every company gets its own workspace and its own database. An encrypted off-site backup of each company's data is taken once a day and about 14 days of them are kept.</p><small>That describes current practice. It is not a recovery-time commitment; the <a href="/legal/terms">terms</a> have the details.</small></div>
 </div>
 </section>
 
-<section class="band paid pricing" id="pricing" aria-labelledby="price-h">
+<section class="band plate" id="start" aria-labelledby="start-h">
 <div class="wrap">
-<h2 id="price-h">Pricing</h2>
+<p class="eye">Getting started</p>
+<h2 class="h" id="start-h" style="max-width:45rem">Start with one job.</h2>
+<ol class="steps">
+<li>${firstStep}</li>
+<li><h3>Bring in what you have</h3><p>Load the schedule from Microsoft Project or a spreadsheet, start the drawing log, and add the loads with their need-on-site dates.</p></li>
+<li><h3>Read the look-ahead</h3><p>Open the three-week look-ahead. Anything waiting on an RFI, a drawing or a load is marked, with a link to what is in the way.</p></li>
+</ol>
+<div class="start-cta">${primary}<span>One job is enough to see it work. Your other jobs can follow when you are ready.</span></div>
+</div>
+</section>
+
+<section class="band" id="pricing" aria-labelledby="price-h">
+<div class="wrap">
+<div class="price-top"><div>
+<p class="eye">Pricing</p>
+<h2 class="h" id="price-h">Priced by the seat.</h2>
 <p class="lede">Try it for ${trialDays} days with every module and ${trial.seats} seats. No card to start.</p>
+</div></div>
 <input class="bill" type="radio" name="bill" id="bill-month" checked>
 <input class="bill" type="radio" name="bill" id="bill-year">
-<div class="toggle" role="group" aria-label="Billing period"><label for="bill-month">Monthly</label><label for="bill-year">Yearly</label></div>
-<span class="toggle-note">Yearly is the price of ten months.</span>
-<div class="plans">${planColumn("pro")}${planColumn("team")}${planColumn("enterprise")}</div>
+<div class="toggle-row"><div class="toggle" role="group" aria-label="Billing period"><label for="bill-month">Monthly</label><label for="bill-year">Yearly</label></div><span class="toggle-note">Yearly is the price of ten months.</span></div>
+<div class="plans">${planColumn("pro", primary)}${planColumn("team", primary)}${planColumn("enterprise", primary)}</div>
 <div class="every">
 <p><strong>Every plan has</strong> the schedule and look-ahead, sequences and tasks, drawings, deliveries, lift plans, daily reports, RFI and submittal logs, documents, timesheets and reports.</p>
-<p>A seat is one person who signs in. Prices are in US dollars. You can change plans or seats, or cancel at the end of a period, from the billing page in your workspace.</p>
+<p><strong>For example,</strong> a project manager, two foremen and two people in the office on Team is ${exampleSeats} seats: $${(LIST_PRICES.team.month * exampleSeats).toLocaleString("en-US")} a month, or $${(LIST_PRICES.team.year * exampleSeats).toLocaleString("en-US")} for the year. A seat is one person who signs in. Prices are in US dollars. Change plans or seats, or cancel at the end of a period, from the billing page in your workspace.</p>
 </div>
 </div>
 </section>
 
 <section class="band" id="questions" aria-labelledby="q-h">
-<div class="wrap faq">
-<h2 id="q-h">Questions</h2>
-<div>
-<details><summary>Is it for erectors or fabricators?</summary><p>It was built around erection: sequences, loads, lift plans and daily reports. Fabricators with their own erection crews, and fabricators who want the drawing log, loads and schedule in one place, use the same job record.</p></details>
-<details><summary>Can I bring in the schedule I already have?</summary><p>Yes. Save it from Microsoft Project in XML format, or use a spreadsheet saved as CSV. Tasks, outline, durations, links, milestones and percent complete come across.</p></details>
-<details><summary>Can I load a model?</summary><p>IFC and GLB files up to 150 MB. Large models can be slow on tablets and phones. The model workspace is part of Team and Enterprise.</p></details>
-<details><summary>What happens when the trial ends?</summary><p>Pick a plan and keep working. If you do not, the workspace becomes read-only: your people can still sign in and read what is there.</p></details>
-<details><summary>How do my people sign in?</summary><p>Everyone uses this address. After signing in, each person is taken to their own company's workspace. The administrator invites the rest of the team from inside the workspace.</p></details>
-<details><summary>Who do I talk to?</summary><p>Write to <a href="${mail}">${e(contactEmail)}</a>. A person reads it.</p></details>
+<div class="wrap qa-wrap">
+<div><p class="eye">Questions</p><h2 class="h" id="q-h">Straight answers.</h2></div>
+<div class="qa">
+<div><h3>Is it for erectors or fabricators?</h3><p>Both. The schedule, drawings, loads, lift plans, daily reports and pay applications sit on one job record either way.</p></div>
+<div><h3>Can I bring in the schedule I already have?</h3><p>Yes. Save it from Microsoft Project in XML format, or use a spreadsheet saved as CSV. Tasks, outline, durations, links, milestones and percent complete come across.</p></div>
+<div><h3>Can I load a model?</h3><p>Yes. Load an IFC or GLB model, up to 150 MB, and work from it in the browser. The 3D model workspace is on the Team and Enterprise plans.</p></div>
+<div><h3>Do I have to move every job at once?</h3><p>No. Start with one job. Seats are per person, not per job, so adding the next job costs nothing more.</p></div>
+<div><h3>What happens when the trial ends?</h3><p>Pick a plan and keep working. If you do not, the workspace becomes read-only: your people can still sign in and read what is there.</p></div>
+<div><h3>How do my people sign in?</h3><p>Everyone uses this address. After signing in, each person is taken to their own company's workspace. The administrator invites the rest of the team from inside the workspace, up to the number of seats on the plan (${team.minSeats} or more on Team).</p></div>
+<div><h3>Who do I talk to?</h3><p>Write to <a href="${mail}">${e(contactEmail)}</a>. A person reads it.</p></div>
 </div>
 </div>
 </section>
 
-<section class="dark close" aria-labelledby="close-h">
+<section class="close plate" id="access" aria-labelledby="close-h">
 <div class="wrap">
-<h2 id="close-h">Put your next job on it.</h2>
+<img src="/site/badge.webp" width="480" height="317" alt="" loading="lazy">
+<h2 class="h" id="close-h">Put your next job on it.</h2>
 <p class="lede">Set up a job, bring in the schedule and the drawing log, and see what the look-ahead tells you on Monday.</p>
-<div class="cta">${primary}<a class="btn" href="/signin">Sign in</a></div>
+<div class="cta">${primary}<a class="btn line" href="/signin">Sign in</a></div>
 <p class="from">SteelBuild Pro is built by a steel project manager who started out as an ironworker. It is made for the way erection jobs actually run.</p>
 </div>
 </section>
 </main>
-<footer><div class="wrap"><span>© ${new Date().getFullYear()} SteelBuild Pro</span><a href="/legal/terms">Terms</a><a href="/legal/privacy">Privacy</a><a href="/legal/dpa">Data processing</a><a href="${mail}">${e(contactEmail)}</a></div></footer>
+<footer><div class="wrap"><span>© ${new Date().getFullYear()} SteelBuild Pro</span><nav aria-label="Legal"><a href="/legal/terms">Terms</a><a href="/legal/privacy">Privacy</a><a href="/legal/dpa">Data processing</a><a href="${mail}">${e(contactEmail)}</a></nav></div></footer>
 </body>
 </html>`;
 }

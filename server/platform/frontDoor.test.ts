@@ -104,7 +104,7 @@ describe("the front door", () => {
       (
         await get(
           "example.test",
-          "/site/fonts/big-shoulders-display-latin-800-normal.woff2"
+          "/site/fonts/barlow-condensed-latin-700.woff2"
         )
       ).status
     ).toBe(200);

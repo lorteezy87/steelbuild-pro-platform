@@ -122,7 +122,7 @@ export function registerFrontDoor(
 
   // The public front page. It is the same for every visitor, so it may be revalidated instead of
   // refetched, and it carries its own policy that adds same-origin fonts and images and nothing else.
-  router.get("/", (_req, res) => {
+  router.get("/", (req, res) => {
     const signup = signupSettings();
     res
       .status(200)
@@ -140,6 +140,7 @@ export function registerFrontDoor(
           needsCode: signup.ok && signup.settings.accessCode != null,
           trialDays: signup.ok ? signup.settings.trialDays : 14,
           contactEmail: contactEmail(),
+          origin: `https://${req.hostname}`,
         })
       );
   });
