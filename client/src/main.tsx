@@ -16,9 +16,11 @@ import "@fontsource/inter/latin-700.css";
 import "@fontsource/ibm-plex-mono/latin-400.css";
 import "@fontsource/ibm-plex-mono/latin-500.css";
 import "./index.css";
+import { startMonitoring } from "./lib/monitoring";
 import { installStaleBuildReload } from "./lib/staleBuild";
 
 installStaleBuildReload();
+startMonitoring();
 
 const queryClient = new QueryClient();
 

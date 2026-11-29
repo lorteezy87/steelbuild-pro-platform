@@ -1,0 +1,78 @@
+# Monitoring
+
+Two things tell you the app is unhealthy before a customer does: error reports and the request log.
+
+## Error reports (Sentry)
+
+Off until `SENTRY_DSN` is set. With it set:
+
+| Where the error happens                            | What is reported                                                         |
+| -------------------------------------------------- | ------------------------------------------------------------------------ |
+| An API request fails with a 5xx                    | The error, method, path, company and request ID                          |
+| An app procedure fails with an internal error      | The error, procedure name, company, request ID and the user's numeric ID |
+| Background work rejects with nobody listening      | The error, tagged `background`                                           |
+| An exception nobody caught (the process restarts)  | The error, tagged `fatal`                                                |
+| The browser: an uncaught error or a crashed screen | The error, page path and company                                         |
+
+Refused, missing and invalid requests (4xx) are not reported: those are the caller's, not incidents.
+
+**What is sent.** The error message and stack, route or procedure name, company ID, request ID and
+the signed-in user's numeric ID. **What is not.** Request and response bodies, cookies, headers,
+query strings, names, email addresses, local variable values. Session replay and performance tracing
+are off. The code is `server/_core/monitoring.ts` and `client/src/lib/monitoring.ts`; both switch off
+every automatic collection the library offers. An error _message_ can still quote a value (a database
+error naming a column value, for example), so treat the Sentry project as holding customer data.
+
+**Setup**
+
+1. Create a Sentry account and one project. Copy its DSN.
+2. In Railway, on the web service, add the variable `SENTRY_DSN` with that value. Optional:
+   `SENTRY_ENVIRONMENT` (defaults to `production`).
+3. Deploy. The log shows `{"event":"monitoring_enabled"}` at start.
+4. In Sentry, add an alert rule: "a new issue is created" and "an issue is seen more than N times in
+   an hour", notify by email.
+
+The browser part loads its reporting library only after the page is up, in its own file, so the first
+load is not slower. On servers that send the page Content-Security-Policy, the policy allows posts to
+the DSN's ingest host and no other outside host.
+
+Stack traces from the browser show built file names and line numbers. Uploading source maps so they
+show original files is not set up yet.
+
+## Finding one failure
+
+Every API response carries `X-Request-Id`. The same ID is on the Sentry event (`request_id` tag) and
+on the request log line, so a customer's "it failed at 2:14" becomes one search.
+
+## Request log
+
+One line per API request:
+
+```json
+{
+  "event": "request",
+  "method": "POST",
+  "path": "/api/trpc/sov.savePayApp",
+  "status": 200,
+  "ms": 84,
+  "company": "fmsteel",
+  "requestId": "…"
+}
+```
+
+Paths only, never query strings or bodies. Health and readiness checks, pages and static files are
+not logged. `status` 499 means the caller hung up before the answer was complete. `REQUEST_LOG=off`
+turns the lines off.
+
+In Railway's log explorer:
+
+- Errors: `@event:request @status:>=500`
+- Slow requests: `@event:request @ms:>2000`
+- One company: `@event:request @company:fmsteel`
+
+## Uptime
+
+Point an uptime monitor (Sentry has one; any other works) at a company address:
+`https://<company>.<base domain>/api/ready`. It answers 200 when the registry database answers and
+reports the worst backup state across companies; it answers 503 while shutting down.
+`https://<platform address>/api/health` only proves the process is serving.

@@ -1,6 +1,7 @@
 import { cn } from "@/lib/utils";
 import { AlertTriangle, RotateCcw } from "lucide-react";
 import { Component, ReactNode } from "react";
+import { reportClientError } from "@/lib/monitoring";
 
 interface Props {
   children: ReactNode;
@@ -19,6 +20,11 @@ class ErrorBoundary extends Component<Props, State> {
 
   static getDerivedStateFromError(error: Error): State {
     return { hasError: true, error };
+  }
+
+  componentDidCatch(error: Error) {
+    // React swallows what a boundary catches, so it has to be reported from here.
+    reportClientError(error, { boundary: "app" });
   }
 
   render() {

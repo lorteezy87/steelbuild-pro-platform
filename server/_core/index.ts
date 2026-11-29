@@ -46,6 +46,8 @@ import {
   forwardAsyncRouteErrors,
   installProcessErrorHandlers,
 } from "./errors";
+import { flushMonitoring, initMonitoring, reportError } from "./monitoring";
+import { requestLog } from "./requestLog";
 
 async function startServer() {
   // Assigned once the HTTP server exists; the closures below read it before then.
@@ -53,9 +55,14 @@ async function startServer() {
   let shutdown: ReturnType<typeof installGracefulShutdown> | undefined;
   // Before any route exists: a rejected async route becomes a 500 for that request, not a dead process.
   forwardAsyncRouteErrors();
+  // Error monitoring (SENTRY_DSN). Off without it; see monitoring.ts for exactly what is sent.
+  initMonitoring();
   installProcessErrorHandlers({
+    // With the server up, requests in progress finish while the report leaves. Before that, wait for it.
     onFatal: reason =>
-      shutdown ? shutdown.shutdown(reason, 1) : process.exit(1),
+      shutdown
+        ? shutdown.shutdown(reason, 1)
+        : void flushMonitoring().finally(() => process.exit(1)),
   });
   // Shared hosting: read the company registry (control database or file) before anything serves.
   await loadTenantRegistry();
@@ -70,6 +77,8 @@ async function startServer() {
   // Signup and the billing webhook answer on the platform's own hostname, ahead of company routing.
   registerPlatform(app);
   app.use(tenantMiddleware);
+  // One structured line per API request, and a request ID on every API response.
+  app.use(requestLog());
   // Uploads, file downloads and the REST API follow the same plan rules as the app's own calls
   // (which are checked per procedure). Sign-in and public configuration always answer.
   if (sharedHosting())
@@ -144,7 +153,17 @@ async function startServer() {
     createExpressMiddleware({
       router: appRouter,
       createContext,
-      onError({ error, path }) {
+      onError({ error, path, ctx, req }) {
+        // Only faults: a refused, missing or invalid request is the caller's, not an incident.
+        if (error.code === "INTERNAL_SERVER_ERROR") {
+          const requestId = req.res?.getHeader("X-Request-Id");
+          reportError(error.cause ?? error, {
+            kind: "procedure",
+            route: path,
+            requestId: typeof requestId === "string" ? requestId : undefined,
+            userId: ctx?.user?.id,
+          });
+        }
         const cause = error.cause as
           | { code?: unknown; cause?: { code?: unknown } }
           | undefined;

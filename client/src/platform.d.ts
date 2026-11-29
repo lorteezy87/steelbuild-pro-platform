@@ -8,6 +8,13 @@ declare global {
       oauthPortalUrl: string;
       apiUrl: string;
       apiBrowserKey: string;
+      /** Present only when the server has error monitoring configured. */
+      monitoring?: {
+        dsn: string;
+        environment: string;
+        release?: string;
+        company?: string;
+      };
     };
   }
 }

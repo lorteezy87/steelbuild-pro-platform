@@ -1,3 +1,4 @@
+import { monitoringSettings } from "./monitoring";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -22,9 +23,15 @@ export function inlineScriptHashes(html: string): string[] {
  * - 'wasm-unsafe-eval': the IFC model reader is WebAssembly.
  * - blob: workers/scripts: the PDF and model viewers start workers from blob URLs.
  * - style 'unsafe-inline': components set style attributes; that cannot be hashed.
- * No outside host is allowed: fonts ship with the app.
+ * No outside host is allowed (fonts ship with the app), with one exception: when error monitoring is
+ * configured, the page may post error reports to that one ingest host.
  */
-export function fullPolicy(scriptHashes: string[], reportPath: string) {
+export function fullPolicy(
+  scriptHashes: string[],
+  reportPath: string,
+  /** Extra origins the page may post to. Only the error-monitoring ingest host, when monitoring is on. */
+  connectOrigins: string[] = []
+) {
   return [
     "default-src 'self'",
     `script-src 'self' 'wasm-unsafe-eval' blob: ${scriptHashes.join(" ")}`.trim(),
@@ -32,7 +39,7 @@ export function fullPolicy(scriptHashes: string[], reportPath: string) {
     "font-src 'self' data:",
     "img-src 'self' data: blob:",
     "media-src 'self' blob:",
-    "connect-src 'self' data: blob:",
+    ["connect-src 'self' data: blob:", ...connectOrigins].join(" "),
     "worker-src 'self' blob:",
     "frame-src 'self' blob:",
     "object-src 'none'",
@@ -82,7 +89,12 @@ export function registerContentSecurityPolicy(
       html = "";
     }
   }
-  const policy = fullPolicy(inlineScriptHashes(html), CSP_REPORT_PATH);
+  const monitoring = monitoringSettings();
+  const policy = fullPolicy(
+    inlineScriptHashes(html),
+    CSP_REPORT_PATH,
+    monitoring ? [monitoring.ingestOrigin] : []
+  );
   const seen = new Set<string>();
 
   // Reports arrive unauthenticated by design (the browser sends them), so: tiny body, bounded memory, no echo.

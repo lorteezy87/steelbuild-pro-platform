@@ -1,4 +1,5 @@
-import { sharedHosting, tenantEnvironment } from "../tenancy";
+import { currentTenant, sharedHosting, tenantEnvironment } from "../tenancy";
+import { monitoringSettings } from "./monitoring";
 // Only these public values may reach the browser. Never serialize tenant secrets.
 export function publicPlatformConfig(
   env: NodeJS.ProcessEnv = tenantEnvironment()
@@ -23,12 +24,30 @@ export function publicPlatformConfig(
   };
 }
 
+/**
+ * What the browser needs to report its own errors, or undefined when monitoring is off. A DSN is a
+ * public value by design: it can only be used to send reports, not to read them.
+ */
+export function publicMonitoringConfig(
+  processEnv: NodeJS.ProcessEnv = process.env
+) {
+  const settings = monitoringSettings(processEnv);
+  if (!settings) return undefined;
+  return {
+    dsn: settings.dsn,
+    environment: settings.environment,
+    release: settings.release,
+    company: currentTenant()?.id,
+  };
+}
+
 export function publicPlatformScript(
-  env: NodeJS.ProcessEnv = tenantEnvironment()
+  env: NodeJS.ProcessEnv = tenantEnvironment(),
+  processEnv: NodeJS.ProcessEnv = process.env
 ): string {
-  const json = JSON.stringify(publicPlatformConfig(env)).replaceAll(
-    "<",
-    "\\u003c"
-  );
+  const json = JSON.stringify({
+    ...publicPlatformConfig(env),
+    monitoring: publicMonitoringConfig(processEnv),
+  }).replaceAll("<", "\\u003c");
   return `window.__MANUS_CONFIG__=${json};`;
 }

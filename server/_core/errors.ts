@@ -6,6 +6,7 @@ import type {
 } from "express";
 // Express 4 keeps its route layer here; Express 5 forwards rejected handlers itself and this patch becomes a no-op.
 import Layer from "express/lib/router/layer.js";
+import { reportError } from "./monitoring";
 
 type Log = (line: string) => void;
 const PATCHED = Symbol.for("steelbuild.asyncRoutes");
@@ -72,6 +73,15 @@ export function finalErrorHandler(
             : undefined,
       })
     );
+    if (status >= 500) {
+      const requestId = res.getHeader("X-Request-Id");
+      reportError(error, {
+        kind: "request",
+        method: req.method,
+        route: req.path,
+        requestId: typeof requestId === "string" ? requestId : undefined,
+      });
+    }
     // A response already under way cannot be turned into an error page; cut it so the client sees a failure.
     if (res.headersSent) return void req.socket.destroy();
     const text =
@@ -105,15 +115,18 @@ export function installProcessErrorHandlers(options: {
       ? (error.stack ?? error.message)
       : String(error)
     ).slice(0, 2000);
-  const onRejection = (reason: unknown) =>
+  const onRejection = (reason: unknown) => {
     log(
       JSON.stringify({ event: "unhandled_rejection", error: describe(reason) })
     );
+    reportError(reason, { kind: "background" });
+  };
   let fatal = false;
   const onException = (error: unknown) => {
     log(
       JSON.stringify({ event: "uncaught_exception", error: describe(error) })
     );
+    reportError(error, { kind: "fatal" });
     if (fatal) return;
     fatal = true;
     options.onFatal("uncaughtException");
