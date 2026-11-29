@@ -1,3 +1,4 @@
+import { copyStoreToDisk, fileStore } from "../fileStore";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -112,6 +113,11 @@ export async function backupTarget(
       dataDir = scratch;
     }
     try {
+      // With object storage on, the bucket holds the files uploaded since the switch. Bring them
+      // down next to the ones already on disk so the archive is complete either way. Only files
+      // the folder does not have yet are fetched, so after the first pass this is each day's new ones.
+      const store = target.kind === "company" ? fileStore() : null;
+      if (store && !scratch) await copyStoreToDisk(store, target.id, dataDir);
       const result = await runOffsiteBackup(config, {
         databaseUrl: target.databaseUrl,
         dataDir,

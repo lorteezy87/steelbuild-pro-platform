@@ -46,6 +46,7 @@ import {
   forwardAsyncRouteErrors,
   installProcessErrorHandlers,
 } from "./errors";
+import { fileStoreConfig } from "../fileStore";
 import { flushMonitoring, initMonitoring, reportError } from "./monitoring";
 import { requestLog } from "./requestLog";
 
@@ -67,6 +68,14 @@ async function startServer() {
   // Shared hosting: read the company registry (control database or file) before anything serves.
   await loadTenantRegistry();
   await validateSharedHostingStartup();
+  // Where uploaded files live. A half-filled FILES_S3_* stops the boot here, not at the first upload.
+  if (sharedHosting())
+    console.log(
+      JSON.stringify({
+        event: "file_storage",
+        mode: fileStoreConfig() ? "bucket" : "disk",
+      })
+    );
   // A malformed PLAN_OVERRIDES stops the boot here, not at a customer's first request.
   if (controlPlane()) planCatalog();
   const app = express();

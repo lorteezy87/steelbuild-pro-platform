@@ -5,8 +5,10 @@ import {
   controlPool,
   ensureControlSchema,
   getCompanyAccount,
+  listServedCompanies,
   updateCompanyBilling,
 } from "../control/store";
+import { copyDiskToStore, fileStore } from "../fileStore";
 import { importBackup, isImportPlan } from "../migration/importBackup";
 import { signupSettings, sweepSignups } from "../platform/signup";
 import { listBackups, s3Client } from "../services/offsiteBackup";
@@ -31,10 +33,12 @@ import {
  *   node dist/control.js import-backup <company> --admin-email <address> [--admin-from <company>]
  *        [--name <display name>] [--plan <plan>] [--latest | --key <object key> | --file <path>] [--replace]
  *        move a self-hosted site in from its own off-site backup (see docs/MOVE_SELF_HOSTED.md)
+ *   node dist/control.js files [company]                    where each company's files are: disk and bucket counts
+ *   node dist/control.js files-to-bucket [company]          copy files from disk into object storage (safe to rerun)
  *
  * It prints plan and status only. It never prints a database URL or any secret.
  */
-const usage = `Usage: node dist/control.js list | show <company> | plan <company> <${PLAN_KEYS.join("|")}> [seats] | suspend <company> | activate <company> | sweep | backup [company] | backups [company] | import-backup <company> --admin-email <address> [options]`;
+const usage = `Usage: node dist/control.js list | show <company> | plan <company> <${PLAN_KEYS.join("|")}> [seats] | suspend <company> | activate <company> | sweep | backup [company] | backups [company] | files [company] | files-to-bucket [company] | import-backup <company> --admin-email <address> [options]`;
 
 async function main(args: string[]) {
   const [command, id, ...rest] = args;
@@ -143,6 +147,52 @@ async function main(args: string[]) {
             ? Number((found[0].Size / 1_048_576).toFixed(1))
             : 0,
         });
+      }
+      console.table(rows);
+      return;
+    }
+    case "files":
+    case "files-to-bucket": {
+      const store = fileStore();
+      if (!store)
+        throw new Error(
+          "Object storage is not configured (FILES_S3_ENDPOINT, FILES_S3_BUCKET, FILES_S3_ACCESS_KEY_ID, FILES_S3_SECRET_ACCESS_KEY)"
+        );
+      const companies = (await listServedCompanies()).filter(
+        c => !id || c.id === id
+      );
+      if (!companies.length)
+        throw new Error(`Unknown company: ${id ?? "(none)"}`);
+      const rows: Record<string, unknown>[] = [];
+      for (const c of companies) {
+        if (command === "files-to-bucket") {
+          console.log(`${c.id}: copying…`);
+          const r = await copyDiskToStore(store, c.id, c.storageRoot, line =>
+            console.log(line)
+          );
+          rows.push({
+            id: c.id,
+            copied: r.copied,
+            copiedMB: Number((r.bytes / 1_048_576).toFixed(1)),
+            alreadyThere: r.present,
+            conflicts: r.conflicts.length,
+            skipped: r.skipped.length,
+          });
+          for (const key of r.conflicts)
+            console.log(`  size differs, left alone: ${key}`);
+          for (const key of r.skipped) console.log(`  skipped: ${key}`);
+          if (r.conflicts.length) process.exitCode = 1;
+        } else {
+          // Read-only: a dry run of the copy is exactly the comparison wanted here.
+          const inBucket = await store.list(c.id);
+          rows.push({
+            id: c.id,
+            inBucket: inBucket.length,
+            bucketMB: Number(
+              (inBucket.reduce((n, o) => n + o.size, 0) / 1_048_576).toFixed(1)
+            ),
+          });
+        }
       }
       console.table(rows);
       return;

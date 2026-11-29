@@ -1,6 +1,7 @@
 import path from "node:path";
 import { lstat, mkdir, open, realpath } from "node:fs/promises";
 import { Readable } from "node:stream";
+import { fileStore } from "./fileStore";
 import { requireTenant } from "./tenancy";
 
 export function privateStoragePath(key: string): string {
@@ -57,6 +58,10 @@ export async function privateStoragePut(
   key: string,
   data: Buffer | Uint8Array | string
 ) {
+  // The key rules are the same wherever the bytes end up.
+  privateStoragePath(key);
+  const store = fileStore();
+  if (store) return void (await store.put(requireTenant().id, key, data));
   const file = await open(await checkedPath(key, true), "wx", 0o600);
   try {
     await file.writeFile(data);
@@ -64,8 +69,8 @@ export async function privateStoragePut(
     await file.close();
   }
 }
-/** Internal callers must authorize the DB file row before opening its private bytes. */
-export async function privateStorageResponse(key: string): Promise<Response> {
+
+async function diskResponse(key: string): Promise<Response> {
   const file = await open(await checkedPath(key, false), "r");
   try {
     const stat = await file.stat();
@@ -77,6 +82,49 @@ export async function privateStorageResponse(key: string): Promise<Response> {
     await file.close();
     throw error;
   }
+}
+
+/**
+ * Internal callers must authorize the DB file row before opening its private bytes.
+ *
+ * With object storage on, the bucket is read first. A file that is not there yet (uploaded before the
+ * switch and not copied across, or restored from a backup onto disk) is read from disk, so turning
+ * object storage on never makes an existing file disappear.
+ */
+export async function privateStorageResponse(key: string): Promise<Response> {
+  privateStoragePath(key);
+  const store = fileStore();
+  if (store) {
+    const got = await store.get(requireTenant().id, key);
+    if (got)
+      return new Response(Readable.toWeb(got.body) as ReadableStream, {
+        headers: { "Content-Length": String(got.size) },
+      });
+  }
+  return diskResponse(key);
+}
+
+/**
+ * A stored file's bytes, for readers that need the whole file in memory (the assistant reading a
+ * drawing's text). Returns the size alone when the file is larger than `maxBytes`, and null when
+ * there is no such file. The same authorization rule applies as for privateStorageResponse.
+ */
+export async function privateStorageBytes(
+  key: string,
+  maxBytes: number
+): Promise<{ size: number; data: Buffer | null } | null> {
+  let response: Response;
+  try {
+    response = await privateStorageResponse(key);
+  } catch {
+    return null;
+  }
+  const size = Number(response.headers.get("content-length") ?? 0);
+  if (size > maxBytes) {
+    await response.body?.cancel().catch(() => {});
+    return { size, data: null };
+  }
+  return { size, data: Buffer.from(await response.arrayBuffer()) };
 }
 
 /** Legacy external branding must never make a tenant page load a remote asset. */

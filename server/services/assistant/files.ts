@@ -7,6 +7,8 @@
  */
 import { readFile, stat } from "node:fs/promises";
 import { filePath, isLocal } from "../../local";
+import { privateStorageBytes } from "../../privateStorage";
+import { sharedHosting } from "../../tenancy";
 
 const MAX_FILE_BYTES = 80 * 1024 * 1024;
 export const MAX_PAGES_PER_READ = 8;
@@ -230,13 +232,25 @@ async function spreadsheetText(data: Buffer): Promise<FileText> {
   };
 }
 
-/** Text of one stored file, chosen by its storage key. Self-hosted storage only. */
-export async function readStoredFileText(
-  fileKey: string,
-  fileName: string,
-  mimeType: string | null | undefined,
-  options: { pages?: unknown; search?: string } = {}
-): Promise<FileText> {
+const tooLarge = (bytes: number): FileText => ({
+  kind: "unsupported",
+  text: "",
+  note: `The file is ${(bytes / 1_048_576).toFixed(0)} MB, too large to read here. Open it in the viewer.`,
+});
+const missingFile: FileText = {
+  kind: "unsupported",
+  text: "",
+  note: "The stored file is missing.",
+};
+
+/** The file's bytes from wherever this deployment keeps files, or the reason it cannot be read. */
+async function storedBytes(fileKey: string): Promise<Buffer | FileText> {
+  // Shared hosting: the company's private files, on disk or in object storage.
+  if (sharedHosting()) {
+    const stored = await privateStorageBytes(fileKey, MAX_FILE_BYTES);
+    if (!stored) return missingFile;
+    return stored.data ?? tooLarge(stored.size);
+  }
   if (!isLocal())
     return {
       kind: "unsupported",
@@ -245,21 +259,22 @@ export async function readStoredFileText(
     };
   const target = filePath(fileKey);
   const info = await stat(target).catch(() => null);
-  if (!info?.isFile())
-    return {
-      kind: "unsupported",
-      text: "",
-      note: "The stored file is missing.",
-    };
-  if (info.size > MAX_FILE_BYTES)
-    return {
-      kind: "unsupported",
-      text: "",
-      note: `The file is ${(info.size / 1_048_576).toFixed(0)} MB, too large to read here. Open it in the viewer.`,
-    };
+  if (!info?.isFile()) return missingFile;
+  if (info.size > MAX_FILE_BYTES) return tooLarge(info.size);
+  return readFile(target);
+}
+
+/** Text of one stored file, chosen by its storage key. */
+export async function readStoredFileText(
+  fileKey: string,
+  fileName: string,
+  mimeType: string | null | undefined,
+  options: { pages?: unknown; search?: string } = {}
+): Promise<FileText> {
+  const data = await storedBytes(fileKey);
+  if (!Buffer.isBuffer(data)) return data;
   const name = fileName.toLowerCase();
   const type = (mimeType ?? "").toLowerCase();
-  const data = await readFile(target);
   if (type.includes("pdf") || name.endsWith(".pdf"))
     return pdfText(new Uint8Array(data), options);
   if (name.endsWith(".xlsx") || type.includes("spreadsheetml"))
