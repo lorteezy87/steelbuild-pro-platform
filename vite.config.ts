@@ -55,6 +55,47 @@ export default defineConfig({
   build: {
     outDir: path.resolve(import.meta.dirname, "dist/public"),
     emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        // Libraries change far less often than the app. In their own files, a browser that already has them
+        // downloads only the app's own code after a deploy, and the files load side by side on first visit.
+        manualChunks(id) {
+          const match = id.match(
+            /node_modules\/(?:\.pnpm\/[^/]+\/node_modules\/)?((?:@[^/]+\/)?[^/]+)/
+          );
+          if (!match) return undefined;
+          const name = match[1];
+          if (name === "react" || name === "react-dom" || name === "scheduler")
+            return "vendor-react";
+          if (name === "zod") return "vendor-zod";
+          if (
+            name.startsWith("@tanstack/") ||
+            name.startsWith("@trpc/") ||
+            name === "superjson" ||
+            name === "copy-anything" ||
+            name === "is-what"
+          )
+            return "vendor-data";
+          if (
+            name.startsWith("@radix-ui/") ||
+            name.startsWith("@floating-ui/") ||
+            name === "react-remove-scroll" ||
+            name === "react-remove-scroll-bar" ||
+            name === "react-style-singleton" ||
+            name === "use-sidecar" ||
+            name === "use-callback-ref" ||
+            name === "aria-hidden" ||
+            name === "cmdk" ||
+            name === "sonner" ||
+            name === "tailwind-merge" ||
+            name === "clsx" ||
+            name === "class-variance-authority"
+          )
+            return "vendor-ui";
+          return undefined;
+        },
+      },
+    },
   },
   server: {
     host: true,

@@ -114,3 +114,6 @@ temp/
 client/public/__manus__/version.json
 *.tmp.mjs
 local-data/
+
+# Superdesign working files
+.superdesign/tmp/
