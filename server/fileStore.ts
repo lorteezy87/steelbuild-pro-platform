@@ -199,7 +199,7 @@ export function fileStore(env: NodeJS.ProcessEnv = process.env) {
 }
 
 /** Every regular file under a folder, as forward-slash keys. Symbolic links are never followed. */
-async function filesUnder(root: string) {
+export async function filesUnder(root: string) {
   const found: { key: string; size: number }[] = [];
   const walk = async (dir: string, prefix: string): Promise<void> => {
     for (const entry of await readdir(dir, { withFileTypes: true }).catch(
@@ -304,4 +304,27 @@ export async function copyStoreToDisk(
     written++;
   }
   return written;
+}
+
+/**
+ * Read-only: which of a company's disk files the bucket does not hold with the same size. Used
+ * before a disk volume is removed, to prove nothing lives only on it.
+ */
+export async function compareDiskToStore(
+  store: Pick<FileStore, "list">,
+  companyId: string,
+  storageRoot: string
+) {
+  const inBucket = new Map(
+    (await store.list(companyId)).map(o => [o.key, o.size])
+  );
+  const onDisk = await filesUnder(storageRoot);
+  const missing: string[] = [];
+  const differs: string[] = [];
+  for (const file of onDisk) {
+    const size = inBucket.get(file.key);
+    if (size === undefined) missing.push(file.key);
+    else if (size !== file.size) differs.push(file.key);
+  }
+  return { onDisk: onDisk.length, inBucket: inBucket.size, missing, differs };
 }

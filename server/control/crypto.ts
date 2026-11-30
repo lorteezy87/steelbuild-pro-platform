@@ -48,9 +48,12 @@ export function controlKey(env: NodeJS.ProcessEnv = process.env): Buffer {
     if (configured.length < 32)
       throw new Error("CONTROL_SECRET_KEY must be at least 32 characters");
     material = configured;
-  } else if (env.REQUIRE_CONFIGURED_SECRETS?.trim() === "true") {
+  } else if (
+    env.REQUIRE_CONFIGURED_SECRETS?.trim() === "true" ||
+    env.DISKLESS?.trim() === "true"
+  ) {
     throw new Error(
-      "CONTROL_SECRET_KEY must be set: REQUIRE_CONFIGURED_SECRETS is on, so the key may not be kept on this server's disk"
+      `CONTROL_SECRET_KEY must be set: ${env.DISKLESS?.trim() === "true" ? "DISKLESS" : "REQUIRE_CONFIGURED_SECRETS"} is on, so the key may not be kept on this server's disk`
     );
   } else if (existsSync(file)) {
     material = readFileSync(file, "utf8").trim();

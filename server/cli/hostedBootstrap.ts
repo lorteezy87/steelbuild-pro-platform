@@ -1,5 +1,7 @@
 import { spawnSync } from "node:child_process";
-import { closeControlPool } from "../control/store";
+import { withControlLock } from "../control/lock";
+import { closeControlPool, controlEnabled } from "../control/store";
+import { assertDisklessReady } from "../diskless";
 import { bootstrapSettings, ensureHostedCompany } from "../hostedBootstrap";
 
 /**
@@ -36,7 +38,21 @@ async function main() {
   }
 }
 
-main()
+/**
+ * With more than one app process, they all start at once on a deploy. Schema changes must be applied
+ * by one of them; the others wait here and then find every schema already current.
+ */
+async function start() {
+  assertDisklessReady();
+  if (!controlEnabled()) return main();
+  const attempt = await withControlLock("boot", main, { waitSeconds: 900 });
+  if (!attempt.held)
+    throw new Error(
+      "Another process has been applying schema changes for 15 minutes; not starting"
+    );
+}
+
+start()
   .then(() => closeControlPool())
   .catch(error => {
     // Messages here are written by this module and contain no credentials.

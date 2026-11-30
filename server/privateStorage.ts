@@ -1,6 +1,7 @@
 import path from "node:path";
 import { lstat, mkdir, open, realpath } from "node:fs/promises";
 import { Readable } from "node:stream";
+import { diskless } from "./diskless";
 import { fileStore } from "./fileStore";
 import { requireTenant } from "./tenancy";
 
@@ -89,7 +90,8 @@ async function diskResponse(key: string): Promise<Response> {
  *
  * With object storage on, the bucket is read first. A file that is not there yet (uploaded before the
  * switch and not copied across, or restored from a backup onto disk) is read from disk, so turning
- * object storage on never makes an existing file disappear.
+ * object storage on never makes an existing file disappear. With DISKLESS on there is no disk copy to
+ * fall back to (see diskless.ts), so a file missing from the bucket is simply not found.
  */
 export async function privateStorageResponse(key: string): Promise<Response> {
   privateStoragePath(key);
@@ -100,6 +102,9 @@ export async function privateStorageResponse(key: string): Promise<Response> {
       return new Response(Readable.toWeb(got.body) as ReadableStream, {
         headers: { "Content-Length": String(got.size) },
       });
+    // No shared disk: a copy on this process's own disk would be invisible to the others.
+    if (diskless())
+      throw Object.assign(new Error("File not found"), { code: "ENOENT" });
   }
   return diskResponse(key);
 }

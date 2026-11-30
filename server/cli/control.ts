@@ -9,7 +9,13 @@ import {
   updateCompanyBilling,
 } from "../control/store";
 import { controlKeySource } from "../control/crypto";
-import { copyDiskToStore, fileStore } from "../fileStore";
+import { diskless, disklessProblems } from "../diskless";
+import {
+  compareDiskToStore,
+  copyDiskToStore,
+  fileStore,
+  filesUnder,
+} from "../fileStore";
 import { importBackup, isImportPlan } from "../migration/importBackup";
 import { signupSettings, sweepSignups } from "../platform/signup";
 import { listBackups, s3Client } from "../services/offsiteBackup";
@@ -37,10 +43,11 @@ import {
  *   node dist/control.js secrets                            where each secret and the files come from (never the values)
  *   node dist/control.js files [company]                    where each company's files are: disk and bucket counts
  *   node dist/control.js files-to-bucket [company]          copy files from disk into object storage (safe to rerun)
+ *   node dist/control.js disk-check                         what still lives only on this server's disk (read-only)
  *
  * It prints plan and status only. It never prints a database URL or any secret.
  */
-const usage = `Usage: node dist/control.js list | show <company> | plan <company> <${PLAN_KEYS.join("|")}> [seats] | suspend <company> | activate <company> | sweep | backup [company] | backups [company] | secrets | files [company] | files-to-bucket [company] | import-backup <company> --admin-email <address> [options]`;
+const usage = `Usage: node dist/control.js list | show <company> | plan <company> <${PLAN_KEYS.join("|")}> [seats] | suspend <company> | activate <company> | sweep | backup [company] | backups [company] | secrets | files [company] | files-to-bucket [company] | disk-check | import-backup <company> --admin-email <address> [options]`;
 
 async function main(args: string[]) {
   const [command, id, ...rest] = args;
@@ -174,7 +181,80 @@ async function main(args: string[]) {
           source: fileStore() ? "bucket" : "this server's disk",
           readyForSecondProcess: !!fileStore(),
         },
+        {
+          secret: "backup archives",
+          source: diskless()
+            ? "built in a temporary folder"
+            : "built on this server's disk",
+          readyForSecondProcess: diskless(),
+        },
+        {
+          secret: "disk copies of files",
+          source: diskless()
+            ? "not used (DISKLESS)"
+            : "read when the bucket has no copy",
+          readyForSecondProcess: diskless(),
+        },
       ]);
+      const problems = diskless() ? disklessProblems() : [];
+      for (const problem of problems)
+        console.log(`DISKLESS problem: ${problem}`);
+      if (problems.length) process.exitCode = 1;
+      return;
+    }
+    case "disk-check": {
+      // Read-only. Proves, before a disk volume is removed, that nothing lives only on it.
+      const store = fileStore();
+      if (!store)
+        throw new Error(
+          "Object storage is not configured, so every uploaded file lives only on this disk"
+        );
+      const rows: Record<string, unknown>[] = [];
+      let onlyOnDisk = 0;
+      for (const c of await listServedCompanies()) {
+        const r = await compareDiskToStore(store, c.id, c.storageRoot);
+        onlyOnDisk += r.missing.length + r.differs.length;
+        rows.push({
+          id: c.id,
+          onDisk: r.onDisk,
+          inBucket: r.inBucket,
+          missingFromBucket: r.missing.length,
+          sizeDiffers: r.differs.length,
+        });
+        for (const key of r.missing.slice(0, 20))
+          console.log(`  ${c.id}: only on disk: ${key}`);
+        for (const key of r.differs.slice(0, 20))
+          console.log(`  ${c.id}: size differs: ${key}`);
+      }
+      console.table(rows);
+      // Everything else in the data folder, by name and size only (contents are never read).
+      const dataDir = process.env.LOCAL_DATA_DIR || "/data";
+      const served = new Set((await listServedCompanies()).map(c => c.id));
+      const other = (await filesUnder(dataDir)).filter(f => {
+        const [top, companyId] = f.key.split("/");
+        return !(top === "companies" && served.has(companyId));
+      });
+      const keyOnDisk = other.some(f => f.key === "private/control.key");
+      console.log(
+        other.length
+          ? `Other files in ${dataDir} (${other.length}):`
+          : `No other files in ${dataDir}.`
+      );
+      for (const f of other.slice(0, 40))
+        console.log(`  ${f.key} (${f.size} bytes)`);
+      if (other.length > 40) console.log(`  … and ${other.length - 40} more`);
+      const keyBlocks = keyOnDisk && controlKeySource() !== "configuration";
+      if (keyBlocks)
+        console.log(
+          "The key that opens company settings is ONLY in private/control.key. Move it to CONTROL_SECRET_KEY first."
+        );
+      const safe = onlyOnDisk === 0 && !keyBlocks;
+      console.log(
+        safe
+          ? "RESULT: every uploaded file is in the bucket and the key is in configuration. Check the list of other files above before removing the disk."
+          : "RESULT: NOT safe to remove the disk yet."
+      );
+      if (!safe) process.exitCode = 1;
       return;
     }
     case "files":

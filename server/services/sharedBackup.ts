@@ -2,7 +2,9 @@ import { copyStoreToDisk, fileStore } from "../fileStore";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { listServedCompanies } from "../control/store";
+import { withControlLock } from "../control/lock";
+import { controlEnabled, listServedCompanies } from "../control/store";
+import { diskless } from "../diskless";
 import {
   backupConfig,
   listBackups,
@@ -88,7 +90,14 @@ export type TargetResult = {
 export async function backupTarget(
   config: BackupConfig,
   target: BackupTarget,
-  options: { force?: boolean; appVersion?: string } = {}
+  options: {
+    force?: boolean;
+    appVersion?: string;
+    /** Report the newest archive's age and upload nothing (another process is doing the uploading). */
+    observe?: boolean;
+    /** No disk that lasts: build the archive in a temporary folder and remove it. Defaults to DISKLESS. */
+    diskless?: boolean;
+  } = {}
 ): Promise<TargetResult> {
   try {
     const [newest] = await listBackups(
@@ -103,21 +112,36 @@ export async function backupTarget(
       Date.now() - newestAt < config.intervalDays * DAY
     )
       return { id: target.id, newestAt, uploaded: null, error: null };
+    if (options.observe)
+      return { id: target.id, newestAt, uploaded: null, error: null };
+    const noDisk = options.diskless ?? diskless();
+    const store = target.kind === "company" ? fileStore() : null;
+    if (noDisk && target.kind === "company" && !store)
+      throw new Error(
+        "DISKLESS is on but object storage is not configured, so there are no files to archive"
+      );
     let dataDir = target.dataDir;
     let scratch: string | null = null;
-    try {
-      await mkdir(dataDir, { recursive: true, mode: 0o700 });
-    } catch {
-      // The registry's folder may not be creatable when its key comes from a setting.
-      scratch = await mkdtemp(path.join(tmpdir(), "sbbk-empty-"));
+    if (noDisk) {
+      // Nothing on this server's disk is the record: the files come from the bucket, the key from a
+      // setting. The archive is built in a temporary folder that is removed below.
+      scratch = await mkdtemp(path.join(tmpdir(), "sbbk-"));
       dataDir = scratch;
-    }
+    } else
+      try {
+        await mkdir(dataDir, { recursive: true, mode: 0o700 });
+      } catch {
+        // The registry's folder may not be creatable when its key comes from a setting.
+        scratch = await mkdtemp(path.join(tmpdir(), "sbbk-empty-"));
+        dataDir = scratch;
+      }
     try {
       // With object storage on, the bucket holds the files uploaded since the switch. Bring them
-      // down next to the ones already on disk so the archive is complete either way. Only files
-      // the folder does not have yet are fetched, so after the first pass this is each day's new ones.
-      const store = target.kind === "company" ? fileStore() : null;
-      if (store && !scratch) await copyStoreToDisk(store, target.id, dataDir);
+      // down next to the ones already on disk so the archive is complete either way. On a disk that
+      // lasts, only files the folder does not have yet are fetched, so after the first pass this is
+      // each day's new ones; without one, every file is fetched each time.
+      if (store && (noDisk || !scratch))
+        await copyStoreToDisk(store, target.id, dataDir);
       const result = await runOffsiteBackup(config, {
         databaseUrl: target.databaseUrl,
         dataDir,
@@ -185,7 +209,12 @@ let inFlight = false;
 /** One pass over every target, one at a time so a large company does not starve the server. */
 export async function runSharedBackups(
   config: BackupConfig,
-  options: { force?: boolean; only?: string; appVersion?: string } = {}
+  options: {
+    force?: boolean;
+    only?: string;
+    appVersion?: string;
+    observe?: boolean;
+  } = {}
 ) {
   const results: TargetResult[] = [];
   for (const target of await backupTargets()) {
@@ -193,6 +222,28 @@ export async function runSharedBackups(
     results.push(await backupTarget(config, target, options));
   }
   return results;
+}
+
+/**
+ * One scheduled check. With more than one app process, only the one holding the "backup" lock
+ * uploads; the others look at how old each newest archive is, so every process can still answer
+ * the health check truthfully.
+ */
+export async function checkOnce(
+  config: BackupConfig,
+  deps: {
+    lock?: typeof withControlLock;
+    run?: typeof runSharedBackups;
+    locking?: boolean;
+  } = {}
+) {
+  const run = deps.run ?? runSharedBackups;
+  const appVersion = process.env.RAILWAY_DEPLOYMENT_ID;
+  if (!(deps.locking ?? controlEnabled())) return run(config, { appVersion });
+  const attempt = await (deps.lock ?? withControlLock)("backup", () =>
+    run(config, { appVersion })
+  );
+  return attempt.held ? attempt.value : run(config, { observe: true });
 }
 
 /** Hourly check, first one two minutes after start. Does nothing unless the BACKUP_* settings are present. */
@@ -221,9 +272,7 @@ export function startSharedBackups() {
     if (inFlight) return;
     inFlight = true;
     try {
-      const results = await runSharedBackups(active, {
-        appVersion: process.env.RAILWAY_DEPLOYMENT_ID,
-      });
+      const results = await checkOnce(active);
       for (const r of results) {
         if (r.uploaded) console.log(`[backup] ${r.id}: uploaded ${r.uploaded}`);
         if (r.error) console.warn(`[backup] ${r.id}: FAILED: ${r.error}`);
