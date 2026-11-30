@@ -24,7 +24,23 @@ export default defineConfig({
       "server/**/*.test.ts",
       "server/**/*.spec.ts",
       "client/src/**/*.test.ts",
+      // Component tests render in a browser-like page; each names it with "@vitest-environment jsdom".
+      "client/src/**/*.test.tsx",
       "shared/**/*.test.ts",
     ],
+    coverage: {
+      provider: "v8",
+      // The numbers a reader sees are for the app's own code, not tests, scripts or generated files.
+      include: ["server/**/*.ts", "shared/**/*.ts", "client/src/**/*.{ts,tsx}"],
+      exclude: [
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "**/*.spec.ts",
+        "client/src/components/ui/**",
+        "**/*.d.ts",
+      ],
+      reporter: ["text-summary", "json-summary"],
+      reportsDirectory: "coverage",
+    },
   },
 });

@@ -117,3 +117,6 @@ local-data/
 
 # Superdesign working files
 .superdesign/tmp/
+
+# Test evidence written by CI and local coverage runs
+test-results.json

@@ -44,6 +44,13 @@ import {
   STATEMENT_SEPARATOR,
 } from "../services/offsiteBackup";
 import { companyPrefix } from "../services/sharedBackup";
+import { diskless } from "../diskless";
+import {
+  copyDiskToStore,
+  fileStore,
+  type CopyResult,
+  type FileStore,
+} from "../fileStore";
 
 /**
  * Brings a single-company (self-hosted) site into shared hosting from one of its own off-site
@@ -80,6 +87,8 @@ export type ImportOptions = {
   adminEmail: string;
   /** Company on this server whose member with `adminEmail` supplies the proven sign-in identity. */
   adminFrom?: string;
+  /** Object storage to place files in. Left out: the server's configured storage, if any. null: disk only. */
+  store?: FileStore | null;
   replace?: boolean;
   /** `latestOf`: the newest backup this server took of that company. */
   source:
@@ -100,6 +109,10 @@ export type ImportReport = {
   tables: number;
   rows: number;
   files: { copied: number; bytes: number; skipped: string[] };
+  /** Where the restored files ended up. "bucket" means object storage holds them all. */
+  filesIn: "disk" | "bucket";
+  /** Present only when the files went to the bucket. */
+  bucket?: Pick<CopyResult, "copied" | "present"> & { conflicts: number };
   admin: { userId: number; email: string };
   /** Active people who could sign in on the old site and now need a new invitation. */
   needInvitation: string[];
@@ -326,6 +339,35 @@ export async function copyUploads(source: string, storageRoot: string) {
   };
   await mkdir(storageRoot, { recursive: true, mode: 0o700 });
   await walk(source, "");
+  return result;
+}
+
+/**
+ * On a server that keeps files in object storage, restored files have to go there too: the app reads
+ * the bucket, and a no-disk server loses its local folder at the next deploy. Uploads everything under
+ * the restored folder, refuses to finish if the bucket cannot hold a file, and on a no-disk server
+ * removes the local copy once the bucket has it.
+ */
+export async function placeRestoredFiles(
+  store: FileStore,
+  companyId: string,
+  storageRoot: string,
+  options: { diskless: boolean; log?: (line: string) => void }
+) {
+  const log = options.log ?? (() => undefined);
+  const result = await copyDiskToStore(store, companyId, storageRoot, log);
+  if (result.skipped.length)
+    throw new Error(
+      `${result.skipped.length} restored file(s) have names object storage cannot hold, starting with ${result.skipped[0]}`
+    );
+  log(
+    `Files in object storage: ${result.copied} uploaded, ${result.present} already there${result.conflicts.length ? `, ${result.conflicts.length} left as they were because the stored copy has a different size` : ""}.`
+  );
+  if (options.diskless) {
+    await rm(storageRoot, { recursive: true, force: true });
+    await mkdir(storageRoot, { recursive: true, mode: 0o700 });
+    log("Local copy of the files removed: this server keeps none on disk.");
+  }
   return result;
 }
 
@@ -572,10 +614,17 @@ export async function importBackup(
       ? await copyUploads(archive.uploads, storageRoot)
       : { copied: 0, bytes: 0, skipped: [] };
     await mkdir(storageRoot, { recursive: true, mode: 0o700 });
-    await matchOwner(storageRoot, env.LOCAL_DATA_DIR || "/data");
     log(
       `Files copied: ${files.copied} (${(files.bytes / 1048576).toFixed(1)} MB), skipped ${files.skipped.length}.`
     );
+    const store = options.store === undefined ? fileStore(env) : options.store;
+    const placed = store
+      ? await placeRestoredFiles(store, id, storageRoot, {
+          diskless: diskless(env),
+          log,
+        })
+      : null;
+    await matchOwner(storageRoot, env.LOCAL_DATA_DIR || "/data");
 
     if (!options.replace) {
       const s = (settings as Extract<typeof settings, { ok: true }>).settings;
@@ -617,6 +666,16 @@ export async function importBackup(
       tables: tables.length,
       rows,
       files,
+      filesIn: placed ? "bucket" : "disk",
+      ...(placed
+        ? {
+            bucket: {
+              copied: placed.copied,
+              present: placed.present,
+              conflicts: placed.conflicts.length,
+            },
+          }
+        : {}),
       admin: { userId: linked.userId, email },
       needInvitation: linked.needInvitation,
       counts: linked.counts,

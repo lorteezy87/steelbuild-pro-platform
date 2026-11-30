@@ -52,6 +52,10 @@ To put a company back to its newest backup, discarding what is in it now:
 node dist/control.js import-backup fmsteel --from-company fmsteel --admin-email owner@example.com --replace --discard-current-work
 ```
 
+On a server that keeps files in object storage, the restore uploads the files there and reports
+`"filesIn": "bucket"`; on a no-disk server (`DISKLESS=true`) it then removes its local copy. A restore
+drill on 2026-11-30 found that files were being left on the server's disk only; this is the fix.
+
 `--key shared/companies/fmsteel/backup-<stamp>.sbbk` picks an older archive. The company is suspended during the swap and its hostnames, plan and subscription are kept. Sign-ins are unchanged, because a company's own backup already holds them. Files in its folder are moved aside, not deleted.
 
 ## Losing the whole server

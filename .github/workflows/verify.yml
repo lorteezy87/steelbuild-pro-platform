@@ -47,9 +47,21 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test
+      # The same suite as the job above, now with the MySQL tests switched on, measured for coverage.
+      - run: pnpm test --coverage --reporter=default --reporter=json --outputFile=test-results.json
         env:
           POSTING_TEST_MYSQL: mysql://root@127.0.0.1:33079
+      # Test counts, MySQL test counts and coverage go on the run's summary page for anyone to read.
+      - if: always()
+        run: node scripts/ci-evidence.mjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-evidence
+          path: |
+            test-results.json
+            coverage/coverage-summary.json
+          retention-days: 90
       - run: pnpm exec tsx scripts/multi-process-recovery.ts
         env:
           POSTING_TEST_MYSQL: mysql://root@127.0.0.1:33079
