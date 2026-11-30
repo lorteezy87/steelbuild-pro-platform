@@ -349,11 +349,13 @@ describe("Task/time referential locking (mock DB only)", () => {
       "1:lock:tasks:1,2,3",
       "1:lock:production_events",
       "1:lock:daily_report_progress",
+      "1:lock:production_events",
       "1:lock:time_entries",
       "1:rollback",
     ]);
   });
-  it("deletes dependencies, assignments, checklist, custom fields, tasks and drawing links in one transaction", async () => {
+  // Drawing sheets, deliveries and other soft links to a task are cleared by the database (ON DELETE SET NULL).
+  it("deletes dependencies, assignments, checklist, custom fields and tasks in one transaction", async () => {
     await expect(tasks().delete({ id: 1 })).resolves.toEqual({
       ok: true,
       deleted: 3,
@@ -366,12 +368,11 @@ describe("Task/time referential locking (mock DB only)", () => {
       "delete:sequence_releases",
       "delete:custom_field_values",
       "delete:tasks",
-      "update:drawing_sheets",
     ]);
     expect([...h.tasks.keys()]).toEqual([4]);
   });
   it("rolls back all deletion changes on a late dependent-write failure", async () => {
-    h.failOn = "drawing_sheets";
+    h.failOn = "tasks";
     await expect(tasks().delete({ id: 1 })).rejects.toThrow(
       "Injected DB failure"
     );

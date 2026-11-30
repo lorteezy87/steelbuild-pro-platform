@@ -113,14 +113,15 @@ suite("daily posting real MySQL transactions", () => {
   beforeEach(async () => {
     state.authorize.mockReset().mockResolvedValue(undefined);
     state.upload.mockClear();
+    // A reversal names the posting it reverses, so postings go newest first.
+    await pool.query("DELETE FROM daily_report_postings ORDER BY id DESC");
     for (const table of [
-      "daily_report_postings",
       "offline_operation_receipts",
+      "daily_report_progress",
       "production_events",
       "document_versions",
       "documents",
       "time_entries",
-      "daily_report_progress",
       "daily_report_crew",
       "daily_report_equipment",
       "daily_reports",
@@ -216,7 +217,7 @@ suite("daily posting real MySQL transactions", () => {
       (await rows("SELECT revision FROM daily_reports WHERE id=1"))[0].revision
     ).toBe(1);
   });
-  it("protects no-crew production from task deletion and summary conversion until reopened and voided", async () => {
+  it("protects no-crew production from task deletion and summary conversion until reopened and voided, and keeps the task of a voided record", async () => {
     const context = {
       user: { id: 1, isActive: true, accessType: "full" },
       req: {},
@@ -283,11 +284,12 @@ suite("daily posting real MySQL transactions", () => {
     expect(
       (await rows("SELECT activePieceKey,status FROM production_events"))[0]
     ).toEqual({ activePieceKey: null, status: "void" });
-    await expect(taskApi.delete({ id: 1 })).resolves.toMatchObject({
-      ok: true,
-      deleted: 1,
-    });
-    expect(await rows("SELECT id FROM tasks WHERE id=1")).toHaveLength(0);
+    // The voided contribution is kept as a record and still names the task, so the task stays too.
+    await expect(taskApi.delete({ id: 1 })).rejects.toThrow(
+      "voided production contributions, which are kept as a record"
+    );
+    expect(await rows("SELECT id FROM tasks WHERE id=1")).toHaveLength(1);
+    expect(await rows("SELECT id FROM production_events")).toHaveLength(1);
   });
   it("offline manual save preserves linked production and refuses date reassignment", async () => {
     await pool.query("UPDATE daily_reports SET status='draft' WHERE id=1");
@@ -581,7 +583,7 @@ suite("daily posting real MySQL transactions", () => {
   });
   it("reopens a legacy approved report and refuses repeated unkeyed reopen", async () => {
     await caller.approve({ id: 1 });
-    await pool.query("DELETE FROM daily_report_postings"); // synthetic pre-migration fixture
+    await pool.query("DELETE FROM daily_report_postings ORDER BY id DESC"); // synthetic pre-migration fixture
     await caller.reopen({ id: 1 });
     await expect(caller.reopen({ id: 1 })).rejects.toThrow();
     expect(await rows("SELECT id FROM time_entries")).toHaveLength(0);

@@ -104,6 +104,8 @@ const url = process.env.POSTING_TEST_MYSQL;
         "model_jobs",
         "model_import_elements",
         "model_imports",
+        "daily_reports",
+        "tasks",
         "projects",
       ])
         await p.query(`DELETE FROM ${table}`);
@@ -285,6 +287,13 @@ const url = process.env.POSTING_TEST_MYSQL;
         "INSERT INTO tenant_invitations(tokenHash,email,roleKey,projectId,expiresAt,createdBy) VALUES(REPEAT('a',64),'fixture@example.test','viewer',1,'2026-11-10',7)",
       ],
     ];
+    // Production and postings hang off a daily report and a task; the database refuses them alone.
+    await pools[0].query(
+      "INSERT INTO tasks(id,projectId,name,kind) VALUES(1,1,'Sequence','sequence')"
+    );
+    await pools[0].query(
+      "INSERT INTO daily_reports(id,projectId,reportDate,status) VALUES(1,1,'2026-11-09','draft')"
+    );
     for (const [table, insert] of cases) {
       await pools[0].query(insert);
       await expect(guard()).rejects.toMatchObject({ code: "CONFLICT" });

@@ -64,12 +64,51 @@ while anything still uses it (`ON DELETE RESTRICT`).
 | Company          | contacts, deliveries (fabricator), equipment (vendor), job companies |
 | Equipment        | daily report equipment, equipment bookings, task assignments         |
 
-That is 34 of the 151 links (task assignments to companies was added with its foreign key). Backup, restore and import already switch foreign key checks off while
+### The core tables (migration 0028)
+
+Jobs, tasks, daily reports, postings and the money tables. Each link has the rule that matches what
+the app already did, so nothing a user could do before is silently different, with one exception
+noted below.
+
+| Deleting this...        | ...is refused while these exist                                                                                                                     | ...removes these with it                | ...clears the link on these                                                       |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | --------------------------------------------------------------------------------- |
+| Job                     | tasks, daily reports, time entries, expenses, pay applications, schedule of values lines, production events, report progress, deliveries, baselines |                                         |                                                                                   |
+| Task                    | time entries, production events, report progress                                                                                                    | subtasks, dependency links, assignments | report crew lines, deliveries, drawing sheets, equipment bookings, workflow items |
+| Daily report            | postings, production events                                                                                                                         | crew, equipment and progress lines      |                                                                                   |
+| Schedule of values line | pay application lines                                                                                                                               |                                         |                                                                                   |
+| Posting                 | the posting that reverses it                                                                                                                        |                                         |                                                                                   |
+| Production event        | the progress line made from it                                                                                                                      |                                         |                                                                                   |
+| Baseline                |                                                                                                                                                     |                                         | the job's active baseline                                                         |
+
+"Refused" protects records that must not vanish. The app deletes a job's rows in an order these
+rules accept, and still refuses a job with posted, production, model or invitation history before it
+touches anything (`server/routers/projectDelete.mysql.test.ts` runs both against real MySQL).
+
+The one change in behavior: a task with voided production contributions can no longer be deleted.
+The voided rows are kept as a record and name the task. Before, the task could be deleted and the
+record was left pointing at nothing. The app now says so in plain words instead.
+
+Soft links to a task (a delivery's sequence, a drawing sheet's sequence, an equipment booking, a
+workflow item) are cleared by the database when the task goes. Before, only the drawing sheet was
+cleared and the others were left pointing at a missing task.
+
+Locking: a row that points at a job or task takes a shared lock on that parent row while it is
+written. The posting, production and offline-save tests that run competing writers against real
+MySQL pass unchanged with these keys in place.
+
+That is 65 of the 151 links. Backup, restore and import already switch foreign key checks off while
 they load a whole database, so table order does not matter there.
 
-Not yet covered, on purpose: links into `projects`, `users` and `tasks` from the busy tables (time
-entries, daily reports, production events, postings). Those need a decision per link on what
-deleting the parent should do, and a look at locking under load before they go in.
+Not yet covered:
+
+- **People (30 links).** Nothing in the app deletes a person, so these would only guard against a
+  hand-run delete. They are held back because most test fixtures write rows for a person id without
+  creating the person.
+- **Other rows under a job (25 links):** drawings, documents, models, comments, activity, notes,
+  workflow items, lift plans. The job delete already removes or refuses each.
+- **Workflow, reports and drawing sets among themselves (26 links),** and a job's workspace.
+- **Five links that depend on a type column** (`readiness_records.linkId`,
+  `role_assignments.scopeId`, `time_entries.sourceId`). These cannot be foreign keys as they are.
 
 ## From here to the rest
 

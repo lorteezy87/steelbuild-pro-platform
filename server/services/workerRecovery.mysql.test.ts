@@ -81,6 +81,7 @@ const enabled =
         "activities",
         "followers",
         "daily_report_postings",
+        "daily_reports",
         "project_snapshots",
         "tasks",
         "projects",
@@ -99,6 +100,10 @@ const enabled =
       );
       await pools[0].query(
         "INSERT INTO tasks(id,projectId,name,kind,plannedTons,erectedTons,plannedPieces,erectedPieces) VALUES(1,1,'Sequence','sequence',10,2,10,2)"
+      );
+      // A posting belongs to a daily report; the database refuses one without it.
+      await pools[0].query(
+        "INSERT INTO daily_reports(id,projectId,reportDate,status) VALUES(1,1,'2026-11-10','approved')"
       );
     });
     it("rolls back all projection writes and keeps receipt pending when snapshot persistence fails; retry converges", async () => {
@@ -137,6 +142,9 @@ const enabled =
     it("quarantines a poison projection after five failures without starving another job, with audited operator retry", async () => {
       await pools[0].query(
         "INSERT INTO projects(id,name,state) VALUES(2,'Other job','active')"
+      );
+      await pools[0].query(
+        "INSERT INTO daily_reports(id,projectId,reportDate,status) VALUES(2,2,'2026-11-10','approved')"
       );
       await pools[0].query(
         "INSERT INTO daily_report_postings(id,reportId,action,actorId,snapshot) VALUES(1,1,'approve',1,JSON_OBJECT('report',JSON_OBJECT('projectId',1))),(2,2,'approve',1,JSON_OBJECT('report',JSON_OBJECT('projectId',2)))"

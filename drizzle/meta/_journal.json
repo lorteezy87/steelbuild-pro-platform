@@ -197,6 +197,13 @@
       "when": 1796024838297,
       "tag": "0027_task_assignment_company",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "5",
+      "when": 1796036669098,
+      "tag": "0028_foreign_keys_core_tables",
+      "breakpoints": true
     }
   ]
 }

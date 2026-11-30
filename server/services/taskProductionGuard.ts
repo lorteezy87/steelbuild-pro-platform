@@ -7,6 +7,27 @@ import {
 import type { ReportTx } from "./dailyPosting";
 import { bad } from "../routers/_util";
 /** Caller holds the affected task locks. Current reads see capture/approval committed before the lock. */
+/**
+ * Voided production contributions are kept as a record and still name their task, so a task that has
+ * any cannot be deleted. Checked after assertNoTaskProduction, which has already refused active ones.
+ */
+export async function assertNoTaskProductionHistory(
+  tx: ReportTx,
+  ids: number[]
+) {
+  if (!ids.length) return;
+  const kept = await tx
+    .select({ id: productionEvents.id })
+    .from(productionEvents)
+    .where(inArray(productionEvents.taskId, ids))
+    .orderBy(asc(productionEvents.id))
+    .for("update");
+  if (kept.length)
+    bad(
+      "This task (or its subtasks) has voided production contributions, which are kept as a record. Keep the task and mark it complete or rename it instead of deleting it."
+    );
+}
+
 export async function assertNoTaskProduction(
   tx: ReportTx,
   ids: number[],

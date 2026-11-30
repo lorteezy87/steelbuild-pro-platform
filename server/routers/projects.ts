@@ -565,7 +565,6 @@ export const projectsRouter = router({
               )
             );
         }
-        await d.delete(tasks).where(eq(tasks.projectId, p.id));
         const reports = await d
           .select({ id: dailyReports.id })
           .from(dailyReports)
@@ -590,6 +589,9 @@ export const projectsRouter = router({
           .where(eq(projectSnapshots.projectId, p.id));
         await d.delete(timeEntries).where(eq(timeEntries.projectId, p.id));
         await d.delete(expenses).where(eq(expenses.projectId, p.id));
+        // Tasks go after everything that must not outlive them: time entries and report progress point at tasks,
+        // and the database refuses to delete a task those rows still name.
+        await d.delete(tasks).where(eq(tasks.projectId, p.id));
         const apps = await d
           .select({ id: payApps.id })
           .from(payApps)

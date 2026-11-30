@@ -433,7 +433,8 @@ describe("Schedule activity and booked-time deletion (mock DB only)", () => {
       "tasks",
     ]);
     expect(h.transaction).toHaveBeenCalledOnce();
-    expect(h.lock).toHaveBeenCalledTimes(5);
+    // Two task locks, active production, report progress, kept production history, booked time.
+    expect(h.lock).toHaveBeenCalledTimes(6);
     expect(h.activity).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ action: "delete" })

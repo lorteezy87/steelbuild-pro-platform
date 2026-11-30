@@ -42,8 +42,8 @@ const url = process.env.POSTING_TEST_MYSQL;
     });
     beforeEach(async () => {
       for (const t of [
-        "production_events",
         "daily_report_progress",
+        "production_events",
         "daily_reports",
         "model_import_elements",
         "model_imports",
@@ -174,11 +174,9 @@ const url = process.env.POSTING_TEST_MYSQL;
             "SELECT INFO FROM information_schema.PROCESSLIST WHERE DB=?",
             [name]
           );
-          waiting = processes.some(
-            p =>
-              /from `tasks`/i.test(p.INFO ?? "") &&
-              /for update/i.test(p.INFO ?? "")
-          );
+          // The capture stops at its first locking read that the open transaction holds. With the job
+          // and task foreign keys that can be the job row the new child points at, before the task row.
+          waiting = processes.some(p => /for update/i.test(p.INFO ?? ""));
           if (waiting) break;
           await new Promise(resolve => setTimeout(resolve, 10));
         }

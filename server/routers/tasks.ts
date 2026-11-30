@@ -1,5 +1,6 @@
 import {
   assertNoTaskProduction,
+  assertNoTaskProductionHistory,
   lockProductionParent,
 } from "../services/taskProductionGuard";
 import { and, asc, eq, inArray, ne, or } from "drizzle-orm";
@@ -21,7 +22,6 @@ import {
   comments,
   companies,
   customFieldValues,
-  drawingSheets,
   equipment,
   jobRoles,
   projects,
@@ -816,6 +816,7 @@ export const tasksRouter = router({
           .filter(row => row.projectId === t.projectId)
           .map(row => row.id);
         await assertNoTaskProduction(tx, currentIds);
+        await assertNoTaskProductionHistory(tx, currentIds);
         // Count a locking/current read, not TiDB's potentially older transaction snapshot.
         // Expenses are job-level; production references were checked above, then booked time.
         const booked = await tx
@@ -856,11 +857,9 @@ export const tasksRouter = router({
               inArray(customFieldValues.entityId, currentIds)
             )
           );
+        // Deliveries, drawing sheets, equipment bookings, workflow items and report crew lines that name
+        // one of these tasks are unlinked by the database (ON DELETE SET NULL) as the tasks go.
         await tx.delete(tasks).where(inArray(tasks.id, currentIds));
-        await tx
-          .update(drawingSheets)
-          .set({ sequenceTaskId: null })
-          .where(inArray(drawingSheets.sequenceTaskId, currentIds));
         return currentIds;
       });
       resetSec(ctx);
