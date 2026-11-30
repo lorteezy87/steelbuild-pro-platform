@@ -15,6 +15,8 @@ import {
   entryWidth,
   filterTaskIds,
   isEditColumn,
+  isLate,
+  SCHEDULE_FILTERS,
   isTbd,
   parseQuickTasks,
   rowMoveTarget,
@@ -76,6 +78,7 @@ import {
 } from "@shared/scheduleWhy";
 import {
   exportSchedule,
+  exportSchedulePdf,
   ImportDialog,
   PackageDialog,
   PredCell,
@@ -97,7 +100,14 @@ import {
   type GanttTask,
   type Zoom,
 } from "@/features/gantt/model";
-import { addDays, diffDays, errMsg, fmtDate } from "@/lib/format";
+import {
+  addDays,
+  diffDays,
+  displayWeekStart,
+  errMsg,
+  fmtDate,
+  fmtDateShort,
+} from "@/lib/format";
 import { useRefData } from "@/lib/ref";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
@@ -356,6 +366,43 @@ export default function Schedule() {
   );
   const activeBaseline =
     !!job.project.activeBaselineId && !!query.data?.baseline.length;
+  const [pdfBusy, setPdfBusy] = useState(false);
+  /** The schedule as it stands on screen, as a PDF. */
+  const exportPdf = async (paper: "tabloid" | "letter") => {
+    const data = query.data;
+    if (!data || pdfBusy) return;
+    setPdfBusy(true);
+    try {
+      const label = SCHEDULE_FILTERS.find(f => f.key === filter)?.label;
+      await exportSchedulePdf({
+        rows,
+        dependencies: data.dependencies,
+        baseline:
+          showBaseline && activeBaseline
+            ? new Map(data.baseline.map(b => [b.taskId, b]))
+            : null,
+        today,
+        critical,
+        links: true,
+        paper,
+        isLate: task => isLate(task, today),
+        isTbd,
+        fmtDate: fmtDateShort,
+        weekStart: displayWeekStart,
+        job: `${job.project.code} ${job.project.name}`,
+        showing: [
+          filter !== "all" && label ? `${label} only` : "",
+          search.trim() ? `Search "${search.trim()}"` : "",
+        ]
+          .filter(Boolean)
+          .join(", "),
+      });
+    } catch (error) {
+      toast.error(`The PDF could not be made. ${errMsg(error)}`);
+    } finally {
+      setPdfBusy(false);
+    }
+  };
   const selectedLink = query.data?.dependencies.find(
     d => d.id === selectedDependency
   );
@@ -1806,6 +1853,29 @@ export default function Schedule() {
               align="start"
               className="w-64 space-y-1 p-2 text-[13px]"
             >
+              <button
+                type="button"
+                disabled={pdfBusy}
+                className="block w-full rounded px-2 py-2 text-left hover:bg-[var(--ks-surface)] disabled:opacity-50"
+                onClick={() => exportPdf("tabloid")}
+              >
+                <span className="font-medium">PDF, 11 x 17</span>
+                <span className="block text-[12px] text-muted-foreground">
+                  Task table and Gantt chart as shown: filters, baseline and
+                  critical marking apply
+                </span>
+              </button>
+              <button
+                type="button"
+                disabled={pdfBusy}
+                className="block w-full rounded px-2 py-2 text-left hover:bg-[var(--ks-surface)] disabled:opacity-50"
+                onClick={() => exportPdf("letter")}
+              >
+                <span className="font-medium">PDF, Letter</span>
+                <span className="block text-[12px] text-muted-foreground">
+                  The same sheet on 8.5 x 11, more pages
+                </span>
+              </button>
               <button
                 type="button"
                 className="block w-full rounded px-2 py-2 text-left hover:bg-[var(--ks-surface)]"

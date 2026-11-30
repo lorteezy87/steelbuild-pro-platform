@@ -29,6 +29,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { GanttTask, TaskList } from "./model";
+import type { SchedulePdfOptions } from "./pdfExport";
 
 /* ---------- undo / redo ---------- */
 export type UndoEntry = {
@@ -422,8 +423,8 @@ export function PackageDialog({
 }
 
 /* ---------- import / export ---------- */
-function download(name: string, text: string, type: string) {
-  const url = URL.createObjectURL(new Blob([text], { type }));
+function download(name: string, content: BlobPart, type: string) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
   const a = document.createElement("a");
   a.href = url;
   a.download = name;
@@ -515,6 +516,30 @@ export function exportSchedule(
       ),
       "application/json"
     );
+}
+
+/**
+ * The schedule as a PDF, as it stands on screen: the same rows (filters, search and collapsed groups
+ * apply), baseline and critical marking when they are switched on. The PDF library loads on first use.
+ */
+export async function exportSchedulePdf(
+  options: Omit<SchedulePdfOptions, "printedAt">
+) {
+  const { buildSchedulePdf } = await import("./pdfExport");
+  const now = new Date();
+  const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const bytes = await buildSchedulePdf({
+    ...options,
+    printedAt: now.toLocaleString(undefined, {
+      dateStyle: "medium",
+      timeStyle: "short",
+    }),
+  });
+  download(
+    `${fileSafe(options.job)}_schedule_${stamp}.pdf`,
+    bytes as BlobPart,
+    "application/pdf"
+  );
 }
 
 /** Import an MS Project XML file: read it here, show what was found and what will be left out, then send it. */
