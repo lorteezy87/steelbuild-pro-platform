@@ -18,7 +18,7 @@ export function page(
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-${options.index ? `<meta name="description" content="Project management for structural steel erectors and fabricators: schedules, drawings, daily reports, lift plans and job cost in one place.">` : `<meta name="robots" content="noindex">`}
+${options.index ? `<meta name="description" content="Project management for structural steel erectors: schedules, drawings, daily reports, lift plans and job cost in one place.">` : `<meta name="robots" content="noindex">`}
 ${options.refreshSeconds ? `<meta http-equiv="refresh" content="${options.refreshSeconds}">` : ""}
 <title>${e(title)} · SteelBuild Pro</title>
 <link rel="icon" href="/site/icon.png">

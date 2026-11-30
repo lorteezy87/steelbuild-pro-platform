@@ -1,4 +1,4 @@
-import type { Express } from "express";
+import express, { type Express, type RequestHandler } from "express";
 
 type Deps = {
   /** Resolves when the database answers; rejects otherwise. */
@@ -40,4 +40,33 @@ export function registerReadiness(app: Express, deps: Deps) {
       clearTimeout(timer);
     }
   });
+}
+
+/**
+ * The hosting platform's own health checker calls from a hostname that belongs to no company
+ * (Railway uses healthcheck.railway.app), so company routing would turn it away. This answers
+ * /api/ready for that one hostname only, ahead of company routing. Every other host passes through
+ * untouched. HEALTHCHECK_HOST changes the hostname; "off" disables it.
+ */
+export function healthcheckHost(env: NodeJS.ProcessEnv = process.env) {
+  const value = env.HEALTHCHECK_HOST?.trim().toLowerCase();
+  if (value === "off") return null;
+  return value && /^[a-z0-9.-]+$/.test(value)
+    ? value
+    : "healthcheck.railway.app";
+}
+
+export function platformHealthcheck(
+  deps: Deps,
+  host: string | null = healthcheckHost()
+): RequestHandler {
+  const router = express.Router();
+  registerReadiness(router as unknown as Express, deps);
+  return (req, res, next) => {
+    const asked = String(req.headers.host ?? "")
+      .replace(/:\d+$/, "")
+      .toLowerCase();
+    if (!host || asked !== host || req.path !== "/api/ready") return next();
+    router(req, res, next);
+  };
 }

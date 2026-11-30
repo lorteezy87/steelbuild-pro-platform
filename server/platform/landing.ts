@@ -649,10 +649,10 @@ export function landingPage(options: LandingOptions) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SteelBuild Pro: project management for steel erectors and fabricators</title>
+<title>SteelBuild Pro: project management for steel erectors</title>
 <meta name="description" content="Schedule, drawings, deliveries, lift plans, daily reports and pay applications on one job record. The look-ahead flags the open RFI, unreleased drawing or late load before it costs a crane day.">
 <meta property="og:title" content="SteelBuild Pro: know what is holding up the iron">
-<meta property="og:description" content="Project management for steel erectors and fabricators. One job record from the first drawing to the last pay application.">
+<meta property="og:description" content="Project management for steel erectors. One job record from the first drawing to the last pay application.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="${e(options.origin ?? "")}/site/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -675,7 +675,7 @@ export function landingPage(options: LandingOptions) {
 <div>
 <p class="eye">Project management for structural steel</p>
 <h1 class="h">Know what is holding up <em>the iron.</em></h1>
-<p class="lede">SteelBuild Pro is project management for steel erectors and fabricators. The schedule, drawings, loads, lift plans, daily reports and pay applications sit on one job record, so an open RFI or a late load shows up on the look-ahead before it costs you a crane day.</p>
+<p class="lede">SteelBuild Pro is project management for steel erectors. The schedule, drawings, loads, lift plans, daily reports and pay applications sit on one job record, so an open RFI or a late load shows up on the look-ahead before it costs you a crane day.</p>
 <div class="cta">${primary}<a class="btn line" href="#lookahead">See how it works</a></div>
 <p class="fine">${fine}</p>
 </div>
@@ -813,7 +813,7 @@ ${continuationSheet()}
 <div class="wrap qa-wrap">
 <div><p class="eye">Questions</p><h2 class="h" id="q-h">Straight answers.</h2></div>
 <div class="qa">
-<div><h3>Is it for erectors or fabricators?</h3><p>Both. The schedule, drawings, loads, lift plans, daily reports and pay applications sit on one job record either way.</p></div>
+<div><h3>Is it for erectors or fabricators?</h3><p>Erectors. It is built around the erection job: sequences, loads, lift plans, daily reports and pay applications. It tracks the fabricator's release and delivery dates because they drive the field. It does not run a fabrication shop.</p></div>
 <div><h3>Can I bring in the schedule I already have?</h3><p>Yes. Save it from Microsoft Project in XML format, or use a spreadsheet saved as CSV. Tasks, outline, durations, links, milestones and percent complete come across.</p></div>
 <div><h3>Can I load a model?</h3><p>Yes. Load an IFC or GLB model, up to 150 MB, and work from it in the browser. The 3D model workspace is on the Team and Enterprise plans.</p></div>
 <div><h3>Do I have to move every job at once?</h3><p>No. Start with one job. Seats are per person, not per job, so adding the next job costs nothing more.</p></div>
