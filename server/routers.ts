@@ -19,6 +19,7 @@ import { financialsRouter } from "./routers/financials";
 import { sovRouter } from "./routers/sov";
 import { notesRouter } from "./routers/notes";
 import { readinessRouter } from "./routers/readiness";
+import { releaseRouter } from "./routers/release";
 import { integrationRouter } from "./routers/integration";
 import { projectsRouter } from "./routers/projects";
 import { refRouter } from "./routers/ref";
@@ -73,6 +74,7 @@ export const appRouter = router({
   sov: sovRouter,
   notes: notesRouter,
   readiness: readinessRouter,
+  release: releaseRouter,
   wf: wfRouter,
   customFields: customFieldsRouter,
   reports: reportsRouter,

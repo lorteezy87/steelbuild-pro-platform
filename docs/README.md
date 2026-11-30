@@ -35,11 +35,12 @@ describes the current product.
 
 ## Product areas
 
-| Area                | Guide                                                                                                              |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Drawings            | [DRAWINGS.md](DRAWINGS.md)                                                                                         |
-| Assistant           | [ASSISTANT.md](ASSISTANT.md)                                                                                       |
-| Sequences and tasks | [MOVE_AND_ASSIGN.md](MOVE_AND_ASSIGN.md)                                                                           |
-| Daily production    | [PRODUCTION_BRIDGE.md](PRODUCTION_BRIDGE.md), [PRODUCTION_AND_OFFLINE_DESIGN.md](PRODUCTION_AND_OFFLINE_DESIGN.md) |
-| Offline field work  | [OFFLINE_FIELD_WORK.md](OFFLINE_FIELD_WORK.md), [OFFLINE_SYNC_SERVER.md](OFFLINE_SYNC_SERVER.md)                   |
-| Dark theme          | [DARK_THEME.md](DARK_THEME.md)                                                                                     |
+| Area                         | Guide                                                                                                              |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Drawings                     | [DRAWINGS.md](DRAWINGS.md)                                                                                         |
+| Assistant                    | [ASSISTANT.md](ASSISTANT.md)                                                                                       |
+| Sequences and tasks          | [MOVE_AND_ASSIGN.md](MOVE_AND_ASSIGN.md)                                                                           |
+| Release readiness (go/no-go) | [RELEASE_READINESS.md](RELEASE_READINESS.md)                                                                       |
+| Daily production             | [PRODUCTION_BRIDGE.md](PRODUCTION_BRIDGE.md), [PRODUCTION_AND_OFFLINE_DESIGN.md](PRODUCTION_AND_OFFLINE_DESIGN.md) |
+| Offline field work           | [OFFLINE_FIELD_WORK.md](OFFLINE_FIELD_WORK.md), [OFFLINE_SYNC_SERVER.md](OFFLINE_SYNC_SERVER.md)                   |
+| Dark theme                   | [DARK_THEME.md](DARK_THEME.md)                                                                                     |

@@ -26,6 +26,7 @@ import {
   sovLines,
   userNotes,
   readinessRecords,
+  sequenceReleases,
   taskGates,
   projectCompanies,
   projectSnapshots,
@@ -605,6 +606,9 @@ export const projectsRouter = router({
         await d.delete(userNotes).where(eq(userNotes.projectId, p.id));
         await d.delete(taskGates).where(eq(taskGates.projectId, p.id));
         await d
+          .delete(sequenceReleases)
+          .where(eq(sequenceReleases.projectId, p.id));
+        await d
           .delete(readinessRecords)
           .where(eq(readinessRecords.projectId, p.id));
         const items = await d
@@ -796,14 +800,12 @@ export const projectsRouter = router({
           )
         );
       if (!existing.length)
-        await d
-          .insert(roleAssignments)
-          .values({
-            userId: input.userId,
-            roleId: input.roleId,
-            scopeType: "project",
-            scopeId: input.projectId,
-          });
+        await d.insert(roleAssignments).values({
+          userId: input.userId,
+          roleId: input.roleId,
+          scopeType: "project",
+          scopeId: input.projectId,
+        });
       return { ok: true };
     }),
   removeTeam: protectedProcedure

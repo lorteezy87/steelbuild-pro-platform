@@ -53,6 +53,11 @@ const TABS: Tab[] = [
     label: "Sequences & Tasks",
     component: lazy(() => import("./Tasks")),
   },
+  {
+    key: "readiness",
+    label: "Readiness",
+    component: lazy(() => import("./Readiness")),
+  },
   { key: "board", label: "Board", component: lazy(() => import("./Board")) },
   {
     key: "deliveries",

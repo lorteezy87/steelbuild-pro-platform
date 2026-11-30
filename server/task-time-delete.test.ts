@@ -363,6 +363,7 @@ describe("Task/time referential locking (mock DB only)", () => {
       "delete:task_assignments",
       "delete:checklist_items",
       "delete:task_gates",
+      "delete:sequence_releases",
       "delete:custom_field_values",
       "delete:tasks",
       "update:drawing_sheets",

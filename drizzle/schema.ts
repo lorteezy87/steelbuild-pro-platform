@@ -13,6 +13,7 @@ import {
   uniqueIndex,
   varchar,
 } from "drizzle-orm/mysql-core";
+import type { ReleaseGates } from "../shared/release";
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
@@ -1803,5 +1804,36 @@ export const taskGates = mysqlTable(
     uniqueIndex("task_gate_uq").on(t.taskId, t.recordId),
     index("task_gate_record").on(t.recordId),
     index("task_gate_project").on(t.projectId),
+  ]
+);
+
+// ---------- Release readiness ----------
+/** The go/no-go checklist for a sequence before a crew starts on it (shared/release.ts). One per sequence. */
+export const sequenceReleases = mysqlTable(
+  "sequence_releases",
+  {
+    id: id(),
+    projectId: int("projectId").notNull(),
+    /** The sequence (a task of kind "sequence") this checklist releases. */
+    sequenceTaskId: int("sequenceTaskId").notNull(),
+    reviewDate: day("reviewDate"),
+    /** Nine gates, each ready | not_ready | not_required. */
+    gates: json("gates").$type<ReleaseGates>().notNull(),
+    blockerOwner: varchar("blockerOwner", { length: 120 }),
+    nextAction: varchar("nextAction", { length: 500 }),
+    actionDue: day("actionDue"),
+    released: boolean("released").default(false).notNull(),
+    /** Set by the server from the signed-in person at release; never typed. */
+    releasedBy: varchar("releasedBy", { length: 120 }),
+    releasedByUserId: int("releasedByUserId"),
+    releaseDate: day("releaseDate"),
+    reference: varchar("reference", { length: 200 }),
+    createdBy: int("createdBy"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  t => [
+    uniqueIndex("seq_release_uq").on(t.sequenceTaskId),
+    index("seq_release_project").on(t.projectId),
   ]
 );

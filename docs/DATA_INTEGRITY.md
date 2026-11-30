@@ -6,8 +6,8 @@ This page covers the check that measures how well that has held, and the path to
 
 ## The list of links
 
-`server/integrity/relations.ts` lists every place one table points at another: 147 links across
-the 86 tables (for example `tasks.projectId` to `projects`). Columns whose target depends on a type
+`server/integrity/relations.ts` lists every place one table points at another: 150 links across
+the 87 tables (for example `tasks.projectId` to `projects`). Columns whose target depends on a type
 column in the same row (`role_assignments.scopeId`, `readiness_records.linkId`,
 `time_entries.sourceId`) are listed once per type. Id-style columns that are not links to a row
 (request ids, sign-in subjects, open-ended `entityId` columns) are listed separately with the

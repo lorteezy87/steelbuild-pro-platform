@@ -29,6 +29,7 @@ import {
   timeEntries,
   drawingSheets,
   users,
+  sequenceReleases,
   taskGates,
   readinessRecords,
 } from "../../drizzle/schema";
@@ -830,6 +831,9 @@ export const tasksRouter = router({
           .delete(checklistItems)
           .where(inArray(checklistItems.taskId, currentIds));
         await tx.delete(taskGates).where(inArray(taskGates.taskId, currentIds));
+        await tx
+          .delete(sequenceReleases)
+          .where(inArray(sequenceReleases.sequenceTaskId, currentIds));
         // Same predicate as deleteValues, but using this transaction rather than a new DB handle.
         await tx
           .delete(customFieldValues)
@@ -1484,16 +1488,14 @@ export const tasksRouter = router({
             )
           );
         if (input.preds.length)
-          await tx
-            .insert(taskDependencies)
-            .values(
-              input.preds.map(p => ({
-                predecessorId: p.predecessorId,
-                successorId: succ.id,
-                type: p.type,
-                lagDays: p.lagDays,
-              }))
-            );
+          await tx.insert(taskDependencies).values(
+            input.preds.map(p => ({
+              predecessorId: p.predecessorId,
+              successorId: succ.id,
+              type: p.type,
+              lagDays: p.lagDays,
+            }))
+          );
       });
       await recomputeWithDownstream(succ.projectId);
       return {
@@ -1552,16 +1554,14 @@ export const tasksRouter = router({
             .$returningId();
           byKey.set(t.key, id);
         }
-        await tx
-          .insert(taskDependencies)
-          .values(
-            pack.links.map(l => ({
-              predecessorId: byKey.get(l.from)!,
-              successorId: byKey.get(l.to)!,
-              type: l.type,
-              lagDays: l.lagDays,
-            }))
-          );
+        await tx.insert(taskDependencies).values(
+          pack.links.map(l => ({
+            predecessorId: byKey.get(l.from)!,
+            successorId: byKey.get(l.to)!,
+            type: l.type,
+            lagDays: l.lagDays,
+          }))
+        );
         const [{ id: recordId }] = await tx
           .insert(readinessRecords)
           .values({
@@ -1573,13 +1573,11 @@ export const tasksRouter = router({
             createdBy: ctx.user.id,
           })
           .$returningId();
-        await tx
-          .insert(taskGates)
-          .values({
-            projectId: input.projectId,
-            taskId: byKey.get(pack.siteRecord.gates)!,
-            recordId,
-          });
+        await tx.insert(taskGates).values({
+          projectId: input.projectId,
+          taskId: byKey.get(pack.siteRecord.gates)!,
+          recordId,
+        });
         return { summaryId, taskIds: Array.from(byKey.values()), recordId };
       });
       await renumber([...top.map(t => t.id), ids.summaryId]);
@@ -1707,18 +1705,14 @@ export const tasksRouter = router({
           ids.set(t.key, id);
         }
         for (let i = 0; i < input.links.length; i += 500) {
-          await tx
-            .insert(taskDependencies)
-            .values(
-              input.links
-                .slice(i, i + 500)
-                .map(l => ({
-                  predecessorId: ids.get(l.from)!,
-                  successorId: ids.get(l.to)!,
-                  type: l.type,
-                  lagDays: l.lagDays,
-                }))
-            );
+          await tx.insert(taskDependencies).values(
+            input.links.slice(i, i + 500).map(l => ({
+              predecessorId: ids.get(l.from)!,
+              successorId: ids.get(l.to)!,
+              type: l.type,
+              lagDays: l.lagDays,
+            }))
+          );
         }
         return rootId;
       });

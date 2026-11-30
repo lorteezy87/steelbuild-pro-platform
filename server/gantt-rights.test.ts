@@ -428,6 +428,7 @@ describe("Schedule activity and booked-time deletion (mock DB only)", () => {
       "task_assignments",
       "checklist_items",
       "task_gates",
+      "sequence_releases",
       "custom_field_values",
       "tasks",
     ]);
