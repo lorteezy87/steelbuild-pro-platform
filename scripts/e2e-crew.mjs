@@ -292,18 +292,36 @@ try {
     "a number typed just before switching to another tab is stored and is there on return"
   );
 
+  // The server drops one save (as during a deploy): nothing is lost, and it is sent again unasked.
+  await page.route("**/api/trpc/crew.saveWeek**", route => route.abort(), {
+    times: 1,
+  });
+  await box("Drew Patel", "Mon", "regular").fill("6");
+  await page.getByText("The server could not be reached").waitFor();
+  assert.equal(await box("Drew Patel", "Mon", "regular").inputValue(), "6");
+  await saved();
+  assert.deepEqual(
+    (await q("SELECT COUNT(*) n, SUM(hours) h FROM time_entries"))[0],
+    { n: 11, h: 77.5 }
+  );
+  await box("Drew Patel", "Mon", "regular").fill("");
+  await saved();
+  ok(
+    "a save the server never received stays on screen and is sent again by itself"
+  );
+
   // ---------- History ----------
   await page.getByRole("button", { name: "Hours history" }).click();
   await page.getByText("8 h changed to 10 h").waitFor();
   await page.getByText("Removed 8 h").waitFor();
-  assert.equal(await page.locator("tbody tr").count(), 14);
+  assert.equal(await page.locator("tbody tr").count(), 16);
   assert.deepEqual(
     await q(
       "SELECT action, COUNT(*) n FROM time_entry_history GROUP BY action ORDER BY action"
     ),
     [
-      { action: "create", n: 11 },
-      { action: "delete", n: 1 },
+      { action: "create", n: 12 },
+      { action: "delete", n: 2 },
       { action: "update", n: 2 },
     ]
   );

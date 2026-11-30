@@ -21,7 +21,14 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { dow, downloadCsv, monthDay, PickerButton } from "./shared";
+import {
+  dow,
+  downloadCsv,
+  isTransient,
+  monthDay,
+  PickerButton,
+  RETRY_AFTER_MS,
+} from "./shared";
 
 type Row = CrewLine & { key: string };
 const keyOf = (userId: number, projectId: number) => `${userId}:${projectId}`;
@@ -351,6 +358,20 @@ export function CrewHours() {
       } catch (error) {
         const message = errMsg(error);
         refused.current = sent;
+        if (isTransient(error)) {
+          // Not a refusal: the server could not be reached. Send it again shortly, unasked.
+          setStatus({
+            kind: "error",
+            message:
+              "The server could not be reached. Your entries are still on this screen; trying again every few seconds.",
+            conflict: false,
+          });
+          window.setTimeout(() => {
+            if (refused.current === sent) refused.current = null;
+            setAttempt(n => n + 1);
+          }, RETRY_AFTER_MS);
+          return false;
+        }
         setStatus({
           kind: "error",
           message,

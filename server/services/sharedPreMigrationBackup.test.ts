@@ -3,6 +3,7 @@ import type { BackupConfig } from "./offsiteBackup";
 import type { BackupTarget, TargetResult } from "./sharedBackup";
 import {
   FRESH_MS,
+  inParallel,
   protectBeforeMigration,
   type ProtectDeps,
 } from "./sharedPreMigrationBackup";
@@ -157,5 +158,37 @@ describe("backup before a schema change on shared hosting", () => {
     expect(lines.join(" ")).toMatch(
       /failed \(timeout\); MIGRATE_WITHOUT_BACKUP is set/
     );
+  });
+});
+
+describe("inParallel", () => {
+  it("runs every item, never more than the limit at once", async () => {
+    let running = 0;
+    let peak = 0;
+    const done: number[] = [];
+    await inParallel([1, 2, 3, 4, 5, 6, 7], 3, async n => {
+      peak = Math.max(peak, ++running);
+      await new Promise(resolve => setTimeout(resolve, 5));
+      running--;
+      done.push(n);
+    });
+    expect(peak).toBe(3);
+    expect(done.sort()).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  });
+
+  it("lets the rest finish, then throws the first failure", async () => {
+    const done: number[] = [];
+    await expect(
+      inParallel([1, 2, 3, 4], 2, async n => {
+        if (n === 2) throw new Error("backup failed for 2");
+        await new Promise(resolve => setTimeout(resolve, 5));
+        done.push(n);
+      })
+    ).rejects.toThrow("backup failed for 2");
+    expect(done.sort()).toEqual([1, 3, 4]);
+  });
+
+  it("does nothing with no items", async () => {
+    await expect(inParallel([], 3, async () => {})).resolves.toBeUndefined();
   });
 });

@@ -1,5 +1,7 @@
 import { spawnSync } from "node:child_process";
 import {
+  inParallel,
+  PROTECT_AT_ONCE,
   protectBeforeMigration,
   protectDeps,
 } from "../services/sharedPreMigrationBackup";
@@ -19,9 +21,13 @@ async function main() {
     `[bootstrap] ${companies.length} compan${companies.length === 1 ? "y" : "ies"} registered${created ? " (1 new)" : ""}`
   );
   // A company whose schema is about to change is backed up off site first; a failed backup stops here.
+  // Every backup finishes before any schema is touched, a few companies at a time: one after another,
+  // the wait before the new version can serve grows with every company added.
   const protect = await protectDeps();
+  await inParallel(companies, PROTECT_AT_ONCE, company =>
+    protectBeforeMigration(company, protect)
+  );
   for (const company of companies) {
-    await protectBeforeMigration(company, protect);
     let done = false;
     for (let attempt = 1; attempt <= 24 && !done; attempt++) {
       const result = spawnSync(

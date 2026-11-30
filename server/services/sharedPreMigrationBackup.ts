@@ -149,3 +149,33 @@ export async function protectDeps(
     log,
   };
 }
+
+/** How many companies are backed up at once before a schema change. */
+export const PROTECT_AT_ONCE = 3;
+
+/**
+ * Run `work` over `items`, at most `limit` at a time. Every item is attempted; if any fail, the
+ * first failure is thrown once all have settled, so nothing is left half-running behind an error.
+ */
+export async function inParallel<T>(
+  items: T[],
+  limit: number,
+  work: (item: T) => Promise<unknown>
+): Promise<void> {
+  let next = 0;
+  const failures: unknown[] = [];
+  const runner = async () => {
+    while (next < items.length) {
+      const item = items[next++];
+      try {
+        await work(item);
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, runner)
+  );
+  if (failures.length) throw failures[0];
+}

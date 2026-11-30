@@ -74,3 +74,17 @@ drill on 2026-11-30 found that files were being left on the server's disk only; 
 ## Losing the whole server
 
 Company archives restore with the commands above onto a new server once it has a control database. Rebuilding the registry itself from `shared/control/` is a manual operator task today: restore that archive's database dump into the new control database and put `control.key` back in `<data>/private/`. Rehearse it before relying on it.
+
+## Before a schema change: timing and the health check
+
+- Every company with a pending schema change is backed up before any schema is touched, three at a
+  time (`PROTECT_AT_ONCE`). About 2.5 minutes per ~520 MB company, so 4 companies take about 5
+  minutes instead of 10.
+- The new version does not answer until that is done. **The host must keep the old version serving
+  meanwhile.** On Railway that needs, in the service's Settings: Healthcheck Path `/api/ready`, and
+  a Healthcheck Timeout long enough for the backups (1800 seconds). `railway.json` in this repo is
+  not read by the service (no config file path is set there), so the setting has to be made in the
+  dashboard.
+- 2026-11-30: with no health check set, the deploy of migration 0031 took the site down for about
+  8 minutes (13:34 to 13:42 MST) while four companies were backed up one after another. No data was
+  lost.

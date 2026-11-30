@@ -23,7 +23,14 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { dow, downloadCsv, monthDay, PickerButton } from "./shared";
+import {
+  dow,
+  downloadCsv,
+  isTransient,
+  monthDay,
+  PickerButton,
+  RETRY_AFTER_MS,
+} from "./shared";
 
 const cellKey = (projectId: number, day: string) => `${projectId}:${day}`;
 
@@ -170,6 +177,17 @@ export function ManpowerBoard() {
         return true;
       } catch (error) {
         refused.current = sentSig;
+        if (isTransient(error)) {
+          // Not a refusal: the server could not be reached. Send it again shortly, unasked.
+          setSaveError(
+            "The server could not be reached. Your numbers are still on this screen; trying again every few seconds."
+          );
+          window.setTimeout(() => {
+            if (refused.current === sentSig) refused.current = null;
+            setAttempt(n => n + 1);
+          }, RETRY_AFTER_MS);
+          return false;
+        }
         setSaveError(errMsg(error));
         return false;
       } finally {

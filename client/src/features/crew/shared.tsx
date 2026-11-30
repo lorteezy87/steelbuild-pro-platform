@@ -103,3 +103,16 @@ export function PickerButton({
     </Popover>
   );
 }
+
+/**
+ * True when a save failed because the server could not be reached or fell over (offline, a deploy
+ * in progress), not because it refused the data. Those are worth sending again unasked.
+ */
+export function isTransient(error: unknown): boolean {
+  const data = (error as { data?: { code?: string; httpStatus?: number } })
+    ?.data;
+  if (!data?.code) return true;
+  return (data.httpStatus ?? 0) >= 500;
+}
+/** How long to wait before sending a save again after the server could not be reached. */
+export const RETRY_AFTER_MS = 5000;
