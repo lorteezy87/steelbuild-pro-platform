@@ -75,6 +75,16 @@ Two more things hold whenever there is a control database, with or without `DISK
   only look at how old each newest archive is, so `/api/ready` gives the same answer from every
   process.
 
+### Status on the pilot
+
+Done on 2026-11-30: the volume is removed and the web service runs two processes.
+
+Before the volume went, a restore drill restored the newest `fmsteel` backup into a separate copy
+(`fmsteel-drill`): 18,037 rows and 1,229 files. The first run showed the restore writing files to the
+server's disk only; that was fixed (the restore now uploads to the bucket and removes its local copy
+on a no-disk server) and the drill was run again clean before the volume was deleted. The lesson: run
+a restore, not only a backup, before trusting a storage change.
+
 ### Before removing the volume
 
 Removing a volume cannot be undone once the host's grace period has passed. In this order:
