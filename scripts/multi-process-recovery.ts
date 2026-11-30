@@ -266,6 +266,10 @@ async function main() {
     for (const p of pools) {
       await p.query("DELETE FROM webhook_deliveries");
       await p.query("DELETE FROM fixture_receiver");
+      // A delivery belongs to a webhook (foreign key). A disabled one that never sends is enough here.
+      await p.query(
+        "INSERT IGNORE INTO webhooks(id,name,url,secret,events,isActive) VALUES(1,'Synthetic disabled hook','https://example.invalid/never-send','synthetic-only',JSON_ARRAY('fixture'),false)"
+      );
       await p.query(
         "INSERT INTO webhook_deliveries(id,webhookId,deliveryId,event,payload,status,attempts,nextAttemptAt) VALUES(1,1,'stable-synthetic-id','test',JSON_OBJECT(),'pending',0,CURRENT_TIMESTAMP)"
       );
