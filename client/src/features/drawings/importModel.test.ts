@@ -147,6 +147,31 @@ describe("title-block text", () => {
     );
     expect(parseTbText(["DWG NO.  E 7035", "", ""]).sheet).toBe("E7035");
   });
+  it("reads a sheet number that starts with digits and has letters inside", () => {
+    expect(parseTbText(["101ABP101", "", ""]).sheet).toBe("101ABP101");
+    // The job number sits beside it in the same cell.
+    expect(
+      parseTbText(["JOB NO#  SHEET #\n26230  101ABP101  1", "", ""]).sheet
+    ).toBe("101ABP101");
+    expect(parseTbText(["SHEET # 104abp101", "", ""]).sheet).toBe("104ABP101");
+    // A lettered number still wins, a bare number still reads, and a date is not a sheet number.
+    expect(parseTbText(["18SEP26  S-301", "", ""]).sheet).toBe("S-301");
+    expect(parseTbText(["18SEP26  2041", "", ""]).sheet).toBe("2041");
+    expect(parseTbText(["SHEET 2041", "", ""]).sheet).toBe("2041");
+  });
+  it("reads a revision row that puts the date first", () => {
+    const block =
+      "09/18/26  1  FOR FIELD USE\n08/05/26  A  FOR APPROVAL ONLY\nDATE  NO.  REVISION/DESCRIPTION";
+    expect(tbRev(block)).toEqual({ rev: "1", letter: "" });
+    expect(tbRevDate(block, "1")).toBe("2026-09-18");
+    expect(tbRev("08/05/26  A  FOR APPROVAL ONLY")).toEqual({
+      rev: "1",
+      letter: "A",
+    });
+    expect(tbRevDate("08/05/26  A  FOR APPROVAL ONLY", "A")).toBe("2026-08-05");
+    // A date followed by a word is not a revision.
+    expect(tbRev("08/05/26  FOR APPROVAL").rev).toBe("");
+  });
   it("joins a multi-line title and drops its label", () => {
     expect(parseTbText(["", "TITLE: SEQ 3\nROOF FRAMING PLAN", ""]).title).toBe(
       "SEQ 3 ROOF FRAMING PLAN"

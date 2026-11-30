@@ -1,6 +1,8 @@
 /**
  * The three fields read from the PDF's own text inside each box. Scanned sheets have no text: blanks.
  * A lettered sheet number beats a bare one ("PROJ NO 2025-118  SHEET S-301" is S-301).
+ * Detailers' numbers that start with digits and carry letters inside ("101ABP101": area 101, anchor bolt plan 101)
+ * are read whole, and beat a bare number beside them such as the job number.
  */
 export function parseTbText(texts: string[]): {
   sheet: string;
@@ -15,14 +17,27 @@ export function parseTbText(texts: string[]): {
   );
   const cands = [
     ...cleanSheet.matchAll(
-      /\b(?:([A-Z]{1,4})([-.]?)|(?!(?:NO|OF|PG)\b)([A-Z]{1,2})([ \t]*[-.]?[ \t]*))(\d{1,4}(?:[.-]\d{1,3})?[A-Z]?)\b|\b(\d{3,5}[A-Z]?)\b/gi
+      /\b(\d{1,4}[A-Z]{1,5}\d{1,4}[A-Z]?)\b|\b(?:([A-Z]{1,4})([-.]?)|(?!(?:NO|OF|PG)\b)([A-Z]{1,2})([ \t]*[-.]?[ \t]*))(\d{1,4}(?:[.-]\d{1,3})?[A-Z]?)\b|\b(\d{3,5}[A-Z]?)\b/gi
     ),
-  ].map(
-    x =>
-      x[6] ||
-      (x[1] || x[3]) + (x[2] || x[4] || "").replace(/[ \t]+/g, "") + x[5]
-  );
-  const sheet = cands.find(c => /^[A-Z]/i.test(c)) || cands[0] || "";
+  ]
+    .map(
+      x =>
+        x[1] ||
+        x[7] ||
+        (x[2] || x[4]) + (x[3] || x[5] || "").replace(/[ \t]+/g, "") + x[6]
+    )
+    // "18SEP26" is a date, not a sheet number.
+    .filter(
+      c =>
+        !/^\d{1,2}(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)\d{2,4}$/i.test(
+          c
+        )
+    );
+  const sheet =
+    cands.find(c => /^[A-Z]/i.test(c)) ||
+    cands.find(c => /^\d+[A-Z]+\d/i.test(c)) ||
+    cands[0] ||
+    "";
   const title = tt
     .split("\n")
     .map(l =>
@@ -49,6 +64,11 @@ export function tbRev(rt: string): { rev: string; letter: string } {
     revs.push(x[1]);
   for (const x of String(rt || "").matchAll(
     /^\s*([0-9]{1,2}|[A-Z])\s+(?:\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|\d{4}[/.-]\d{1,2}[/.-]\d{1,2})\b/gim
+  ))
+    revs.push(x[1]);
+  // Date first, then the revision ("09/18/26  1  FOR FIELD USE").
+  for (const x of String(rt || "").matchAll(
+    /^\s*(?:\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|\d{4}[/.-]\d{1,2}[/.-]\d{1,2})\s+([0-9]{1,2}|[A-Z])(?=\s|$)/gim
   ))
     revs.push(x[1]);
   const lone = String(rt || "")
@@ -78,6 +98,13 @@ export function tbRevDate(rt: string, rev: string): string {
     const iso = line.match(
       /^\s*([0-9]{1,2}|[A-Z])\s+(\d{4})[/.-](\d{1,2})[/.-](\d{1,2})\b/
     );
+    const after = line.match(
+      /^\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})\s+([0-9]{1,2}|[A-Z])(?=\s|$)/
+    );
+    if (after && after[4].toUpperCase() === rev.toUpperCase()) {
+      const y = after[3].length === 2 ? `20${after[3]}` : after[3];
+      return `${y}-${after[1].padStart(2, "0")}-${after[2].padStart(2, "0")}`;
+    }
     if (iso && iso[1].toUpperCase() === rev.toUpperCase())
       return `${iso[2]}-${iso[3].padStart(2, "0")}-${iso[4].padStart(2, "0")}`;
     if (m && m[1].toUpperCase() === rev.toUpperCase()) {
