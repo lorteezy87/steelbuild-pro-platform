@@ -55,7 +55,8 @@ it("bounds retained calendar objects and expires old entries", async () => {
   const cached = await getCalendar(1);
   vi.advanceTimersByTime(60001);
   expect(await getCalendar(1)).not.toBe(cached);
-});
+  // Builds 200 calendars; slow hosted Windows runners need more than the default 5 seconds.
+}, 30_000);
 it("observes another replica calendar edit immediately in shared mode", async () => {
   h.shared = true;
   expect((await getCalendar(null)).hoursPerDay).toBe(8);

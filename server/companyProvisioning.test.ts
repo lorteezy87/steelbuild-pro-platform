@@ -26,9 +26,21 @@ describe.skipIf(admin !== "mysql://root@127.0.0.1:33079")(
   "operator company provisioning against isolated MySQL",
   () => {
     const fixtures: { root: string; id: string }[] = [];
-    beforeAll(() => {
+    // The host the database sees this test coming from: "localhost" for a server on this machine,
+    // the bridge address for a database in a container (CI). A new account is created for that host.
+    let accountHost = "localhost";
+    beforeAll(async () => {
       vi.stubEnv("SHARED_HOSTING", "true");
       vi.stubEnv("LOCAL_MODE", "false");
+      const c = await mysql.createConnection(admin!);
+      try {
+        const [rows] = await c.query<mysql.RowDataPacket[]>(
+          "SELECT SUBSTRING_INDEX(USER(), '@', -1) AS host"
+        );
+        accountHost = String(rows[0].host);
+      } finally {
+        await c.end();
+      }
     });
     afterAll(async () => {
       await closeTenantDatabases();
@@ -42,7 +54,7 @@ describe.skipIf(admin !== "mysql://root@127.0.0.1:33079")(
           )
             throw new Error("Unsafe fixture cleanup");
           await c.query("DROP DATABASE IF EXISTS ??", [f.id]);
-          await c.query("DROP USER IF EXISTS ?@'localhost'", [f.id]);
+          await c.query("DROP USER IF EXISTS ?@?", [f.id, accountHost]);
           await rm(f.root, { recursive: true, force: true });
         }
       } finally {
@@ -77,7 +89,7 @@ describe.skipIf(admin !== "mysql://root@127.0.0.1:33079")(
           port: Number(endpoint.port || 3306),
           schema: id,
           username: id,
-          accountHost: "localhost",
+          accountHost,
         },
         initialAdmin: { openId: "verified-" + id },
         baseRegistry: null,
@@ -179,8 +191,8 @@ describe.skipIf(admin !== "mysql://root@127.0.0.1:33079")(
       const c = await mysql.createConnection(admin!);
       try {
         await c.query(
-          "CREATE USER ?@'localhost' IDENTIFIED BY 'isolated-test-only-password'",
-          [f.m.database.username]
+          "CREATE USER ?@? IDENTIFIED BY 'isolated-test-only-password'",
+          [f.m.database.username, accountHost]
         );
         await expect(
           provisionCompany(f.manifest, true, admin!)

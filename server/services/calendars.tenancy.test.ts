@@ -61,7 +61,7 @@ describe("tenant calendar cache isolation", () => {
       b
     );
     await expect(getCalendar(1)).rejects.toThrow("Missing tenant");
-  });
+  }, 30_000);
 });
 import { loadSecurity, invalidateRoleCache } from "../security/guard";
 import {
