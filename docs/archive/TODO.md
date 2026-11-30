@@ -41,7 +41,7 @@ Status legend: [ ] open · [x] delivered (with evidence)
 - [x] Read-only validation agent pass against this list; fixes applied.
 - [x] Checkpoint saved: f1fe7ba (pre-Drawings version).
 
-Evidence (2026-11-05): `npx tsc --noEmit` clean; `npx vitest run` 6 files / 50 tests; `pnpm build` OK; scripts/smoke.ts 23/23; validation review findings (docs/REVIEW_FIXES.md) fixed and re-verified by caller scripts (approval chain + month lock 43 checks, access tiers/REST 70 groups, recompute/EVA 11 tests). Browser/visual pass not performed. Database wiped after testing; first sign-in becomes Admin.
+Evidence (2026-11-05): `npx tsc --noEmit` clean; `npx vitest run` 6 files / 50 tests; `pnpm build` OK; scripts/smoke.ts 23/23; validation review findings (docs/archive/REVIEW_FIXES.md) fixed and re-verified by caller scripts (approval chain + month lock 43 checks, access tiers/REST 70 groups, recompute/EVA 11 tests). Browser/visual pass not performed. Database wiped after testing; first sign-in becomes Admin.
 
 ## Drawings update — supplied ZIP (2026-11-05)
 

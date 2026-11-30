@@ -29,7 +29,7 @@ Run `corepack pnpm --version` from this project root and confirm 10.18.0. Some d
    `pnpm exec tsx scripts/reconcile-daily-postings.ts PRIVATE_REPORT_PATH.json`
 3. Review suspected discrepancies. This script does not prove duplicates or correct anything. Existing customer data was not supplied or inspected during repair.
 4. Configure DATABASE_URL for the intended isolated database. Review and apply checked-in migrations in journal order using `pnpm db:migrate` (0000 through 0017). Do not use db:push to invent a fresh schema for an established database.
-5. Migration 0009 adds posting audit/replay state. It does not rewrite legacy postings. Read docs/POSTING_REPAIR.md for history and recovery limitations.
+5. Migration 0009 adds posting audit/replay state. It does not rewrite legacy postings. Read docs/archive/POSTING_REPAIR.md for history and recovery limitations.
 6. Migration 0010 adds report revisions and durable user-scoped mutation receipts. Migration 0011 adds piece production events and unique linked progress rows. Its explicit binary collation preserves case-sensitive piece identities; do not remove it when regenerating migrations. Both snapshots/journal entries are included. Neither migration backfills fictional links into legacy quantities.
 7. Migration 0012 adds transactional operator membership audit records; it does not auto-provision logins or assign legacy rows to companies. Read docs/SHARED_HOSTING.md and docs/SHARED_MIGRATION_PREFLIGHT.md before configuring company databases.
 8. If a release must be rolled back after new postings, preserve the new audit table and database backup. Do not drop audit history. Restore database and files together into a separate recovery environment and reconcile before traffic resumes. Code rollback alone does not undo business transactions.
@@ -103,7 +103,7 @@ Next safe steps: configure real tenant hosts/provider callbacks and narrowly sco
 
 ## Round 4 — model history and onboarding
 
-Apply migrations 0013 and 0014 to every company schema before starting this version. Startup now checks all new tables. Read docs/MODEL_HISTORY_REPAIR.md and docs/SHARED-AUTH-OPERATIONS.md. Migration 0013 creates normalized piece state, append-only events, and replay receipts. Legacy journals convert transactionally on first model access; retain database backups before conversion. New writes cannot be read safely by old code: recovery requires a forward fix or coordinated database/files restore, not dropping tables. Migration 0014 creates expiring invitation claims; only explicit company-admin confirmation grants membership. Invitation links are copied, never automatically emailed. OAuth provider email is not treated as verified.
+Apply migrations 0013 and 0014 to every company schema before starting this version. Startup now checks all new tables. Read docs/archive/MODEL_HISTORY_REPAIR.md and docs/SHARED-AUTH-OPERATIONS.md. Migration 0013 creates normalized piece state, append-only events, and replay receipts. Legacy journals convert transactionally on first model access; retain database backups before conversion. New writes cannot be read safely by old code: recovery requires a forward fix or coordinated database/files restore, not dropping tables. Migration 0014 creates expiring invitation claims; only explicit company-admin confirmation grants membership. Invitation links are copied, never automatically emailed. OAuth provider email is not treated as verified.
 
 Company administrators use /getting-started to save company details, create the first job, invite teammates, and reach daily reporting. Reviewers and foremen receive role-specific guidance. New company host/database/storage/initial-admin provisioning still requires an operator. Billing remains disabled and no self-service infrastructure provisioning or live subscription enforcement is claimed.
 
@@ -118,7 +118,7 @@ The repair-review archive records actual executions, measured synthetic loads, b
 
 ## Round 5 — new-company provisioning and measured synthetic capacity
 
-Billing remains disabled. Read docs/COMPANY_PROVISIONING.md and docs/CUSTOMER_LOAD_REPAIR.md. The operator-only plan/apply tool creates a new dedicated schema and restricted runtime account, applies migrations0000–0017, installs an explicitly verified initial administrator with audit, creates private storage and stages a candidate registry. It does not activate the registry, restart/deploy the app, register DNS/OAuth callbacks or enable billing. The input, generated secrets and checkpoint files must remain in protected private storage outside source and upload roots. Do not archive them.
+Billing remains disabled. Read docs/COMPANY_PROVISIONING.md and docs/archive/CUSTOMER_LOAD_REPAIR.md. The operator-only plan/apply tool creates a new dedicated schema and restricted runtime account, applies migrations0000–0017, installs an explicitly verified initial administrator with audit, creates private storage and stages a candidate registry. It does not activate the registry, restart/deploy the app, register DNS/OAuth callbacks or enable billing. The input, generated secrets and checkpoint files must remain in protected private storage outside source and upload roots. Do not archive them.
 
 Use the documented private manifest and provide PROVISIONING_ADMIN_DATABASE_URL privately. Run from the extracted project root:
 ```
@@ -138,7 +138,7 @@ This creates and removes isolated test schemas/accounts; never target customer D
 
 ## Round 6 — worker recovery and longer load evidence
 
-Read docs/WORKER_RECOVERY_REPAIR.md, docs/WEBHOOK_WORKER_REPAIR.md, docs/REPORT_WORKER_REPAIR.md and docs/CUSTOMER_LOAD_REPAIR.md. Apply migrations 0015–0017 in journal order to every company schema before restart; stop old workers first. New worker columns/tables are additive, but mixed versions are unsafe. Keep receipts and attempt history during recovery.
+Read docs/archive/WORKER_RECOVERY_REPAIR.md, docs/archive/WEBHOOK_WORKER_REPAIR.md, docs/archive/REPORT_WORKER_REPAIR.md and docs/archive/CUSTOMER_LOAD_REPAIR.md. Apply migrations 0015–0017 in journal order to every company schema before restart; stop old workers first. New worker columns/tables are additive, but mixed versions are unsafe. Keep receipts and attempt history during recovery.
 
 Scheduled reports now have durable occurrence/recipient completion records. Webhooks use leases and conditional acknowledgements with a bounded post-commit acceleration queue. Forecast recovery, SLA effects and bootstrap changes are transactional. Failed projections are quarantined after five failures and can be inspected/retried with the audited operator CLI described in the worker guide. Billing remains disabled.
 
@@ -146,4 +146,4 @@ The load harness defaults to a 600-second synthetic run, with interval latency a
 
 ## Round 7 — memory and multi-process recovery
 
-Read docs/ROUND7_REPAIR.md, docs/MEMORY_SOAK_REPAIR.md, docs/MULTI_PROCESS_RECOVERY.md and docs/REPLICA_FAILOVER.md. Billing remains disabled. No new migration follows0017; retain the complete0000–0017 chain. This round adds bounded coordination-connection monitoring and cooperative worker checkpoints, fresh shared-host permission/calendar reads, bounded legacy calendar retention and a nonrecursive missing-default fallback. New isolated verification harnesses exercise longer memory behavior and independent-process recovery. Consult the current repair review for observed results and remaining remote-infrastructure gaps; do not infer broad-sales readiness from a local soak.
+Read docs/archive/ROUND7_REPAIR.md, docs/archive/MEMORY_SOAK_REPAIR.md, docs/MULTI_PROCESS_RECOVERY.md and docs/REPLICA_FAILOVER.md. Billing remains disabled. No new migration follows0017; retain the complete0000–0017 chain. This round adds bounded coordination-connection monitoring and cooperative worker checkpoints, fresh shared-host permission/calendar reads, bounded legacy calendar retention and a nonrecursive missing-default fallback. New isolated verification harnesses exercise longer memory behavior and independent-process recovery. Consult the current repair review for observed results and remaining remote-infrastructure gaps; do not infer broad-sales readiness from a local soak.

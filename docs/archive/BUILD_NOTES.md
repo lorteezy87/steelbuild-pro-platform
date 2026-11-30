@@ -120,7 +120,7 @@ NEXT: after job_FZOcSHKu → tsc, full vitest, pnpm build, dev health/routes, ma
   (no migration 0006, no dashboards/settings/reports) → file-level merge only. No binaries changed; none copied (logo-corruption lesson).
 - TAKEN (LF-normalized): new CamiBuilder/DrawingEvidencePane/PieceVerification/VerificationWorkspace.tsx, camiModel/workspaceModel(.test).ts,
   cami.test, workspace.test, shared/cami.ts, camiProfiles.ts, workspace.ts, scripts/cami-qa.ts + workspace-qa.ts (both assert DB path
-  /steelbuild_local_test → cannot touch prod), CAMI-AUTOMATIC-BUILDER.md, VERIFICATION-ERECTION.md, docs/superpowers/*; changed ModelTab,
+  /steelbuild_local_test → cannot touch prod), CAMI-AUTOMATIC-BUILDER.md, VERIFICATION-ERECTION.md, docs/archive/superpowers/*; changed ModelTab,
   data.ts, domain.ts, stairAccuracy.test, server/drawings-model.defects.test, server/routers/model.ts (workspaceEvent + saveSettings keeps
   server journal), shared/stairs.ts (EQ.RISER notes), MANUS_IMPORT/REBUILD/STAIR-MODELING docs.
 - SKIPPED (same regressions as before): vite.config.ts (drops Manus debug collector), pnpm-workspace.yaml (placeholder allowBuilds),

@@ -27,7 +27,7 @@ Nick prefers direct, clipped answers: numbered, severity-coded, construction-PM 
 Reference docs in this repo:
 
 - `docs/RAILWAY_SELF_HOSTED.md`: hosting, backup, restore.
-- `docs/ROUND7_REPAIR.md`, `docs/MODEL_HISTORY_REPAIR.md`: last repair rounds.
+- `docs/archive/ROUND7_REPAIR.md`, `docs/archive/MODEL_HISTORY_REPAIR.md`: last repair rounds.
 
 ## 2. Secrets and access
 

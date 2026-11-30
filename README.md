@@ -28,7 +28,7 @@ server/       Express + tRPC routers, services, schedule engine, security, tenan
 shared/       Domain logic used by both sides (lift math, pay apps, units, steel shapes)
 drizzle/      Schema and migrations
 scripts/      Local setup, provisioning, backup/restore, load and acceptance checks
-docs/         Operating guides; docs/archive/ holds historical build notes
+docs/         Operating guides (index: docs/README.md); docs/archive/ holds history
 ```
 
 ## Requirements
