@@ -42,6 +42,7 @@ import { platformHealthcheck, registerReadiness } from "./readiness";
 import { sdk } from "./sdk";
 import { installGracefulShutdown } from "./shutdown";
 import { registerContentSecurityPolicy } from "./csp";
+import { registerSecurityHeaders } from "./securityHeaders";
 import {
   finalErrorHandler,
   forwardAsyncRouteErrors,
@@ -97,6 +98,8 @@ async function startServer() {
   const app = express();
   const server = createServer(app);
   app.disable("x-powered-by");
+  // Type, referrer, framing and HTTPS-only rules on every response, in every hosting mode.
+  registerSecurityHeaders(app);
   // gzip/brotli for JSON, scripts and model text. Crews on cell data were downloading every response uncompressed.
   app.use(compression({ threshold: 1024 }));
   // The host's health checker calls from its own hostname; answer it before company routing turns it away.
@@ -129,6 +132,12 @@ async function startServer() {
   // Page Content-Security-Policy, enforced; CSP_REPORT_ONLY=true reports without blocking (see csp.ts).
   if (isSelfHosted() && process.env.NODE_ENV !== "development")
     registerContentSecurityPolicy(app);
+  // Shared hosting: the same policy, reporting only until a clean report-only period on live
+  // (the path self-hosted took). CSP_ENFORCE=true then blocks, with no code change.
+  else if (sharedHosting() && process.env.NODE_ENV !== "development")
+    registerContentSecurityPolicy(app, {
+      reportOnly: process.env.CSP_ENFORCE !== "true",
+    });
   // One-time data import for self-hosted deployments (IMPORT_EXPORT_KEY); finishes before serving requests.
   if (isSelfHosted()) {
     await runStartupImport();

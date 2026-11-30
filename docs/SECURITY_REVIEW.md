@@ -1,0 +1,81 @@
+# Outside security review: scope, rules and triage
+
+Status: scope written and an internal pre-review triaged (below). The outside review itself is
+not yet commissioned; that is the owner's step. Hand this file to the reviewer as the brief.
+
+## 1. What is being reviewed
+
+SteelBuild Pro, shared hosting: one deployment, one MySQL database per company, company chosen
+by hostname (`<company>.steelbuild-pro.com`). Node 22, Express, tRPC, React, MySQL 8, Cloudflare
+R2 for files, WorkOS for sign-in, Stripe for billing (test mode), Railway for hosting (two
+processes, no disk).
+
+**Test target:** `fmsteel-rehearsal.steelbuild-pro.com` (a restored copy of real data) and a
+second company created for the review. **Not in scope for active testing:** the live company
+(`fmsteel`), the older self-hosted site, Railway/Cloudflare/WorkOS/Stripe themselves, denial of
+service, social engineering, physical access.
+
+**Given to the reviewer:** read access to the repository; two companies; in each, one account
+per role (administrator, project manager, foreman, read-only, external/passive); one API token.
+
+## 2. What we most need answered, in order
+
+| #   | Question                                                                                                    | Where to look                                                                      |
+| --- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| 1   | Can a signed-in user of company A read or change anything in company B?                                     | `server/tenancy.ts`, `server/hosting/`, storage proxy, session cookies, API tokens |
+| 2   | Can a user act beyond their privileges or outside their jobs?                                               | `server/security/guard.ts`, every `server/routers/*.ts` procedure                  |
+| 3   | Can money records be forged, double-posted or changed after lock?                                           | daily report approve/reopen, time entries, `sov.ts`, expenses, invoicing flags     |
+| 4   | Can stored files be read without rights, or an upload run as script?                                        | `server/drawingFiles.ts`, `modelImportFiles.ts`, `_core/storageProxy.ts`           |
+| 5   | Sign-in, sessions, sign-up: fixation, replay, takeover, open redirect, invitation and access-code abuse     | `_core/oidc.ts`, `_core/sdk.ts`, `_core/cookies.ts`, signup and onboarding         |
+| 6   | Billing webhook and plan limits: forged or replayed events, bypass of suspended/read-only state             | `server/hosting/` billing, `security/access.ts`                                    |
+| 7   | Injection: SQL (raw queries, search, report builder), stored/reflected script, CSV/formula, path traversal  | report builder, search, imports (schedule XML, IFC, PDF, CSV), exports             |
+| 8   | Assistant: prompt injection through job data or drawings leading to data from other jobs or other companies | `server/services/assistant/`                                                       |
+| 9   | Offline field work: encrypted drafts on the device, sync replay, stale-revision overwrite                   | `docs/OFFLINE_FIELD_WORK.md`, `docs/OFFLINE_SYNC_SERVER.md`                        |
+| 10  | Operator tools and backups: control database, restore, encryption keys, what the logs contain               | `server/cli/control.ts`, `server/control/`, `docs/SHARED_BACKUP.md`                |
+
+## 3. Rules of engagement
+
+1. Test only the two review companies. Stop and report at once if data from any other company
+   appears.
+2. No load testing, no automated scanning above 10 requests per second.
+3. Do not exfiltrate real data; prove access with one record's ID, not its contents.
+4. Secrets found (keys, tokens, passwords) are reported by location, never copied into the report.
+5. Critical findings are reported the same day by phone or message, not held for the report.
+
+## 4. What we want back
+
+A written report: each finding with severity, the exact request or steps, affected code path,
+and a suggested fix; a list of what was tested and found sound; a retest of fixed findings.
+
+## 5. Severity and how fast we act
+
+| Severity    | Meaning                                                                        | Fix target                      |
+| ----------- | ------------------------------------------------------------------------------ | ------------------------------- |
+| 🔴 Critical | Cross-company access, sign-in bypass, remote code execution, forged money      | Same day; live paused if needed |
+| 🟠 High     | Privilege escalation inside a company, file read without rights, stored script | 3 days                          |
+| 🟡 Medium   | Needs unusual conditions or leaks limited data; missing hardening              | 2 weeks                         |
+| ⚪ Low      | Informational, defense in depth                                                | Backlog, reviewed monthly       |
+
+Each finding gets a row in section 6 with owner, status and the commit that closed it.
+
+## 6. Internal pre-review, 2026-11-30 (triaged)
+
+Done before paying for outside time, so the reviewer does not spend it on these.
+
+| #   | Finding                                                                                                                                                                          | Severity  | Status                                                                                                                                 |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| P1  | Shared hosting sent no Content-Security-Policy. The policy existed but was switched on for self-hosted only.                                                                     | 🟡 Medium | **Mitigated:** now sent as Report-Only on shared hosting. **Open:** set `CSP_ENFORCE=true` after 3 clean days of `csp_violation` logs. |
+| P2  | No `Strict-Transport-Security`, `Referrer-Policy` or `X-Frame-Options` on pages (live response headers checked).                                                                 | 🟡 Medium | **Fixed:** `server/_core/securityHeaders.ts`, on every response, every hostname.                                                       |
+| P3  | Core tables had no foreign keys; a bug could leave money rows pointing at nothing.                                                                                               | 🟡 Medium | **Fixed** for 65 of 151 links (jobs, tasks, daily reports, postings, money). 86 remain app-enforced; see `docs/DATA_INTEGRITY.md`.     |
+| P4  | Permission check loaded every job on each request (slow, and a wide read on every call).                                                                                         | ⚪ Low    | **Fixed:** scoped to the job in the request.                                                                                           |
+| P5  | Dependencies: `pnpm audit --prod`.                                                                                                                                               | n/a       | **Clean** on 2026-11-30: no known vulnerabilities. Re-run before the review starts.                                                    |
+| P6  | Sign-in throttling is the identity provider's (WorkOS). The app itself rate-limits only the assistant. Sign-up, access-code entry and API tokens have no app-side attempt limit. | 🟡 Medium | **Open.** Ask the reviewer to test; add per-IP and per-account limits to sign-up, access code and token use.                           |
+| P7  | One 50 MB JSON body limit for signed-in sessions (uploads travel as JSON).                                                                                                       | ⚪ Low    | **Accepted** for now; revisit with direct-to-bucket uploads.                                                                           |
+| P8  | The restore-drill company (`fmsteel-drill`) holds a full copy of real data and has no delete command; it is suspended.                                                           | ⚪ Low    | **Open.** Add a control command to delete a company and its files.                                                                     |
+
+## 7. Before the reviewer starts
+
+1. Create the second review company and the role accounts; record them outside the repository.
+2. Re-run `pnpm audit --prod` and the orphan check (`node dist/control.js orphans`).
+3. Confirm backups are current (`node dist/control.js backups`).
+4. Decide the date P1 moves to enforced, so the reviewer tests the enforced policy.
