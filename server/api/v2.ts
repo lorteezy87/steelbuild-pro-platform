@@ -1,4 +1,6 @@
 import { getHTTPStatusCodeFromError } from "@trpc/server/http";
+import { clientAddress } from "../platform/routes";
+import { badTokenBlock, recordBadToken } from "./badTokenLimit";
 import { TRPCError } from "@trpc/server";
 import { and, eq, inArray } from "drizzle-orm";
 import express, { type Request, type Response, type Router } from "express";
@@ -44,6 +46,16 @@ class ApiError extends Error {
 }
 
 async function authenticate(req: Request, res: Response): Promise<Authed> {
+  const address = clientAddress(req);
+  const blockedFor = badTokenBlock(address);
+  if (blockedFor) {
+    res.setHeader("Retry-After", String(blockedFor));
+    throw new ApiError(
+      429,
+      "rate_limited",
+      "Too many wrong API tokens from this address. Try again later."
+    );
+  }
   const header = req.header("authorization") ?? "";
   const m = /^Bearer\s+(\S+)$/i.exec(header);
   if (!m)
@@ -58,7 +70,10 @@ async function authenticate(req: Request, res: Response): Promise<Authed> {
     .from(apiTokens)
     .where(eq(apiTokens.tokenHash, hashToken(m[1])))
     .limit(1);
-  if (!tok) throw new ApiError(401, "unauthorized", "Invalid API token");
+  if (!tok) {
+    recordBadToken(address);
+    throw new ApiError(401, "unauthorized", "Invalid API token");
+  }
   const [user] = await d
     .select()
     .from(users)

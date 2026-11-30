@@ -7,6 +7,7 @@ import {
   ensureControlSchema,
   getCompanyAccount,
   listServedCompanies,
+  readCompanyConfig,
   updateCompanyBilling,
   readRequestStats,
 } from "../control/store";
@@ -18,7 +19,11 @@ import {
   copyDiskToStore,
   fileStore,
   filesUnder,
+  objectKey,
 } from "../fileStore";
+import { deleteCompany } from "../control/deleteCompany";
+import { dropCompanyDatabase } from "../provisioning";
+import { DeleteObjectsCommand } from "@aws-sdk/client-s3";
 import { findOrphans } from "../integrity/orphans";
 import { importBackup, isImportPlan } from "../migration/importBackup";
 import { signupSettings, sweepSignups } from "../platform/signup";
@@ -49,10 +54,12 @@ import {
  *   node dist/control.js files-to-bucket [company]          copy files from disk into object storage (safe to rerun)
  *   node dist/control.js disk-check                         what still lives only on this server's disk (read-only)
  *   node dist/control.js orphans [company]                  rows pointing at rows that no longer exist (read-only)
+ *   node dist/control.js delete-company <company> [--confirm <company>]
+ *        permanently remove a suspended company's files, database and hostnames; reports only without --confirm
  *
  * It prints plan and status only. It never prints a database URL or any secret.
  */
-const usage = `Usage: node dist/control.js list | show <company> | plan <company> <${PLAN_KEYS.join("|")}> [seats] | suspend <company> | activate <company> | sweep | backup [company] | backups [company] | secrets | files [company] | files-to-bucket [company] | disk-check | orphans [company] | traffic [hours] | import-backup <company> --admin-email <address> [options]`;
+const usage = `Usage: node dist/control.js list | show <company> | plan <company> <${PLAN_KEYS.join("|")}> [seats] | suspend <company> | activate <company> | sweep | backup [company] | backups [company] | secrets | files [company] | files-to-bucket [company] | disk-check | orphans [company] | traffic [hours] | delete-company <company> [--confirm <company>] | import-backup <company> --admin-email <address> [options]`;
 
 async function main(args: string[]) {
   const [command, id, ...rest] = args;
@@ -306,6 +313,65 @@ async function main(args: string[]) {
         }
       }
       console.table(rows);
+      return;
+    }
+    case "delete-company": {
+      // Permanent. Without --confirm <company> it only reports what would be removed.
+      const i = rest.indexOf("--confirm");
+      const confirm = i >= 0 ? (rest[i + 1] ?? "") : undefined;
+      if (!id) throw new Error(usage);
+      const provisioningUrl = process.env.PROVISIONING_DATABASE_URL?.trim();
+      if (confirm !== undefined && !provisioningUrl)
+        throw new Error(
+          "PROVISIONING_DATABASE_URL is not set here, so the database could not be dropped. Nothing was changed."
+        );
+      const store = fileStore();
+      const report = await deleteCompany(id, confirm, {
+        company: async companyId => {
+          const account = await getCompanyAccount(companyId);
+          const config = account ? await readCompanyConfig(companyId) : null;
+          if (!account || !config) return null;
+          return {
+            id: account.id,
+            name: account.name,
+            status: account.status,
+            subscriptionStatus: account.subscriptionStatus,
+            stripeSubscriptionId: account.stripeSubscriptionId,
+            databaseUrl: config.config.databaseUrl,
+            hosts: config.hosts,
+          };
+        },
+        listFiles: store ? companyId => store.list(companyId) : null,
+        deleteFiles: async (companyId, keys) => {
+          if (!store) return;
+          await store.client.send(
+            new DeleteObjectsCommand({
+              Bucket: store.bucket,
+              Delete: {
+                Objects: keys.map(key => ({ Key: objectKey(companyId, key) })),
+                Quiet: true,
+              },
+            })
+          );
+        },
+        markDeleted: companyId =>
+          updateCompanyBilling(companyId, { status: "deleted" }),
+        dropDatabase: name => dropCompanyDatabase(provisioningUrl!, name),
+        removeHosts: async companyId => {
+          await controlPool().query(
+            "DELETE FROM company_hosts WHERE companyId = ?",
+            [companyId]
+          );
+        },
+        log: line => console.log(line),
+      });
+      // The report never includes the database URL: only the schema name.
+      console.log(JSON.stringify(report, null, 2));
+      if (report.blockers.length) process.exitCode = 1;
+      else if (!report.deleted)
+        console.log(
+          `Nothing was changed. To delete permanently: node dist/control.js delete-company ${id} --confirm ${id}`
+        );
       return;
     }
     case "traffic": {

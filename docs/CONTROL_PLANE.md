@@ -84,3 +84,21 @@ needs a restart either.
   them by hand once you are sure.
 - The automatic pre-migration off-site backup still covers single-company mode only (Phase 3,
   task 3.6).
+
+## Deleting a company
+
+Permanent. Use it for restore-drill copies and for a company that has left and asked for removal.
+
+```
+node dist/control.js suspend <company>
+node dist/control.js delete-company <company>                       # reports only: files, database, hostnames, blockers
+node dist/control.js delete-company <company> --confirm <company>   # deletes
+```
+
+- Refused unless the company is suspended and has no live subscription.
+- Order: marked deleted (no longer served) → files removed from the bucket → database and its account
+  dropped → hostnames released. If files remain after removal, it stops before the database.
+- Only a database carrying the company's standard name is dropped; anything else is reported and left.
+- The company's row stays, marked deleted, with billing history and terms acceptances.
+- Off-site backup archives are not touched; they age out under backup retention.
+- Needs `PROVISIONING_DATABASE_URL` in the environment it runs in.
