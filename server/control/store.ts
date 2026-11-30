@@ -1,4 +1,5 @@
 import mysql from "mysql2/promise";
+import { BAND_COUNT, type StatRow } from "../_core/requestStats";
 import { isPlanKey, type PlanKey } from "../../shared/plans";
 import { seal, unseal } from "./crypto";
 
@@ -75,6 +76,24 @@ const STATEMENTS = [
     bucket CHAR(64) NOT NULL PRIMARY KEY,
     windowStart BIGINT NOT NULL,
     hits INT NOT NULL
+  )`,
+  // Request counts per company in five-minute windows. Every app process adds to the same rows.
+  `CREATE TABLE IF NOT EXISTS request_stats (
+    windowStart BIGINT NOT NULL,
+    company VARCHAR(63) NOT NULL,
+    requests INT NOT NULL DEFAULT 0,
+    errors INT NOT NULL DEFAULT 0,
+    refused INT NOT NULL DEFAULT 0,
+    msTotal BIGINT NOT NULL DEFAULT 0,
+    b0 INT NOT NULL DEFAULT 0,
+    b1 INT NOT NULL DEFAULT 0,
+    b2 INT NOT NULL DEFAULT 0,
+    b3 INT NOT NULL DEFAULT 0,
+    b4 INT NOT NULL DEFAULT 0,
+    b5 INT NOT NULL DEFAULT 0,
+    b6 INT NOT NULL DEFAULT 0,
+    b7 INT NOT NULL DEFAULT 0,
+    PRIMARY KEY (windowStart, company)
   )`,
   `CREATE TABLE IF NOT EXISTS billing_events (
     id VARCHAR(255) NOT NULL PRIMARY KEY,
@@ -558,4 +577,71 @@ export async function countAttempt(
       ])
       .catch(() => undefined);
   return Number(rows[0]?.hits ?? 1);
+}
+
+const STAT_KEEP_MS = 35 * 24 * 60 * 60_000;
+
+/** Adds one process's counts to the shared rows. Safe to call from every process at once. */
+export async function addRequestStats(
+  rows: StatRow[],
+  q: Queryable = controlPool()
+) {
+  if (!rows.length) return;
+  const bands = Array.from({ length: BAND_COUNT }, (_, i) => `b${i}`);
+  const columns = [
+    "windowStart",
+    "company",
+    "requests",
+    "errors",
+    "refused",
+    "msTotal",
+    ...bands,
+  ];
+  const added = ["requests", "errors", "refused", "msTotal", ...bands];
+  for (let i = 0; i < rows.length; i += 200) {
+    const chunk = rows.slice(i, i + 200);
+    await q.query(
+      `INSERT INTO request_stats (${columns.join(", ")}) VALUES ${chunk
+        .map(() => `(${columns.map(() => "?").join(", ")})`)
+        .join(", ")}
+       ON DUPLICATE KEY UPDATE ${added
+         .map(c => `${c} = ${c} + VALUES(${c})`)
+         .join(", ")}`,
+      chunk.flatMap(r => [
+        r.windowStart,
+        r.company.slice(0, 63),
+        r.requests,
+        r.errors,
+        r.refused,
+        r.msTotal,
+        ...r.bands,
+      ])
+    );
+  }
+  // About one save in fifty also clears out windows older than five weeks.
+  if (Math.random() < 0.02)
+    void q
+      .query("DELETE FROM request_stats WHERE windowStart < ?", [
+        Date.now() - STAT_KEEP_MS,
+      ])
+      .catch(() => undefined);
+}
+
+export async function readRequestStats(
+  sinceMs: number,
+  q: Queryable = controlPool()
+): Promise<StatRow[]> {
+  const [rows] = await q.query<mysql.RowDataPacket[]>(
+    "SELECT * FROM request_stats WHERE windowStart >= ? ORDER BY windowStart, company",
+    [sinceMs]
+  );
+  return rows.map(r => ({
+    windowStart: Number(r.windowStart),
+    company: String(r.company),
+    requests: Number(r.requests),
+    errors: Number(r.errors),
+    refused: Number(r.refused),
+    msTotal: Number(r.msTotal),
+    bands: Array.from({ length: BAND_COUNT }, (_, i) => Number(r[`b${i}`])),
+  }));
 }

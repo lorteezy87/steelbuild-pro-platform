@@ -70,9 +70,41 @@ In Railway's log explorer:
 - Slow requests: `@event:request @ms:>2000`
 - One company: `@event:request @company:fmsteel`
 
+## Traffic report
+
+The same requests are counted per company in five-minute windows: how many, how many failed (5xx),
+how many were refused (4xx), and how long they took. Each app process adds its counts to the control
+database about once a minute, so the report covers every process. Counts are kept five weeks.
+Only the company, the outcome and the time are stored, never a path or a user.
+
+In the Railway console of the web service:
+
+```
+node dist/control.js traffic        # last 24 hours
+node dist/control.js traffic 1      # last hour
+node dist/control.js traffic 168    # last week
+```
+
+One line per company and a total: requests, errors, error %, refused, average time, the time half of
+requests came in under (p50), the time 95% came in under (p95), and the worst five minutes for
+failures. Times are the upper edge of a band (50, 100, 250, 500, 1000, 2500, 5000 ms), so "p95 500"
+means 95% took 500 ms or less.
+
+What to look for: an error % above about 1, a p95 at 2500 or more, or a worst window where most
+requests failed. Then use the request log queries above for that time to find the paths.
+
+The numbers are a table in the console, not a chart. `REQUEST_LOG=off` does not stop the counting.
+
 ## Uptime
 
-Point an uptime monitor (Sentry has one; any other works) at a company address:
+`.github/workflows/uptime.yml` asks `/api/ready` every 10 minutes and fails after three tries without
+a ready answer. GitHub emails the repository owner about a failed run (GitHub > Settings >
+Notifications > Actions). The address is `https://fmsteel.steelbuild-pro.com/api/ready` unless the
+repository variable `UPTIME_URL` is set. Two limits: GitHub can start a scheduled run several minutes
+late, and it pauses schedules in a repository with no commits for 60 days. A paid uptime monitor is
+quicker and more exact; this one costs nothing and is on now.
+
+What the check reads: point any other uptime monitor (Sentry has one; any other works) at a company address:
 `https://<company>.<base domain>/api/ready`. It answers 200 when the registry database answers and
 reports the worst backup state across companies; it answers 503 while shutting down.
 `https://<platform address>/api/health` only proves the process is serving.

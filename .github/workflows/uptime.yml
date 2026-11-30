@@ -1,0 +1,40 @@
+name: Uptime check
+
+# Asks the running service whether it is ready, every 10 minutes. A failed run emails the repository
+# owner (GitHub notification settings: Actions, "Send notifications for failed workflows only").
+# The address comes from the repository variable UPTIME_URL when set.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: uptime
+  cancel-in-progress: true
+
+jobs:
+  ready:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Ask the service whether it is ready
+        env:
+          UPTIME_URL: ${{ vars.UPTIME_URL || 'https://fmsteel.steelbuild-pro.com/api/ready' }}
+        run: |
+          # Three tries a little apart, so one dropped connection or a deploy in progress is not an alarm.
+          for attempt in 1 2 3; do
+            if body=$(curl -fsS --max-time 20 "$UPTIME_URL"); then
+              if echo "$body" | grep -q '"status":"ok"'; then
+                echo "Ready: $body"
+                exit 0
+              fi
+              echo "Attempt $attempt: answered but not ready: $body"
+            else
+              echo "Attempt $attempt: no answer from $UPTIME_URL"
+            fi
+            sleep 30
+          done
+          echo "::error::The service did not report ready in three tries."
+          exit 1

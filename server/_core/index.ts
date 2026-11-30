@@ -35,7 +35,8 @@ import { sql } from "drizzle-orm";
 import { db } from "../db";
 import { backupStatus } from "../services/offsiteBackup";
 import { sharedBackupStatus } from "../services/sharedBackup";
-import { controlPool } from "../control/store";
+import { addRequestStats, controlPool } from "../control/store";
+import { startRequestStatsFlush } from "./requestStats";
 import { sessionAwareBodyParsers } from "./bodyLimit";
 import { platformHealthcheck, registerReadiness } from "./readiness";
 import { sdk } from "./sdk";
@@ -251,6 +252,12 @@ async function startServer() {
     }
   );
   shutdown = installGracefulShutdown(server);
+  // Request counts go to the control database once a minute, and once more as the process stops.
+  if (sharedHosting() && process.env.CONTROL_DATABASE_URL) {
+    const stats = startRequestStatsFlush(rows => addRequestStats(rows));
+    for (const signal of ["SIGTERM", "SIGINT"] as const)
+      process.once(signal, () => void stats.flush());
+  }
 }
 
 startServer().catch(error => {

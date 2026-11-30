@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { RequestHandler } from "express";
 import { currentTenant } from "../tenancy";
+import { recordRequest } from "./requestStats";
 
 type Options = {
   log?: (line: string) => void;
@@ -16,8 +17,8 @@ const QUIET = /^\/api\/(health|ready)$/;
  * request ID (the same ID the browser receives in X-Request-Id and that error reports carry). Paths
  * only, never query strings or bodies. Pages and static files are not logged.
  *
- * These lines are what the latency and error-rate numbers are computed from. REQUEST_LOG=off turns
- * them off.
+ * The same numbers are counted per company for the traffic report (see requestStats.ts).
+ * REQUEST_LOG=off turns the lines off; the counting stays on.
  */
 export function requestLog(options: Options = {}): RequestHandler {
   const log = options.log ?? (line => console.log(line));
@@ -31,7 +32,7 @@ export function requestLog(options: Options = {}): RequestHandler {
       requestId = randomUUID();
       res.setHeader("X-Request-Id", requestId);
     }
-    if (!enabled || QUIET.test(req.path)) return next();
+    if (QUIET.test(req.path)) return next();
     const started = now();
     const company = currentTenant()?.id;
     const method = req.method;
@@ -40,14 +41,19 @@ export function requestLog(options: Options = {}): RequestHandler {
     const finish = (aborted: boolean) => {
       if (done) return;
       done = true;
+      const status = aborted ? 499 : res.statusCode;
+      const ms = Math.round(now() - started);
+      // Counted whether or not the lines are printed: the traffic report reads these numbers.
+      recordRequest(company, status, ms);
+      if (!enabled) return;
       log(
         JSON.stringify({
           event: "request",
           method,
           path,
           // A client that hung up before the answer was complete has no status to report.
-          status: aborted ? 499 : res.statusCode,
-          ms: Math.round(now() - started),
+          status,
+          ms,
           company,
           requestId,
         })

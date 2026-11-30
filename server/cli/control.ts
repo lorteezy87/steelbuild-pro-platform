@@ -8,7 +8,9 @@ import {
   getCompanyAccount,
   listServedCompanies,
   updateCompanyBilling,
+  readRequestStats,
 } from "../control/store";
+import { summarizeTraffic } from "../_core/requestStats";
 import { controlKeySource } from "../control/crypto";
 import { diskless, disklessProblems } from "../diskless";
 import {
@@ -50,7 +52,7 @@ import {
  *
  * It prints plan and status only. It never prints a database URL or any secret.
  */
-const usage = `Usage: node dist/control.js list | show <company> | plan <company> <${PLAN_KEYS.join("|")}> [seats] | suspend <company> | activate <company> | sweep | backup [company] | backups [company] | secrets | files [company] | files-to-bucket [company] | disk-check | orphans [company] | import-backup <company> --admin-email <address> [options]`;
+const usage = `Usage: node dist/control.js list | show <company> | plan <company> <${PLAN_KEYS.join("|")}> [seats] | suspend <company> | activate <company> | sweep | backup [company] | backups [company] | secrets | files [company] | files-to-bucket [company] | disk-check | orphans [company] | traffic [hours] | import-backup <company> --admin-email <address> [options]`;
 
 async function main(args: string[]) {
   const [command, id, ...rest] = args;
@@ -304,6 +306,24 @@ async function main(args: string[]) {
         }
       }
       console.table(rows);
+      return;
+    }
+    case "traffic": {
+      // Read-only. Requests, failures and response times per company, from every app process.
+      const hours = id === undefined ? 24 : Number(id);
+      if (!Number.isFinite(hours) || hours <= 0 || hours > 24 * 35)
+        throw new Error("Hours must be a number from 1 to 840 (35 days)");
+      const rows = await readRequestStats(Date.now() - hours * 3_600_000);
+      console.log(
+        `Last ${hours} hour${hours === 1 ? "" : "s"}. errors = 5xx, refused = 4xx. Times are band upper edges in ms.`
+      );
+      if (!rows.length) {
+        console.log(
+          "No requests recorded in that time. Counts are saved about once a minute."
+        );
+        return;
+      }
+      console.table(summarizeTraffic(rows));
       return;
     }
     case "orphans": {
