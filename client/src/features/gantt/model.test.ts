@@ -66,6 +66,21 @@ describe("Gantt day and work-calendar geometry", () => {
       expect(path).not.toContain(" L ");
     }
   );
+  it("takes one rounded turn when the successor is clear of the predecessor", () => {
+    const from = { x: 20, width: 80, startX: 20, finishX: 100 };
+    const to = { x: 180, width: 80, startX: 180, finishX: 260 };
+    expect(dependencyPath("FS", from, 20, to, 60).path).toBe(
+      "M 100 20 H 105 Q 110 20 110 25 V 55 Q 110 60 115 60 H 180"
+    );
+  });
+  it("steps between the rows when the successor starts before the predecessor ends", () => {
+    const from = { x: 20, width: 80, startX: 20, finishX: 100 };
+    const to = { x: 60, width: 80, startX: 60, finishX: 140 };
+    const path = dependencyPath("FS", from, 20, to, 60).path;
+    expect(path.startsWith("M 100 20 H 105 Q 110 20 110 25 V 35 ")).toBe(true);
+    expect(path.endsWith(" H 60")).toBe(true);
+    expect(path.match(/Q/g)?.length).toBe(4);
+  });
   it("includes active baseline and today in the timeline range", () => {
     const range = timelineRange(
       [task(1)],

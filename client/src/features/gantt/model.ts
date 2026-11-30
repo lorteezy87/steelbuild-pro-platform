@@ -235,7 +235,41 @@ export function barGeometry(
   return { x, width, startX: x, finishX: x + width };
 }
 
-/** Endpoint letters select the correct side for FS, SS, FF and SF. */
+/** A right-angle line through the points with each corner rounded. Ends on a horizontal run so the arrowhead points along it. */
+export function roundedOrthogonal(points: [number, number][], radius = 5) {
+  const pts = points.filter(
+    (p, i) => i === 0 || p[0] !== points[i - 1][0] || p[1] !== points[i - 1][1]
+  );
+  const n = (value: number) => Math.round(value * 10) / 10;
+  let path = `M ${n(pts[0][0])} ${n(pts[0][1])}`;
+  for (let i = 1; i < pts.length; i++) {
+    const [px, py] = pts[i - 1];
+    const [x, y] = pts[i];
+    const next = pts[i + 1];
+    const horizontal = y === py;
+    if (!next) {
+      path += horizontal ? ` H ${n(x)}` : ` V ${n(y)}`;
+      break;
+    }
+    const before = Math.abs(horizontal ? x - px : y - py);
+    const after = Math.abs(horizontal ? next[1] - y : next[0] - x);
+    const r = Math.max(0, Math.min(radius, before / 2, after / 2));
+    if (horizontal) {
+      const stop = x - Math.sign(x - px) * r;
+      path += ` H ${n(stop)} Q ${n(x)} ${n(y)} ${n(x)} ${n(y + Math.sign(next[1] - y) * r)}`;
+    } else {
+      const stop = y - Math.sign(y - py) * r;
+      path += ` V ${n(stop)} Q ${n(x)} ${n(y)} ${n(x + Math.sign(next[0] - x) * r)} ${n(y)}`;
+    }
+  }
+  return path;
+}
+
+/**
+ * Endpoint letters select the correct side for FS, SS, FF and SF.
+ * When the successor sits clear of the predecessor the line takes one turn down its row;
+ * when they overlap it steps between the rows and comes around.
+ */
 export function dependencyPath(
   type: string,
   from: BarGeometry,
@@ -247,13 +281,48 @@ export function dependencyPath(
   const targetFinish = type[1] === "F";
   const sx = sourceFinish ? from.finishX : from.startX;
   const tx = targetFinish ? to.finishX : to.startX;
-  const leave = sx + (sourceFinish ? 12 : -12);
-  const enter = tx + (targetFinish ? 12 : -12);
-  const middleY = fromY + (toY > fromY ? ROW_HEIGHT / 2 : -ROW_HEIGHT / 2);
+  const gap = 10;
+  let points: [number, number][];
+  let turnX: number;
+  if (sourceFinish === targetFinish) {
+    // Start to start, finish to finish: out past both bars on that side, then back in.
+    turnX = sourceFinish ? Math.max(sx, tx) + gap : Math.min(sx, tx) - gap;
+    points = [
+      [sx, fromY],
+      [turnX, fromY],
+      [turnX, toY],
+      [tx, toY],
+    ];
+  } else if (
+    fromY !== toY &&
+    (sourceFinish ? tx - sx >= gap * 2 : sx - tx >= gap * 2)
+  ) {
+    turnX = sx + (sourceFinish ? gap : -gap);
+    points = [
+      [sx, fromY],
+      [turnX, fromY],
+      [turnX, toY],
+      [tx, toY],
+    ];
+  } else {
+    turnX = sx + (sourceFinish ? gap : -gap);
+    const enter = tx + (targetFinish ? gap : -gap);
+    const middleY = fromY + (toY > fromY ? ROW_HEIGHT / 2 : -ROW_HEIGHT / 2);
+    points = [
+      [sx, fromY],
+      [turnX, fromY],
+      [turnX, middleY],
+      [enter, middleY],
+      [enter, toY],
+      [tx, toY],
+    ];
+  }
   return {
-    path: `M ${sx} ${fromY} H ${leave} V ${middleY} H ${enter} V ${toY} H ${tx}`,
-    labelX: leave + 3,
-    labelY: middleY - 3,
+    path: roundedOrthogonal(points),
+    labelX: turnX + 4,
+    labelY: fromY + (toY > fromY ? ROW_HEIGHT / 2 : -ROW_HEIGHT / 2) - 3,
+    startX: sx,
+    startY: fromY,
   };
 }
 

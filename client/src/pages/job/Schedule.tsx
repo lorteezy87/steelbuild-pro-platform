@@ -2402,25 +2402,27 @@ export default function Schedule() {
         aria-label="Schedule legend"
       >
         <span className="flex items-center gap-1.5">
-          <span className="h-2 w-5 border-b-[3px] border-x-[3px] border-[var(--ks-ink-2)]" />{" "}
+          <span className="h-[5px] w-5 bg-[var(--ks-ink-2)] [clip-path:polygon(0_0,100%_0,100%_100%,80%_55%,20%_55%,0_100%)]" />{" "}
           Summary
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-5 bg-[var(--ks-accent)]" /> Erection sequence
+          <span className="h-2.5 w-5 rounded-[3px] bg-[var(--ks-accent)]" />{" "}
+          Erection sequence
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-5 bg-[var(--ks-gantt-fill)]" /> Task
+          <span className="h-2.5 w-5 rounded-[3px] bg-[var(--ks-gantt-fill)]" />{" "}
+          Task
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="size-2 rotate-45 border border-[var(--ks-ink-2)]" />{" "}
+          <span className="size-2 rotate-45 rounded-[1px] border-2 border-[var(--ks-ink-2)]" />{" "}
           Milestone
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-5 border-2 border-[var(--ks-red-strong)]" />{" "}
+          <span className="h-2.5 w-5 rounded-[3px] border-2 border-[var(--ks-red-fill)]" />{" "}
           Critical
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="hazard h-2.5 w-5 border border-[var(--ks-rule)]" />{" "}
+          <span className="h-2.5 w-5 rounded-[3px] bg-[var(--ks-red-fill)]" />{" "}
           Delayed
         </span>
         <span className="flex items-center gap-1.5">

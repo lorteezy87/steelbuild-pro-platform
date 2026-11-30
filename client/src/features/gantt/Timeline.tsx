@@ -246,6 +246,7 @@ export function Timeline(props: TimelineProps) {
             to.index * ROW_HEIGHT + ROW_HEIGHT / 2
           ),
           externalName: "",
+          driving: props.critical && from.task.isCritical && to.task.isCritical,
         },
       ];
     }
@@ -278,6 +279,9 @@ export function Timeline(props: TimelineProps) {
         labelX: stub - 5,
         labelY: y - 16,
         externalName: `${external.projectName}: ${external.name}`,
+        driving: false,
+        startX: undefined as number | undefined,
+        startY: undefined as number | undefined,
       },
     ];
   });
@@ -303,10 +307,19 @@ export function Timeline(props: TimelineProps) {
         }}
       />
       {props.today >= first && diffDays(first, props.today) < days && (
-        <div
-          className="pointer-events-none absolute inset-y-0 z-10 border-l-2 border-[var(--ks-accent)] opacity-80"
-          style={{ left: (diffDays(first, props.today) + 0.5) * dayWidth }}
-        />
+        <>
+          <div
+            className="pointer-events-none absolute inset-y-0 bg-[var(--ks-accent)]/[0.07]"
+            style={{
+              left: diffDays(first, props.today) * dayWidth,
+              width: dayWidth,
+            }}
+          />
+          <div
+            className="pointer-events-none absolute inset-y-0 z-10 border-l-2 border-[var(--ks-accent)]"
+            style={{ left: (diffDays(first, props.today) + 0.5) * dayWidth }}
+          />
+        </>
       )}
       <svg
         className="pointer-events-none absolute inset-0 z-[12] overflow-visible"
@@ -320,67 +333,115 @@ export function Timeline(props: TimelineProps) {
             viewBox="0 0 10 10"
             refX="9"
             refY="5"
-            markerWidth="6"
-            markerHeight="6"
+            markerUnits="userSpaceOnUse"
+            markerWidth="7"
+            markerHeight="7"
             orient="auto-start-reverse"
           >
             <path d="M 0 0 L 10 5 L 0 10 z" fill="context-stroke" />
           </marker>
         </defs>
-        {connectors.map(({ dep, path, labelX, labelY, externalName }) => (
-          <g
-            key={dep.id}
-            role="button"
-            tabIndex={0}
-            aria-label={`${dep.type} dependency${dep.lagDays ? `, ${dep.lagDays} day lag` : ""}${externalName ? ` — ${externalName}` : ""}. Open link details.`}
-            onClick={() => props.onSelectDependency(dep.id)}
-            onKeyDown={event => {
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                props.onSelectDependency(dep.id);
-              }
-            }}
-            className="cursor-pointer"
-          >
-            <title>
-              {externalName ? `${externalName} — ` : ""}
-              {dep.type} · {dep.lagDays} day lag. Click to inspect
-              {props.editable ? " or remove" : ""}.
-            </title>
-            <path
-              d={path}
-              stroke="transparent"
-              strokeWidth="12"
-              fill="none"
-              style={{ pointerEvents: "stroke" }}
-            />
-            <path
-              d={path}
-              stroke={
-                props.selectedDependency === dep.id
-                  ? "var(--ks-accent)"
-                  : "var(--ks-muted)"
-              }
-              strokeOpacity={props.selectedDependency === dep.id ? 1 : 0.55}
-              strokeLinejoin="round"
-              strokeWidth={props.selectedDependency === dep.id ? 2 : 1}
-              strokeDasharray={externalName ? "3 2" : undefined}
-              fill="none"
-              markerEnd={`url(#${markerId})`}
-            />
-            {(props.zoom === "day" ||
-              props.selectedDependency === dep.id ||
-              externalName) && (
-              <text x={labelX} y={labelY} fontSize="9" fill="var(--ks-ink-2)">
-                {externalName ? "EXT " : ""}
-                {dep.type}
-                {dep.lagDays
-                  ? ` ${dep.lagDays > 0 ? "+" : ""}${dep.lagDays}d`
-                  : ""}
-              </text>
-            )}
-          </g>
-        ))}
+        {connectors.map(
+          ({
+            dep,
+            path,
+            labelX,
+            labelY,
+            externalName,
+            driving,
+            startX,
+            startY,
+          }) => {
+            const picked = props.selectedDependency === dep.id;
+            const stroke = picked
+              ? "var(--ks-accent)"
+              : driving
+                ? "var(--ks-red-fill)"
+                : "var(--ks-ink-2)";
+            return (
+              <g
+                key={dep.id}
+                role="button"
+                tabIndex={0}
+                aria-label={`${dep.type} dependency${dep.lagDays ? `, ${dep.lagDays} day lag` : ""}${externalName ? ` — ${externalName}` : ""}. Open link details.`}
+                onClick={() => props.onSelectDependency(dep.id)}
+                onKeyDown={event => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    props.onSelectDependency(dep.id);
+                  }
+                }}
+                className="group/link cursor-pointer outline-none"
+              >
+                <title>
+                  {externalName ? `${externalName} — ` : ""}
+                  {dep.type} · {dep.lagDays} day lag. Click to inspect
+                  {props.editable ? " or remove" : ""}.
+                </title>
+                <path
+                  d={path}
+                  stroke="transparent"
+                  strokeWidth="12"
+                  fill="none"
+                  style={{ pointerEvents: "stroke" }}
+                />
+                {/* A paper-colored line under the link keeps it readable where it crosses bars and grid lines. */}
+                <path
+                  d={path}
+                  stroke="var(--ks-paper)"
+                  strokeWidth="4"
+                  strokeOpacity="0.85"
+                  fill="none"
+                />
+                <path
+                  d={path}
+                  stroke={stroke}
+                  strokeOpacity={picked || driving ? 1 : 0.6}
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                  strokeWidth={picked ? 2.25 : driving ? 1.75 : 1.25}
+                  strokeDasharray={externalName ? "3 3" : undefined}
+                  fill="none"
+                  markerEnd={`url(#${markerId})`}
+                  className="group-hover/link:[stroke-opacity:1] group-hover/link:[stroke-width:2.25] group-hover/link:[stroke:var(--ks-accent)] group-focus-visible/link:[stroke-opacity:1] group-focus-visible/link:[stroke-width:2.25] group-focus-visible/link:[stroke:var(--ks-accent)]"
+                />
+                {startX !== undefined && startY !== undefined && (
+                  <circle
+                    cx={startX}
+                    cy={startY}
+                    r={picked ? 3 : 2.25}
+                    fill="var(--ks-paper)"
+                    stroke={stroke}
+                    strokeWidth="1.25"
+                    className="group-hover/link:[stroke:var(--ks-accent)]"
+                  />
+                )}
+                {/* Finish to start with no lag is the normal case and needs no tag. */}
+                {(picked ||
+                  externalName ||
+                  (props.zoom === "day" &&
+                    (dep.type !== "FS" || !!dep.lagDays))) && (
+                  <text
+                    x={labelX}
+                    y={labelY}
+                    fontSize="9.5"
+                    fontWeight="600"
+                    fill={picked ? "var(--ks-accent-ink)" : "var(--ks-ink-2)"}
+                    stroke="var(--ks-paper)"
+                    strokeWidth="3"
+                    paintOrder="stroke"
+                  >
+                    {externalName ? "EXT " : ""}
+                    {dep.type}
+                    {dep.lagDays
+                      ? ` ${dep.lagDays > 0 ? "+" : ""}${dep.lagDays}d`
+                      : ""}
+                  </text>
+                )}
+              </g>
+            );
+          }
+        )}
         {preview?.mode === "link" &&
           (() => {
             const source = rowById.get(preview.taskId);
@@ -431,16 +492,19 @@ export function Timeline(props: TimelineProps) {
               : task.percentComplete
           )
         );
-        const tone =
-          task.kind === "sequence"
+        const late = task.scheduleHealth === "delayed" && pct < 100;
+        const tone = late
+          ? "var(--ks-red-fill)"
+          : task.kind === "sequence"
             ? "var(--ks-accent)"
             : "var(--ks-gantt-fill)";
+        const picked = props.selectedId === task.id;
         return (
           <div
             key={task.id}
             className={cn(
               "absolute inset-x-0",
-              props.selectedId === task.id && "bg-[var(--ks-accent-soft)]/50"
+              picked && "bg-[var(--ks-accent-soft)]/60"
             )}
             style={{ top, height: ROW_HEIGHT }}
           >
@@ -469,7 +533,7 @@ export function Timeline(props: TimelineProps) {
                 data-gantt-task={task.id}
                 data-summary={summary ? "true" : undefined}
                 className={cn(
-                  "group absolute z-20 select-none rounded-[4px] focus-visible:outline-2 focus-visible:outline-[var(--ks-accent)]",
+                  "group absolute z-20 select-none rounded-[5px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ks-accent)]",
                   canDrag && "cursor-grab active:cursor-grabbing",
                   !canDrag && "cursor-pointer",
                   preview?.targetId === task.id &&
@@ -484,10 +548,15 @@ export function Timeline(props: TimelineProps) {
                   top: ROW_HEIGHT / 2 - 10,
                   height: 20,
                   touchAction: canDrag ? "none" : "auto",
-                  outline: highlight
-                    ? "2px solid var(--ks-red-strong)"
-                    : undefined,
-                  outlineOffset: highlight ? 2 : undefined,
+                  // Critical: a red ring. Open in the task panel: an accent ring. Both sit off the bar on a paper gap.
+                  boxShadow:
+                    summary || task.kind === "milestone"
+                      ? undefined
+                      : highlight
+                        ? "0 0 0 1.5px var(--ks-paper), 0 0 0 3.5px var(--ks-red-fill)"
+                        : picked
+                          ? "0 0 0 1.5px var(--ks-paper), 0 0 0 3.5px var(--ks-accent)"
+                          : undefined,
                 }}
                 title={`${task.name}\n${fmtDate(start)} — ${fmtDate(finish)} · ${Math.round(pct)}%\n${summary ? (props.editable ? "Summary: drag to shift every task under it by work days." : "Summary: dates roll up from detail tasks.") : task.schedulingMode === "manual" ? "Manual: drag shifts start and finish." : "Automatic: drag sets Start No Earlier Than; dependencies still apply."}${task.constraintViolated ? "\nSchedule constraint violated." : ""}`}
                 onClick={() => props.onOpen(task.id)}
@@ -510,13 +579,14 @@ export function Timeline(props: TimelineProps) {
                     height="20"
                     className="pointer-events-none overflow-visible"
                   >
+                    {/* A bracket: a 6px rail with a foot at each end. The accent run along it is progress. */}
                     <path
-                      d={`M0 0 H${bar.width} V4 L${Math.max(0, bar.width - 5)} 11 V5 H5 V11 L0 4 Z`}
+                      d={`M0 3 H${bar.width} V13 L${Math.max(0, bar.width - 7)} 9 H7 L0 13 Z`}
                       fill="var(--ks-ink-2)"
                     />
                     <rect
                       x="0"
-                      y="0"
+                      y="3"
                       width={(bar.width * pct) / 100}
                       height="3"
                       fill="var(--ks-accent)"
@@ -524,35 +594,51 @@ export function Timeline(props: TimelineProps) {
                   </svg>
                 ) : task.kind === "milestone" ? (
                   <div
-                    className={cn(
-                      "pointer-events-none absolute left-[2px] top-[3px] size-[11px] rotate-45 border border-[var(--ks-ink-2)]",
-                      task.scheduleHealth === "delayed" && "hazard"
-                    )}
+                    className="pointer-events-none absolute left-[1px] top-[4px] size-[12px] rotate-45 rounded-[2px] border-2"
                     style={{
+                      borderColor:
+                        highlight || late
+                          ? "var(--ks-red-fill)"
+                          : "var(--ks-ink-2)",
                       backgroundColor:
-                        pct === 100 ? "var(--ks-ink-2)" : "var(--ks-paper)",
+                        pct === 100
+                          ? "var(--ks-ink-2)"
+                          : late
+                            ? "var(--ks-red-soft)"
+                            : "var(--ks-paper)",
+                      boxShadow: picked
+                        ? "0 0 0 2px var(--ks-paper), 0 0 0 4px var(--ks-accent)"
+                        : undefined,
                     }}
                   />
                 ) : (
                   <div
-                    className="pointer-events-none absolute inset-0 overflow-hidden rounded-[4px] border"
+                    className="pointer-events-none absolute inset-0 overflow-hidden rounded-[5px] shadow-[0_1px_2px_rgba(16,24,40,0.16)]"
                     style={{
-                      borderColor: tone,
-                      backgroundColor:
-                        task.kind === "sequence"
-                          ? "var(--ks-accent-soft)"
-                          : "var(--ks-gray-soft)",
+                      // Remaining work is a tint of the bar's color; done work is the solid color.
+                      backgroundColor: `color-mix(in srgb, ${tone} 24%, var(--ks-paper))`,
+                      boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${tone} 60%, transparent)`,
                     }}
                   >
                     <div
-                      className="absolute inset-y-0 left-0 opacity-80"
+                      className="absolute inset-y-0 left-0"
                       style={{ width: `${pct}%`, backgroundColor: tone }}
                     />
-                    {task.scheduleHealth === "delayed" && (
-                      <div className="hazard absolute inset-0" />
+                    {pct > 0 && pct < 100 && (
+                      <div
+                        className="absolute inset-y-0 w-px bg-[var(--ks-paper)]/70"
+                        style={{ left: `${pct}%` }}
+                      />
                     )}
-                    {bar.width > 70 && (
-                      <span className="num absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[2px] bg-[var(--ks-paper)] px-1 text-[10px] text-[var(--ks-ink)]">
+                    {bar.width > 46 && (
+                      <span
+                        className="num absolute top-1/2 -translate-y-1/2 text-[10px] font-semibold leading-none"
+                        style={
+                          pct >= 50
+                            ? { left: 6, color: "#fff" }
+                            : { right: 6, color: "var(--ks-ink)" }
+                        }
+                      >
                         {Math.round(pct)}%
                       </span>
                     )}
