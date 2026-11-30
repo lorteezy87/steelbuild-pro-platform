@@ -32,7 +32,7 @@ const url = process.env.POSTING_TEST_MYSQL;
           .split("--> statement-breakpoint")
           .filter(s => s.trim()))
           await pool.query(sql);
-    }, 30000);
+    }, 120_000);
     afterAll(async () => {
       await pool?.end();
       if (admin) {

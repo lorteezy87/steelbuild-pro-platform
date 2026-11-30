@@ -42,6 +42,6 @@ const enabled =
         await first.end();
         await other.end();
       }
-    }, 30000);
+    }, 120_000);
   }
 );

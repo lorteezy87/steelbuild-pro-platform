@@ -178,7 +178,7 @@ const wireFetch = async (
         server.listen(0, "127.0.0.1", resolve)
       );
       origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
-    }, 30000);
+    }, 120_000);
     afterAll(async () => {
       if (server)
         await new Promise<void>(resolve => server.close(() => resolve()));

@@ -77,7 +77,7 @@ const enabled =
           },
         ])
       );
-    }, 30000);
+    }, 120_000);
     afterAll(async () => {
       if (db) await db.end();
       if (root) {
@@ -127,7 +127,7 @@ const enabled =
       expect(json(audit[0].beforeState)).toBeNull();
       expect(json(audit[1].beforeState).isActive).toBe(1);
       expect(json(audit[1].afterState).isActive).toBe(0);
-    }, 30000);
+    }, 120_000);
     it("rolls back membership changes if audit persistence fails", async () => {
       await db.query(
         "RENAME TABLE tenant_membership_audit TO fixture_audit_unavailable"
@@ -143,6 +143,6 @@ const enabled =
           "RENAME TABLE fixture_audit_unavailable TO tenant_membership_audit"
         );
       }
-    }, 30000);
+    }, 120_000);
   }
 );

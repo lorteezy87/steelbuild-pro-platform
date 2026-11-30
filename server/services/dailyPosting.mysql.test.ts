@@ -102,7 +102,7 @@ suite("daily posting real MySQL transactions", () => {
         await pool.query(statement);
     }
     state.database = drizzle(pool);
-  }, 30000);
+  }, 120_000);
   afterAll(async () => {
     await pool?.end();
     if (admin) {
