@@ -1,3 +1,4 @@
+import mysql from "mysql2/promise";
 import { isPlanKey, PLAN_KEYS } from "../../shared/plans";
 import { accessFor, seatLimit } from "../billing/entitlements";
 import {
@@ -16,6 +17,7 @@ import {
   fileStore,
   filesUnder,
 } from "../fileStore";
+import { findOrphans } from "../integrity/orphans";
 import { importBackup, isImportPlan } from "../migration/importBackup";
 import { signupSettings, sweepSignups } from "../platform/signup";
 import { listBackups, s3Client } from "../services/offsiteBackup";
@@ -44,10 +46,11 @@ import {
  *   node dist/control.js files [company]                    where each company's files are: disk and bucket counts
  *   node dist/control.js files-to-bucket [company]          copy files from disk into object storage (safe to rerun)
  *   node dist/control.js disk-check                         what still lives only on this server's disk (read-only)
+ *   node dist/control.js orphans [company]                  rows pointing at rows that no longer exist (read-only)
  *
  * It prints plan and status only. It never prints a database URL or any secret.
  */
-const usage = `Usage: node dist/control.js list | show <company> | plan <company> <${PLAN_KEYS.join("|")}> [seats] | suspend <company> | activate <company> | sweep | backup [company] | backups [company] | secrets | files [company] | files-to-bucket [company] | disk-check | import-backup <company> --admin-email <address> [options]`;
+const usage = `Usage: node dist/control.js list | show <company> | plan <company> <${PLAN_KEYS.join("|")}> [seats] | suspend <company> | activate <company> | sweep | backup [company] | backups [company] | secrets | files [company] | files-to-bucket [company] | disk-check | orphans [company] | import-backup <company> --admin-email <address> [options]`;
 
 async function main(args: string[]) {
   const [command, id, ...rest] = args;
@@ -301,6 +304,48 @@ async function main(args: string[]) {
         }
       }
       console.table(rows);
+      return;
+    }
+    case "orphans": {
+      // Read-only. The step before foreign keys: a key cannot be added while its link has orphans.
+      const companies = (await listServedCompanies()).filter(
+        c => !id || c.id === id
+      );
+      if (!companies.length)
+        throw new Error(`Unknown company: ${id ?? "(none)"}`);
+      let total = 0;
+      for (const c of companies) {
+        const connection = await mysql.createConnection({
+          uri: c.config.databaseUrl,
+          connectTimeout: 10_000,
+        });
+        try {
+          const report = await findOrphans(connection);
+          const rows = report.findings.reduce((n, f) => n + f.orphans, 0);
+          total += rows;
+          console.log(
+            `${c.id}: ${report.checked} links checked, ${report.findings.length} with orphans (${rows} rows)${report.skipped.length ? `, ${report.skipped.length} not in this database` : ""}`
+          );
+          if (report.findings.length)
+            console.table(
+              report.findings.map(f => ({
+                link: f.link,
+                pointsAt: f.parent,
+                orphanRows: f.orphans,
+                missingIds: f.missing.join(", "),
+                linkRequired: f.required,
+              }))
+            );
+        } finally {
+          await connection.end().catch(() => undefined);
+        }
+      }
+      console.log(
+        total
+          ? `RESULT: ${total} orphan rows. Foreign keys for those links cannot be added until they are cleaned up.`
+          : "RESULT: no orphan rows. Every checked link is ready for a foreign key."
+      );
+      if (total) process.exitCode = 1;
       return;
     }
     case "import-backup": {

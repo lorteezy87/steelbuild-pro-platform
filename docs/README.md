@@ -27,6 +27,7 @@ describes the current product.
 | What happens when a process dies         | [REPLICA_FAILOVER.md](REPLICA_FAILOVER.md), [MULTI_PROCESS_RECOVERY.md](MULTI_PROCESS_RECOVERY.md) |
 | Add a company by hand                    | [COMPANY_PROVISIONING.md](COMPANY_PROVISIONING.md)                                                 |
 | Check a company before a schema change   | [SHARED_MIGRATION_PREFLIGHT.md](SHARED_MIGRATION_PREFLIGHT.md)                                     |
+| Rows pointing at deleted rows            | [DATA_INTEGRITY.md](DATA_INTEGRITY.md)                                                             |
 | Move a self-hosted site in               | [MOVE_SELF_HOSTED.md](MOVE_SELF_HOSTED.md)                                                         |
 | Outbound email                           | [EMAIL.md](EMAIL.md)                                                                               |
 | The pilot's boundaries                   | [ISOLATED_PILOT.md](ISOLATED_PILOT.md)                                                             |
