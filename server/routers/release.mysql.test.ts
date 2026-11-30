@@ -254,13 +254,33 @@ const values = (over: Record<string, unknown> = {}) => ({
       await expect(attempt()).rejects.toThrow(/Missing privilege/);
   });
 
-  it("shows a checklist whose sequence is gone so it can be removed", async () => {
+  it("removes a checklist with its sequence (foreign key), and with its job", async () => {
+    await api.save({ projectId: 1, sequenceTaskId: 11, values: values() });
+    await api.save({ projectId: 2, sequenceTaskId: 20, values: values() });
+    await pool.query("DELETE FROM tasks WHERE id = 11");
+    const count = async () =>
+      (
+        (await pool.query("SELECT COUNT(*) AS n FROM sequence_releases")) as any
+      )[0][0].n;
+    expect(await count()).toBe(1);
+    await pool.query("DELETE FROM tasks WHERE projectId = 2");
+    await pool.query("DELETE FROM projects WHERE id = 2");
+    expect(await count()).toBe(0);
+    // The database refuses a checklist that points at nothing.
+    await expect(
+      pool.query(
+        "INSERT INTO sequence_releases(projectId, sequenceTaskId, gates) VALUES(1, 999, '{}')"
+      )
+    ).rejects.toThrow(/foreign key constraint/i);
+  });
+
+  it("shows a checklist whose sequence was turned into a plain task so it can be removed", async () => {
     const { id } = await api.save({
       projectId: 1,
       sequenceTaskId: 11,
       values: values({ nextAction: "x" }),
     });
-    await pool.query("DELETE FROM tasks WHERE id = 11");
+    await pool.query("UPDATE tasks SET kind = 'task' WHERE id = 11");
     const list = await api.list({ projectId: 1 });
     expect(list.sequences).toHaveLength(1);
     expect(list.orphans).toHaveLength(1);

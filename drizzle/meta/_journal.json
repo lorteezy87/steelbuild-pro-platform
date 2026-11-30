@@ -176,6 +176,13 @@
       "when": 1796010934002,
       "tag": "0024_sequence_releases",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "5",
+      "when": 1796016729035,
+      "tag": "0025_foreign_keys_owned_rows",
+      "breakpoints": true
     }
   ]
 }

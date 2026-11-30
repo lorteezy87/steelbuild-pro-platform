@@ -49,6 +49,25 @@ describe("table links", () => {
     }
   });
 
+  it("has every foreign key in the schema on the list of links", () => {
+    const listed = new Set(
+      RELATIONS.map(r => `${r.table}.${r.column}>${r.parent}`)
+    );
+    const declared: string[] = [];
+    for (const table of Object.values(schema)) {
+      if (!(table instanceof MySqlTable)) continue;
+      const config = getTableConfig(table);
+      for (const key of config.foreignKeys) {
+        const ref = key.reference();
+        declared.push(
+          `${config.name}.${ref.columns[0].name}>${getTableConfig(ref.foreignTable).name}`
+        );
+      }
+    }
+    expect(declared.length).toBeGreaterThan(0);
+    expect(declared.filter(key => !listed.has(key))).toEqual([]);
+  });
+
   it("lists no link twice", () => {
     const keys = RELATIONS.map(
       r => `${r.table}.${r.column}>${r.parent}|${r.when?.equals ?? ""}`

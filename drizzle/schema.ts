@@ -89,7 +89,9 @@ export const calendarExceptions = mysqlTable(
   "calendar_exceptions",
   {
     id: id(),
-    calendarId: int("calendarId").notNull(),
+    calendarId: int("calendarId")
+      .notNull()
+      .references(() => calendars.id, { onDelete: "cascade" }),
     date: day("date").notNull(),
     name: varchar("name", { length: 128 }),
     isWorking: boolean("isWorking").default(false).notNull(),
@@ -160,7 +162,9 @@ export const rolePrivileges = mysqlTable(
   "role_privileges",
   {
     id: id(),
-    roleId: int("roleId").notNull(),
+    roleId: int("roleId")
+      .notNull()
+      .references(() => securityRoles.id, { onDelete: "cascade" }),
     privilege: varchar("privilege", { length: 64 }).notNull(),
     effect: varchar("effect", { length: 8 }).default("grant").notNull(),
   },
@@ -340,7 +344,9 @@ export const checklistItems = mysqlTable(
   "checklist_items",
   {
     id: id(),
-    taskId: int("taskId").notNull(),
+    taskId: int("taskId")
+      .notNull()
+      .references(() => tasks.id, { onDelete: "cascade" }),
     text: varchar("text", { length: 500 }).notNull(),
     done: boolean("done").default(false).notNull(),
     sortOrder: int("sortOrder").default(0).notNull(),
@@ -620,7 +626,9 @@ export const wfStates = mysqlTable(
   "wf_states",
   {
     id: id(),
-    appId: int("appId").notNull(),
+    appId: int("appId")
+      .notNull()
+      .references(() => wfApps.id, { onDelete: "cascade" }),
     name: varchar("name", { length: 64 }).notNull(),
     /** start | active | end */
     category: varchar("category", { length: 8 }).default("active").notNull(),
@@ -634,7 +642,9 @@ export const wfTransitions = mysqlTable(
   "wf_transitions",
   {
     id: id(),
-    appId: int("appId").notNull(),
+    appId: int("appId")
+      .notNull()
+      .references(() => wfApps.id, { onDelete: "cascade" }),
     fromStateId: int("fromStateId").notNull(),
     toStateId: int("toStateId").notNull(),
     name: varchar("name", { length: 64 }).notNull(),
@@ -647,7 +657,9 @@ export const wfSlaPolicies = mysqlTable(
   "wf_sla_policies",
   {
     id: id(),
-    appId: int("appId").notNull(),
+    appId: int("appId")
+      .notNull()
+      .references(() => wfApps.id, { onDelete: "cascade" }),
     stateId: int("stateId").notNull(),
     /** null = any priority */
     priority: varchar("priority", { length: 16 }),
@@ -754,7 +766,9 @@ export const customFieldValues = mysqlTable(
   "custom_field_values",
   {
     id: id(),
-    defId: int("defId").notNull(),
+    defId: int("defId")
+      .notNull()
+      .references(() => customFieldDefs.id, { onDelete: "cascade" }),
     entityType: varchar("entityType", { length: 64 }).notNull(),
     entityId: int("entityId").notNull(),
     value: json("value"),
@@ -933,7 +947,9 @@ export const documentVersions = mysqlTable(
   "document_versions",
   {
     id: id(),
-    documentId: int("documentId").notNull(),
+    documentId: int("documentId")
+      .notNull()
+      .references(() => documents.id, { onDelete: "cascade" }),
     revision: varchar("revision", { length: 16 }).notNull(),
     fileKey: varchar("fileKey", { length: 500 }).notNull(),
     url: varchar("url", { length: 1000 }).notNull(),
@@ -1012,7 +1028,9 @@ export const drawingRevisions = mysqlTable(
   "drawing_revisions",
   {
     id: id(),
-    sheetId: int("sheetId").notNull(),
+    sheetId: int("sheetId")
+      .notNull()
+      .references(() => drawingSheets.id, { onDelete: "cascade" }),
     number: int("number").notNull(),
     /** draft | checked | issued | superseded */
     state: varchar("state", { length: 12 }).default("draft").notNull(),
@@ -1097,7 +1115,9 @@ export const drawingMarks = mysqlTable(
   {
     id: id(),
     projectId: int("projectId").notNull(),
-    sheetId: int("sheetId").notNull(),
+    sheetId: int("sheetId")
+      .notNull()
+      .references(() => drawingSheets.id, { onDelete: "cascade" }),
     rev: int("rev").notNull(),
     page: int("page").default(1).notNull(),
     kind: varchar("kind", { length: 16 }).notNull(),
@@ -1119,7 +1139,9 @@ export const drawingScales = mysqlTable(
   "drawing_scales",
   {
     id: id(),
-    sheetId: int("sheetId").notNull(),
+    sheetId: int("sheetId")
+      .notNull()
+      .references(() => drawingSheets.id, { onDelete: "cascade" }),
     rev: int("rev").notNull(),
     page: int("page").default(1).notNull(),
     feetPerWidth: double("feetPerWidth").notNull(),
@@ -1202,7 +1224,9 @@ export const webhookDeliveries = mysqlTable(
   "webhook_deliveries",
   {
     id: id(),
-    webhookId: int("webhookId").notNull(),
+    webhookId: int("webhookId")
+      .notNull()
+      .references(() => webhooks.id, { onDelete: "cascade" }),
     deliveryId: varchar("deliveryId", { length: 64 }).notNull(),
     event: varchar("event", { length: 64 }).notNull(),
     payload: json("payload").notNull(),
@@ -1416,7 +1440,9 @@ export const modelImportElements = mysqlTable(
   "model_import_elements",
   {
     id: id(),
-    importId: int("importId").notNull(),
+    importId: int("importId")
+      .notNull()
+      .references(() => modelImports.id, { onDelete: "cascade" }),
     projectId: int("projectId").notNull(),
     guid: varchar("guid", { length: 32 }).notNull(),
     ifcType: varchar("ifcType", { length: 64 }).notNull(),
@@ -1666,7 +1692,9 @@ export const assistantMemoryLinks = mysqlTable(
   "assistant_memory_links",
   {
     id: id(),
-    memoryId: int("memoryId").notNull(),
+    memoryId: int("memoryId")
+      .notNull()
+      .references(() => assistantMemories.id, { onDelete: "cascade" }),
     /** about_job | about_person | about_company | about_sheet | about_piece | supersedes */
     relation: varchar("relation", { length: 16 }).notNull(),
     targetId: varchar("targetId", { length: 64 }).notNull(),
@@ -1738,7 +1766,9 @@ export const payAppLines = mysqlTable(
   "pay_app_lines",
   {
     id: id(),
-    payAppId: int("payAppId").notNull(),
+    payAppId: int("payAppId")
+      .notNull()
+      .references(() => payApps.id, { onDelete: "cascade" }),
     sovLineId: int("sovLineId").notNull(),
     thisPeriod: double("thisPeriod").default(0).notNull(),
     stored: double("stored").default(0).notNull(),
@@ -1796,8 +1826,12 @@ export const taskGates = mysqlTable(
   {
     id: id(),
     projectId: int("projectId").notNull(),
-    taskId: int("taskId").notNull(),
-    recordId: int("recordId").notNull(),
+    taskId: int("taskId")
+      .notNull()
+      .references(() => tasks.id, { onDelete: "cascade" }),
+    recordId: int("recordId")
+      .notNull()
+      .references(() => readinessRecords.id, { onDelete: "cascade" }),
     createdAt: createdAt(),
   },
   t => [
@@ -1813,9 +1847,13 @@ export const sequenceReleases = mysqlTable(
   "sequence_releases",
   {
     id: id(),
-    projectId: int("projectId").notNull(),
+    projectId: int("projectId")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
     /** The sequence (a task of kind "sequence") this checklist releases. */
-    sequenceTaskId: int("sequenceTaskId").notNull(),
+    sequenceTaskId: int("sequenceTaskId")
+      .notNull()
+      .references(() => tasks.id, { onDelete: "cascade" }),
     reviewDate: day("reviewDate"),
     /** Nine gates, each ready | not_ready | not_required. */
     gates: json("gates").$type<ReleaseGates>().notNull(),

@@ -28,7 +28,37 @@ five of the missing ids. It exits with a failure code when any are found, so it 
 `linkRequired` says whether the column may be empty: an orphan in a required column cannot be fixed
 by clearing the link; the row has to be re-pointed or removed.
 
-## From here to foreign keys
+## Foreign keys in place
+
+The first group covers rows that belong entirely to one parent and mean nothing without it. Deleting
+the parent deletes them (`ON DELETE CASCADE`), which is what the application code already did by
+hand, children first. The database now also refuses a new row that points at a parent that is not
+there.
+
+| Rows                                                   | Belong to              |
+| ------------------------------------------------------ | ---------------------- |
+| `checklist_items`, `task_gates`, `sequence_releases`   | their task             |
+| `task_gates`                                           | their readiness record |
+| `sequence_releases`                                    | their job              |
+| `drawing_revisions`, `drawing_marks`, `drawing_scales` | their drawing sheet    |
+| `document_versions`                                    | their document         |
+| `pay_app_lines`                                        | their pay application  |
+| `calendar_exceptions`                                  | their calendar         |
+| `role_privileges`                                      | their security role    |
+| `model_import_elements`                                | their model import     |
+| `wf_states`, `wf_transitions`, `wf_sla_policies`       | their log type         |
+| `assistant_memory_links`                               | their memory           |
+| `webhook_deliveries`                                   | their webhook          |
+| `custom_field_values`                                  | their field definition |
+
+That is 19 of the 150 links. Backup, restore and import already switch foreign key checks off while
+they load a whole database, so table order does not matter there.
+
+Not yet covered, on purpose: links into `projects`, `users` and `tasks` from the busy tables (time
+entries, daily reports, production events, postings). Those need a decision per link on what
+deleting the parent should do, and a look at locking under load before they go in.
+
+## From here to the rest
 
 1. Run the check on every company. Clean data means the link is ready.
 2. For each link with orphans, decide per link: remove the orphan rows, re-point them, or clear the

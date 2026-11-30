@@ -495,7 +495,7 @@ export default function Readiness() {
           )}
         </Panel>
         {orphans.length > 0 && (
-          <Panel title="Checklists whose sequence was deleted">
+          <Panel title="Checklists whose sequence is no longer a sequence">
             <ul className="divide-y divide-[var(--ks-rule)]">
               {orphans.map(orphan => (
                 <li
@@ -515,7 +515,7 @@ export default function Readiness() {
                         destructive
                         disabled={removeOrphan.isPending}
                         title={`Remove ${orphan.label}?`}
-                        body="Its sequence no longer exists, so it cannot be released or edited."
+                        body="Its sequence was changed into a plain task, so it cannot be released or edited."
                         confirmLabel="Remove checklist"
                         onConfirm={() => removeOrphan.mutate({ id: orphan.id })}
                       >

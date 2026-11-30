@@ -111,7 +111,7 @@ export const releaseRouter = router({
           const row = bySequence.get(sequence.id);
           return { sequence, record: row ? view(row, true) : null };
         }),
-        // Checklists whose sequence was deleted or is no longer a sequence: shown so they can be removed.
+        // Checklists whose task is no longer a sequence: shown so they can be removed. (A deleted sequence takes its checklist with it.)
         orphans: rows
           .filter(row => !known.has(row.sequenceTaskId))
           .map(row => view(row, false)),

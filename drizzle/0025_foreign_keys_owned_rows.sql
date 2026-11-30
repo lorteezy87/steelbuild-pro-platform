@@ -1,0 +1,19 @@
+ALTER TABLE `assistant_memory_links` ADD CONSTRAINT `assistant_memory_links_memoryId_assistant_memories_id_fk` FOREIGN KEY (`memoryId`) REFERENCES `assistant_memories`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `calendar_exceptions` ADD CONSTRAINT `calendar_exceptions_calendarId_calendars_id_fk` FOREIGN KEY (`calendarId`) REFERENCES `calendars`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `checklist_items` ADD CONSTRAINT `checklist_items_taskId_tasks_id_fk` FOREIGN KEY (`taskId`) REFERENCES `tasks`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `custom_field_values` ADD CONSTRAINT `custom_field_values_defId_custom_field_defs_id_fk` FOREIGN KEY (`defId`) REFERENCES `custom_field_defs`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `document_versions` ADD CONSTRAINT `document_versions_documentId_documents_id_fk` FOREIGN KEY (`documentId`) REFERENCES `documents`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `drawing_marks` ADD CONSTRAINT `drawing_marks_sheetId_drawing_sheets_id_fk` FOREIGN KEY (`sheetId`) REFERENCES `drawing_sheets`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `drawing_revisions` ADD CONSTRAINT `drawing_revisions_sheetId_drawing_sheets_id_fk` FOREIGN KEY (`sheetId`) REFERENCES `drawing_sheets`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `drawing_scales` ADD CONSTRAINT `drawing_scales_sheetId_drawing_sheets_id_fk` FOREIGN KEY (`sheetId`) REFERENCES `drawing_sheets`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `model_import_elements` ADD CONSTRAINT `model_import_elements_importId_model_imports_id_fk` FOREIGN KEY (`importId`) REFERENCES `model_imports`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `pay_app_lines` ADD CONSTRAINT `pay_app_lines_payAppId_pay_apps_id_fk` FOREIGN KEY (`payAppId`) REFERENCES `pay_apps`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `role_privileges` ADD CONSTRAINT `role_privileges_roleId_security_roles_id_fk` FOREIGN KEY (`roleId`) REFERENCES `security_roles`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `sequence_releases` ADD CONSTRAINT `sequence_releases_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `sequence_releases` ADD CONSTRAINT `sequence_releases_sequenceTaskId_tasks_id_fk` FOREIGN KEY (`sequenceTaskId`) REFERENCES `tasks`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `task_gates` ADD CONSTRAINT `task_gates_taskId_tasks_id_fk` FOREIGN KEY (`taskId`) REFERENCES `tasks`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `task_gates` ADD CONSTRAINT `task_gates_recordId_readiness_records_id_fk` FOREIGN KEY (`recordId`) REFERENCES `readiness_records`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `webhook_deliveries` ADD CONSTRAINT `webhook_deliveries_webhookId_webhooks_id_fk` FOREIGN KEY (`webhookId`) REFERENCES `webhooks`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `wf_sla_policies` ADD CONSTRAINT `wf_sla_policies_appId_wf_apps_id_fk` FOREIGN KEY (`appId`) REFERENCES `wf_apps`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `wf_states` ADD CONSTRAINT `wf_states_appId_wf_apps_id_fk` FOREIGN KEY (`appId`) REFERENCES `wf_apps`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `wf_transitions` ADD CONSTRAINT `wf_transitions_appId_wf_apps_id_fk` FOREIGN KEY (`appId`) REFERENCES `wf_apps`(`id`) ON DELETE cascade ON UPDATE no action;
