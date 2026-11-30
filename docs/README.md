@@ -17,6 +17,8 @@ describes the current product.
 | Monitoring         | [MONITORING.md](MONITORING.md): error reports, request log, uptime check                              |
 | Local setup        | [LOCAL_EDITION.md](LOCAL_EDITION.md), and the root [README](../README.md)                             |
 
+For a buyer's first-round questions, start with [diligence/](diligence/README.md).
+
 ## Running the hosted service
 
 | Task                                     | Guide                                                                                              |

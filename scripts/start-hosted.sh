@@ -51,7 +51,8 @@ fi
 
 if [ "$SHARED_HOSTING" = "true" ]; then
   # Creates the company named by BOOTSTRAP_COMPANY_ID if it is new, then migrates every company's schema.
-  # NOTE: the automatic pre-migration off-site backup below covers single-company mode only.
+  # A company with a pending schema change is backed up off site first (hosted-bootstrap does it);
+  # a failed backup stops the boot before the schema is touched. MIGRATE_WITHOUT_BACKUP=true overrides once.
   $AS_APP node dist/hosted-bootstrap.js
   exec $AS_APP node dist/index.js
 fi

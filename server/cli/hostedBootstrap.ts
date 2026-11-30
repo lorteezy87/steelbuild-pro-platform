@@ -1,4 +1,8 @@
 import { spawnSync } from "node:child_process";
+import {
+  protectBeforeMigration,
+  protectDeps,
+} from "../services/sharedPreMigrationBackup";
 import { withControlLock } from "../control/lock";
 import { closeControlPool, controlEnabled } from "../control/store";
 import { assertDisklessReady } from "../diskless";
@@ -14,7 +18,10 @@ async function main() {
   console.log(
     `[bootstrap] ${companies.length} compan${companies.length === 1 ? "y" : "ies"} registered${created ? " (1 new)" : ""}`
   );
+  // A company whose schema is about to change is backed up off site first; a failed backup stops here.
+  const protect = await protectDeps();
   for (const company of companies) {
+    await protectBeforeMigration(company, protect);
     let done = false;
     for (let attempt = 1; attempt <= 24 && !done; attempt++) {
       const result = spawnSync(

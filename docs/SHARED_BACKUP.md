@@ -28,6 +28,19 @@ The server checks hourly, starting two minutes after it starts, and backs up any
 
 `/api/ready` on any hostname reports one word for the whole server: `ok`, `pending` (not checked yet), `stale` (some archive is more than a day overdue), `failed` (the last pass could not back something up) or `off`. Point an uptime monitor at it.
 
+## Before a schema change
+
+At start, before a company's schema is changed, that company is backed up off site. This happens
+only when a migration is pending on a database that already holds data.
+
+- A failed backup stops the start before the schema is touched; the previous version keeps serving.
+- An archive less than 15 minutes old counts, so a retried start does not upload twice.
+- `MIGRATE_WITHOUT_BACKUP=true` skips it for one start. Remove the variable afterwards.
+- Without backup settings there is nothing to take; the start logs a warning and goes on.
+- With no server disk, the backup first fetches the company's files from the bucket, so a start
+  that changes the schema takes longer. If the host's health-check timeout is shorter than that,
+  the deploy fails safely; raise the timeout and deploy again.
+
 ## Commands
 
 Run inside the server's container.

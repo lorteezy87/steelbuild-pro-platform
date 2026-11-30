@@ -1,0 +1,32 @@
+# Backup and restore evidence
+
+Design and commands: `../SHARED_BACKUP.md`.
+
+## What runs
+
+- Every company and the company registry are backed up to an S3-compatible bucket, daily by
+  default, checked hourly. 14 archives are kept per company.
+- Each archive holds the company's full database and files, is encrypted with AES-256-GCM before
+  upload, and carries row counts and a checksum.
+- `/api/ready` reports backup health for the whole server (`ok`, `pending`, `stale`, `failed`,
+  `off`); the uptime check reads it every 10 minutes.
+- Before a company's schema is changed, that company is backed up; a failed backup stops the
+  change (`server/services/sharedPreMigrationBackup.ts`, added 2026-11-30).
+
+## Restore drill, 2026-11-30
+
+| Step                      | Result                                                                                     |
+| ------------------------- | ------------------------------------------------------------------------------------------ |
+| Source                    | Newest off-site archive of the live company                                                |
+| Target                    | A new, separate company (`fmsteel-drill`), created suspended                               |
+| Database                  | Restored; row counts matched the archive's manifest for every table                        |
+| Files                     | 1,229 files, 644.6 MB, all placed in object storage, none on server disk                   |
+| Defect found by the drill | First run left files on the server's disk only. Fixed the same day and the drill repeated. |
+| Orphan check afterwards   | 151 links checked, 0 orphans, on all four companies                                        |
+
+## Not yet proven
+
+- A restore timed end to end against a stated recovery-time target.
+- A restore performed by someone other than the developer, from the written steps alone.
+- Loss of the encryption key is unrecoverable by design; where the offline copy is kept is the
+  owner's record, not in this repository.
