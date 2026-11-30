@@ -1,12 +1,14 @@
 import { Loading, PageHeader, TabStrip } from "@/components/ks/Layout";
 import { CrewHistory } from "@/features/crew/CrewHistory";
 import { CrewHours } from "@/features/crew/CrewHours";
+import { CrewRoster } from "@/features/crew/CrewRoster";
 import { ManpowerBoard } from "@/features/crew/ManpowerBoard";
 import { useRefData } from "@/lib/ref";
 import { useLocation } from "wouter";
 
 const TABS = [
   { key: "hours", label: "Enter hours", path: "/crew" },
+  { key: "roster", label: "Weekly roster", path: "/crew/roster" },
   {
     key: "lookahead",
     label: "3-week manpower look-ahead",
@@ -51,9 +53,11 @@ export default function Crew({ params }: { params: { tab?: string } }) {
         subtitle={
           active === "hours"
             ? "Enter each worker's regular and overtime hours by job for the week. Saved hours count toward job cost."
-            : active === "lookahead"
-              ? "People available from the register against what each job needs, day by day for three weeks."
-              : "Every hour added, changed or removed, with who did it and when."
+            : active === "roster"
+              ? "Everyone in the register: hours each day across all jobs, and the total for the week."
+              : active === "lookahead"
+                ? "People available from the register against what each job needs, day by day for three weeks."
+                : "Every hour added, changed or removed, with who did it and when."
         }
         className="border-b-0 pb-3"
       />
@@ -65,6 +69,8 @@ export default function Crew({ params }: { params: { tab?: string } }) {
       />
       {active === "hours" ? (
         <CrewHours />
+      ) : active === "roster" ? (
+        <CrewRoster />
       ) : active === "lookahead" ? (
         <ManpowerBoard />
       ) : (

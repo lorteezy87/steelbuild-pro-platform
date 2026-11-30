@@ -310,11 +310,66 @@ try {
     "a save the server never received stays on screen and is sent again by itself"
   );
 
+  // ---------- Weekly roster ----------
+  await page.getByRole("button", { name: "Weekly roster" }).click();
+  await page.locator("table[data-roster]").waitFor();
+  const rosterRow = async who =>
+    (await page.locator(`tr[data-worker="${who}"] td`).allInnerTexts()).map(t =>
+      t.replace(/\s+/g, " ").trim()
+    );
+  // Blake: Mon 10, Tue 7.5, Wed 8, all regular.
+  assert.deepEqual((await rosterRow("Blake Chen")).slice(1, 11), [
+    "10",
+    "7.5",
+    "8",
+    "–",
+    "–",
+    "–",
+    "–",
+    "25.5",
+    "–",
+    "25.5",
+  ]);
+  // Alex: 8 a day on Riverside Mon-Wed with 2 overtime on Monday, plus 4 on Hilltop on Monday.
+  const alex = await rosterRow("Alex Rivera");
+  assert.deepEqual(alex.slice(1, 4), ["14 2 OT", "8", "8"]);
+  assert.deepEqual(alex.slice(8, 11), ["28", "2", "30"]);
+  assert.match(alex[11], /\(26\).*\(4\)/);
+  // Someone in the register with nothing this week is still listed.
+  const drew = await rosterRow("Drew Patel");
+  assert.equal(drew[10], "–");
+  assert.equal(drew[11], "No hours this week");
+  const sum = Number((await q("SELECT SUM(hours) h FROM time_entries"))[0].h);
+  assert.equal(
+    (await page.locator("tr[data-total] [data-week-total]").innerText()).trim(),
+    String(sum),
+    "the roster total is every hour stored for the week"
+  );
+  await page.getByText("Show people with no hours").click();
+  await page
+    .locator('tr[data-worker="Drew Patel"]')
+    .waitFor({ state: "detached" });
+  assert.equal(
+    (await page.locator("tr[data-total] [data-week-total]").innerText()).trim(),
+    String(sum)
+  );
+  if (evidence)
+    await page.screenshot({
+      path: path.join(evidence, "crew-roster.png"),
+      fullPage: true,
+    });
+  ok(
+    "the weekly roster lists everyone in the register with hours for each day and the week total"
+  );
+
   // ---------- History ----------
   await page.getByRole("button", { name: "Hours history" }).click();
   await page.getByText("8 h changed to 10 h").waitFor();
   await page.getByText("Removed 8 h").waitFor();
-  assert.equal(await page.locator("tbody tr").count(), 16);
+  // The list was on screen earlier and refreshes on return: wait for the refreshed rows.
+  await page.waitForFunction(
+    () => document.querySelectorAll("tbody tr").length === 16
+  );
   assert.deepEqual(
     await q(
       "SELECT action, COUNT(*) n FROM time_entry_history GROUP BY action ORDER BY action"

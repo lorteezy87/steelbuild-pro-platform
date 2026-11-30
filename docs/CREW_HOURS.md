@@ -11,6 +11,11 @@ A manager enters the week's hours for the crew, by job.
 - **Copy last week's crew** brings the same people onto the same jobs with blank hours; **Copy
   crew and hours** brings last week's numbers too, to be checked before saving.
 - **Export week (CSV)** is the sheet to send out for verification before payroll.
+- Weekly roster (`/crew/roster`): everyone in the People register, the hours each had on each day
+  across all jobs and all sources, regular, overtime and week total, and which jobs. Read-only;
+  filter by name or job role, hide people with no hours, export CSV. Hours on jobs the viewer does
+  not manage count in the totals as "other jobs" without the job named. Built from `crew.week` by
+  `shared/crewRoster.ts`.
 - There is no Save button. The hours screen and the look-ahead save by themselves about a second
   after the last keystroke, and at once when the tab is hidden or the screen is left. A line under
   the toolbar always says which it is: "Everything on this screen is saved", "Saving…", or "Not
