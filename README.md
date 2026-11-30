@@ -34,7 +34,7 @@ docs/         Operating guides; docs/archive/ holds historical build notes
 ## Requirements
 
 - Node.js 22 or newer
-- pnpm 10.18.0 (pinned in `packageManager`; use Corepack)
+- pnpm 10.34.9 (pinned in `packageManager`; use Corepack)
 - MySQL 8
 - Optional, for drawing title-block OCR: Python 3, Pillow, Tesseract (`pnpm setup:ocr`)
 
@@ -42,7 +42,7 @@ docs/         Operating guides; docs/archive/ holds historical build notes
 
 ```sh
 corepack enable
-corepack prepare pnpm@10.18.0 --activate
+corepack prepare pnpm@10.34.9 --activate
 pnpm install --frozen-lockfile
 
 cp .env.example .env        # then set DATABASE_URL to an empty MySQL 8 database

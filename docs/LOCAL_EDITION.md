@@ -31,7 +31,7 @@ Close other editing sessions and run `npm run backup:local` from this folder. It
 
 ## Installation and development
 
-This computer is already configured. On another Windows computer, install Node 22.12+, Ubuntu WSL and mysql-server inside Ubuntu. Install dependencies with `npx pnpm@10.18.0 install --frozen-lockfile`, then run `npm run setup:local`, `npm run build`, and `npm run start:local`. Setup creates a dedicated database/user and .env and refuses to overwrite an existing .env or database.
+This computer is already configured. On another Windows computer, install Node 22.12+, Ubuntu WSL and mysql-server inside Ubuntu. Install dependencies with `npx pnpm@10.34.9 install --frozen-lockfile`, then run `npm run setup:local`, `npm run build`, and `npm run start:local`. Setup creates a dedicated database/user and .env and refuses to overwrite an existing .env or database.
 
 Use `npm run start:local` for normal use so MySQL stays running. `npm run dev` starts development mode when MySQL is already running. `npm run check` checks TypeScript and `npm test` runs unit tests.
 

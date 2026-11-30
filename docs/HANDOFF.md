@@ -14,7 +14,7 @@ Nick prefers direct, clipped answers: numbered, severity-coded, construction-PM 
 
 | Item          | Value                                                                                                                                                                   |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Stack         | React, tRPC, Express, Drizzle, MySQL 8; pnpm 10.18.0; Vite/esbuild; vitest                                                                                              |
+| Stack         | React, tRPC, Express, Drizzle, MySQL 8; pnpm 10.34.9; Vite/esbuild; vitest                                                                                              |
 | Host          | Railway project **steelbuild-pro** (`4123de6e-7a38-40c7-bcca-628d02380401`), env **production**                                                                         |
 | Services      | **web**: Dockerfile, service `ba92b901-f537-43cf-ba87-b4d489a372b3`, volume **web-volume** at `/data`, 5 GB. **MySQL**: volume **mysql-volume**, 5 GB                   |
 | Mode          | Single-company self-hosted: `LOCAL_MODE=true` + `PUBLIC_ORIGIN` (password login). Multi-company (`SHARED_HOSTING`) is deferred because Nick has no second company yet   |
