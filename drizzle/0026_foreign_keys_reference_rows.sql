@@ -1,0 +1,14 @@
+ALTER TABLE `contacts` ADD CONSTRAINT `contacts_companyId_companies_id_fk` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `daily_report_crew` ADD CONSTRAINT `daily_report_crew_jobRoleId_job_roles_id_fk` FOREIGN KEY (`jobRoleId`) REFERENCES `job_roles`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `daily_report_equipment` ADD CONSTRAINT `daily_report_equipment_equipmentId_equipment_id_fk` FOREIGN KEY (`equipmentId`) REFERENCES `equipment`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `deliveries` ADD CONSTRAINT `deliveries_fabricatorCompanyId_companies_id_fk` FOREIGN KEY (`fabricatorCompanyId`) REFERENCES `companies`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `equipment` ADD CONSTRAINT `equipment_vendorCompanyId_companies_id_fk` FOREIGN KEY (`vendorCompanyId`) REFERENCES `companies`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `equipment_bookings` ADD CONSTRAINT `equipment_bookings_equipmentId_equipment_id_fk` FOREIGN KEY (`equipmentId`) REFERENCES `equipment`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `expenses` ADD CONSTRAINT `expenses_expenseCodeId_expense_codes_id_fk` FOREIGN KEY (`expenseCodeId`) REFERENCES `expense_codes`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `project_companies` ADD CONSTRAINT `project_companies_companyId_companies_id_fk` FOREIGN KEY (`companyId`) REFERENCES `companies`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `projects` ADD CONSTRAINT `projects_calendarId_calendars_id_fk` FOREIGN KEY (`calendarId`) REFERENCES `calendars`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `task_assignments` ADD CONSTRAINT `task_assignments_jobRoleId_job_roles_id_fk` FOREIGN KEY (`jobRoleId`) REFERENCES `job_roles`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `task_assignments` ADD CONSTRAINT `task_assignments_equipmentId_equipment_id_fk` FOREIGN KEY (`equipmentId`) REFERENCES `equipment`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `time_entries` ADD CONSTRAINT `time_entries_timeCodeId_time_codes_id_fk` FOREIGN KEY (`timeCodeId`) REFERENCES `time_codes`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `users` ADD CONSTRAINT `users_jobRoleId_job_roles_id_fk` FOREIGN KEY (`jobRoleId`) REFERENCES `job_roles`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `users` ADD CONSTRAINT `users_calendarId_calendars_id_fk` FOREIGN KEY (`calendarId`) REFERENCES `calendars`(`id`) ON DELETE restrict ON UPDATE no action;

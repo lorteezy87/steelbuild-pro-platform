@@ -183,6 +183,13 @@
       "when": 1796016729035,
       "tag": "0025_foreign_keys_owned_rows",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "5",
+      "when": 1796019196326,
+      "tag": "0026_foreign_keys_reference_rows",
+      "breakpoints": true
     }
   ]
 }

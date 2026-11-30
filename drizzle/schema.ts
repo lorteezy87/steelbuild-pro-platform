@@ -43,10 +43,14 @@ export const users = mysqlTable("users", {
   title: varchar("title", { length: 128 }),
   phone: varchar("phone", { length: 64 }),
   supervisorId: int("supervisorId"),
-  jobRoleId: int("jobRoleId"),
+  jobRoleId: int("jobRoleId").references(() => jobRoles.id, {
+    onDelete: "restrict",
+  }),
   costRate: double("costRate"),
   billRate: double("billRate"),
-  calendarId: int("calendarId"),
+  calendarId: int("calendarId").references(() => calendars.id, {
+    onDelete: "restrict",
+  }),
   isActive: boolean("isActive").default(true).notNull(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
@@ -116,7 +120,9 @@ export const contacts = mysqlTable(
   "contacts",
   {
     id: id(),
-    companyId: int("companyId").notNull(),
+    companyId: int("companyId")
+      .notNull()
+      .references(() => companies.id, { onDelete: "restrict" }),
     name: varchar("name", { length: 200 }).notNull(),
     title: varchar("title", { length: 128 }),
     email: varchar("email", { length: 320 }),
@@ -132,7 +138,9 @@ export const equipment = mysqlTable("equipment", {
   type: varchar("type", { length: 32 }).default("crane").notNull(),
   capacity: varchar("capacity", { length: 64 }),
   ownership: varchar("ownership", { length: 16 }).default("rented").notNull(),
-  vendorCompanyId: int("vendorCompanyId"),
+  vendorCompanyId: int("vendorCompanyId").references(() => companies.id, {
+    onDelete: "restrict",
+  }),
   hourlyRate: double("hourlyRate").default(0).notNull(),
   standbyRate: double("standbyRate").default(0).notNull(),
   /** shared/equipmentPricing.ts CHARGE_BASES: hour | day_used | day | week | month | best */
@@ -204,7 +212,9 @@ export const projects = mysqlTable(
     projectType: varchar("projectType", { length: 64 }),
     priority: varchar("priority", { length: 16 }).default("normal").notNull(),
     managerId: int("managerId"),
-    calendarId: int("calendarId"),
+    calendarId: int("calendarId").references(() => calendars.id, {
+      onDelete: "restrict",
+    }),
     startDate: day("startDate"),
     deadline: day("deadline"),
     plannedStart: day("plannedStart"),
@@ -248,7 +258,9 @@ export const projectCompanies = mysqlTable(
   {
     id: id(),
     projectId: int("projectId").notNull(),
-    companyId: int("companyId").notNull(),
+    companyId: int("companyId")
+      .notNull()
+      .references(() => companies.id, { onDelete: "restrict" }),
     /** gc | fabricator | detailer | eor | architect | owner */
     role: varchar("role", { length: 32 }).notNull(),
   },
@@ -333,8 +345,12 @@ export const taskAssignments = mysqlTable(
     id: id(),
     taskId: int("taskId").notNull(),
     userId: int("userId"),
-    jobRoleId: int("jobRoleId"),
-    equipmentId: int("equipmentId"),
+    jobRoleId: int("jobRoleId").references(() => jobRoles.id, {
+      onDelete: "restrict",
+    }),
+    equipmentId: int("equipmentId").references(() => equipment.id, {
+      onDelete: "restrict",
+    }),
     allocationPct: double("allocationPct").default(100).notNull(),
   },
   t => [index("ta_task").on(t.taskId), index("ta_user").on(t.userId)]
@@ -412,7 +428,10 @@ export const deliveries = mysqlTable(
     sequenceTaskId: int("sequenceTaskId"),
     loadNumber: varchar("loadNumber", { length: 32 }).notNull(),
     description: varchar("description", { length: 500 }),
-    fabricatorCompanyId: int("fabricatorCompanyId"),
+    fabricatorCompanyId: int("fabricatorCompanyId").references(
+      () => companies.id,
+      { onDelete: "restrict" }
+    ),
     needDate: day("needDate"),
     promisedDate: day("promisedDate"),
     shippedDate: day("shippedDate"),
@@ -463,7 +482,9 @@ export const dailyReportCrew = mysqlTable(
     reportId: int("reportId").notNull(),
     userId: int("userId"),
     workerName: varchar("workerName", { length: 200 }),
-    jobRoleId: int("jobRoleId"),
+    jobRoleId: int("jobRoleId").references(() => jobRoles.id, {
+      onDelete: "restrict",
+    }),
     taskId: int("taskId"),
     stHours: double("stHours").default(0).notNull(),
     otHours: double("otHours").default(0).notNull(),
@@ -476,7 +497,9 @@ export const dailyReportEquipment = mysqlTable(
   {
     id: id(),
     reportId: int("reportId").notNull(),
-    equipmentId: int("equipmentId").notNull(),
+    equipmentId: int("equipmentId")
+      .notNull()
+      .references(() => equipment.id, { onDelete: "restrict" }),
     operatingHours: double("operatingHours").default(0).notNull(),
     standbyHours: double("standbyHours").default(0).notNull(),
     cost: double("cost").default(0).notNull(),
@@ -525,7 +548,9 @@ export const timeEntries = mysqlTable(
     projectId: int("projectId").notNull(),
     taskId: int("taskId"),
     wfItemId: int("wfItemId"),
-    timeCodeId: int("timeCodeId"),
+    timeCodeId: int("timeCodeId").references(() => timeCodes.id, {
+      onDelete: "restrict",
+    }),
     entryDate: day("entryDate").notNull(),
     hours: double("hours").notNull(),
     notes: varchar("notes", { length: 500 }),
@@ -566,7 +591,9 @@ export const expenses = mysqlTable(
     id: id(),
     projectId: int("projectId").notNull(),
     userId: int("userId").notNull(),
-    expenseCodeId: int("expenseCodeId"),
+    expenseCodeId: int("expenseCodeId").references(() => expenseCodes.id, {
+      onDelete: "restrict",
+    }),
     expenseDate: day("expenseDate").notNull(),
     description: varchar("description", { length: 500 }),
     vendor: varchar("vendor", { length: 200 }),
@@ -1354,7 +1381,9 @@ export const equipmentBookings = mysqlTable(
   "equipment_bookings",
   {
     id: id(),
-    equipmentId: int("equipmentId").notNull(),
+    equipmentId: int("equipmentId")
+      .notNull()
+      .references(() => equipment.id, { onDelete: "restrict" }),
     projectId: int("projectId").notNull(),
     taskId: int("taskId"),
     startDate: day("startDate").notNull(),

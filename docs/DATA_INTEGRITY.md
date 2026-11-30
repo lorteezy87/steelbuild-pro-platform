@@ -51,7 +51,20 @@ there.
 | `webhook_deliveries`                                   | their webhook          |
 | `custom_field_values`                                  | their field definition |
 
-That is 19 of the 150 links. Backup, restore and import already switch foreign key checks off while
+The second group covers reference records: things other rows point at and that the application
+never deletes (it switches them off with "active" instead). The database now refuses to delete one
+while anything still uses it (`ON DELETE RESTRICT`).
+
+| Reference record | Used by                                                              |
+| ---------------- | -------------------------------------------------------------------- |
+| Job role         | crew lines on daily reports, task assignments, people                |
+| Time code        | time entries                                                         |
+| Expense code     | expenses                                                             |
+| Calendar         | jobs, people                                                         |
+| Company          | contacts, deliveries (fabricator), equipment (vendor), job companies |
+| Equipment        | daily report equipment, equipment bookings, task assignments         |
+
+That is 33 of the 150 links. Backup, restore and import already switch foreign key checks off while
 they load a whole database, so table order does not matter there.
 
 Not yet covered, on purpose: links into `projects`, `users` and `tasks` from the busy tables (time
