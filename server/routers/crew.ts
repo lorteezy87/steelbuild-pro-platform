@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, gte, inArray, lt, lte } from "drizzle-orm";
 import { z } from "zod";
 import {
+  crewRoster,
   jobRoles,
   projects,
   timeCodes,
@@ -40,6 +41,10 @@ import { assertTimeUnlocked, getTimeLock, laborRateFor } from "./time";
  * the week is entered once.
  *
  * Every create, change and removal is written to time_entry_history in the same transaction.
+ *
+ * The screen saves by itself as people type, so a save can arrive with lines that have no hours yet:
+ * those are kept as the week's assignments (crew_roster), which is what keeps a worker on a job
+ * between visits.
  */
 const weekOf = (start: string) =>
   Array.from({ length: 7 }, (_, i) => addCalendarDays(start, i));
@@ -144,8 +149,24 @@ export const crewRouter = router({
         .from(projects)
         .where(inArray(projects.id, scopeIds))
         .orderBy(asc(projects.code), asc(projects.name));
-      const withHours = new Set(mine.map(e => e.projectId));
-      const workerIds = new Set(mine.map(e => e.userId));
+      // Who is assigned to which job this week, hours or not.
+      const roster = await d
+        .select({ userId: crewRoster.userId, projectId: crewRoster.projectId })
+        .from(crewRoster)
+        .where(
+          and(
+            eq(crewRoster.weekStart, days[0]),
+            inArray(crewRoster.projectId, scopeIds)
+          )
+        );
+      const withHours = new Set([
+        ...mine.map(e => e.projectId),
+        ...roster.map(r => r.projectId),
+      ]);
+      const workerIds = new Set([
+        ...mine.map(e => e.userId),
+        ...roster.map(r => r.userId),
+      ]);
       const people = await d
         .select({
           id: users.id,
@@ -188,6 +209,7 @@ export const crewRouter = router({
           cost: fin(e.projectId) ? e.costAmount : null,
         })),
         elsewhere,
+        roster,
         codes: {
           regularId: codes.regular?.id ?? null,
           overtimeId: codes.overtime?.id ?? null,
@@ -283,6 +305,7 @@ export const crewRouter = router({
 
       const changes: TimeChange[] = [];
       let fingerprint = "";
+      let assignments = 0;
       await d.transaction(async tx => {
         const all = await tx
           .select()
@@ -480,6 +503,44 @@ export const crewRouter = router({
             });
         }
         await recordTimeHistory(tx, ctx.user, "crew", changes);
+
+        // The week's assignments: every line sent, with or without hours, on the caller's jobs.
+        const assigned = await tx
+          .select()
+          .from(crewRoster)
+          .where(
+            and(
+              eq(crewRoster.weekStart, days[0]),
+              inArray(crewRoster.projectId, Array.from(scope))
+            )
+          );
+        const wanted = new Set(
+          input.lines.map(l => `${l.userId}:${l.projectId}`)
+        );
+        const have = new Set(assigned.map(r => `${r.userId}:${r.projectId}`));
+        const gone = assigned.filter(
+          r => !wanted.has(`${r.userId}:${r.projectId}`)
+        );
+        if (gone.length)
+          await tx.delete(crewRoster).where(
+            inArray(
+              crewRoster.id,
+              gone.map(r => r.id)
+            )
+          );
+        const added = input.lines.filter(
+          l => !have.has(`${l.userId}:${l.projectId}`)
+        );
+        if (added.length)
+          await tx.insert(crewRoster).values(
+            added.map(l => ({
+              weekStart: days[0],
+              userId: l.userId,
+              projectId: l.projectId,
+              createdBy: ctx.user.id,
+            }))
+          );
+        assignments = added.length + gone.length;
         const after = await tx
           .select({
             id: timeEntries.id,
@@ -519,6 +580,8 @@ export const crewRouter = router({
         created: changes.filter(c => c.action === "create").length,
         updated: changes.filter(c => c.action === "update").length,
         removed: changes.filter(c => c.action === "delete").length,
+        /** Workers added to or taken off a job for the week, hours aside. */
+        assignments,
         fingerprint,
       };
     }),

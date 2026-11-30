@@ -16,12 +16,14 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronsRight,
+  CircleCheck,
   Download,
+  Loader2,
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { dow, downloadCsv, monthDay, PickerButton, SaveBar } from "./shared";
+import { dow, downloadCsv, monthDay, PickerButton } from "./shared";
 
 const cellKey = (projectId: number, day: string) => `${projectId}:${day}`;
 
@@ -98,7 +100,6 @@ export function ManpowerBoard() {
     { start },
     { enabled: !!ref, refetchOnWindowFocus: false }
   );
-  const saveNeeds = trpc.manpower.setNeeds.useMutation();
   const setOut = trpc.manpower.setOut.useMutation();
   const setRoles = trpc.manpower.setRoles.useMutation();
   const data = query.data;
@@ -114,25 +115,107 @@ export function ManpowerBoard() {
   const [outFrom, setOutFrom] = useState<string | null>(null);
   const [outTo, setOutTo] = useState<string | null>(null);
   const [outReason, setOutReason] = useState("");
-  const shownStart = useRef(start);
-  useEffect(() => {
-    if (shownStart.current === start) return;
-    shownStart.current = start;
-    setDraft(new Map());
-    setInvalid(new Set());
-    setGeneration(n => n + 1);
-  }, [start]);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
+  const [saving, setSaving] = useState(false);
+  /** Bumped after each save attempt so the next one is considered. */
+  const [attempt, setAttempt] = useState(0);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const inFlight = useRef<Promise<boolean> | null>(null);
+  /** The draft the server refused, as text: not sent again until it changes. */
+  const refused = useRef<string | null>(null);
 
   const dirty = draft.size > 0;
+  const draftSig = Array.from(draft)
+    .map(([key, n]) => `${key}=${n}`)
+    .sort()
+    .join(";");
+
+  /** Send the numbers typed so far. Resolves true when the server holds them. */
+  function saveNow(): Promise<boolean> {
+    if (inFlight.current) return inFlight.current.then(() => false);
+    const sent = new Map(draftRef.current);
+    if (!sent.size) return Promise.resolve(true);
+    const sentSig = Array.from(sent)
+      .map(([key, n]) => `${key}=${n}`)
+      .sort()
+      .join(";");
+    setSaving(true);
+    const run = (async () => {
+      try {
+        await utils.client.manpower.setNeeds.mutate({
+          cells: Array.from(sent).map(([key, headcount]) => {
+            const [projectId, day] = key.split(":");
+            return {
+              projectId: Number(projectId),
+              day,
+              headcount: headcount || null,
+            };
+          }),
+        });
+        // Show the stored numbers before dropping the typed ones, so no box flickers back.
+        await utils.manpower.board.invalidate();
+        refused.current = null;
+        setSaveError(null);
+        setSavedAt(new Date());
+        // Keep anything typed while the save was on its way.
+        setDraft(current => {
+          const next = new Map(current);
+          sent.forEach((value, key) => {
+            if (next.get(key) === value) next.delete(key);
+          });
+          return next;
+        });
+        return true;
+      } catch (error) {
+        refused.current = sentSig;
+        setSaveError(errMsg(error));
+        return false;
+      } finally {
+        inFlight.current = null;
+        setSaving(false);
+        setAttempt(n => n + 1);
+      }
+    })();
+    inFlight.current = run;
+    return run;
+  }
+  const saveRef = useRef(saveNow);
+  saveRef.current = saveNow;
+
+  // Save by itself shortly after the last change. Nothing waits on a button.
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty || invalid.size || inFlight.current) return;
+    if (refused.current === draftSig) return;
+    const timer = window.setTimeout(() => void saveRef.current(), 800);
+    return () => window.clearTimeout(timer);
+  }, [draftSig, dirty, invalid.size, attempt]);
+
+  // Leaving: save at once when the tab is hidden or this screen goes away; warn if the browser
+  // is closing with something the server does not have yet.
+  const pendingRef = useRef(false);
+  pendingRef.current = dirty && !invalid.size && refused.current !== draftSig;
+  const unsavedRef = useRef(false);
+  unsavedRef.current = dirty || saving;
+  useEffect(() => {
+    const flush = () => {
+      if (document.visibilityState === "hidden" && pendingRef.current)
+        void saveRef.current();
+    };
     const warn = (event: BeforeUnloadEvent) => {
+      if (!unsavedRef.current) return;
       event.preventDefault();
       event.returnValue = "";
     };
+    document.addEventListener("visibilitychange", flush);
     window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+    return () => {
+      document.removeEventListener("visibilitychange", flush);
+      window.removeEventListener("beforeunload", warn);
+      if (pendingRef.current) void saveRef.current();
+    };
+  }, []);
 
   const view = useMemo(() => {
     if (!data) return null;
@@ -170,10 +253,22 @@ export function ManpowerBoard() {
     return { saved, value, days, weeks: manpowerByWeek(days), worked, columns };
   }, [data, draft, weekends]);
 
-  function move(weeks: number) {
-    if (dirty && !window.confirm("Discard the numbers you have not saved?"))
-      return;
-    setPicked(addDays(start, weeks * 7));
+  async function move(weeks: number | null) {
+    if (inFlight.current) await inFlight.current;
+    if (draftRef.current.size) {
+      const question = invalid.size
+        ? "Some numbers are not saved because of the boxes outlined in red. Move on without them?"
+        : (await saveNow())
+          ? null
+          : "The last changes could not be saved. Move on without them?";
+      if (question && !window.confirm(question)) return;
+    }
+    setDraft(new Map());
+    setInvalid(new Set());
+    setSaveError(null);
+    refused.current = null;
+    setGeneration(n => n + 1);
+    setPicked(weeks === null ? null : addDays(start, weeks * 7));
   }
   const setCell = (projectId: number, day: string, headcount: number) =>
     setDraft(current => {
@@ -206,27 +301,6 @@ export function ManpowerBoard() {
       );
     for (const day of days.slice(1)) setCell(projectId, day, first);
     setGeneration(n => n + 1);
-  }
-
-  async function savePlan() {
-    try {
-      await saveNeeds.mutateAsync({
-        cells: Array.from(draft).map(([key, headcount]) => {
-          const [projectId, day] = key.split(":");
-          return {
-            projectId: Number(projectId),
-            day,
-            headcount: headcount || null,
-          };
-        }),
-      });
-      await utils.manpower.board.invalidate();
-      setDraft(new Map());
-      setGeneration(n => n + 1);
-      toast.success("Manpower plan saved.");
-    } catch (error) {
-      toast.error(errMsg(error));
-    }
   }
 
   async function markOut() {
@@ -303,16 +377,15 @@ export function ManpowerBoard() {
         .sort((a, b) => a.day.localeCompare(b.day)),
     }))
     .filter(x => x.days.length);
-  const busy = saveNeeds.isPending;
 
   return (
-    <div className={`space-y-4 p-6 ${dirty ? "pb-24" : ""}`}>
+    <div className="space-y-4 p-6">
       <div className="flex flex-wrap items-center gap-2">
         <Button
           variant="outline"
           size="icon"
           aria-label="Earlier"
-          onClick={() => move(-1)}
+          onClick={() => void move(-1)}
         >
           <ChevronLeft className="size-4" />
         </Button>
@@ -323,7 +396,7 @@ export function ManpowerBoard() {
           variant="outline"
           size="icon"
           aria-label="Later"
-          onClick={() => move(1)}
+          onClick={() => void move(1)}
         >
           <ChevronRight className="size-4" />
         </Button>
@@ -331,14 +404,7 @@ export function ManpowerBoard() {
           variant="outline"
           size="sm"
           disabled={start === mondayOf(today)}
-          onClick={() => {
-            if (
-              dirty &&
-              !window.confirm("Discard the numbers you have not saved?")
-            )
-              return;
-            setPicked(null);
-          }}
+          onClick={() => void move(null)}
         >
           This week
         </Button>
@@ -358,6 +424,64 @@ export function ManpowerBoard() {
           <Download className="size-4" />
           Export (CSV)
         </Button>
+      </div>
+
+      <div
+        role="status"
+        aria-live="polite"
+        data-save-state={
+          invalid.size
+            ? "blocked"
+            : saveError
+              ? "error"
+              : dirty || saving
+                ? "saving"
+                : "saved"
+        }
+        className={`flex flex-wrap items-center gap-3 rounded border px-3 py-2 text-sm ${
+          invalid.size || saveError
+            ? "border-[var(--ks-red)] bg-[var(--ks-red-soft)]"
+            : "border-[var(--ks-rule)] bg-[var(--ks-surface)]"
+        }`}
+      >
+        {invalid.size ? (
+          <span className="font-medium text-[var(--ks-red)]">
+            Not saved yet: fix the boxes outlined in red. Whole numbers from 0
+            to 500.
+          </span>
+        ) : saveError ? (
+          <>
+            <span className="min-w-0 flex-1 font-medium text-[var(--ks-red)]">
+              Not saved. {saveError}
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                refused.current = null;
+                void saveNow();
+              }}
+            >
+              Try again
+            </Button>
+          </>
+        ) : dirty || saving ? (
+          <span className="flex items-center gap-2 text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" />
+            Saving…
+          </span>
+        ) : (
+          <span className="flex flex-wrap items-center gap-2">
+            <CircleCheck className="size-4 text-[var(--ks-green)]" />
+            <b>Everything on this screen is saved.</b>
+            <span className="text-muted-foreground">
+              Numbers save by themselves as you type
+              {savedAt
+                ? `. Last saved ${savedAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`
+                : "."}
+            </span>
+          </span>
+        )}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-4">
@@ -425,11 +549,27 @@ export function ManpowerBoard() {
                       >
                         <Checkbox
                           checked={editingRoles.has(role.id)}
-                          onCheckedChange={value => {
+                          disabled={setRoles.isPending}
+                          onCheckedChange={async value => {
                             const next = new Set(editingRoles);
                             if (value === true) next.add(role.id);
                             else next.delete(role.id);
                             setRoleDraft(next);
+                            // Stay open while roles are being chosen; Close puts it away.
+                            setRolesOpen(true);
+                            try {
+                              await setRoles.mutateAsync({
+                                roleIds: Array.from(next),
+                              });
+                              await utils.manpower.board.invalidate();
+                              toast.success(
+                                `${role.name} ${value === true ? "now counts" : "no longer counts"} as available. Saved.`
+                              );
+                            } catch (error) {
+                              toast.error(errMsg(error));
+                            } finally {
+                              setRoleDraft(null);
+                            }
                           }}
                         />
                         {role.name}
@@ -442,25 +582,9 @@ export function ManpowerBoard() {
                     rates, then give each person a role in Admin, People.
                   </p>
                 )}
-                <Button
-                  size="sm"
-                  disabled={!roleDraft || setRoles.isPending}
-                  onClick={async () => {
-                    try {
-                      await setRoles.mutateAsync({
-                        roleIds: Array.from(editingRoles),
-                      });
-                      await utils.manpower.board.invalidate();
-                      setRoleDraft(null);
-                      setRolesOpen(false);
-                      toast.success("Counted job roles saved.");
-                    } catch (error) {
-                      toast.error(errMsg(error));
-                    }
-                  }}
-                >
-                  Save counted roles
-                </Button>
+                <p className="text-xs text-muted-foreground">
+                  Each tick saves as you make it.
+                </p>
               </>
             ) : (
               <p className="text-sm font-medium">
@@ -596,7 +720,6 @@ export function ManpowerBoard() {
                           className="rounded p-0.5 text-[var(--ks-muted)] hover:bg-[var(--ks-gray-soft)] hover:text-[var(--ks-ink)] disabled:opacity-40"
                           aria-label={`Fill the week of ${fmtDate(span.start)} for ${job.name} from its first day`}
                           title="Carry this week's first number across the rest of its working days"
-                          disabled={busy}
                           onClick={() => fillWeek(job.id, span.week)}
                         >
                           <ChevronsRight className="size-3.5" />
@@ -616,7 +739,7 @@ export function ManpowerBoard() {
                             value={view.value(job.id, c.day)}
                             position={`${rowIndex}:${c.index}`}
                             label={`${job.name}, people needed ${dow(c.day)} ${monthDay(c.day)}`}
-                            disabled={busy || !job.canEdit || past}
+                            disabled={!job.canEdit || past}
                             onChange={value => setCell(job.id, c.day, value)}
                             onInvalid={bad => flag(cellKey(job.id, c.day), bad)}
                           />
@@ -838,31 +961,6 @@ export function ManpowerBoard() {
           </div>
         </Panel>
       </div>
-
-      <SaveBar
-        show={dirty || invalid.size > 0}
-        busy={busy}
-        problem={
-          invalid.size
-            ? "Fix the boxes outlined in red: whole numbers from 0 to 500."
-            : null
-        }
-        message={
-          <>
-            <b>
-              {draft.size} unsaved change{draft.size === 1 ? "" : "s"}.
-            </b>{" "}
-            The totals above already include them.
-          </>
-        }
-        saveLabel="Save plan"
-        onSave={savePlan}
-        onDiscard={() => {
-          setDraft(new Map());
-          setInvalid(new Set());
-          setGeneration(n => n + 1);
-        }}
-      />
     </div>
   );
 }

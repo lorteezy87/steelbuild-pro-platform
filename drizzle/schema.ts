@@ -697,6 +697,33 @@ export const timeEntryHistory = mysqlTable(
   ]
 );
 
+/**
+ * Crew hours: who is on which job for a week, whether or not any hours are typed yet. This is what
+ * keeps a worker assigned to a job on the crew hours screen between visits.
+ */
+export const crewRoster = mysqlTable(
+  "crew_roster",
+  {
+    id: id(),
+    /** First day of the week, as the crew hours screen sends it. */
+    weekStart: day("weekStart").notNull(),
+    userId: int("userId")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    projectId: int("projectId")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    createdBy: int("createdBy").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: createdAt(),
+  },
+  t => [
+    uniqueIndex("crw_uq").on(t.weekStart, t.userId, t.projectId),
+    index("crw_project").on(t.projectId, t.weekStart),
+  ]
+);
+
 /** Manpower look-ahead: how many field workers a job needs on a day. One row per job per day. */
 export const manpowerNeeds = mysqlTable(
   "manpower_needs",

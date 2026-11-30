@@ -11,6 +11,13 @@ A manager enters the week's hours for the crew, by job.
 - **Copy last week's crew** brings the same people onto the same jobs with blank hours; **Copy
   crew and hours** brings last week's numbers too, to be checked before saving.
 - **Export week (CSV)** is the sheet to send out for verification before payroll.
+- There is no Save button. The hours screen and the look-ahead save by themselves about a second
+  after the last keystroke, and at once when the tab is hidden or the screen is left. A line under
+  the toolbar always says which it is: "Everything on this screen is saved", "Saving…", or "Not
+  saved" with the reason. Boxes outlined in red hold the save back until they are fixed.
+- Putting a worker on a job is stored for the week even before any hours are typed (`crew_roster`),
+  so the row is still there on the next visit. Taking the row off removes it, and its hours.
+- Counted job roles on the look-ahead save with each tick.
 - Saved hours are ordinary time entries (`source = crew`), approved by the person who entered
   them, so they count toward job cost the same way approved daily-report hours do.
 - Hours that came from a daily report, a personal timesheet or the API show in the same cells in

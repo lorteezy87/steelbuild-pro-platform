@@ -273,6 +273,11 @@ export const EXPORT_GROUPS = [
     ),
   },
   {
+    name: "crew_roster",
+    table: "crewRoster",
+    columns: columns("id weekStart userId projectId createdBy createdAt"),
+  },
+  {
     name: "manpower_needs",
     table: "manpowerNeeds",
     columns: columns("id projectId day headcount updatedBy updatedAt"),

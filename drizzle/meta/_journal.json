@@ -218,6 +218,13 @@
       "when": 1796064797288,
       "tag": "0030_crew_hours_history_manpower",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "5",
+      "when": 1796069633045,
+      "tag": "0031_crew_roster",
+      "breakpoints": true
     }
   ]
 }

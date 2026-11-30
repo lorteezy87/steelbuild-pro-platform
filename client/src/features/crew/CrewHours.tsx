@@ -11,10 +11,17 @@ import {
   round2,
   type CrewLine,
 } from "@shared/crewHours";
-import { Copy, Download, LockKeyhole, Trash2 } from "lucide-react";
+import {
+  CircleCheck,
+  Copy,
+  Download,
+  Loader2,
+  LockKeyhole,
+  Trash2,
+} from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { dow, downloadCsv, monthDay, PickerButton, SaveBar } from "./shared";
+import { dow, downloadCsv, monthDay, PickerButton } from "./shared";
 
 type Row = CrewLine & { key: string };
 const keyOf = (userId: number, projectId: number) => `${userId}:${projectId}`;
@@ -27,13 +34,25 @@ const SOURCE: Record<string, string> = {
   crew: "crew hours",
 };
 
-/** What the rows would store: used to tell whether anything is unsaved. */
+/** What the rows would store, assignments with no hours included: tells whether anything is unsaved. */
 const signature = (rows: Row[]) =>
   rows
-    .filter(r => total(r.st) + total(r.ot) > 0)
     .map(r => `${r.key}|${r.st.join(",")}|${r.ot.join(",")}`)
     .sort()
     .join(";");
+
+type SaveStatus =
+  | { kind: "idle" }
+  | { kind: "saving" }
+  | { kind: "saved"; at: Date }
+  | { kind: "error"; message: string; conflict: boolean };
+/** How long after the last keystroke the week is saved. */
+const SAVE_AFTER_MS = 800;
+/**
+ * The save on its way to the server, if any. Kept outside the component so a save started while
+ * leaving the screen is still known when the screen is opened again a moment later.
+ */
+let inFlight: Promise<boolean> | null = null;
 
 /** One hours box. Blank is zero; anything that is not a quarter-hour figure up to 24 is refused. */
 function HoursBox({
@@ -110,19 +129,31 @@ export function CrewHours() {
   const utils = trpc.useUtils();
   const query = trpc.crew.week.useQuery(
     { weekStart: start },
-    { enabled: !!ref, refetchOnWindowFocus: false }
+    { enabled: !!ref, refetchOnWindowFocus: false, staleTime: 0 }
   );
-  const save = trpc.crew.saveWeek.useMutation();
   const data = query.data;
 
   const [rows, setRows] = useState<Row[]>([]);
   const [extraJobs, setExtraJobs] = useState<number[]>([]);
   const [invalid, setInvalid] = useState<Set<string>>(new Set());
-  const loaded = useRef("");
   /** Bumped whenever the rows are replaced wholesale, so half-typed boxes do not survive it. */
   const [generation, setGeneration] = useState(0);
+  const [status, setStatus] = useState<SaveStatus>({ kind: "idle" });
+  /** The week whose rows are on screen. Until it matches the picked week, nothing is shown or saved. */
+  const [adoptedWeek, setAdoptedWeek] = useState("");
+  /** What the server holds, as a signature of rows. Differs from the screen = something to save. */
+  const [savedSig, setSavedSig] = useState("");
+  /** Bumped after each save attempt so the next one is considered. */
+  const [attempt, setAttempt] = useState(0);
+  const fingerprint = useRef("");
+  /** A signature the server refused: not sent again until the rows change. */
+  const refused = useRef<string | null>(null);
+  const rowsRef = useRef<Row[]>([]);
+  rowsRef.current = rows;
+  const savedSigRef = useRef("");
+  savedSigRef.current = savedSig;
 
-  /** Rows as stored: one per worker per job that has any hours this week, from any source. */
+  /** Rows as stored: one per worker per job assigned or with hours this week, from any source. */
   const stored = useMemo<Row[]>(() => {
     if (!data) return [];
     const crew = entriesToLines(
@@ -131,7 +162,7 @@ export function CrewHours() {
       data.codes
     ).map(line => ({ ...line, key: keyOf(line.userId, line.projectId) }));
     const have = new Set(crew.map(r => r.key));
-    for (const e of data.entries) {
+    for (const e of [...data.roster, ...data.entries]) {
       const key = keyOf(e.userId, e.projectId);
       if (have.has(key)) continue;
       have.add(key);
@@ -146,28 +177,31 @@ export function CrewHours() {
     return crew;
   }, [data]);
 
-  // Take the server's week when it arrives or changes; never while it is the same week being typed in.
+  // Take the server's week once, when a fresh copy arrives for the week picked. After that the
+  // screen is the truth and saves itself; a later refresh never replaces what is being typed.
+  // A copy from before a save that is still on its way is not fresh: wait for the save.
   useEffect(() => {
-    if (!data) return;
-    const stamp = `${start}|${data.fingerprint}|${data.entries.length}`;
-    if (loaded.current === stamp) return;
-    loaded.current = stamp;
+    if (!data || data.days[0] !== start || adoptedWeek === start) return;
+    if (query.isFetching) return;
+    if (inFlight) {
+      let live = true;
+      void inFlight.finally(() => {
+        if (live) void utils.crew.week.invalidate();
+      });
+      return () => {
+        live = false;
+      };
+    }
+    fingerprint.current = data.fingerprint;
+    refused.current = null;
     setRows(stored);
+    setSavedSig(signature(stored));
     setExtraJobs([]);
     setInvalid(new Set());
+    setStatus({ kind: "idle" });
     setGeneration(n => n + 1);
-  }, [data, start, stored]);
-
-  const dirty = signature(rows) !== signature(stored);
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+    setAdoptedWeek(start);
+  }, [data, start, stored, adoptedWeek, query.isFetching, utils]);
 
   const view = useMemo(() => {
     if (!data) return null;
@@ -222,12 +256,6 @@ export function CrewHours() {
     return { worker, job, other, held, dayTotal, over, locked, jobIds };
   }, [data, rows, extraJobs]);
 
-  function changeWeek(value: string) {
-    if (value === start || save.isPending) return;
-    if (dirty && !window.confirm("Discard the hours you have not saved?"))
-      return;
-    setPicked(value);
-  }
   const setCell = (key: string, kind: "st" | "ot", di: number, value: number) =>
     setRows(current =>
       current.map(r =>
@@ -284,44 +312,120 @@ export function CrewHours() {
         );
       setRows(current => [...current, ...added]);
       toast.success(
-        `${added.length} line${added.length === 1 ? "" : "s"} copied from last week${withHours ? ", with hours. Check them before saving." : ". Enter this week's hours."}`
+        `${added.length} line${added.length === 1 ? "" : "s"} copied from last week${withHours ? ", with hours. Check them: they save as shown." : ". Enter this week's hours."}`
       );
     } catch (error) {
       toast.error(errMsg(error));
     }
   }
 
-  async function saveWeek() {
-    if (!data) return;
-    try {
-      const result = await save.mutateAsync({
-        weekStart: start,
-        fingerprint: data.fingerprint,
-        lines: rows
-          .filter(r => total(r.st) + total(r.ot) > 0)
-          .map(({ userId, projectId, st, ot }) => ({
+  const adopted = !!data && adoptedWeek === start && data.days[0] === start;
+  const sig = signature(rows);
+  const dirty = adopted && sig !== savedSig;
+  const blocked = invalid.size > 0 || (view?.over.size ?? 0) > 0;
+
+  /** Send the rows on screen. Resolves true when the server holds them. */
+  function saveNow(): Promise<boolean> {
+    if (inFlight) return inFlight.then(() => false);
+    const snapshot = rowsRef.current;
+    const sent = signature(snapshot);
+    setStatus({ kind: "saving" });
+    const run = (async () => {
+      try {
+        const result = await utils.client.crew.saveWeek.mutate({
+          weekStart: start,
+          fingerprint: fingerprint.current,
+          lines: snapshot.map(({ userId, projectId, st, ot }) => ({
             userId,
             projectId,
             st,
             ot,
           })),
-      });
-      const parts = [
-        result.created && `${result.created} added`,
-        result.updated && `${result.updated} changed`,
-        result.removed && `${result.removed} removed`,
-      ].filter(Boolean);
-      toast.success(
-        parts.length ? `Hours saved: ${parts.join(", ")}.` : "Nothing to save."
-      );
-      await Promise.all([
-        utils.crew.week.invalidate(),
-        utils.crew.history.invalidate(),
-        utils.manpower.board.invalidate(),
-      ]);
-    } catch (error) {
-      toast.error(errMsg(error));
+        });
+        fingerprint.current = result.fingerprint;
+        refused.current = null;
+        setSavedSig(sent);
+        savedSigRef.current = sent;
+        setStatus({ kind: "saved", at: new Date() });
+        return true;
+      } catch (error) {
+        const message = errMsg(error);
+        refused.current = sent;
+        setStatus({
+          kind: "error",
+          message,
+          conflict: /changed by someone else/i.test(message),
+        });
+        return false;
+      } finally {
+        inFlight = null;
+        setAttempt(n => n + 1);
+        // Refresh what sits around the hours (cost, other sources, history, look-ahead). The rows
+        // on screen are not replaced by it.
+        void utils.crew.week.invalidate();
+        void utils.crew.history.invalidate();
+        void utils.manpower.board.invalidate();
+      }
+    })();
+    inFlight = run;
+    return run;
+  }
+  const saveRef = useRef(saveNow);
+  saveRef.current = saveNow;
+
+  // Save by itself shortly after the last change. Nothing waits on a button.
+  useEffect(() => {
+    if (!dirty || blocked || inFlight || refused.current === sig) return;
+    const timer = window.setTimeout(
+      () => void saveRef.current(),
+      SAVE_AFTER_MS
+    );
+    return () => window.clearTimeout(timer);
+  }, [sig, dirty, blocked, attempt]);
+
+  // Leaving: save at once when the tab is hidden or this screen goes away; warn if the browser
+  // is closing with something the server does not have yet.
+  const pendingRef = useRef(false);
+  pendingRef.current = dirty && !blocked && refused.current !== sig;
+  const unsavedRef = useRef(false);
+  unsavedRef.current = dirty || status.kind === "saving";
+  useEffect(() => {
+    const flush = () => {
+      if (document.visibilityState === "hidden" && pendingRef.current)
+        void saveRef.current();
+    };
+    const warn = (event: BeforeUnloadEvent) => {
+      if (!unsavedRef.current) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    document.addEventListener("visibilitychange", flush);
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      document.removeEventListener("visibilitychange", flush);
+      window.removeEventListener("beforeunload", warn);
+      if (pendingRef.current) void saveRef.current();
+    };
+  }, []);
+
+  async function changeWeek(value: string) {
+    if (value === start) return;
+    if (inFlight) await inFlight;
+    if (adopted && signature(rowsRef.current) !== savedSigRef.current) {
+      const question = blocked
+        ? "Some hours are not saved because of the boxes outlined in red. Leave this week without them?"
+        : (await saveNow())
+          ? null
+          : "The last changes could not be saved. Leave this week without them?";
+      if (question && !window.confirm(question)) return;
     }
+    setPicked(value);
+  }
+
+  /** Throw away what is on screen and show what the server holds. */
+  async function reload() {
+    await utils.crew.week.invalidate();
+    setAdoptedWeek("");
   }
 
   function exportCsv() {
@@ -369,6 +473,8 @@ export function CrewHours() {
   if (query.isLoading || !ref) return <Loading />;
   if (query.error) return <ErrorState error={query.error} />;
   if (!data || !view) return null;
+  // The picked week's rows are not on screen yet (a fresh copy is on its way).
+  if (!adopted) return <Loading />;
 
   const allSt = total(rows.flatMap(r => r.st));
   const allOt = total(rows.flatMap(r => r.ot));
@@ -380,9 +486,9 @@ export function CrewHours() {
     rows.filter(r => total(r.st) + total(r.ot) > 0).map(r => r.userId)
   ).size;
   const problem = invalid.size
-    ? "Fix the boxes outlined in red: hours go in quarter hours, up to 24."
+    ? "Not saved yet: fix the boxes outlined in red. Hours go in quarter hours, up to 24."
     : view.over.size
-      ? "A worker has more than 24 hours in one day (outlined in red)."
+      ? "Not saved yet: a worker has more than 24 hours in one day (outlined in red)."
       : null;
   const addJob = data.projects.filter(
     p => p.open && !view.jobIds.includes(p.id)
@@ -390,13 +496,12 @@ export function CrewHours() {
   let rowIndex = 0;
 
   return (
-    <div className={`space-y-4 p-6 ${dirty ? "pb-24" : ""}`}>
+    <div className="space-y-4 p-6">
       <div className="flex flex-wrap items-center gap-2">
         <WeekPicker
           value={start}
           today={today}
-          onChange={changeWeek}
-          disabled={save.isPending}
+          onChange={value => void changeWeek(value)}
         />
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <Button
@@ -425,6 +530,67 @@ export function CrewHours() {
             Export week (CSV)
           </Button>
         </div>
+      </div>
+
+      <div
+        role="status"
+        aria-live="polite"
+        data-save-state={
+          problem
+            ? "blocked"
+            : status.kind === "error"
+              ? "error"
+              : dirty || status.kind === "saving"
+                ? "saving"
+                : "saved"
+        }
+        className={`flex flex-wrap items-center gap-3 rounded border px-3 py-2 text-sm ${
+          problem || status.kind === "error"
+            ? "border-[var(--ks-red)] bg-[var(--ks-red-soft)]"
+            : "border-[var(--ks-rule)] bg-[var(--ks-surface)]"
+        }`}
+      >
+        {problem ? (
+          <span className="font-medium text-[var(--ks-red)]">{problem}</span>
+        ) : status.kind === "error" ? (
+          <>
+            <span className="min-w-0 flex-1 font-medium text-[var(--ks-red)]">
+              Not saved. {status.message}
+            </span>
+            {status.conflict ? (
+              <Button size="sm" variant="outline" onClick={() => void reload()}>
+                Load their changes
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  refused.current = null;
+                  void saveNow();
+                }}
+              >
+                Try again
+              </Button>
+            )}
+          </>
+        ) : dirty || status.kind === "saving" ? (
+          <span className="flex items-center gap-2 text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" />
+            Saving…
+          </span>
+        ) : (
+          <span className="flex flex-wrap items-center gap-2">
+            <CircleCheck className="size-4 text-[var(--ks-green)]" />
+            <b>Everything on this screen is saved.</b>
+            <span className="text-muted-foreground">
+              Hours and crew save by themselves as you type
+              {status.kind === "saved"
+                ? `. Last saved ${status.at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`
+                : "."}
+            </span>
+          </span>
+        )}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-4">
@@ -474,8 +640,8 @@ export function CrewHours() {
           </div>
           <p className="mx-auto mt-1 max-w-xl text-sm text-muted-foreground">
             Add a job, then add the workers who were on it and type their
-            regular and overtime hours for each day. Or copy last week's crew to
-            start from the same people.
+            regular and overtime hours for each day. Everything saves by itself
+            as you go. Or copy last week's crew to start from the same people.
           </p>
         </div>
       )}
@@ -595,7 +761,6 @@ export function CrewHours() {
                                       label={`${person?.name ?? "Worker"}, ${dow(day)} ${monthDay(day)}, ${kind === "st" ? "regular" : "overtime"} hours`}
                                       over={over}
                                       disabled={
-                                        save.isPending ||
                                         held ||
                                         (cantAdd && !row[kind][di]) ||
                                         view.locked[di] ||
@@ -644,9 +809,18 @@ export function CrewHours() {
                               size="icon"
                               className="size-7"
                               aria-label={`Remove ${person?.name ?? "worker"} from ${job?.name ?? "this job"} this week`}
-                              title="Remove this worker's hours on this job for the week"
-                              disabled={save.isPending}
+                              title="Take this worker off this job for the week"
                               onClick={() => {
+                                const hours = round2(
+                                  total(row.st) + total(row.ot)
+                                );
+                                if (
+                                  hours > 0 &&
+                                  !window.confirm(
+                                    `Remove ${person?.name ?? "this worker"}'s ${hours} hours on ${job?.name ?? "this job"} for the week? The removal is recorded in the history.`
+                                  )
+                                )
+                                  return;
                                 setRows(current =>
                                   current.filter(r => r.key !== row.key)
                                 );
@@ -673,7 +847,8 @@ export function CrewHours() {
                         colSpan={12}
                         className="text-sm text-muted-foreground"
                       >
-                        No workers on this job yet for the week.
+                        No workers on this job yet for the week. Add one to keep
+                        the job on this week.
                       </td>
                     </tr>
                   )}
@@ -706,7 +881,6 @@ export function CrewHours() {
                   label="Add worker"
                   placeholder="Search the register…"
                   empty="No one else in the register matches."
-                  disabled={save.isPending}
                   options={data.workers
                     .filter(w => w.active && !onJob.has(w.id))
                     .map(w => ({ value: w.id, label: w.name, hint: w.role }))}
@@ -733,32 +907,12 @@ export function CrewHours() {
         label="Add a job to this week"
         placeholder="Search jobs…"
         empty="Every active job you manage is already listed."
-        disabled={save.isPending || !addJob.length}
+        disabled={!addJob.length}
         options={addJob.map(p => ({
           value: p.id,
           label: `${p.code ? `${p.code} · ` : ""}${p.name}`,
         }))}
         onPick={projectId => setExtraJobs(current => [...current, projectId])}
-      />
-
-      <SaveBar
-        show={dirty || invalid.size > 0}
-        busy={save.isPending}
-        problem={problem}
-        message={
-          <>
-            <b>Unsaved hours.</b> Saving records them against each job's cost
-            and adds every change to the history.
-          </>
-        }
-        saveLabel="Save hours"
-        onSave={saveWeek}
-        onDiscard={() => {
-          setRows(stored);
-          setExtraJobs([]);
-          setInvalid(new Set());
-          setGeneration(n => n + 1);
-        }}
       />
     </div>
   );

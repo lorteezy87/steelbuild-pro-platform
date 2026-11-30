@@ -142,6 +142,7 @@ function manager(
     state.recomputed = [];
     await pool.query("SET FOREIGN_KEY_CHECKS=0");
     for (const table of [
+      "crew_roster",
       "time_entry_history",
       "time_entries",
       "users",
@@ -505,6 +506,58 @@ function manager(
     expect(
       (await save([{ userId: 11, projectId: 1, st: week(8) }])).created
     ).toBe(1);
+  });
+
+  it("keeps a worker assigned to a job for the week before any hours are typed", async () => {
+    const result = await save([
+      { userId: 11, projectId: 1, st: week() },
+      { userId: 12, projectId: 1, st: week(8) },
+    ]);
+    expect(result).toMatchObject({ created: 1, assignments: 2 });
+    const loaded = await load();
+    expect(loaded.roster).toEqual([
+      { userId: 11, projectId: 1 },
+      { userId: 12, projectId: 1 },
+    ]);
+    expect(loaded.projects.map(p => p.id)).toEqual([1, 2]);
+    // The same save again changes nothing.
+    expect(
+      await save([
+        { userId: 11, projectId: 1, st: week() },
+        { userId: 12, projectId: 1, st: week(8) },
+      ])
+    ).toMatchObject({ created: 0, updated: 0, removed: 0, assignments: 0 });
+    // Another week is its own list.
+    expect((await pm.week({ weekStart: "2026-12-07" })).roster).toEqual([]);
+  });
+
+  it("takes a worker off a job when their line is removed, hours and all", async () => {
+    await save([
+      { userId: 11, projectId: 1, st: week(8) },
+      { userId: 12, projectId: 1, st: week() },
+    ]);
+    const result = await save([{ userId: 12, projectId: 1, st: week() }]);
+    expect(result).toMatchObject({ removed: 1, assignments: 1 });
+    expect((await load()).roster).toEqual([{ userId: 12, projectId: 1 }]);
+    expect(await rows("SELECT COUNT(*) n FROM time_entries")).toEqual([
+      { n: 0 },
+    ]);
+  });
+
+  it("leaves another manager's assignments alone, and keeps an inactive job's row on screen", async () => {
+    await pool.query(
+      `INSERT INTO crew_roster(weekStart,userId,projectId) VALUES('${DAYS[0]}',11,3)`
+    );
+    await save([{ userId: 11, projectId: 2, st: week() }]);
+    await save([]);
+    expect(await rows("SELECT projectId FROM crew_roster")).toEqual([
+      { projectId: 3 },
+    ]);
+    await save([{ userId: 11, projectId: 2, st: week() }]);
+    await pool.query("UPDATE projects SET state='closed' WHERE id=2");
+    expect((await load()).projects.find(p => p.id === 2)).toMatchObject({
+      open: false,
+    });
   });
 
   it("hides cost from a manager without financial rights", async () => {

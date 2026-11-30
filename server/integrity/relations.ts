@@ -27,6 +27,7 @@ const to =
 
 export const RELATIONS: Relation[] = [
   ...to("projects")(
+    "crew_roster.projectId",
     "manpower_needs.projectId",
     "activities.projectId",
     "assistant_memories.projectId",
@@ -66,6 +67,8 @@ export const RELATIONS: Relation[] = [
     "wf_items.projectId"
   ),
   ...to("users")(
+    "crew_roster.userId",
+    "crew_roster.createdBy",
     "manpower_needs.updatedBy",
     "manpower_out.userId",
     "manpower_out.createdBy",

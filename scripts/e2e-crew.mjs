@@ -167,22 +167,34 @@ try {
     await page.getByPlaceholder("Search the register…").fill(who);
     await page.keyboard.press("Enter");
   }
+  /** Everything typed has reached the server. There is no Save button: the screen saves itself. */
+  const saved = () =>
+    page.locator('[data-save-state="saved"]').waitFor({ timeout: 15000 });
   const box = (who, day, kind) =>
     page.getByLabel(new RegExp(`^${who}.*, ${day} .*, ${kind} hours$`));
   for (const who of ["Alex Rivera", "Blake Chen", "Casey Ortiz"])
     for (const d of ["Mon", "Tue", "Wed"])
       await box(who, d, "regular").fill("8");
   await box("Alex Rivera", "Mon", "overtime").fill("2");
+  await saved();
+  assert.deepEqual(
+    (await q("SELECT COUNT(*) n, SUM(hours) h FROM time_entries"))[0],
+    { n: 10, h: 74 },
+    "the hours typed are stored without pressing anything"
+  );
+  ok("hours save by themselves as they are typed: there is no Save button");
   await box("Blake Chen", "Tue", "regular").fill("8.1");
-  await page.getByText("Fix the boxes outlined in red").waitFor();
+  await page
+    .getByText("Not saved yet: fix the boxes outlined in red")
+    .waitFor();
+  await page.waitForTimeout(1500);
   assert.equal(
-    (await q("SELECT COUNT(*) n FROM time_entries"))[0].n,
-    0,
-    "nothing is stored before Save"
+    (await q("SELECT SUM(hours) h FROM time_entries"))[0].h,
+    74,
+    "a figure that is not a quarter hour is not stored, and the screen says so"
   );
   await box("Blake Chen", "Tue", "regular").fill("7.5");
-  await page.getByRole("button", { name: "Save hours" }).click();
-  await page.getByText(/Hours saved: 10 added/).waitFor();
+  await saved();
   // Foreman 54/h: 24 regular + 2 overtime at 1.5. Journeymen 47/h: 23.5 and 24 regular.
   assert.deepEqual(
     (
@@ -193,7 +205,7 @@ try {
     { n: 10, h: 73.5, cost: 3690.5, st: "approved", src: "crew" }
   );
   ok(
-    "a week of regular and overtime hours saves as approved crew entries, priced by rate"
+    "a week of regular and overtime hours is stored as approved crew entries, priced by rate"
   );
   // second job, 24h guard
   await page.getByRole("button", { name: "Add a job to this week" }).click();
@@ -206,21 +218,27 @@ try {
     .getByLabel(/^Alex Rivera, Mon .*, regular hours$/)
     .nth(1)
     .fill("16");
-  await page.getByText("A worker has more than 24 hours in one day").waitFor();
+  await page
+    .getByText("Not saved yet: a worker has more than 24 hours in one day")
+    .waitFor();
+  await page.waitForTimeout(1500);
+  assert.equal(
+    (await q("SELECT COUNT(*) n FROM time_entries"))[0].n,
+    10,
+    "a 24-hour day across two jobs is not stored"
+  );
   ok(
-    "a value that is not a quarter hour, and a 24-hour day across two jobs, both block Save"
+    "a value that is not a quarter hour, and a 24-hour day across two jobs, are both held back and flagged"
   );
   await page
     .getByLabel(/^Alex Rivera, Mon .*, regular hours$/)
     .nth(1)
     .fill("4");
-  await page.getByRole("button", { name: "Save hours" }).click();
-  await page.getByText(/Hours saved: 1 added/).waitFor();
+  await saved();
+  assert.equal((await q("SELECT COUNT(*) n FROM time_entries"))[0].n, 11);
   // change + remove
   await box("Casey Ortiz", "Wed", "regular").fill("");
-  await box("Blake Chen", "Mon", "regular").fill("10");
-  await page.getByRole("button", { name: "Save hours" }).click();
-  await page.getByText(/Hours saved: 1 changed, 1 removed/).waitFor();
+  await saved();
   await page.waitForTimeout(600);
   const [dl] = await Promise.all([
     page.waitForEvent("download"),
@@ -230,29 +248,55 @@ try {
     dl.suggestedFilename(),
     /^crew-hours-week-of-\d{4}-\d{2}-\d{2}\.csv$/
   );
-  // reload → same numbers
+  // A worker put on a job with no hours yet is still there after a reload.
+  await page.getByRole("button", { name: "Add worker" }).first().click();
+  await page.getByPlaceholder("Search the register…").fill("Drew");
+  await page.keyboard.press("Enter");
+  await page.getByText("Drew Patel").first().waitFor();
+  await saved();
+  assert.deepEqual(
+    await q(
+      "SELECT u.name, r.projectId FROM crew_roster r JOIN users u ON u.id=r.userId ORDER BY r.projectId, u.name"
+    ),
+    [
+      { name: "Alex Rivera", projectId: 1 },
+      { name: "Blake Chen", projectId: 1 },
+      { name: "Casey Ortiz", projectId: 1 },
+      { name: "Drew Patel", projectId: 1 },
+      { name: "Alex Rivera", projectId: 2 },
+    ]
+  );
   await page.reload();
   await page.getByText("Riverside Medical Office").first().waitFor();
-  assert.equal(await box("Blake Chen", "Mon", "regular").inputValue(), "10");
+  await page.getByText("Drew Patel").first().waitFor();
+  assert.equal(await box("Blake Chen", "Tue", "regular").inputValue(), "7.5");
   assert.equal(await box("Casey Ortiz", "Wed", "regular").inputValue(), "");
-  assert.equal(
-    await page.getByRole("region", { name: "Unsaved changes" }).count(),
-    0,
-    "a freshly loaded week has nothing unsaved"
+  assert.equal(await box("Drew Patel", "Mon", "regular").inputValue(), "");
+  await saved();
+  ok(
+    "a worker assigned to a job with no hours yet, and a removal, are both still there after a reload"
   );
+  // Type a number and leave the screen at once: it is not lost.
+  await box("Blake Chen", "Mon", "regular").fill("10");
+  await page.getByRole("button", { name: "Hours history" }).click();
+  await page.getByText("8 h changed to 10 h").waitFor();
+  await page.getByRole("button", { name: "Enter hours" }).click();
+  await page.getByText("Riverside Medical Office").first().waitFor();
+  assert.equal(await box("Blake Chen", "Mon", "regular").inputValue(), "10");
+  await saved();
   assert.deepEqual(
     (await q("SELECT COUNT(*) n, SUM(hours) h FROM time_entries"))[0],
     { n: 10, h: 71.5 }
   );
   ok(
-    "a change and a removal save, and the week reads back the same after a reload"
+    "a number typed just before switching to another tab is stored and is there on return"
   );
 
   // ---------- History ----------
   await page.getByRole("button", { name: "Hours history" }).click();
   await page.getByText("8 h changed to 10 h").waitFor();
   await page.getByText("Removed 8 h").waitFor();
-  assert.equal(await page.locator("tbody tr").count(), 13);
+  assert.equal(await page.locator("tbody tr").count(), 14);
   assert.deepEqual(
     await q(
       "SELECT action, COUNT(*) n FROM time_entry_history GROUP BY action ORDER BY action"
@@ -260,7 +304,7 @@ try {
     [
       { action: "create", n: 11 },
       { action: "delete", n: 1 },
-      { action: "update", n: 1 },
+      { action: "update", n: 2 },
     ]
   );
   assert.equal(
@@ -280,10 +324,20 @@ try {
     .getByRole("button", { name: "3-week manpower look-ahead" })
     .click();
   await page.getByText("Which job roles count as field manpower").waitFor();
-  for (const r of ["Foreman", "Journeyman Ironworker", "Apprentice Ironworker"])
+  for (const r of [
+    "Foreman",
+    "Journeyman Ironworker",
+    "Apprentice Ironworker",
+  ]) {
     await page.getByLabel(r, { exact: true }).first().check();
-  await page.getByRole("button", { name: "Save counted roles" }).click();
-  await page.getByText("Counted job roles saved.").waitFor();
+    await page.getByText(`${r} now counts as available. Saved.`).waitFor();
+  }
+  assert.equal(
+    (await q("SELECT value FROM settings WHERE `key`='manpower'"))[0].value
+      .roleIds.length,
+    3,
+    "each tick is stored as it is made"
+  );
   const kpi = async label =>
     (
       await page.locator(".ks-panel", { hasText: label }).first().innerText()
@@ -299,14 +353,13 @@ try {
   const first2 = page.locator('[data-count="1:14"]');
   await first1.fill("6");
   await first2.fill("5");
-  await page.getByText("unsaved change").waitFor();
   assert.match(await kpi("Days short in these 3 weeks"), /weeks 1 /);
   assert.match(
     await kpi("Worst shortage"),
     /3 short/,
     "6 + 5 needed against 8 available"
   );
-  ok("the shortage shows as the numbers are typed, before saving");
+  ok("the shortage shows as the numbers are typed");
   // fill next week from Monday
   const nextMon1 = page.locator('[data-count="0:7"]');
   await nextMon1.fill("4");
@@ -323,10 +376,11 @@ try {
     ["4", "4", "4", "4", "4"]
   );
   await page.locator('[data-count="1:7"]').fill("x");
-  await page.getByText("whole numbers from 0 to 500").waitFor();
+  await page
+    .getByText(/Not saved yet: fix the boxes outlined in red/)
+    .waitFor();
   await page.locator('[data-count="1:7"]').fill("3");
-  await page.getByRole("button", { name: "Save plan" }).click();
-  await page.getByText("Manpower plan saved.").waitFor();
+  await saved();
   assert.deepEqual(
     (
       await q(
@@ -336,7 +390,7 @@ try {
     ["1:4", "1:4", "1:4", "1:4", "1:4", "1:6", "2:3", "2:5"]
   );
   ok(
-    "a plan typed across two jobs, with one week filled from its Monday, is saved cell for cell"
+    "a plan typed across two jobs, with one week filled from its Monday, is stored cell for cell without a Save button"
   );
   // mark someone out
   await page.getByRole("button", { name: "Choose a person" }).click();
