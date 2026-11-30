@@ -305,13 +305,42 @@ export function cellPatch(
 }
 
 /** Keep the original WBS order and all ancestors of matches; collapsed ancestors are expanded by the caller. */
+export const SCHEDULE_FILTERS = [
+  { key: "all", label: "All" },
+  { key: "incomplete", label: "Incomplete" },
+  { key: "late", label: "Late" },
+  { key: "blocked", label: "Blocked" },
+  { key: "critical", label: "Critical" },
+  { key: "week", label: "This week" },
+] as const;
+export type ScheduleFilter = (typeof SCHEDULE_FILTERS)[number]["key"];
+/** A task that is not finished and is behind: marked delayed, or its finish date has passed. */
+export function isLate(task: GanttTask, today?: string): boolean {
+  if (task.percentComplete >= 100) return false;
+  if (task.scheduleHealth === "delayed") return true;
+  return (
+    !!today && !!task.finishDate && !isTbd(task) && task.finishDate < today
+  );
+}
+/** An unfinished task with work in the seven days starting today. */
+export function inWeek(task: GanttTask, today: string): boolean {
+  if (task.percentComplete >= 100 || isTbd(task)) return false;
+  if (!task.startDate || !task.finishDate) return false;
+  const end = new Date(`${today}T00:00:00Z`);
+  end.setUTCDate(end.getUTCDate() + 6);
+  return (
+    task.startDate <= end.toISOString().slice(0, 10) && task.finishDate >= today
+  );
+}
 export function filterTaskIds(
   tasks: GanttTask[],
   search: string,
-  filter: "all" | "incomplete" | "critical" | "blocked",
-  blocked?: (id: number) => boolean
+  filter: ScheduleFilter,
+  blocked?: (id: number) => boolean,
+  today?: string
 ): Set<number> {
   const byId = new Map(tasks.map(t => [t.id, t]));
+  const parents = new Set(tasks.map(t => t.parentId).filter(Boolean));
   const keep = new Set<number>();
   const needle = search.trim().toLocaleLowerCase();
   for (const task of tasks) {
@@ -325,6 +354,14 @@ export function filterTaskIds(
     if (filter === "incomplete" && task.percentComplete >= 100) continue;
     if (filter === "critical" && !task.isCritical) continue;
     if (filter === "blocked" && !blocked?.(task.id)) continue;
+    // Late and this-week are about the work itself, so a summary only shows through its detail rows.
+    if (
+      (filter === "late" || filter === "week") &&
+      (task.isSummary || parents.has(task.id))
+    )
+      continue;
+    if (filter === "late" && !isLate(task, today)) continue;
+    if (filter === "week" && !(today && inWeek(task, today))) continue;
     let current: GanttTask | undefined = task;
     const seen = new Set<number>();
     while (current && !seen.has(current.id)) {
@@ -334,6 +371,65 @@ export function filterTaskIds(
     }
   }
   return keep;
+}
+
+export type ScheduleStats = {
+  /** Detail rows: tasks and milestones that are not summaries. */
+  tasks: number;
+  /** Percent complete across detail rows, weighted by work days (a milestone counts as one day). */
+  complete: number;
+  late: number;
+  blocked: number;
+  critical: number;
+  finish: string | null;
+};
+/** The numbers in the strip above the schedule. Counts are of unfinished detail rows. */
+export function scheduleStats(
+  tasks: GanttTask[],
+  blocked?: (id: number) => boolean,
+  today?: string
+): ScheduleStats {
+  const parents = new Set(tasks.map(t => t.parentId).filter(Boolean));
+  const detail = tasks.filter(t => !t.isSummary && !parents.has(t.id));
+  let weight = 0;
+  let done = 0;
+  let finish: string | null = null;
+  for (const task of detail) {
+    const w = Math.max(1, task.durationDays || 0);
+    weight += w;
+    done += (w * Math.min(100, Math.max(0, task.percentComplete))) / 100;
+    if (
+      !isTbd(task) &&
+      task.finishDate &&
+      (!finish || task.finishDate > finish)
+    )
+      finish = task.finishDate;
+  }
+  const open = detail.filter(t => t.percentComplete < 100);
+  return {
+    tasks: detail.length,
+    complete: weight ? Math.round((done / weight) * 100) : 0,
+    late: open.filter(t => isLate(t, today)).length,
+    blocked: open.filter(t => blocked?.(t.id)).length,
+    critical: open.filter(t => t.isCritical).length,
+    finish,
+  };
+}
+/** Selected rows with no selected ancestor: deleting or moving these covers the whole selection. */
+export function topSelected(tasks: GanttTask[], ids: Iterable<number>) {
+  const chosen = new Set(ids);
+  const byId = new Map(tasks.map(t => [t.id, t]));
+  return tasks.filter(task => {
+    if (!chosen.has(task.id)) return false;
+    const seen = new Set<number>([task.id]);
+    let parent = task.parentId ? byId.get(task.parentId) : undefined;
+    while (parent && !seen.has(parent.id)) {
+      if (chosen.has(parent.id)) return false;
+      seen.add(parent.id);
+      parent = parent.parentId ? byId.get(parent.parentId) : undefined;
+    }
+    return true;
+  });
 }
 
 export type Cell = { taskId: number; column: EditColumn };

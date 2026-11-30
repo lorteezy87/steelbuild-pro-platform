@@ -7,6 +7,10 @@ import {
   AlertTriangle,
   GripVertical,
   ExternalLink,
+  Copy,
+  CornerDownRight,
+  Plus,
+  Trash2,
 } from "lucide-react";
 import { type ReactNode, type RefObject } from "react";
 import type { useWbsDrag } from "@/features/tasks/useWbsDrag";
@@ -123,6 +127,79 @@ function EditorInput({ editor, label }: { editor: GridEditor; label: string }) {
         }
       }}
     />
+  );
+}
+const QUICK: {
+  action: RowAction;
+  label: string;
+  icon: typeof Plus;
+  danger?: boolean;
+}[] = [
+  { action: "below", label: "Add task below", icon: Plus },
+  { action: "subtask", label: "Add subtask", icon: CornerDownRight },
+  { action: "duplicate", label: "Duplicate", icon: Copy },
+  { action: "delete", label: "Delete", icon: Trash2, danger: true },
+];
+/**
+ * Open is always there. Add, subtask, duplicate and delete appear over the end of the name while the pointer is on the row,
+ * so they cost no column width; the row menu and the keyboard reach the same actions without a pointer.
+ */
+function RowQuickActions({
+  task,
+  editable,
+  onAction,
+  available,
+  onOpen,
+}: {
+  task: GanttTask;
+  editable: boolean;
+  onAction: (action: RowAction, task: GanttTask) => void;
+  available: (action: RowAction, task: GanttTask) => boolean;
+  onOpen: (id: number) => void;
+}) {
+  const button =
+    "flex h-8 w-7 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-[var(--ks-rule-soft)] hover:text-[var(--ks-ink)] disabled:opacity-40";
+  return (
+    <span className="relative flex shrink-0 items-center">
+      {editable && (
+        <span className="absolute right-full top-1/2 z-10 hidden -translate-y-1/2 items-center rounded border border-[var(--ks-rule)] bg-[var(--ks-paper)] px-0.5 font-normal shadow-[0_1px_3px_rgba(16,24,40,0.12)] group-hover/row:flex [@media(hover:none)]:!hidden">
+          {QUICK.map(item => (
+            <button
+              key={item.action}
+              type="button"
+              tabIndex={-1}
+              title={item.label}
+              aria-label={`${item.label}: ${task.name}`}
+              disabled={!available(item.action, task)}
+              className={cn(
+                button,
+                item.danger &&
+                  "hover:bg-[var(--ks-red-soft)] hover:text-[var(--ks-red-strong)]"
+              )}
+              onClick={event => {
+                event.stopPropagation();
+                onAction(item.action, task);
+              }}
+            >
+              <item.icon className="size-3.5" />
+            </button>
+          ))}
+        </span>
+      )}
+      <button
+        type="button"
+        tabIndex={-1}
+        className="flex h-10 w-8 shrink-0 items-center justify-center text-muted-foreground hover:text-[var(--ks-accent-ink)] [@media(pointer:coarse)]:w-10"
+        title="Open task details"
+        aria-label={`Open ${task.name} details`}
+        onClick={event => {
+          event.stopPropagation();
+          onOpen(task.id);
+        }}
+      >
+        <ExternalLink className="size-3.5" />
+      </button>
+    </span>
   );
 }
 export function WbsGrid({
@@ -244,6 +321,7 @@ export function WbsGrid({
                         editor.state.active?.taskId === task.id
                       }
                       className={cn(
+                        "group/row",
                         summary && "font-semibold",
                         (selected.has(task.id) || selectedId === task.id) &&
                           "is-selected",
@@ -354,18 +432,13 @@ export function WbsGrid({
                                   aria-label="Schedule constraint violated"
                                 />
                               )}
-                              <button
-                                type="button"
-                                tabIndex={-1}
-                                className="flex h-10 w-10 shrink-0 items-center justify-center text-muted-foreground"
-                                aria-label={`Open ${task.name} details`}
-                                onClick={event => {
-                                  event.stopPropagation();
-                                  onOpen(task.id);
-                                }}
-                              >
-                                <ExternalLink className="size-3.5" />
-                              </button>
+                              <RowQuickActions
+                                task={task}
+                                editable={editable}
+                                onAction={onAction}
+                                available={available}
+                                onOpen={onOpen}
+                              />
                             </div>
                           );
                         else if (key === "wbs") value = task.wbs || "—";

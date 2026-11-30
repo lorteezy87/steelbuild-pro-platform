@@ -16,12 +16,15 @@ export type TaskDrawerProps = {
   taskId: number | null;
   onClose: () => void;
   onChanged?: () => void;
+  /** Fixed beside the page instead of sliding over it. The caller places it in a flex row. */
+  docked?: boolean;
 };
 export function TaskDrawer({
   projectId,
   taskId,
   onClose,
   onChanged,
+  docked,
 }: TaskDrawerProps) {
   const utils = trpc.useUtils();
   const q = trpc.tasks.get.useQuery(
@@ -55,6 +58,8 @@ export function TaskDrawer({
   const variance = baseline?.finishVariance ?? null;
   return (
     <RecordDrawer
+      docked={docked}
+      label="Task details"
       open={taskId != null}
       onOpenChange={o => !o && onClose()}
       eyebrow={

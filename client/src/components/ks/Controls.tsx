@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/sheet";
 import { useRefData } from "@/lib/ref";
 import { cn } from "@/lib/utils";
+import { X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 /* ------------------------------------------------------------------ */
@@ -41,6 +42,8 @@ export function RecordDrawer({
   children,
   width = 640,
   footer,
+  docked,
+  label,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -50,7 +53,24 @@ export function RecordDrawer({
   children: ReactNode;
   width?: number;
   footer?: ReactNode;
+  /** Fixed beside the page instead of sliding over it: see DockedRecord. */
+  docked?: boolean;
+  label?: string;
 }) {
+  if (docked)
+    return (
+      <DockedRecord
+        open={open}
+        onOpenChange={onOpenChange}
+        eyebrow={eyebrow}
+        title={title}
+        actions={actions}
+        footer={footer}
+        label={label}
+      >
+        {children}
+      </DockedRecord>
+    );
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
@@ -80,6 +100,70 @@ export function RecordDrawer({
         )}
       </SheetContent>
     </Sheet>
+  );
+}
+
+/**
+ * The same record panel, fixed beside the work instead of sliding over it.
+ * Sits in a flex row and takes the row's height. Forms inside stack in one column to fit the narrow width.
+ */
+export function DockedRecord({
+  open,
+  onOpenChange,
+  eyebrow,
+  title,
+  actions,
+  children,
+  width = 400,
+  footer,
+  label = "Record details",
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  eyebrow?: ReactNode;
+  title: ReactNode;
+  actions?: ReactNode;
+  children: ReactNode;
+  width?: number;
+  footer?: ReactNode;
+  label?: string;
+}) {
+  if (!open) return null;
+  return (
+    <aside
+      aria-label={label}
+      className="flex h-full shrink-0 flex-col border border-l-0 border-[var(--ks-rule)] bg-[var(--ks-paper)]"
+      style={{ width }}
+    >
+      <header className="relative border-b border-[var(--ks-rule)] bg-[var(--ks-surface)] px-4 pb-3 pt-3 pr-12">
+        {eyebrow && <div className="label-caps">{eyebrow}</div>}
+        <h3 className="text-[16px] font-semibold leading-tight text-[var(--ks-ink)]">
+          {title}
+        </h3>
+        {actions && (
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {actions}
+          </div>
+        )}
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="absolute right-2 top-2 [@media(pointer:coarse)]:size-11"
+          aria-label={`Close ${label.toLowerCase()}`}
+          onClick={() => onOpenChange(false)}
+        >
+          <X className="size-4" />
+        </Button>
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3 [&_[class*='sm:col-span-']]:!col-span-1 [&_[class*='sm:grid-cols-']]:!grid-cols-1">
+        {children}
+      </div>
+      {footer && (
+        <div className="border-t border-[var(--ks-rule)] px-4 py-3">
+          {footer}
+        </div>
+      )}
+    </aside>
   );
 }
 

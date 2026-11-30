@@ -15,10 +15,30 @@ import {
   entryWidth,
   filterTaskIds,
   isEditColumn,
+  isTbd,
   parseQuickTasks,
   rowMoveTarget,
+  scheduleStats,
+  topSelected,
   type GridColumn,
+  type ScheduleFilter,
 } from "@/features/gantt/editing";
+import {
+  BarGroup,
+  BulkBar,
+  FilterChips,
+  IconTool,
+  StatStrip,
+  ToggleTool,
+  TOOL_HEIGHT,
+} from "@/features/gantt/CommandBar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useGridEditor } from "@/features/gantt/useGridEditor";
 import {
   KeyboardShortcuts,
@@ -84,7 +104,14 @@ import { cn } from "@/lib/utils";
 import { usePrefs } from "@/lib/prefs";
 import { DEP_TYPES } from "@shared/domain";
 import {
-  CalendarDays,
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  Copy,
+  IndentDecrease,
+  IndentIncrease,
+  PanelRight,
+  Search,
   ChevronsDownUp,
   ChevronsUpDown,
   Crosshair,
@@ -135,9 +162,28 @@ export default function Schedule() {
   const user = trpc.auth.me.useQuery();
   const progressable = can("task.progress") || can("task.edit");
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<
-    "all" | "incomplete" | "critical" | "blocked"
-  >("all");
+  const [filter, setFilter] = useState<ScheduleFilter>("all");
+  // The task panel sits beside the timeline on a wide screen; on a narrow one it slides over instead.
+  const [inspector, setInspector] = useState(() => {
+    try {
+      return localStorage.getItem("sbp.gantt.inspector") !== "off";
+    } catch {
+      return true;
+    }
+  });
+  const [wide, setWide] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      window.matchMedia("(min-width: 1280px)").matches
+  );
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 1280px)");
+    const change = () => setWide(media.matches);
+    media.addEventListener("change", change);
+    return () => media.removeEventListener("change", change);
+  }, []);
+  const [bulkDelete, setBulkDelete] = useState<GanttTask[] | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [readinessOpen, setReadinessOpen] = useState<{
     taskId: number | null;
   } | null>(null);
@@ -166,7 +212,7 @@ export default function Schedule() {
   const [showBaseline, setShowBaseline] = useState(true);
   const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
   // The pane opens just wide enough for every typed-in column; a width the user drags to is remembered on this device.
-  const [paneWidth, setPaneWidthState] = useState(() => {
+  const [paneSaved, setPaneWidthState] = useState(() => {
     try {
       const saved = Number(localStorage.getItem("sbp.gantt.pane.v2"));
       if (saved >= 300) return saved;
@@ -175,7 +221,7 @@ export default function Schedule() {
     }
     return 0;
   });
-  const paneChosen = useRef(paneWidth > 0);
+  const paneChosen = useRef(paneSaved > 0);
   const setPaneWidth = useCallback(
     (next: number | ((width: number) => number), remember = false) => {
       setPaneWidthState(width => {
@@ -218,6 +264,11 @@ export default function Schedule() {
     width: 1100,
     height: 500,
   });
+  // With the task panel open beside it, the grid gives up width so the timeline stays usable.
+  const paneWidth =
+    inspector && wide && taskId != null
+      ? Math.min(paneSaved, Math.max(300, Math.round(viewport.width * 0.46)))
+      : paneSaved;
   const [preview, setPreview] = useState<DragPreview | null>(null);
   const [selectedDependency, setSelectedDependency] = useState<number | null>(
     null
@@ -242,12 +293,22 @@ export default function Schedule() {
       tasks,
       search,
       filter,
-      id => !!query.data?.readiness.byTask[id]?.blocked
+      id => !!query.data?.readiness.byTask[id]?.blocked,
+      today
     );
     return taskTree(tasks, filtered ? new Set() : collapsed).filter(row =>
       keep.has(row.task.id)
     );
-  }, [allTasks, collapsed, search, filter, filtered]);
+  }, [allTasks, collapsed, search, filter, filtered, today]);
+  const stats = useMemo(
+    () =>
+      scheduleStats(
+        allTasks ?? [],
+        id => !!query.data?.readiness.byTask[id]?.blocked,
+        today
+      ),
+    [allTasks, query.data?.readiness.byTask, today]
+  );
   const summaryIds = useMemo(
     () =>
       new Set(
@@ -380,6 +441,7 @@ export default function Schedule() {
     updateCell.isPending ||
     createTask.isPending ||
     removeTask.isPending ||
+    bulkBusy ||
     savingDates ||
     move.isPending ||
     addLink.isPending ||
@@ -622,7 +684,7 @@ export default function Schedule() {
   }
   async function addRow(
     task: GanttTask | null,
-    action: "below" | "subtask" | "milestone",
+    action: "below" | "subtask" | "milestone" | "sequence",
     confirmed = false
   ) {
     if (!editable || busy || rowLock.current || editor.state.draft) return;
@@ -645,8 +707,22 @@ export default function Schedule() {
         parentId:
           action === "subtask" ? (task?.id ?? null) : (task?.parentId ?? null),
         afterId: action === "subtask" ? null : (task?.id ?? null),
-        kind: action === "milestone" ? "milestone" : "task",
-        name: action === "milestone" ? "New milestone" : "New task",
+        kind:
+          action === "milestone"
+            ? "milestone"
+            : action === "sequence"
+              ? "sequence"
+              : "task",
+        name:
+          action === "milestone"
+            ? "New milestone"
+            : action === "sequence"
+              ? "New sequence"
+              : "New task",
+      });
+      history.push({
+        label: "add of a row",
+        undo: () => undoDelete.mutateAsync({ id: result.id }),
       });
       if (task && action === "subtask")
         setCollapsed(current => {
@@ -851,6 +927,10 @@ export default function Schedule() {
       void addRow(task, action);
       return;
     }
+    if (action === "duplicate") {
+      void duplicateRow(task);
+      return;
+    }
     if (action === "delete") {
       setDeleteTask(task);
       return;
@@ -864,6 +944,143 @@ export default function Schedule() {
     }
     const target = rowMoveTarget(allTasks ?? [], task, action);
     if (target) ops.moveTasks([task.id], target.parentId, target.beforeId);
+  }
+  /** A copy of one row, placed right under it. A summary is copied as a single row, without its subtasks. */
+  async function duplicateRow(task: GanttTask) {
+    if (!editable || busy || rowLock.current || editor.state.draft) return;
+    rowLock.current = true;
+    setRowError(null);
+    const summary = summaryIds.has(task.id);
+    try {
+      const result = await createTask.mutateAsync({
+        projectId,
+        parentId: task.parentId ?? null,
+        afterId: task.id,
+        kind: task.kind as "task" | "milestone" | "sequence",
+        name: `${task.name} (copy)`.slice(0, 255),
+        location: task.location ?? null,
+        ...(summary
+          ? {}
+          : isTbd(task)
+            ? { durationDays: task.durationDays, datesTbd: true }
+            : {
+                durationDays: task.durationDays,
+                ...(task.startDate ? { startDate: task.startDate } : {}),
+              }),
+      });
+      history.push({
+        label: `copy of ${task.name}`,
+        undo: () => undoDelete.mutateAsync({ id: result.id }),
+      });
+      setSearch("");
+      setFilter("all");
+      await invalidate(projectId);
+      setNewTaskId(result.id);
+      toast.success(
+        summary
+          ? "Row copied without its subtasks, links or crew."
+          : "Task copied without its links or crew."
+      );
+    } catch (error) {
+      setRowError(errMsg(error));
+    } finally {
+      rowLock.current = false;
+    }
+  }
+  /** Sets percent complete on every checked detail row; summaries roll up on their own. */
+  async function bulkPercent(value: number) {
+    if (!progressable || busy || rowLock.current || editor.state.draft) return;
+    const targets = (allTasks ?? []).filter(
+      t => selected.has(t.id) && !summaryIds.has(t.id)
+    );
+    if (!targets.length) {
+      toast.info("Only summary rows are selected. Their progress rolls up.");
+      return;
+    }
+    rowLock.current = true;
+    setBulkBusy(true);
+    setRowError(null);
+    const saved: { id: number; before: number }[] = [];
+    let failure: string | null = null;
+    try {
+      for (const task of targets) {
+        if (Math.round(task.percentComplete) === value) continue;
+        try {
+          await updateCell.mutateAsync({ id: task.id, percentComplete: value });
+          saved.push({ id: task.id, before: task.percentComplete });
+        } catch (error) {
+          failure = `${task.name}: ${errMsg(error)}`;
+          break;
+        }
+      }
+    } finally {
+      rowLock.current = false;
+      setBulkBusy(false);
+    }
+    if (saved.length) {
+      history.push({
+        label: `${value}% on ${saved.length === 1 ? "1 task" : `${saved.length} tasks`}`,
+        undo: async () => {
+          for (const item of saved)
+            await undoUpdate.mutateAsync({
+              id: item.id,
+              percentComplete: item.before,
+            });
+        },
+        redo: async () => {
+          for (const item of saved)
+            await undoUpdate.mutateAsync({
+              id: item.id,
+              percentComplete: value,
+            });
+        },
+      });
+      await invalidate(projectId);
+    }
+    if (failure)
+      setRowError(
+        `${saved.length} of ${targets.length} updated, then: ${failure}`
+      );
+    else if (saved.length)
+      toast.success(
+        `${saved.length === 1 ? "1 task" : `${saved.length} tasks`} set to ${value}%.`
+      );
+    else toast.info(`Already at ${value}%.`);
+  }
+  async function confirmBulkDelete() {
+    if (!bulkDelete || !editable || rowLock.current) return;
+    rowLock.current = true;
+    setBulkBusy(true);
+    setRowError(null);
+    let done = 0;
+    try {
+      for (const task of bulkDelete) {
+        await removeTask.mutateAsync({ id: task.id });
+        done++;
+      }
+      setBulkDelete(null);
+      setSelected(new Set());
+      toast.success(
+        `${done === 1 ? "1 row" : `${done} rows`} deleted. WBS and schedule recalculated.`
+      );
+    } catch (error) {
+      setRowError(
+        `${done} of ${bulkDelete.length} deleted, then: ${errMsg(error)}`
+      );
+      setBulkDelete(current => current?.slice(done) ?? null);
+    } finally {
+      rowLock.current = false;
+      setBulkBusy(false);
+      if (done) {
+        if (taskId && !bulkDelete.slice(done).some(t => t.id === taskId))
+          setTaskId(current =>
+            bulkDelete.slice(0, done).some(t => t.id === current)
+              ? null
+              : current
+          );
+        await invalidate(projectId);
+      }
+    }
   }
   async function confirmDelete() {
     if (!deleteTask || !editable || rowLock.current) return;
@@ -1174,6 +1391,19 @@ export default function Schedule() {
 
   if (query.isLoading) return <Loading label="Loading job schedule…" />;
   if (query.error || !query.data) return <ErrorState error={query.error} />;
+  // The row the Edit buttons act on: the one checked row, else the open task, else the cell the cursor is in.
+  const targetId =
+    selected.size === 1
+      ? [...selected][0]
+      : (taskId ?? editor.state.active?.taskId ?? null);
+  const targetTask =
+    (targetId != null && query.data.tasks.find(t => t.id === targetId)) || null;
+  const can_ = (action: RowAction) =>
+    !!targetTask && rowAvailable(action, targetTask);
+  const act = (action: RowAction) => {
+    if (targetTask) rowAction(action, targetTask);
+  };
+  const docked = inspector && wide;
   const rulerProps = {
     first: range.first,
     days: range.days,
@@ -1195,389 +1425,455 @@ export default function Schedule() {
       data-fs-flex
       className="bg-[var(--ks-paper)] p-4 text-[var(--ks-ink)]"
     >
-      <div className="mb-3 flex flex-wrap items-center gap-2 [&_button]:min-h-11">
-        <div className="mr-auto flex items-center gap-2">
-          <CalendarDays className="size-4 text-muted-foreground" />
-          <h2 className="label-caps text-[11px] text-[var(--ks-ink)]">
-            Erection schedule
-          </h2>
-          <span className="num text-[11.5px] text-muted-foreground">
-            {rows.length} / {allTasks?.length ?? 0} rows
-          </span>
-        </div>
+      <StatStrip
+        stats={stats}
+        shown={rows.length}
+        filter={filter}
+        onFilter={setFilter}
+        disabled={!!editor.state.draft}
+      />
+      <div
+        role="toolbar"
+        aria-label="Schedule tools"
+        className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-[var(--ks-rule)] bg-[var(--ks-surface)] px-2 py-1.5"
+      >
         {editable && (
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy || !!editor.state.draft}
-            onClick={() => void addRow(null, "below")}
-          >
-            <Plus className="size-4" />
-            Add task
-          </Button>
-        )}
-        <Button
-          size="sm"
-          variant="outline"
-          aria-label="Zoom out"
-          onClick={() => zoomStep(-1)}
-        >
-          <Minus className="size-4" />
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          aria-label="Zoom in"
-          onClick={() => zoomStep(1)}
-        >
-          <Plus className="size-4" />
-        </Button>
-        <Button size="sm" variant="outline" onClick={fitProject}>
-          <Scan className="size-4" />
-          Fit project
-        </Button>
-        <FullscreenButton active={fs.active} onToggle={fs.toggle} />
-        <div className="inline-flex" aria-label="Timeline zoom">
-          {(["day", "week", "month"] as Zoom[]).map(value => (
-            <Button
-              key={value}
-              size="sm"
-              variant={zoom === value ? "secondary" : "outline"}
-              className="h-8 rounded-none first:rounded-l-[3px] last:rounded-r-[3px]"
-              aria-pressed={zoom === value}
-              onClick={() => changeZoom(value)}
-            >
-              {value[0].toUpperCase() + value.slice(1)}
-            </Button>
-          ))}
-        </div>
-        <Button
-          size="sm"
-          className="h-8"
-          variant={critical ? "secondary" : "outline"}
-          aria-pressed={critical}
-          onClick={() => setCritical(v => !v)}
-        >
-          <GitBranch className="size-3.5" /> Critical path
-        </Button>
-        <Button
-          size="sm"
-          className="h-8"
-          variant={showBaseline && activeBaseline ? "secondary" : "outline"}
-          disabled={!activeBaseline}
-          aria-pressed={showBaseline && activeBaseline}
-          title={
-            activeBaseline
-              ? "Compare against the active baseline"
-              : "Save and activate a baseline in the Baselines tab"
-          }
-          onClick={() => setShowBaseline(v => !v)}
-        >
-          <Layers className="size-3.5" /> Baseline
-        </Button>
-        <Button size="sm" className="h-8" variant="outline" onClick={goToday}>
-          <Crosshair className="size-3.5" /> Today
-        </Button>
-        <Button
-          size="sm"
-          className="h-8 px-2"
-          variant="outline"
-          title="Expand all summary rows"
-          aria-label="Expand all summary rows"
-          onClick={() => setCollapsed(new Set())}
-        >
-          <ChevronsUpDown className="size-3.5" />
-        </Button>
-        <Button
-          size="sm"
-          className="h-8 px-2"
-          variant="outline"
-          title="Collapse all summary rows"
-          aria-label="Collapse all summary rows"
-          onClick={() => setCollapsed(new Set(summaryIds))}
-        >
-          <ChevronsDownUp className="size-3.5" />
-        </Button>
-        <KeyboardShortcuts />
-      </div>
-      <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
-        <Input
-          aria-label="Search schedule"
-          placeholder="Search tasks, WBS, location…"
-          className="h-11 w-64"
-          value={search}
-          disabled={!!editor.state.draft}
-          onChange={event => setSearch(event.target.value)}
-        />
-        <select
-          aria-label="Filter schedule"
-          className="h-11 rounded-md border border-[var(--ks-rule)] bg-[var(--ks-paper)] px-2"
-          value={filter}
-          disabled={!!editor.state.draft}
-          onChange={event => setFilter(event.target.value as typeof filter)}
-        >
-          <option value="all">All tasks</option>
-          <option value="incomplete">Incomplete tasks</option>
-          <option value="critical">Critical tasks</option>
-          <option value="blocked">Blocked tasks</option>
-        </select>
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button
-              size="sm"
-              variant="outline"
-              className="min-h-11"
-              disabled={!!editor.state.draft}
-            >
-              <Columns3 className="size-4" />
-              Columns
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="w-56">
-            <h3 className="mb-2 text-xs font-semibold">Visible columns</h3>
-            {COLUMNS.map(column => (
-              <label
-                key={column.key}
-                className="flex min-h-11 items-center gap-3 text-xs"
+          <BarGroup label="Add">
+            <div className="inline-flex">
+              <Button
+                size="sm"
+                className={cn(TOOL_HEIGHT, "rounded-r-none")}
+                disabled={busy || !!editor.state.draft}
+                title={
+                  targetTask
+                    ? `Add a task below ${targetTask.name} (Insert)`
+                    : "Add a task at the end"
+                }
+                onClick={() => void addRow(targetTask, "below")}
               >
-                <input
-                  type="checkbox"
-                  checked={columns.includes(column.key)}
-                  disabled={column.key === "name"}
-                  onChange={event =>
-                    changeColumns(
-                      COLUMNS.filter(
-                        c =>
-                          c.key === "name" ||
-                          (c.key === column.key
-                            ? event.target.checked
-                            : columns.includes(c.key))
-                      ).map(c => c.key)
-                    )
-                  }
-                />
-                {column.label}
-              </label>
-            ))}
-            <p className="text-[10px] text-muted-foreground">
-              Remembered for your user in this browser.
-            </p>
-          </PopoverContent>
-        </Popover>
-        <Button
-          size="sm"
-          variant={showDependencies ? "secondary" : "outline"}
-          className="min-h-11"
-          aria-pressed={showDependencies}
-          onClick={() => {
-            setShowDependencies(value => !value);
-            setSelectedDependency(null);
-          }}
-        >
-          <GitBranch className="size-4" />
-          Dependency lines
-        </Button>
+                <Plus className="size-4" />
+                Add task
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    size="sm"
+                    aria-label="More things to add"
+                    className={cn(
+                      TOOL_HEIGHT,
+                      "rounded-l-none border-l border-white/25 px-1.5"
+                    )}
+                    disabled={busy || !!editor.state.draft}
+                  >
+                    <ChevronDown className="size-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-64">
+                  <DropdownMenuItem
+                    className="min-h-9 gap-5"
+                    onSelect={() => void addRow(targetTask, "below")}
+                  >
+                    Task
+                    <span className="ml-auto text-[10px] text-muted-foreground">
+                      Insert
+                    </span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="min-h-9 gap-5"
+                    onSelect={() => void addRow(targetTask, "milestone")}
+                  >
+                    Milestone
+                    <span className="ml-auto text-[10px] text-muted-foreground">
+                      Shift+Insert
+                    </span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="min-h-9"
+                    onSelect={() => void addRow(targetTask, "sequence")}
+                  >
+                    Erection sequence
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="min-h-9 gap-5"
+                    disabled={!targetTask}
+                    onSelect={() =>
+                      targetTask && void addRow(targetTask, "subtask")
+                    }
+                  >
+                    {targetTask
+                      ? `Subtask of ${targetTask.wbs || "the open row"}`
+                      : "Subtask (pick a row first)"}
+                    <span className="ml-auto text-[10px] text-muted-foreground">
+                      Alt+Insert
+                    </span>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    className="min-h-9"
+                    onSelect={() => setPackageOpen(true)}
+                  >
+                    <Boxes className="size-4" /> Steel package…
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="min-h-9"
+                    onSelect={() => setImportOpen(true)}
+                  >
+                    <Upload className="size-4" /> Import a file…
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="min-h-9"
+                    onSelect={() =>
+                      requestAnimationFrame(() => quickRef.current?.focus())
+                    }
+                  >
+                    Type or paste a list…
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          </BarGroup>
+        )}
         {editable && (
-          <>
-            <Button
-              size="sm"
-              variant="outline"
-              className="min-h-11"
+          <BarGroup label="Edit">
+            <IconTool
+              label={history.next ? `Undo ${history.next}` : "Undo"}
+              shortcut="Ctrl+Z"
               disabled={!history.next || history.busy}
-              title={
-                history.next
-                  ? `Undo ${history.next} (Ctrl+Z)`
-                  : "Nothing to undo"
-              }
-              aria-label={history.next ? `Undo ${history.next}` : "Undo"}
               onClick={() => void history.undo()}
             >
               <Undo2 className="size-4" />
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              className="min-h-11"
+            </IconTool>
+            <IconTool
+              label={history.nextRedo ? `Redo ${history.nextRedo}` : "Redo"}
+              shortcut="Ctrl+Y"
               disabled={!history.nextRedo || history.busy}
-              title={
-                history.nextRedo
-                  ? `Redo ${history.nextRedo} (Ctrl+Y)`
-                  : "Nothing to redo"
-              }
-              aria-label={
-                history.nextRedo ? `Redo ${history.nextRedo}` : "Redo"
-              }
               onClick={() => void history.redo()}
             >
               <Redo2 className="size-4" />
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              className="min-h-11"
-              onClick={() => setPackageOpen(true)}
+            </IconTool>
+            <IconTool
+              label="Outdent"
+              shortcut="Alt+←"
+              disabled={!can_("outdent")}
+              onClick={() => act("outdent")}
             >
-              <Boxes className="size-4" />
-              Steel package
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              className="min-h-11"
-              onClick={() => setImportOpen(true)}
+              <IndentDecrease className="size-4" />
+            </IconTool>
+            <IconTool
+              label="Indent"
+              shortcut="Alt+→"
+              disabled={!can_("indent")}
+              onClick={() => act("indent")}
             >
-              <Upload className="size-4" />
-              Import
-            </Button>
-          </>
+              <IndentIncrease className="size-4" />
+            </IconTool>
+            <IconTool
+              label="Move up"
+              shortcut="Alt+↑"
+              disabled={!can_("up")}
+              onClick={() => act("up")}
+            >
+              <ArrowUp className="size-4" />
+            </IconTool>
+            <IconTool
+              label="Move down"
+              shortcut="Alt+↓"
+              disabled={!can_("down")}
+              onClick={() => act("down")}
+            >
+              <ArrowDown className="size-4" />
+            </IconTool>
+            <IconTool
+              label="Duplicate"
+              shortcut="Ctrl+D"
+              disabled={!can_("duplicate")}
+              onClick={() => act("duplicate")}
+            >
+              <Copy className="size-4" />
+            </IconTool>
+            <IconTool
+              label={
+                selected.size > 1
+                  ? `Delete ${selected.size} selected rows`
+                  : "Delete"
+              }
+              shortcut="Delete"
+              danger
+              disabled={
+                selected.size > 1
+                  ? busy || !!editor.state.draft
+                  : !can_("delete")
+              }
+              onClick={() =>
+                selected.size > 1
+                  ? setBulkDelete(topSelected(allTasks ?? [], selected))
+                  : act("delete")
+              }
+            >
+              <Trash2 className="size-4" />
+            </IconTool>
+          </BarGroup>
         )}
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button
-              size="sm"
-              variant="outline"
-              className="min-h-11"
-              disabled={!query.data?.tasks.length}
-            >
-              <Download className="size-4" />
-              Export
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent
-            align="start"
-            className="w-64 space-y-1 p-2 text-[13px]"
-          >
-            <button
-              type="button"
-              className="block w-full rounded px-2 py-2 text-left hover:bg-[var(--ks-surface)]"
-              onClick={() =>
-                query.data &&
-                exportSchedule(
-                  "csv",
-                  query.data,
-                  `${job.project.code} ${job.project.name}`
-                )
-              }
-            >
-              <span className="font-medium">CSV for a spreadsheet</span>
-              <span className="block text-[12px] text-muted-foreground">
-                One row per task with dates, links, float and readiness
-              </span>
-            </button>
-            <button
-              type="button"
-              className="block w-full rounded px-2 py-2 text-left hover:bg-[var(--ks-surface)]"
-              onClick={() =>
-                query.data &&
-                exportSchedule(
-                  "json",
-                  query.data,
-                  `${job.project.code} ${job.project.name}`
-                )
-              }
-            >
-              <span className="font-medium">JSON (full data)</span>
-              <span className="block text-[12px] text-muted-foreground">
-                Tasks, links, readiness records and the calendar
-              </span>
-            </button>
-          </PopoverContent>
-        </Popover>
-        <Button
-          size="sm"
-          variant="outline"
-          className="min-h-11"
-          onClick={() => setReadinessOpen({ taskId: null })}
-        >
-          <ShieldCheck className="size-4" />
-          Readiness
-          {(() => {
-            const open =
-              query.data?.readiness.records.filter(r => r.status !== "complete")
-                .length ?? 0;
-            const blocked = Object.values(
-              query.data?.readiness.byTask ?? {}
-            ).filter(s => s.blocked).length;
-            return open ? (
-              <span
+        <BarGroup label="View">
+          <div className="inline-flex" aria-label="Timeline zoom">
+            {(["day", "week", "month"] as Zoom[]).map(value => (
+              <Button
+                key={value}
+                size="sm"
+                variant={zoom === value ? "secondary" : "outline"}
                 className={cn(
-                  "num ml-1 rounded-sm px-1 text-[11px]",
-                  blocked
-                    ? "bg-[var(--ks-red-strong)] text-white"
-                    : "bg-[var(--ks-rule-soft)]"
+                  TOOL_HEIGHT,
+                  "rounded-none px-2.5 first:rounded-l-md last:rounded-r-md",
+                  zoom === value &&
+                    "border border-[var(--ks-accent)] bg-[var(--ks-accent-soft)] text-[var(--ks-accent-ink)]"
                 )}
+                aria-pressed={zoom === value}
+                onClick={() => changeZoom(value)}
               >
-                {blocked ? `${blocked} blocked` : `${open} open`}
-              </span>
-            ) : null;
-          })()}
-        </Button>
-        <Button
-          size="sm"
-          variant={showLabels ? "secondary" : "outline"}
-          className="min-h-11"
-          aria-pressed={showLabels}
-          onClick={() =>
-            setShowLabels(value => {
-              try {
-                localStorage.setItem("sbp.gantt.labels", value ? "off" : "on");
-              } catch {
-                /* not kept */
-              }
-              return !value;
-            })
-          }
-        >
-          <Tag className="size-4" />
-          Bar labels
-        </Button>
+                {value[0].toUpperCase() + value.slice(1)}
+              </Button>
+            ))}
+          </div>
+          <IconTool label="Zoom out" onClick={() => zoomStep(-1)}>
+            <Minus className="size-4" />
+          </IconTool>
+          <IconTool label="Zoom in" onClick={() => zoomStep(1)}>
+            <Plus className="size-4" />
+          </IconTool>
+          <IconTool label="Fit the whole job" onClick={fitProject}>
+            <Scan className="size-4" />
+          </IconTool>
+          <IconTool label="Go to today" onClick={goToday}>
+            <Crosshair className="size-4" />
+          </IconTool>
+          <IconTool
+            label="Expand all summary rows"
+            onClick={() => setCollapsed(new Set())}
+          >
+            <ChevronsUpDown className="size-4" />
+          </IconTool>
+          <IconTool
+            label="Collapse all summary rows"
+            onClick={() => setCollapsed(new Set(summaryIds))}
+          >
+            <ChevronsDownUp className="size-4" />
+          </IconTool>
+        </BarGroup>
+        <BarGroup label="Show">
+          <ToggleTool pressed={critical} onClick={() => setCritical(v => !v)}>
+            <GitBranch className="size-3.5" /> Critical
+          </ToggleTool>
+          <ToggleTool
+            pressed={showBaseline && activeBaseline}
+            disabled={!activeBaseline}
+            title={
+              activeBaseline
+                ? "Compare against the active baseline"
+                : "Save and activate a baseline in the Baselines tab"
+            }
+            onClick={() => setShowBaseline(v => !v)}
+          >
+            <Layers className="size-3.5" /> Baseline
+          </ToggleTool>
+          <ToggleTool
+            pressed={showDependencies}
+            title="Dependency lines between bars"
+            onClick={() => {
+              setShowDependencies(value => !value);
+              setSelectedDependency(null);
+            }}
+          >
+            <GitBranch className="size-3.5 rotate-90" /> Links
+          </ToggleTool>
+          <ToggleTool
+            pressed={showLabels}
+            title="Task names beside the bars"
+            onClick={() =>
+              setShowLabels(value => {
+                try {
+                  localStorage.setItem(
+                    "sbp.gantt.labels",
+                    value ? "off" : "on"
+                  );
+                } catch {
+                  /* not kept */
+                }
+                return !value;
+              })
+            }
+          >
+            <Tag className="size-3.5" /> Labels
+          </ToggleTool>
+          <ToggleTool
+            pressed={inspector}
+            title={
+              wide
+                ? "Keep task details beside the timeline"
+                : "Task details open beside the timeline on a wider screen"
+            }
+            onClick={() =>
+              setInspector(value => {
+                try {
+                  localStorage.setItem(
+                    "sbp.gantt.inspector",
+                    value ? "off" : "on"
+                  );
+                } catch {
+                  /* not kept */
+                }
+                return !value;
+              })
+            }
+          >
+            <PanelRight className="size-3.5" /> Inspector
+          </ToggleTool>
+        </BarGroup>
+        <BarGroup label="Data" className="pr-0">
+          <Button
+            size="sm"
+            variant="outline"
+            className={cn(TOOL_HEIGHT, "gap-1.5 px-2")}
+            onClick={() => setReadinessOpen({ taskId: null })}
+          >
+            <ShieldCheck className="size-4" />
+            Readiness
+            {(() => {
+              const open =
+                query.data?.readiness.records.filter(
+                  r => r.status !== "complete"
+                ).length ?? 0;
+              const blocked = Object.values(
+                query.data?.readiness.byTask ?? {}
+              ).filter(s => s.blocked).length;
+              return open ? (
+                <span
+                  className={cn(
+                    "num ml-1 rounded-sm px-1 text-[11px]",
+                    blocked
+                      ? "bg-[var(--ks-red-strong)] text-white"
+                      : "bg-[var(--ks-rule-soft)]"
+                  )}
+                >
+                  {blocked ? `${blocked} blocked` : `${open} open`}
+                </span>
+              ) : null;
+            })()}
+          </Button>
+          <Popover>
+            <PopoverTrigger asChild>
+              <IconTool label="Choose columns" disabled={!!editor.state.draft}>
+                <Columns3 className="size-4" />
+              </IconTool>
+            </PopoverTrigger>
+            <PopoverContent className="w-56">
+              <h3 className="mb-2 text-xs font-semibold">Visible columns</h3>
+              {COLUMNS.map(column => (
+                <label
+                  key={column.key}
+                  className="flex min-h-11 items-center gap-3 text-xs"
+                >
+                  <input
+                    type="checkbox"
+                    checked={columns.includes(column.key)}
+                    disabled={column.key === "name"}
+                    onChange={event =>
+                      changeColumns(
+                        COLUMNS.filter(
+                          c =>
+                            c.key === "name" ||
+                            (c.key === column.key
+                              ? event.target.checked
+                              : columns.includes(c.key))
+                        ).map(c => c.key)
+                      )
+                    }
+                  />
+                  {column.label}
+                </label>
+              ))}
+              <p className="text-[10px] text-muted-foreground">
+                Remembered for your user in this browser.
+              </p>
+            </PopoverContent>
+          </Popover>
+          <Popover>
+            <PopoverTrigger asChild>
+              <IconTool label="Export" disabled={!query.data?.tasks.length}>
+                <Download className="size-4" />
+              </IconTool>
+            </PopoverTrigger>
+            <PopoverContent
+              align="start"
+              className="w-64 space-y-1 p-2 text-[13px]"
+            >
+              <button
+                type="button"
+                className="block w-full rounded px-2 py-2 text-left hover:bg-[var(--ks-surface)]"
+                onClick={() =>
+                  query.data &&
+                  exportSchedule(
+                    "csv",
+                    query.data,
+                    `${job.project.code} ${job.project.name}`
+                  )
+                }
+              >
+                <span className="font-medium">CSV for a spreadsheet</span>
+                <span className="block text-[12px] text-muted-foreground">
+                  One row per task with dates, links, float and readiness
+                </span>
+              </button>
+              <button
+                type="button"
+                className="block w-full rounded px-2 py-2 text-left hover:bg-[var(--ks-surface)]"
+                onClick={() =>
+                  query.data &&
+                  exportSchedule(
+                    "json",
+                    query.data,
+                    `${job.project.code} ${job.project.name}`
+                  )
+                }
+              >
+                <span className="font-medium">JSON (full data)</span>
+                <span className="block text-[12px] text-muted-foreground">
+                  Tasks, links, readiness records and the calendar
+                </span>
+              </button>
+            </PopoverContent>
+          </Popover>
+          <FullscreenButton active={fs.active} onToggle={fs.toggle} />
+          <KeyboardShortcuts />
+        </BarGroup>
+      </div>
+      <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden
+          />
+          <Input
+            aria-label="Search schedule"
+            placeholder="Search tasks, WBS, location…"
+            className="h-8 w-64 pl-8 [@media(pointer:coarse)]:h-11"
+            value={search}
+            disabled={!!editor.state.draft}
+            onChange={event => setSearch(event.target.value)}
+          />
+        </div>
+        <FilterChips
+          filter={filter}
+          onFilter={setFilter}
+          disabled={!!editor.state.draft}
+        />
         {filtered && (
           <span className="text-muted-foreground">
-            Parents retained · reorder disabled while filtered
+            Parents kept. Reorder is off while filtered.
           </span>
         )}
-        {!!selected.size && (
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            <span>{selected.size} selected</span>
-            {editable && (
-              <>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="min-h-11"
-                  disabled={busy || !!editor.state.draft}
-                  onClick={() => {
-                    setDialogIds([...selected]);
-                    setBulkDialog("move");
-                  }}
-                >
-                  Move to…
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="min-h-11"
-                  disabled={busy || !!editor.state.draft}
-                  onClick={() => {
-                    setDialogIds([...selected]);
-                    setBulkDialog("shift");
-                  }}
-                >
-                  Shift dates…
-                </Button>
-              </>
-            )}
-            <Button
-              size="sm"
-              variant="ghost"
-              className="min-h-11"
-              disabled={!!editor.state.draft}
-              onClick={() => setSelected(new Set())}
-            >
-              Clear selection
-            </Button>
-          </div>
-        )}
+        <span className="num ml-auto text-[11.5px] text-muted-foreground">
+          {rows.length} of {allTasks?.length ?? 0} rows
+        </span>
       </div>
       {editor.state.draft && (
         <div
@@ -1699,75 +1995,6 @@ export default function Schedule() {
           onChanged={() => invalidate(projectId)}
         />
       )}
-      {editable && (
-        <form
-          className="mb-2 flex flex-wrap items-start gap-2"
-          onSubmit={event => {
-            event.preventDefault();
-            void quickAdd(quick);
-          }}
-        >
-          <div className="min-w-[280px] flex-1">
-            <Input
-              ref={quickRef}
-              aria-label="Quick add tasks"
-              aria-describedby="quick-add-help"
-              aria-invalid={!!quickError}
-              className="h-11"
-              placeholder="Quick add: Erect Building A, 5d, 12/1   (Enter adds it; paste a list to add many)"
-              value={quick}
-              disabled={quickBusy}
-              onChange={event => {
-                setQuick(event.target.value);
-                if (quickError) setQuickError(null);
-              }}
-              onPaste={event => {
-                const pasted = event.clipboardData.getData("text");
-                // A pasted list goes in as one task per line instead of being squeezed into this one-line box.
-                if (/\r?\n/.test(pasted.trim())) {
-                  event.preventDefault();
-                  void quickAdd(pasted);
-                }
-              }}
-            />
-            <p
-              id="quick-add-help"
-              className="mt-1 text-[11.5px] text-muted-foreground"
-            >
-              Name, then days (5d, 2w) and start (12/1, today, or TBD) if you
-              have them. 0d or "MS: name" makes a milestone. It is added after
-              the open row, or at the end. In the grid, a date cell also takes
-              t, tom, +3, -2 and TBD.
-            </p>
-            {quickError && (
-              <p
-                role="alert"
-                className="mt-1 text-xs text-[var(--ks-red-strong)]"
-              >
-                {quickError}
-              </p>
-            )}
-            {quickNote && (
-              <p
-                role="status"
-                className="mt-1 text-xs text-[var(--ks-amber-strong,#92400e)]"
-              >
-                {quickNote}
-              </p>
-            )}
-          </div>
-          <Button
-            type="submit"
-            size="sm"
-            className="min-h-11"
-            disabled={
-              !quick.trim() || quickBusy || busy || !!editor.state.draft
-            }
-          >
-            {quickBusy ? "Adding…" : "Add"}
-          </Button>
-        </form>
-      )}
       {/* Fixed height on purpose: this line changes with the active row, and the grid under it must never move under the pointer. */}
       {rows.length > 0 && (
         <p
@@ -1804,7 +2031,7 @@ export default function Schedule() {
           )}
         </p>
       )}
-      {rowError && !deleteTask && (
+      {rowError && !deleteTask && !bulkDelete && (
         <p role="alert" className="mb-2 text-xs text-[var(--ks-red-strong)]">
           {rowError}
         </p>
@@ -1891,176 +2118,284 @@ export default function Schedule() {
         />
       ) : (
         <div
-          ref={scrollRef}
           data-fs-grow
-          className="relative isolate h-[calc(100vh-345px)] min-h-[340px] overflow-auto border border-[var(--ks-rule)] bg-[var(--ks-paper)]"
-          onScroll={event => {
-            const node = event.currentTarget;
-            setViewport(v => ({
-              ...v,
-              top: node.scrollTop,
-              left: node.scrollLeft,
-            }));
-          }}
+          className="relative flex h-[calc(100vh-372px)] min-h-[340px]"
         >
-          <div style={{ width: contentWidth }}>
-            <div
-              className="sticky top-0 z-40 flex"
-              style={{ width: contentWidth, height: HEADER_HEIGHT }}
-            >
-              <WbsHeader
-                paneWidth={paneWidth}
-                headerRef={gridHeaderRef}
-                gridRef={gridBodyRef}
-                columns={columns}
-              />
+          <div
+            ref={scrollRef}
+            className="relative isolate h-full min-w-0 flex-1 overflow-auto border border-[var(--ks-rule)] bg-[var(--ks-paper)]"
+            onScroll={event => {
+              const node = event.currentTarget;
+              setViewport(v => ({
+                ...v,
+                top: node.scrollTop,
+                left: node.scrollLeft,
+              }));
+            }}
+          >
+            <div style={{ width: contentWidth }}>
               <div
-                className="sticky z-40 shrink-0 bg-[var(--ks-graphite-3)]"
-                style={{ left: paneWidth, width: DIVIDER_WIDTH }}
-              />
-              <TimelineRuler {...rulerProps} />
-            </div>
-            <div className="flex items-start" style={{ width: contentWidth }}>
-              <WbsGrid
-                editable={editable}
-                progressable={progressable}
-                busy={busy}
-                editor={editor}
-                columns={columns}
-                selected={selected}
-                onSelect={selectRow}
-                onAction={rowAction}
-                available={rowAvailable}
-                drag={rowDrag}
-                preds={task =>
-                  query.data ? (
-                    <PredCell
-                      task={task}
-                      data={query.data}
-                      editable={editable && !busy}
-                      onSaved={async entry => {
-                        history.push(entry);
-                        await invalidate(projectId);
-                      }}
-                    />
-                  ) : null
-                }
-                ready={task => (
-                  <ReadinessChips
-                    state={query.data?.readiness.byTask[task.id]}
-                    onOpen={() => setReadinessOpen({ taskId: task.id })}
-                  />
-                )}
-                blocked={task =>
-                  !!query.data?.readiness.byTask[task.id]?.blocked
-                }
-                crew={task => (
-                  <AssignCell
-                    ops={ops}
-                    taskId={task.id}
-                    title={`${task.wbs ?? ""} ${task.name}`}
-                    rollup={rollups.get(task.id)}
-                    editable={editable}
-                    emptyLabel="Assign"
-                  />
-                )}
-                rows={rows}
-                startIndex={startIndex}
-                endIndex={endIndex}
-                paneWidth={paneWidth}
-                selectedId={taskId}
-                collapsed={collapsed}
-                headerRef={gridHeaderRef}
-                gridRef={gridBodyRef}
-                onToggle={toggleRow}
-                onOpen={openTask}
-              />
-              <div
-                role="separator"
-                tabIndex={0}
-                aria-label="Resize WBS pane"
-                aria-orientation="vertical"
-                aria-valuemin={300}
-                aria-valuemax={Math.max(300, viewport.width - 180)}
-                aria-valuenow={paneWidth}
-                className="sticky z-30 shrink-0 cursor-col-resize bg-[var(--ks-rule)] hover:bg-[var(--ks-accent)] focus:bg-[var(--ks-accent)]"
-                style={{
-                  left: paneWidth,
-                  width: DIVIDER_WIDTH,
-                  height: rows.length * ROW_HEIGHT + 17,
-                  touchAction: "none",
-                }}
-                onPointerDown={event => {
-                  resizeRef.current = { x: event.clientX, width: paneWidth };
-                  event.currentTarget.setPointerCapture(event.pointerId);
-                  event.preventDefault();
-                }}
-                onPointerMove={event => {
-                  if (resizeRef.current)
-                    setPaneWidth(
-                      Math.max(
-                        300,
-                        Math.min(
-                          Math.max(300, viewport.width - 180),
-                          resizeRef.current.width +
-                            event.clientX -
-                            resizeRef.current.x
-                        )
-                      )
-                    );
-                }}
-                onPointerUp={event => {
-                  if (resizeRef.current) setPaneWidth(width => width, true);
-                  resizeRef.current = null;
-                  if (event.currentTarget.hasPointerCapture(event.pointerId))
-                    event.currentTarget.releasePointerCapture(event.pointerId);
-                }}
-                onPointerCancel={() => {
-                  resizeRef.current = null;
-                }}
-                onKeyDown={event => {
-                  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-                    event.preventDefault();
-                    setPaneWidth(w =>
-                      Math.max(
-                        300,
-                        Math.min(
-                          Math.max(300, viewport.width - 180),
-                          w + (event.key === "ArrowRight" ? 24 : -24)
-                        )
-                      )
-                    );
+                className="sticky top-0 z-40 flex"
+                style={{ width: contentWidth, height: HEADER_HEIGHT }}
+              >
+                <WbsHeader
+                  paneWidth={paneWidth}
+                  headerRef={gridHeaderRef}
+                  gridRef={gridBodyRef}
+                  columns={columns}
+                />
+                <div
+                  className="sticky z-40 shrink-0 bg-[var(--ks-graphite-3)]"
+                  style={{ left: paneWidth, width: DIVIDER_WIDTH }}
+                />
+                <TimelineRuler {...rulerProps} />
+              </div>
+              <div className="flex items-start" style={{ width: contentWidth }}>
+                <WbsGrid
+                  editable={editable}
+                  progressable={progressable}
+                  busy={busy}
+                  editor={editor}
+                  columns={columns}
+                  selected={selected}
+                  onSelect={selectRow}
+                  onAction={rowAction}
+                  available={rowAvailable}
+                  drag={rowDrag}
+                  preds={task =>
+                    query.data ? (
+                      <PredCell
+                        task={task}
+                        data={query.data}
+                        editable={editable && !busy}
+                        onSaved={async entry => {
+                          history.push(entry);
+                          await invalidate(projectId);
+                        }}
+                      />
+                    ) : null
                   }
-                }}
-              />
-              <Timeline
-                {...rulerProps}
-                rows={rows}
-                labels={showLabels}
-                dependencies={showDependencies ? query.data.dependencies : []}
-                external={query.data.external}
-                baseline={query.data.baseline}
-                startIndex={startIndex}
-                endIndex={endIndex}
-                selectedId={taskId}
-                selectedDependency={selectedDependency}
-                critical={critical}
-                showBaseline={showBaseline && activeBaseline}
-                editable={editable}
-                progressable={progressable}
-                busy={busy || !!editor.state.draft}
-                preview={preview}
-                bodyRef={bodyRef}
-                onOpen={openTask}
-                onSelectDependency={setSelectedDependency}
-                onBegin={begin}
-                onMove={drag}
-                onEnd={end}
-                onCancel={cancelDrag}
-              />
+                  ready={task => (
+                    <ReadinessChips
+                      state={query.data?.readiness.byTask[task.id]}
+                      onOpen={() => setReadinessOpen({ taskId: task.id })}
+                    />
+                  )}
+                  blocked={task =>
+                    !!query.data?.readiness.byTask[task.id]?.blocked
+                  }
+                  crew={task => (
+                    <AssignCell
+                      ops={ops}
+                      taskId={task.id}
+                      title={`${task.wbs ?? ""} ${task.name}`}
+                      rollup={rollups.get(task.id)}
+                      editable={editable}
+                      emptyLabel="Assign"
+                    />
+                  )}
+                  rows={rows}
+                  startIndex={startIndex}
+                  endIndex={endIndex}
+                  paneWidth={paneWidth}
+                  selectedId={taskId}
+                  collapsed={collapsed}
+                  headerRef={gridHeaderRef}
+                  gridRef={gridBodyRef}
+                  onToggle={toggleRow}
+                  onOpen={openTask}
+                />
+                <div
+                  role="separator"
+                  tabIndex={0}
+                  aria-label="Resize WBS pane"
+                  aria-orientation="vertical"
+                  aria-valuemin={300}
+                  aria-valuemax={Math.max(300, viewport.width - 180)}
+                  aria-valuenow={paneWidth}
+                  className="sticky z-30 shrink-0 cursor-col-resize bg-[var(--ks-rule)] hover:bg-[var(--ks-accent)] focus:bg-[var(--ks-accent)]"
+                  style={{
+                    left: paneWidth,
+                    width: DIVIDER_WIDTH,
+                    height: rows.length * ROW_HEIGHT + 17,
+                    touchAction: "none",
+                  }}
+                  onPointerDown={event => {
+                    resizeRef.current = { x: event.clientX, width: paneWidth };
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                    event.preventDefault();
+                  }}
+                  onPointerMove={event => {
+                    if (resizeRef.current)
+                      setPaneWidth(
+                        Math.max(
+                          300,
+                          Math.min(
+                            Math.max(300, viewport.width - 180),
+                            resizeRef.current.width +
+                              event.clientX -
+                              resizeRef.current.x
+                          )
+                        )
+                      );
+                  }}
+                  onPointerUp={event => {
+                    if (resizeRef.current) setPaneWidth(width => width, true);
+                    resizeRef.current = null;
+                    if (event.currentTarget.hasPointerCapture(event.pointerId))
+                      event.currentTarget.releasePointerCapture(
+                        event.pointerId
+                      );
+                  }}
+                  onPointerCancel={() => {
+                    resizeRef.current = null;
+                  }}
+                  onKeyDown={event => {
+                    if (
+                      event.key === "ArrowLeft" ||
+                      event.key === "ArrowRight"
+                    ) {
+                      event.preventDefault();
+                      setPaneWidth(w =>
+                        Math.max(
+                          300,
+                          Math.min(
+                            Math.max(300, viewport.width - 180),
+                            w + (event.key === "ArrowRight" ? 24 : -24)
+                          )
+                        )
+                      );
+                    }
+                  }}
+                />
+                <Timeline
+                  {...rulerProps}
+                  rows={rows}
+                  labels={showLabels}
+                  dependencies={showDependencies ? query.data.dependencies : []}
+                  external={query.data.external}
+                  baseline={query.data.baseline}
+                  startIndex={startIndex}
+                  endIndex={endIndex}
+                  selectedId={taskId}
+                  selectedDependency={selectedDependency}
+                  critical={critical}
+                  showBaseline={showBaseline && activeBaseline}
+                  editable={editable}
+                  progressable={progressable}
+                  busy={busy || !!editor.state.draft}
+                  preview={preview}
+                  bodyRef={bodyRef}
+                  onOpen={openTask}
+                  onSelectDependency={setSelectedDependency}
+                  onBegin={begin}
+                  onMove={drag}
+                  onEnd={end}
+                  onCancel={cancelDrag}
+                />
+              </div>
             </div>
           </div>
+          {docked && (
+            <TaskDrawer
+              docked
+              projectId={projectId}
+              taskId={taskId}
+              onClose={closeDrawer}
+              onChanged={() => void invalidate(projectId)}
+            />
+          )}
+          {!!selected.size && (
+            <BulkBar
+              count={selected.size}
+              editable={editable}
+              progressable={progressable}
+              disabled={busy || !!editor.state.draft}
+              onShift={() => {
+                setDialogIds([...selected]);
+                setBulkDialog("shift");
+              }}
+              onMove={() => {
+                setDialogIds([...selected]);
+                setBulkDialog("move");
+              }}
+              onPercent={value => void bulkPercent(value)}
+              onDelete={() =>
+                setBulkDelete(topSelected(allTasks ?? [], selected))
+              }
+              onClear={() => setSelected(new Set())}
+            />
+          )}
         </div>
+      )}
+      {editable && (
+        <form
+          className="mt-2 flex flex-wrap items-start gap-2"
+          onSubmit={event => {
+            event.preventDefault();
+            void quickAdd(quick);
+          }}
+        >
+          <div className="min-w-[280px] flex-1">
+            <Input
+              ref={quickRef}
+              aria-label="Quick add tasks"
+              aria-describedby="quick-add-help"
+              aria-invalid={!!quickError}
+              className="h-9 [@media(pointer:coarse)]:h-11"
+              placeholder="Quick add: Erect Building A, 5d, 12/1   (Enter adds it; paste a list to add many)"
+              value={quick}
+              disabled={quickBusy}
+              onChange={event => {
+                setQuick(event.target.value);
+                if (quickError) setQuickError(null);
+              }}
+              onPaste={event => {
+                const pasted = event.clipboardData.getData("text");
+                // A pasted list goes in as one task per line instead of being squeezed into this one-line box.
+                if (/\r?\n/.test(pasted.trim())) {
+                  event.preventDefault();
+                  void quickAdd(pasted);
+                }
+              }}
+            />
+            <p
+              id="quick-add-help"
+              className="mt-1 text-[11.5px] text-muted-foreground"
+            >
+              Name, then days (5d, 2w) and start (12/1, today, or TBD) if you
+              have them. 0d or "MS: name" makes a milestone. It is added after
+              the open row, or at the end. In the grid, a date cell also takes
+              t, tom, +3, -2 and TBD.
+            </p>
+            {quickError && (
+              <p
+                role="alert"
+                className="mt-1 text-xs text-[var(--ks-red-strong)]"
+              >
+                {quickError}
+              </p>
+            )}
+            {quickNote && (
+              <p
+                role="status"
+                className="mt-1 text-xs text-[var(--ks-amber-strong,#92400e)]"
+              >
+                {quickNote}
+              </p>
+            )}
+          </div>
+          <Button
+            type="submit"
+            size="sm"
+            className="h-9 [@media(pointer:coarse)]:h-11"
+            disabled={
+              !quick.trim() || quickBusy || busy || !!editor.state.draft
+            }
+          >
+            {quickBusy ? "Adding…" : "Add"}
+          </Button>
+        </form>
       )}
       <div
         className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10.5px] text-muted-foreground"
@@ -2195,12 +2530,68 @@ export default function Schedule() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <TaskDrawer
-        projectId={projectId}
-        taskId={taskId}
-        onClose={closeDrawer}
-        onChanged={() => void invalidate(projectId)}
-      />
+      <AlertDialog
+        open={!!bulkDelete}
+        onOpenChange={open => {
+          if (!open && !bulkBusy) {
+            setBulkDelete(null);
+            setRowError(null);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Delete{" "}
+              {bulkDelete?.length === 1
+                ? `“${bulkDelete[0].name}”`
+                : `${bulkDelete?.length ?? 0} rows`}
+              ?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Each row is deleted with its entire subtree, assignments,
+              checklists and dependency links. This cannot be undone. A row with
+              time entered against it is refused by the server and the rest stop
+              there.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {bulkDelete && bulkDelete.length > 1 && (
+            <ul className="max-h-40 overflow-y-auto rounded-md border border-[var(--ks-rule)] px-3 py-2 text-[12.5px]">
+              {bulkDelete.map(task => (
+                <li key={task.id} className="truncate">
+                  <span className="num text-muted-foreground">{task.wbs}</span>{" "}
+                  {task.name}
+                </li>
+              ))}
+            </ul>
+          )}
+          {rowError && (
+            <p role="alert" className="text-xs text-[var(--ks-red-strong)]">
+              {rowError}
+            </p>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={bulkBusy}>Cancel</AlertDialogCancel>
+            <Button
+              variant="destructive"
+              disabled={bulkBusy}
+              onClick={() => void confirmBulkDelete()}
+            >
+              {bulkBusy
+                ? "Deleting…"
+                : `Delete ${bulkDelete?.length === 1 ? "row" : `${bulkDelete?.length ?? 0} rows`}`}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      {!docked && (
+        <TaskDrawer
+          projectId={projectId}
+          taskId={taskId}
+          onClose={closeDrawer}
+          onChanged={() => void invalidate(projectId)}
+        />
+      )}
     </div>
   );
 }

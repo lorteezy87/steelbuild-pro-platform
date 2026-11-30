@@ -4,6 +4,8 @@ import {
   cellExpectation,
   cellPatch,
   filterTaskIds,
+  scheduleStats,
+  topSelected,
   gridReducer,
   navigateCell,
   parseDate,
@@ -431,4 +433,84 @@ describe("Gantt row targets and shortcuts reuse bulk WBS move semantics", () => 
     expect(rowShortcut({ ...base, key: "Enter", ctrlKey: true })).toBe("open");
     expect(rowShortcut({ ...base, key: "f" })).toBeNull();
   });
+});
+
+describe("Schedule filters and summary numbers", () => {
+  const today = "2026-12-08";
+  const tasks = [
+    task(1, { name: "Building A", isSummary: true }),
+    task(2, {
+      parentId: 1,
+      name: "Erect columns",
+      durationDays: 6,
+      percentComplete: 50,
+      startDate: "2026-12-01",
+      finishDate: "2026-12-04",
+    }),
+    task(3, {
+      parentId: 1,
+      name: "Bolt-up",
+      durationDays: 2,
+      percentComplete: 0,
+      startDate: "2026-12-10",
+      finishDate: "2026-12-11",
+      isCritical: true,
+    }),
+    task(4, {
+      parentId: 1,
+      name: "Deck",
+      durationDays: 2,
+      percentComplete: 100,
+      startDate: "2026-11-20",
+      finishDate: "2026-11-21",
+    }),
+    task(5, {
+      name: "Punch list",
+      durationDays: 2,
+      percentComplete: 0,
+      startDate: "2027-01-04",
+      finishDate: "2027-01-05",
+      scheduleHealth: "delayed",
+    }),
+  ];
+  it("late keeps unfinished rows past their finish or marked delayed, with their parents", () =>
+    expect(
+      [...filterTaskIds(tasks, "", "late", undefined, today)].sort()
+    ).toEqual([1, 2, 5]));
+  it("this week keeps unfinished rows with work in the next seven days", () =>
+    expect(
+      [...filterTaskIds(tasks, "", "week", undefined, today)].sort()
+    ).toEqual([1, 3]));
+  it("this week needs a date to count from", () =>
+    expect([...filterTaskIds(tasks, "", "week")]).toEqual([]));
+  it("counts detail rows only and weights percent complete by work days", () =>
+    expect(scheduleStats(tasks, id => id === 3, today)).toEqual({
+      tasks: 4,
+      complete: 42,
+      late: 2,
+      blocked: 1,
+      critical: 1,
+      finish: "2027-01-05",
+    }));
+  it("gives zeros for an empty schedule", () =>
+    expect(scheduleStats([])).toEqual({
+      tasks: 0,
+      complete: 0,
+      late: 0,
+      blocked: 0,
+      critical: 0,
+      finish: null,
+    }));
+  it("drops selected rows that sit under another selected row", () =>
+    expect(topSelected(tasks, [1, 2, 5]).map(t => t.id)).toEqual([1, 5]));
+  it("Ctrl+D duplicates a row", () =>
+    expect(
+      rowShortcut({
+        key: "d",
+        ctrlKey: true,
+        altKey: false,
+        shiftKey: false,
+        metaKey: false,
+      })
+    ).toBe("duplicate"));
 });

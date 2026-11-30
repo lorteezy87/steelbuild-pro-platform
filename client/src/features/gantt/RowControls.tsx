@@ -26,6 +26,7 @@ export type RowAction =
   | "below"
   | "subtask"
   | "milestone"
+  | "duplicate"
   | "indent"
   | "outdent"
   | "up"
@@ -47,6 +48,7 @@ export const ROW_ACTIONS: {
     label: "Add milestone below",
     shortcut: "Shift+Insert",
   },
+  { action: "duplicate", label: "Duplicate", shortcut: "Ctrl+D" },
   { action: "indent", label: "Indent", shortcut: "Alt+→" },
   { action: "outdent", label: "Outdent", shortcut: "Alt+←" },
   { action: "up", label: "Move up", shortcut: "Alt+↑" },
@@ -63,6 +65,13 @@ export function rowShortcut(event: {
   metaKey: boolean;
 }): RowAction | null {
   if ((event.ctrlKey || event.metaKey) && event.key === "Enter") return "open";
+  if (
+    (event.ctrlKey || event.metaKey) &&
+    !event.altKey &&
+    !event.shiftKey &&
+    event.key.toLowerCase() === "d"
+  )
+    return "duplicate";
   if (event.ctrlKey || event.metaKey) return null;
   if (event.key === "Insert")
     return event.altKey ? "subtask" : event.shiftKey ? "milestone" : "below";
@@ -171,9 +180,14 @@ export function KeyboardShortcuts() {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button size="sm" variant="outline" className="min-h-11">
+        <Button
+          size="sm"
+          variant="outline"
+          aria-label="Keyboard shortcuts"
+          title="Keyboard shortcuts"
+          className="h-8 w-8 px-0 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
+        >
           <Keyboard className="size-4" />
-          Keyboard shortcuts
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 text-xs">
@@ -187,6 +201,8 @@ export function KeyboardShortcuts() {
           <dd>Save, next row</dd>
           <dt>Tab / Shift+Tab</dt>
           <dd>Save, next / previous cell</dd>
+          <dt>Ctrl+D</dt>
+          <dd>Duplicate the row</dd>
           <dt>Esc</dt>
           <dd>Cancel edit / exit full screen</dd>
           <dt>Arrow keys</dt>
