@@ -75,7 +75,7 @@ const enabled =
       });
       await scope(tenants.length - 1, () => ensureBootstrap());
     }
-  }, 30000);
+  }, 120_000);
   afterAll(async () => {
     await closeTenantDatabases();
     for (const c of connections) await c.end();

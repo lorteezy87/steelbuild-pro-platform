@@ -20,6 +20,9 @@ export default defineConfig({
     // Individual concurrency regressions still launch their own racing operations.
     maxWorkers: 4,
     minWorkers: 1,
+    // Set-up hooks in the MySQL tests create a database and run every migration. Measuring coverage
+    // slows that enough to pass a 30-second limit on a busy CI machine.
+    hookTimeout: 120_000,
     include: [
       "server/**/*.test.ts",
       "server/**/*.spec.ts",

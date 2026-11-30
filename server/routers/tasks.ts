@@ -219,7 +219,7 @@ export const tasksRouter = router({
   list: protectedProcedure
     .input(z.object({ projectId: zId }))
     .query(async ({ ctx, input }) => {
-      const s = await requireJobModule(ctx, input.projectId);
+      await requireJobModule(ctx, input.projectId);
       const d = await db();
       const p = await getProjectOr404(input.projectId);
       const rows = await d
@@ -268,6 +268,8 @@ export const tasksRouter = router({
             .innerJoin(projects, eq(projects.id, tasks.projectId))
             .where(inArray(tasks.id, externalIds))
         : [];
+      // Links into other jobs are rare; only then is the caller's access to every job loaded.
+      const crossJob = external.length ? await sec(ctx) : null;
       let baseline: {
         taskId: number;
         startDate: string | null;
@@ -339,8 +341,9 @@ export const tasksRouter = router({
         dependencies: deps,
         external: external.map(t => {
           if (
-            hasJobModuleAccess(s) &&
-            effectivePrivileges(s, t.projectId).has("project.view")
+            crossJob &&
+            hasJobModuleAccess(crossJob) &&
+            effectivePrivileges(crossJob, t.projectId).has("project.view")
           ) {
             return { ...t, external: true, restricted: false };
           }
@@ -374,7 +377,7 @@ export const tasksRouter = router({
     .input(z.object({ id: zId }))
     .query(async ({ ctx, input }) => {
       const t = await getTaskOr404(input.id);
-      const s = await requireJobModule(ctx, t.projectId);
+      await requireJobModule(ctx, t.projectId);
       const d = await db();
       const preds = await d
         .select({
@@ -396,12 +399,21 @@ export const tasksRouter = router({
         .from(taskDependencies)
         .innerJoin(tasks, eq(tasks.id, taskDependencies.successorId))
         .where(eq(taskDependencies.predecessorId, t.id));
+      // Links into other jobs are rare; only then is the caller's access to every job loaded.
+      const crossJob = [...preds, ...succs].some(
+        endpoint => endpoint.projectId !== t.projectId
+      )
+        ? await sec(ctx)
+        : null;
       const visibleEndpoint = (endpoint: (typeof preds)[number]) => {
         const external = endpoint.projectId !== t.projectId;
         if (
           !external ||
-          (hasJobModuleAccess(s) &&
-            effectivePrivileges(s, endpoint.projectId).has("project.view"))
+          (crossJob &&
+            hasJobModuleAccess(crossJob) &&
+            effectivePrivileges(crossJob, endpoint.projectId).has(
+              "project.view"
+            ))
         ) {
           return { ...endpoint, external, restricted: false };
         }

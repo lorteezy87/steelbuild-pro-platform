@@ -1,7 +1,7 @@
 import { sharedHosting } from "../tenancy";
 import { tenantStateKey } from "../tenantState";
 import { TRPCError } from "@trpc/server";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type { AccessType, Privilege } from "@shared/domain";
 import {
   projects,
@@ -75,23 +75,48 @@ async function loadRoles(): Promise<RoleCache> {
   return result;
 }
 
-export async function loadSecurity(user: User): Promise<SecurityData> {
+/**
+ * Everything needed to decide what `user` may do.
+ *
+ * With no `scope` it covers every job, which a list across jobs needs. With `scope` it reads only
+ * that one job (or no job at all for `null`), so a check on a single job costs the same however many
+ * jobs the company has. A scoped result answers questions about its own job and about company-wide
+ * privileges; asked about any other job it knows nothing and so allows nothing.
+ */
+export async function loadSecurity(
+  user: User,
+  scope?: number | null
+): Promise<SecurityData> {
   const d = await db();
   const rc = await loadRoles();
+  const projectColumns = {
+    id: projects.id,
+    workspaceId: projects.workspaceId,
+    managerId: projects.managerId,
+  };
   const [assignRows, projRows, mine] = await Promise.all([
     d.select().from(roleAssignments).where(eq(roleAssignments.userId, user.id)),
-    d
-      .select({
-        id: projects.id,
-        workspaceId: projects.workspaceId,
-        managerId: projects.managerId,
-      })
-      .from(projects),
-    d
-      .select({ projectId: tasks.projectId })
-      .from(taskAssignments)
-      .innerJoin(tasks, eq(tasks.id, taskAssignments.taskId))
-      .where(eq(taskAssignments.userId, user.id)),
+    scope === undefined
+      ? d.select(projectColumns).from(projects)
+      : scope === null
+        ? []
+        : d.select(projectColumns).from(projects).where(eq(projects.id, scope)),
+    scope === null
+      ? []
+      : d
+          .select({ projectId: tasks.projectId })
+          .from(taskAssignments)
+          .innerJoin(tasks, eq(tasks.id, taskAssignments.taskId))
+          .where(
+            scope === undefined
+              ? eq(taskAssignments.userId, user.id)
+              : and(
+                  eq(taskAssignments.userId, user.id),
+                  eq(tasks.projectId, scope)
+                )
+          )
+          // One row is enough to know the person is assigned on the job.
+          .limit(scope === undefined ? 1_000_000 : 1),
   ]);
   return {
     userId: user.id,
@@ -116,16 +141,42 @@ export async function loadSecurity(user: User): Promise<SecurityData> {
 /* Per-request memo                                                    */
 /* ------------------------------------------------------------------ */
 
-type Ctx = { user: User; req: object; sec?: Promise<SecurityData> };
+type Ctx = {
+  user: User;
+  req: object;
+  sec?: Promise<SecurityData>;
+  secScoped?: Map<number | null, Promise<SecurityData>>;
+};
 
+/** Security across every job. Use it for lists that span jobs; a check on one job uses secFor. */
 export function sec(ctx: Ctx): Promise<SecurityData> {
   if (!ctx.sec) ctx.sec = loadSecurity(ctx.user);
   return ctx.sec;
 }
 
+/**
+ * Security for one job (or for company-wide privileges only, with `null`). Reads that job alone.
+ * If the request has already loaded every job, that is reused. Never use the result to ask about
+ * a different job: it would answer "no".
+ */
+export function secFor(
+  ctx: Ctx,
+  projectId: number | null
+): Promise<SecurityData> {
+  if (ctx.sec) return ctx.sec;
+  const scoped = (ctx.secScoped ??= new Map());
+  let loaded = scoped.get(projectId);
+  if (!loaded) {
+    loaded = loadSecurity(ctx.user, projectId);
+    scoped.set(projectId, loaded);
+  }
+  return loaded;
+}
+
 /** Drop cached security after changes that affect it within the same request. */
 export function resetSec(ctx: Ctx) {
   ctx.sec = undefined;
+  ctx.secScoped = undefined;
 }
 
 export async function requirePriv(
@@ -133,14 +184,13 @@ export async function requirePriv(
   privilege: Privilege,
   projectId: number | null = null
 ) {
-  const s = await sec(ctx);
+  const s = await secFor(ctx, projectId);
   if (!can(s, privilege, projectId)) {
     throw new TRPCError({
       code: "FORBIDDEN",
       message: `Missing privilege: ${privilege}`,
     });
   }
-  return s;
 }
 
 export async function hasPriv(
@@ -148,11 +198,13 @@ export async function hasPriv(
   privilege: Privilege,
   projectId: number | null = null
 ) {
-  return can(await sec(ctx), privilege, projectId);
+  return can(await secFor(ctx, projectId), privilege, projectId);
 }
 
 export async function projectPrivs(ctx: Ctx, projectId: number) {
-  return Array.from(effectivePrivileges(await sec(ctx), projectId));
+  return Array.from(
+    effectivePrivileges(await secFor(ctx, projectId), projectId)
+  );
 }
 
 export async function visibleProjects(ctx: Ctx): Promise<number[]> {
@@ -186,13 +238,16 @@ export function hasJobModuleAccess(
   return s.isAdmin || s.accessType === "full" || s.accessType === "team_member";
 }
 
-/** Throws FORBIDDEN unless the caller's tier includes non-log job modules AND holds `privilege` on the job. */
+/**
+ * Throws FORBIDDEN unless the caller's tier includes non-log job modules AND holds `privilege` on the job.
+ * Returns the caller's security for this job; for a question about another job, load `sec(ctx)`.
+ */
 export async function requireJobModule(
   ctx: Ctx,
   projectId: number,
   privilege: Privilege = "project.view"
 ) {
-  const s = await sec(ctx);
+  const s = await secFor(ctx, projectId);
   if (!hasJobModuleAccess(s)) {
     throw new TRPCError({
       code: "FORBIDDEN",
@@ -205,12 +260,13 @@ export async function requireJobModule(
       message: `Missing privilege: ${privilege}`,
     });
   }
+  // Scoped to this job: good for further questions about this job only.
   return s;
 }
 
 /** True when the caller may see dollar amounts on this job. */
 export async function canSeeFinancials(ctx: Ctx, projectId: number) {
-  return can(await sec(ctx), "project.financials", projectId);
+  return can(await secFor(ctx, projectId), "project.financials", projectId);
 }
 
 /** Memoised per-job financial check for masking lists that span jobs. */
