@@ -70,6 +70,7 @@ import {
   Sun,
   Target,
   Timer,
+  UsersRound,
   Users,
   X,
 } from "lucide-react";
@@ -200,6 +201,16 @@ function useNav(customize = true): { section: string; items: NavItem[] }[] {
           label: "Timesheet",
           icon: <Timer className="size-4" />,
         },
+        ...(ref?.me.entersCrewHours || ref?.me.plansManpower
+          ? [
+              {
+                href: ref?.me.entersCrewHours ? "/crew" : "/crew/lookahead",
+                label: "Crew & manpower",
+                icon: <UsersRound className="size-4" />,
+                match: (p: string) => p.startsWith("/crew"),
+              },
+            ]
+          : []),
         {
           href: "/expenses",
           label: "Expenses",

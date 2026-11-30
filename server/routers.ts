@@ -24,6 +24,8 @@ import { integrationRouter } from "./routers/integration";
 import { projectsRouter } from "./routers/projects";
 import { refRouter } from "./routers/ref";
 import { reportsRouter } from "./routers/reports";
+import { crewRouter } from "./routers/crew";
+import { manpowerRouter } from "./routers/manpower";
 import { resourcesRouter } from "./routers/resources";
 import { tasksRouter } from "./routers/tasks";
 import { timeRouter } from "./routers/time";
@@ -68,6 +70,8 @@ export const appRouter = router({
   daily: dailyReportsRouter,
   production: productionRouter,
   resources: resourcesRouter,
+  crew: crewRouter,
+  manpower: manpowerRouter,
   time: timeRouter,
   expenses: expensesRouter,
   financials: financialsRouter,

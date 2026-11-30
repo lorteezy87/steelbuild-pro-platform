@@ -24,6 +24,7 @@ const JobLayout = lazy(() => import("./pages/job/JobLayout"));
 const LogsIndex = lazy(() => import("./pages/LogsIndex"));
 const Bids = lazy(() => import("./pages/Bids"));
 const Resources = lazy(() => import("./pages/Resources"));
+const Crew = lazy(() => import("./pages/Crew"));
 const Timesheet = lazy(() => import("./pages/Timesheet"));
 const Expenses = lazy(() => import("./pages/Expenses"));
 const Approvals = lazy(() => import("./pages/Approvals"));
@@ -73,6 +74,8 @@ function Routes() {
         <Route path="/tools/calculator" component={ToolCalculator} />
         <Route path="/tools/weight" component={ToolWeight} />
         <Route path="/tools/lift-planner" component={ToolLiftPlanner} />
+        <Route path="/crew">{() => <Crew params={{}} />}</Route>
+        <Route path="/crew/:tab">{p => <Crew params={p} />}</Route>
         <Route path="/timesheet" component={Timesheet} />
         <Route path="/expenses" component={Expenses} />
         <Route path="/approvals" component={Approvals} />

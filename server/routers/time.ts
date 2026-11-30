@@ -30,6 +30,7 @@ import {
 } from "../security/guard";
 import { emit, notify } from "../services/events";
 import { recomputeProject } from "../services/recompute";
+import { recordTimeHistory, type TimeChange } from "../services/timeHistory";
 import { bad, round2, zDay, zId } from "./_util";
 import { getCalendar } from "../services/calendars";
 
@@ -49,7 +50,7 @@ export function assertTimeUnlocked(day: string, lockedThrough: string | null) {
 }
 
 /** Person rate → profile role (services/laborRates.ts); timesheets have no crew-line craft. */
-async function rates(userId: number) {
+export async function laborRateFor(userId: number) {
   const d = await db();
   const [u] = await d.select().from(users).where(eq(users.id, userId)).limit(1);
   const [jr] = u?.jobRoleId
@@ -298,11 +299,12 @@ export const timeRouter = router({
         .map(r => r.taskId)
         .filter((x): x is number => !!x);
       const codes = await d.select().from(timeCodes);
-      const rate = await rates(ctx.user.id);
+      const rate = await laborRateFor(ctx.user.id);
       const changes: {
         action: "add" | "update" | "delete";
         data: { id: number; projectId: number; entryDate: string };
       }[] = [];
+      const history: TimeChange[] = [];
       await d.transaction(async tx => {
         // Share deletion's lock protocol: tasks in ID order, then time entries.
         if (taskIds.length) {
@@ -390,6 +392,17 @@ export const timeRouter = router({
                   entryDate: days[i],
                 },
               });
+              if (before.hours !== h)
+                history.push({
+                  action: "update",
+                  entryId: before.id,
+                  workerId: ctx.user.id,
+                  projectId: r.projectId,
+                  timeCodeId: r.timeCodeId ?? null,
+                  entryDate: days[i],
+                  hoursBefore: before.hours,
+                  hoursAfter: h,
+                });
             } else {
               const [{ id }] = await tx
                 .insert(timeEntries)
@@ -399,13 +412,23 @@ export const timeRouter = router({
                 action: "add",
                 data: { id, projectId: r.projectId, entryDate: days[i] },
               });
+              history.push({
+                action: "create",
+                entryId: id,
+                workerId: ctx.user.id,
+                projectId: r.projectId,
+                timeCodeId: r.timeCodeId ?? null,
+                entryDate: days[i],
+                hoursBefore: null,
+                hoursAfter: h,
+              });
             }
           }
         if (remaining.size) {
           await tx
             .delete(timeEntries)
             .where(inArray(timeEntries.id, Array.from(remaining)));
-          for (const e of editable.filter(e => remaining.has(e.id)))
+          for (const e of editable.filter(e => remaining.has(e.id))) {
             changes.push({
               action: "delete",
               data: {
@@ -414,7 +437,20 @@ export const timeRouter = router({
                 entryDate: e.entryDate,
               },
             });
+            history.push({
+              action: "delete",
+              entryId: e.id,
+              workerId: ctx.user.id,
+              projectId: e.projectId,
+              timeCodeId: e.timeCodeId,
+              entryDate: e.entryDate,
+              hoursBefore: e.hours,
+              hoursAfter: null,
+            });
+          }
         }
+        // The record of what changed is written with the change, or not at all.
+        await recordTimeHistory(tx, ctx.user, "timesheet", history);
       });
       for (const change of changes)
         await emit(ctx, "timeEntry", change.action, change.data);

@@ -656,6 +656,86 @@ export const timeEntries = mysqlTable(
   ]
 );
 
+/**
+ * Every change made to a time entry from the crew hours screen or a personal timesheet: who changed
+ * what, when, and the hours before and after. Rows are only ever added.
+ *
+ * The worker, job and code names are copied in, and the id columns carry no foreign keys, on
+ * purpose: the record has to read the same after a person, job or entry is later removed.
+ */
+export const timeEntryHistory = mysqlTable(
+  "time_entry_history",
+  {
+    id: id(),
+    /** One save. Every row written by the same Save shares it. */
+    batchId: varchar("batchId", { length: 32 }).notNull(),
+    /** create | update | delete */
+    action: varchar("action", { length: 8 }).notNull(),
+    /** crew | timesheet */
+    source: varchar("source", { length: 16 }).notNull(),
+    entryId: int("entryId").notNull(),
+    actorId: int("actorId").notNull(),
+    actorName: varchar("actorName", { length: 200 }).notNull(),
+    workerId: int("workerId").notNull(),
+    workerName: varchar("workerName", { length: 200 }).notNull(),
+    projectId: int("projectId").notNull(),
+    projectLabel: varchar("projectLabel", { length: 300 }).notNull(),
+    timeCodeId: int("timeCodeId"),
+    timeCodeName: varchar("timeCodeName", { length: 128 }),
+    entryDate: day("entryDate").notNull(),
+    /** Null on create. */
+    hoursBefore: double("hoursBefore"),
+    /** Null on delete. */
+    hoursAfter: double("hoursAfter"),
+    createdAt: createdAt(),
+  },
+  t => [
+    index("teh_date").on(t.entryDate),
+    index("teh_worker").on(t.workerId, t.entryDate),
+    index("teh_project").on(t.projectId, t.entryDate),
+    index("teh_created").on(t.createdAt),
+  ]
+);
+
+/** Manpower look-ahead: how many field workers a job needs on a day. One row per job per day. */
+export const manpowerNeeds = mysqlTable(
+  "manpower_needs",
+  {
+    id: id(),
+    projectId: int("projectId")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    day: day("day").notNull(),
+    headcount: int("headcount").notNull(),
+    updatedBy: int("updatedBy").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    updatedAt: updatedAt(),
+  },
+  t => [
+    uniqueIndex("mpn_uq").on(t.projectId, t.day),
+    index("mpn_day").on(t.day),
+  ]
+);
+
+/** Manpower look-ahead: a person who is not available on a day (time off, training, injury). */
+export const manpowerOut = mysqlTable(
+  "manpower_out",
+  {
+    id: id(),
+    userId: int("userId")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    day: day("day").notNull(),
+    reason: varchar("reason", { length: 120 }),
+    createdBy: int("createdBy").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: createdAt(),
+  },
+  t => [uniqueIndex("mpo_uq").on(t.userId, t.day), index("mpo_day").on(t.day)]
+);
+
 export const expenseCodes = mysqlTable("expense_codes", {
   id: id(),
   name: varchar("name", { length: 128 }).notNull(),

@@ -266,6 +266,23 @@ export const EXPORT_GROUPS = [
     ),
   },
   {
+    name: "time_entry_history",
+    table: "timeEntryHistory",
+    columns: columns(
+      "id batchId action source entryId actorId actorName workerId workerName projectId projectLabel timeCodeId timeCodeName entryDate hoursBefore hoursAfter createdAt"
+    ),
+  },
+  {
+    name: "manpower_needs",
+    table: "manpowerNeeds",
+    columns: columns("id projectId day headcount updatedBy updatedAt"),
+  },
+  {
+    name: "manpower_out",
+    table: "manpowerOut",
+    columns: columns("id userId day reason createdBy createdAt"),
+  },
+  {
     name: "expenses",
     table: "expenses",
     columns: columns(

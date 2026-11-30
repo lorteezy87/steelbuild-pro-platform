@@ -27,6 +27,7 @@ const to =
 
 export const RELATIONS: Relation[] = [
   ...to("projects")(
+    "manpower_needs.projectId",
     "activities.projectId",
     "assistant_memories.projectId",
     "baselines.projectId",
@@ -65,6 +66,9 @@ export const RELATIONS: Relation[] = [
     "wf_items.projectId"
   ),
   ...to("users")(
+    "manpower_needs.updatedBy",
+    "manpower_out.userId",
+    "manpower_out.createdBy",
     "activities.userId",
     "api_tokens.userId",
     "assistant_memories.ownerUserId",
@@ -242,6 +246,17 @@ export const RELATIONS: Relation[] = [
  * on one list or the other (relations.test.ts fails otherwise).
  */
 export const NOT_CHECKED: Record<string, string> = {
+  "time_entry_history.entryId":
+    "kept after the row it names is removed (audit record with names copied in)",
+  "time_entry_history.actorId":
+    "kept after the row it names is removed (audit record with names copied in)",
+  "time_entry_history.workerId":
+    "kept after the row it names is removed (audit record with names copied in)",
+  "time_entry_history.projectId":
+    "kept after the row it names is removed (audit record with names copied in)",
+  "time_entry_history.timeCodeId":
+    "kept after the row it names is removed (audit record with names copied in)",
+  "time_entry_history.batchId": "groups the rows of one save, not a row",
   "activities.entityId": "target table depends on entityType (open-ended)",
   "comments.entityId": "target table depends on entityType (open-ended)",
   "custom_field_values.entityId":

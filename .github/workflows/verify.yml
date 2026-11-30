@@ -75,6 +75,12 @@ jobs:
         env:
           POSTING_TEST_MYSQL: mysql://root@127.0.0.1:33079
           E2E_BROWSER_CHANNEL: chrome
+      # Real browser: a week of crew hours on two jobs, its history, and the 3-week manpower look-ahead.
+      - name: Crew hours and manpower end to end (browser)
+        run: node scripts/e2e-crew.mjs e2e-evidence
+        env:
+          POSTING_TEST_MYSQL: mysql://root@127.0.0.1:33079
+          E2E_BROWSER_CHANNEL: chrome
       - if: failure()
         uses: actions/upload-artifact@v4
         with:

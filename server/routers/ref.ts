@@ -18,7 +18,7 @@ import { sharedHosting } from "../tenancy";
 import { getSetting } from "../bootstrap";
 import { db } from "../db";
 import { can } from "../security/access";
-import { financialChecker, sec } from "../security/guard";
+import { financialChecker, hasJobModuleAccess, sec } from "../security/guard";
 import { orgToday } from "../services/calendars";
 import { and, sql } from "drizzle-orm";
 import type { TrpcContext } from "../_core/context";
@@ -124,6 +124,18 @@ export const refRouter = router({
         accessType: ctx.user.accessType,
         globalPrivs,
         managesProjects: s.pmProjectIds.size > 0,
+        /** May enter crew hours: holds time approval on at least one job. */
+        entersCrewHours:
+          hasJobModuleAccess(s) &&
+          Array.from(s.projectWorkspace.keys()).some(id =>
+            can(s, "time.approve", id)
+          ),
+        /** May open the manpower look-ahead. */
+        plansManpower:
+          hasJobModuleAccess(s) &&
+          (s.isAdmin ||
+            can(s, "resource.view", null) ||
+            s.pmProjectIds.size > 0),
       },
       users: u,
       jobRoles: jr.map(r => ({

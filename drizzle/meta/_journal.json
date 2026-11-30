@@ -211,6 +211,13 @@
       "when": 1796038762394,
       "tag": "0029_stair_set_stored_key",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "5",
+      "when": 1796064797288,
+      "tag": "0030_crew_hours_history_manpower",
+      "breakpoints": true
     }
   ]
 }
