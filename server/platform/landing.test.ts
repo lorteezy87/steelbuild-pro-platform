@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_PLANS } from "../../shared/plans";
 import { landingPage, landingPolicy, LIST_PRICES } from "./landing";
@@ -54,6 +56,23 @@ describe("the public front page", () => {
     expect(html).toContain("<td>194,100</td>");
     expect(html).toContain("<td>177,300</td>");
     expect(html).toContain("<td>9,705</td>");
+  });
+
+  it("shows the product screens from files that exist, one at a time without script", () => {
+    const html = landingPage(base);
+    const shots = [
+      ...html.matchAll(
+        /src="\/site\/screens\/([a-z]+\.webp)" width="\d+" height="\d+" alt="[^"]+"/g
+      ),
+    ];
+    expect(shots).toHaveLength(4);
+    for (const [, file] of shots)
+      expect(
+        existsSync(join(__dirname, "../../client/public/site/screens", file))
+      ).toBe(true);
+    // one radio per screen, the first one chosen
+    expect(html.match(/name="shot"/g)).toHaveLength(4);
+    expect(html.match(/name="shot" id="shot-[a-z]+" checked/g)).toHaveLength(1);
   });
 
   it("escapes the contact address", () => {

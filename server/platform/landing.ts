@@ -3,7 +3,7 @@ import { escapeHtml } from "../services/mail";
 
 /**
  * The public front page at the platform address. Server-rendered HTML and CSS with no script: the
- * billing toggle is two radio buttons. The page is sent with its own Content-Security-Policy (see
+ * billing toggle and the screen picker are radio buttons. The page is sent with its own Content-Security-Policy (see
  * landingPolicy) that adds only same-origin fonts and images.
  *
  * The look follows the owner's design of 2026-11-29: graphite plate, gold, Barlow Condensed
@@ -11,6 +11,10 @@ import { escapeHtml } from "../services/mail";
  *
  * Everything the page says about the product is read from the code where it can be (plan seats and
  * modules come from shared/plans.ts). The example job in the drawings and tables is invented.
+ *
+ * The product screens in client/public/site/screens are real screenshots, cropped so that no
+ * customer's company, job or contract figures show, with the names on the daily report replaced
+ * by made-up ones. Replace them only with screenshots that are safe to publish in the same way.
  */
 const e = escapeHtml;
 
@@ -323,6 +327,73 @@ ${cta.replace('class="btn go"', `class="btn ${featured ? "go" : "line"} wide"`)}
 }
 
 /** The four corner bolts on a plate. */
+/** Real product screens, shown one at a time: file name, natural size, picker label, alt text, caption. */
+const SCREENS: [string, number, number, string, string, string][] = [
+  [
+    "schedule",
+    1800,
+    793,
+    "Schedule",
+    "The erection schedule: tasks by building with durations, dates, percent complete and dependency lines on a Gantt chart.",
+    "The erection schedule, with dependency lines between tasks and a critical path view.",
+  ],
+  [
+    "model",
+    1800,
+    808,
+    "3D model",
+    "An uploaded steel model in the 3D viewer with one beam selected, showing its mark, profile and material.",
+    "An uploaded IFC model. Pick a piece to see its mark, profile and material.",
+  ],
+  [
+    "report",
+    1218,
+    970,
+    "Daily report",
+    "A printed daily field report with crew hours, equipment and work performed.",
+    "The printed daily field report: crew and hours, equipment and work performed. Names shown are examples.",
+  ],
+  [
+    "overview",
+    1800,
+    575,
+    "Job overview",
+    "Part of the job overview: erection sequences with dates, health and loads, and the open job logs.",
+    "From the job overview: erection sequences with their health and loads, and the open job logs.",
+  ],
+];
+
+function screens() {
+  const radios = SCREENS.map(
+    ([key], i) =>
+      `<input class="bill" type="radio" name="shot" id="shot-${key}"${i === 0 ? " checked" : ""}>`
+  ).join("\n");
+  const labels = SCREENS.map(
+    ([key, , , label]) => `<label for="shot-${key}">${e(label)}</label>`
+  ).join("");
+  const figures = SCREENS.map(
+    ([key, w, h, , alt, caption]) =>
+      `<figure class="sheet shot shot-${key}"><img src="/site/screens/${key}.webp" width="${w}" height="${h}" alt="${e(alt)}" loading="lazy"><figcaption>${e(caption)}</figcaption></figure>`
+  ).join("\n");
+  return `${radios}
+<div class="toggle-row"><div class="toggle" role="group" aria-label="Product screen">${labels}</div></div>
+<div class="shots">
+${figures}
+</div>`;
+}
+
+const SHOT_KEYS = SCREENS.map(([key]) => key);
+const SHOT_CSS = `
+${SHOT_KEYS.map(k => `#shot-${k}:checked~.toggle-row label[for=shot-${k}]`).join(",")}{background:var(--gold);color:#14110A}
+${SHOT_KEYS.map(k => `#shot-${k}:focus-visible~.toggle-row label[for=shot-${k}]`).join(",")}{outline:2px solid #fff;outline-offset:3px}
+.shots{margin-top:1.25rem}
+.shot{display:none}
+${SHOT_KEYS.map(k => `#shot-${k}:checked~.shots .shot-${k}`).join(",")}{display:block}
+.shot img{display:block;width:100%;height:auto;background:#fff}
+.shot-report img{max-width:47.5rem;margin-inline:auto}
+#screens .toggle{flex-wrap:wrap}
+`;
+
 const BOLTS = `<span class="bolt tl"></span><span class="bolt tr"></span><span class="bolt bl"></span><span class="bolt br"></span>`;
 
 // ---------------------------------------------------------------------------------------------
@@ -488,7 +559,7 @@ h2.h{font-size:clamp(2.5rem,4.6vw,3.875rem)}
 .toggle label{display:flex;align-items:center;min-height:2.75rem;padding:0 1.375rem;cursor:pointer;font:600 .9375rem/1 var(--cond);letter-spacing:.14em;text-transform:uppercase;color:var(--soft)}
 #bill-month:checked~.toggle-row label[for=bill-month],#bill-year:checked~.toggle-row label[for=bill-year]{background:var(--gold);color:#14110A}
 #bill-month:focus-visible~.toggle-row label[for=bill-month],#bill-year:focus-visible~.toggle-row label[for=bill-year]{outline:2px solid #fff;outline-offset:3px}
-.toggle-note{font-size:.90625rem;color:var(--muted)}
+.toggle-note{font-size:.90625rem;color:var(--muted)}${SHOT_CSS}
 .plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.5rem;margin-top:2.25rem;align-items:stretch}
 .plan-col{position:relative;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--edge);padding:2.25rem 2rem}
 .plan-col.featured{background:#171C22;border-color:var(--gold)}
@@ -643,6 +714,14 @@ ${lookahead()}
 <li>Application 4 starts where application 3 ended. Retainage and totals work themselves out.</li>
 </ul></div>
 </div>
+</div>
+</section>
+
+<section class="band" id="screens" aria-labelledby="scr-h">
+<div class="wrap">
+<p class="eye">The product</p>
+<h2 class="h" id="scr-h">See the real screens.</h2>
+${screens()}
 </div>
 </section>
 
