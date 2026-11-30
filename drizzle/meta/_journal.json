@@ -190,6 +190,13 @@
       "when": 1796019196326,
       "tag": "0026_foreign_keys_reference_rows",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "5",
+      "when": 1796024838297,
+      "tag": "0027_task_assignment_company",
+      "breakpoints": true
     }
   ]
 }

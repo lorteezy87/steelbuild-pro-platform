@@ -18,20 +18,21 @@ import {
   calendarExceptions,
   calendars,
   checklistItems,
-  customFieldValues,
   comments,
+  companies,
+  customFieldValues,
+  drawingSheets,
   equipment,
   jobRoles,
   projects,
+  readinessRecords,
+  sequenceReleases,
   taskAssignments,
   taskDependencies,
+  taskGates,
   tasks,
   timeEntries,
-  drawingSheets,
   users,
-  sequenceReleases,
-  taskGates,
-  readinessRecords,
 } from "../../drizzle/schema";
 import { protectedProcedure, router } from "../_core/trpc";
 import { db } from "../db";
@@ -1178,6 +1179,7 @@ export const tasksRouter = router({
               userId: zId.nullable().optional(),
               jobRoleId: zId.nullable().optional(),
               equipmentId: zId.nullable().optional(),
+              companyId: zId.nullable().optional(),
               allocationPct: z.number().min(1).max(400).default(100),
             })
           )
@@ -1187,10 +1189,14 @@ export const tasksRouter = router({
     .mutation(async ({ ctx, input }) => {
       await requireJobModule(ctx, input.projectId, "task.edit");
       if (input.mode !== "replace" && !input.resources.length)
-        bad("Pick at least one person, crew role or equipment");
+        bad("Pick at least one person, crew role, equipment or company");
       for (const r of input.resources) {
-        if (!r.userId && !r.jobRoleId && !r.equipmentId)
-          bad("Each assignment needs a person, a crew role or equipment");
+        if (!r.userId && !r.jobRoleId && !r.equipmentId && !r.companyId)
+          bad(
+            "Each assignment needs a person, a crew role, equipment or a company"
+          );
+        if (r.companyId && (r.userId || r.jobRoleId || r.equipmentId))
+          bad("A company is assigned on its own line");
       }
       const d = await db();
       const rows = await d
@@ -1216,7 +1222,10 @@ export const tasksRouter = router({
       const equipIds = input.resources
         .map(r => r.equipmentId)
         .filter((u): u is number => !!u);
-      const [uRows, rRows, eRows] = await Promise.all([
+      const companyIds = input.resources
+        .map(r => r.companyId)
+        .filter((u): u is number => !!u);
+      const [uRows, rRows, eRows, cRows] = await Promise.all([
         userIds.length
           ? d
               .select({ id: users.id, name: users.name })
@@ -1235,13 +1244,22 @@ export const tasksRouter = router({
               .from(equipment)
               .where(inArray(equipment.id, equipIds))
           : [],
+        companyIds.length
+          ? d
+              .select({ id: companies.id, name: companies.name })
+              .from(companies)
+              .where(inArray(companies.id, companyIds))
+          : [],
       ]);
       if (
         uRows.length !== new Set(userIds).size ||
         rRows.length !== new Set(roleIds).size ||
-        eRows.length !== new Set(equipIds).size
+        eRows.length !== new Set(equipIds).size ||
+        cRows.length !== new Set(companyIds).size
       ) {
-        bad("A selected person, crew role or equipment no longer exists");
+        bad(
+          "A selected person, crew role, equipment or company no longer exists"
+        );
       }
       const existing = await d
         .select()
@@ -1252,6 +1270,7 @@ export const tasksRouter = router({
           userId: number | null;
           jobRoleId: number | null;
           equipmentId: number | null;
+          companyId?: number | null;
           allocationPct: number;
         }[]
       ) =>
@@ -1322,7 +1341,7 @@ export const tasksRouter = router({
       resetSec(ctx);
       if (changes.length) {
         await recomputeWithDownstream(input.projectId);
-        const labels = [...uRows, ...rRows, ...eRows].map(
+        const labels = [...uRows, ...rRows, ...eRows, ...cRows].map(
           x => x.name ?? "resource"
         );
         const who =
@@ -1786,6 +1805,7 @@ export const tasksRouter = router({
               userId: zId.nullable().optional(),
               jobRoleId: zId.nullable().optional(),
               equipmentId: zId.nullable().optional(),
+              companyId: zId.nullable().optional(),
               allocationPct: z.number().min(1).max(400).default(100),
             })
           )
@@ -1796,10 +1816,29 @@ export const tasksRouter = router({
       const t = await getTaskOr404(input.taskId);
       await requireJobModule(ctx, t.projectId, "task.edit");
       for (const a of input.assignments) {
-        if (!a.userId && !a.jobRoleId && !a.equipmentId)
-          bad("Each assignment needs a person, a job role or equipment");
+        if (!a.userId && !a.jobRoleId && !a.equipmentId && !a.companyId)
+          bad(
+            "Each assignment needs a person, a job role, equipment or a company"
+          );
+        if (a.companyId && (a.userId || a.jobRoleId || a.equipmentId))
+          bad("A company is assigned on its own line");
       }
       const d = await db();
+      const wanted = Array.from(
+        new Set(
+          input.assignments
+            .map(a => a.companyId)
+            .filter((c): c is number => !!c)
+        )
+      );
+      if (wanted.length) {
+        const found = await d
+          .select({ id: companies.id })
+          .from(companies)
+          .where(inArray(companies.id, wanted));
+        if (found.length !== wanted.length)
+          bad("A selected company no longer exists");
+      }
       const before = await d
         .select()
         .from(taskAssignments)
@@ -1812,6 +1851,7 @@ export const tasksRouter = router({
             userId: a.userId ?? null,
             jobRoleId: a.jobRoleId ?? null,
             equipmentId: a.equipmentId ?? null,
+            companyId: a.companyId ?? null,
             allocationPct: a.allocationPct,
           }))
         );

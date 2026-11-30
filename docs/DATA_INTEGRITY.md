@@ -6,7 +6,7 @@ This page covers the check that measures how well that has held, and the path to
 
 ## The list of links
 
-`server/integrity/relations.ts` lists every place one table points at another: 150 links across
+`server/integrity/relations.ts` lists every place one table points at another: 151 links across
 the 87 tables (for example `tasks.projectId` to `projects`). Columns whose target depends on a type
 column in the same row (`role_assignments.scopeId`, `readiness_records.linkId`,
 `time_entries.sourceId`) are listed once per type. Id-style columns that are not links to a row
@@ -64,7 +64,7 @@ while anything still uses it (`ON DELETE RESTRICT`).
 | Company          | contacts, deliveries (fabricator), equipment (vendor), job companies |
 | Equipment        | daily report equipment, equipment bookings, task assignments         |
 
-That is 33 of the 150 links. Backup, restore and import already switch foreign key checks off while
+That is 34 of the 151 links (task assignments to companies was added with its foreign key). Backup, restore and import already switch foreign key checks off while
 they load a whole database, so table order does not matter there.
 
 Not yet covered, on purpose: links into `projects`, `users` and `tasks` from the busy tables (time

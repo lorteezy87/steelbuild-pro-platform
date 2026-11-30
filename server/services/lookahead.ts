@@ -8,6 +8,7 @@ import {
   jobRoles,
   projects,
   taskAssignments,
+  companies,
   tasks,
   users,
   wfApps,
@@ -175,10 +176,13 @@ export async function loadLookahead(
             userId: taskAssignments.userId,
             name: users.name,
             roleName: jobRoles.name,
+            companyId: taskAssignments.companyId,
+            companyName: companies.name,
           })
           .from(taskAssignments)
           .leftJoin(users, eq(users.id, taskAssignments.userId))
           .leftJoin(jobRoles, eq(jobRoles.id, taskAssignments.jobRoleId))
+          .leftJoin(companies, eq(companies.id, taskAssignments.companyId))
           .where(inArray(taskAssignments.taskId, tids))
       : [],
     reports.length
@@ -259,10 +263,11 @@ export async function loadLookahead(
           assignees: Array.from(
             new Map(
               assigned.map(a => [
-                `${a.userId ?? "role"}:${a.name ?? a.roleName}`,
+                `${a.userId ?? (a.companyId ? "company" : "role")}:${a.name ?? a.roleName ?? a.companyName}`,
                 {
                   id: a.userId,
-                  name: a.name ?? a.roleName ?? "Unassigned crew",
+                  name:
+                    a.name ?? a.roleName ?? a.companyName ?? "Unassigned crew",
                 },
               ])
             ).values()

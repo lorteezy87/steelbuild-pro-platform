@@ -277,7 +277,8 @@ async function recomputeProjectTransaction(projectId: number) {
     : [];
   const alloc = new Map<number, number>();
   for (const a of assigns) {
-    if (a.equipmentId) continue;
+    // Equipment and outside companies are on the task but are not crew effort.
+    if (a.equipmentId || a.companyId) continue;
     alloc.set(
       a.taskId,
       (alloc.get(a.taskId) ?? 0) + (a.allocationPct || 0) / 100

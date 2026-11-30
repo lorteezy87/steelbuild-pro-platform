@@ -20,7 +20,16 @@ import {
   resourceKey,
   type WbsNode,
 } from "@shared/taskOps";
-import { Check, HardHat, Truck, User, UserPlus, X } from "lucide-react";
+import {
+  Building2,
+  Check,
+  HardHat,
+  Truck,
+  User,
+  UserPlus,
+  X,
+} from "lucide-react";
+import { COMPANY_TYPES } from "@shared/domain";
 import { useEffect, useState, type ReactNode } from "react";
 import type { TaskOps } from "./useTaskOps";
 
@@ -28,6 +37,7 @@ export type AssignmentLike = {
   userId: number | null;
   jobRoleId: number | null;
   equipmentId: number | null;
+  companyId?: number | null;
   allocationPct: number;
 };
 export type RollupItem = { key: string; ref: AssignmentLike; count: number };
@@ -83,8 +93,14 @@ export function buildRollups(
 }
 
 export function useAssignmentLabel() {
-  const { userName, jobRoleName, equipmentName } = useRefData();
-  return (a: Pick<AssignmentLike, "userId" | "jobRoleId" | "equipmentId">) => {
+  const { userName, jobRoleName, equipmentName, companyName } = useRefData();
+  return (
+    a: Pick<
+      AssignmentLike,
+      "userId" | "jobRoleId" | "equipmentId" | "companyId"
+    >
+  ) => {
+    if (a.companyId) return companyName(a.companyId);
     if (a.userId)
       return a.jobRoleId
         ? `${userName(a.userId)} (${jobRoleName(a.jobRoleId)})`
@@ -98,10 +114,16 @@ function KindIcon({
   a,
   className,
 }: {
-  a: Pick<AssignmentLike, "userId" | "equipmentId">;
+  a: Pick<AssignmentLike, "userId" | "equipmentId" | "companyId">;
   className?: string;
 }) {
-  const Icon = a.userId ? User : a.equipmentId ? Truck : HardHat;
+  const Icon = a.companyId
+    ? Building2
+    : a.userId
+      ? User
+      : a.equipmentId
+        ? Truck
+        : HardHat;
   return (
     <Icon
       className={cn("size-3.5 shrink-0 text-muted-foreground", className)}
@@ -187,6 +209,14 @@ export function AssignPopover({
   const users = (ref?.users ?? []).filter(u => u.isActive);
   const roles = (ref?.jobRoles ?? []).filter(r => r.isActive);
   const gear = (ref?.equipment ?? []).filter(e => e.isActive);
+  // General contractors lead the list: they are the company most often named on a task.
+  const firms = (ref?.companies ?? [])
+    .filter(c => c.isActive)
+    .sort(
+      (a, b) =>
+        Number(b.type === "gc") - Number(a.type === "gc") ||
+        a.name.localeCompare(b.name)
+    );
   const roleName = (id: number | null) =>
     roles.find(r => r.id === id)?.name ?? "";
   const busy = ops.pending;
@@ -249,7 +279,7 @@ export function AssignPopover({
         onKeyDown={e => e.stopPropagation()}
       >
         <div className="border-b border-[var(--ks-rule)] px-3 py-2">
-          <div className="label-caps">Assign crew & equipment</div>
+          <div className="label-caps">Assign crew, equipment & companies</div>
           <div className="truncate text-[12.5px] font-semibold" title={title}>
             {title}
           </div>
@@ -313,7 +343,7 @@ export function AssignPopover({
           </div>
         )}
         <Command>
-          <CommandInput placeholder="Search people, crew roles, equipment…" />
+          <CommandInput placeholder="Search people, roles, equipment, companies…" />
           <div className="flex items-center gap-2 border-b border-[var(--ks-rule)] px-3 py-1.5 text-[11px] text-muted-foreground">
             New assignments at
             <AllocInput
@@ -354,7 +384,10 @@ export function AssignPopover({
               <CommandGroup heading="Crew roles (unnamed demand)">
                 {roles.map(r => {
                   const match = (a: AssignmentLike) =>
-                    a.jobRoleId === r.id && !a.userId && !a.equipmentId;
+                    a.jobRoleId === r.id &&
+                    !a.userId &&
+                    !a.equipmentId &&
+                    !a.companyId;
                   return (
                     <CommandItem
                       key={`r${r.id}`}
@@ -390,6 +423,33 @@ export function AssignPopover({
                       <span className="flex-1 truncate">{e.name}</span>
                       <span className="truncate text-[10.5px] text-muted-foreground">
                         {e.capacity ?? e.type}
+                      </span>
+                      {status(match)}
+                    </CommandItem>
+                  );
+                })}
+              </CommandGroup>
+            )}
+            {firms.length > 0 && (
+              <CommandGroup heading="Companies (no crew effort)">
+                {firms.map(c => {
+                  const match = (a: AssignmentLike) => a.companyId === c.id;
+                  const kind =
+                    COMPANY_TYPES[c.type as keyof typeof COMPANY_TYPES] ??
+                    c.type;
+                  return (
+                    <CommandItem
+                      key={`c${c.id}`}
+                      value={`company ${c.name} ${kind} c${c.id}`}
+                      disabled={busy}
+                      onSelect={() =>
+                        void pick(match, { companyId: c.id }, c.name)
+                      }
+                    >
+                      <Building2 className="size-3.5 text-muted-foreground" />
+                      <span className="flex-1 truncate">{c.name}</span>
+                      <span className="truncate text-[10.5px] text-muted-foreground">
+                        {kind}
                       </span>
                       {status(match)}
                     </CommandItem>

@@ -271,13 +271,20 @@ export async function loadRows(
             .where(inArray(taskAssignments.taskId, ids))
         : [];
       const roles = await d.select().from(jobRoles);
+      const firms = asg.some(a => a.companyId)
+        ? await d
+            .select({ id: companies.id, name: companies.name })
+            .from(companies)
+        : [];
       const names = new Map<number, string[]>();
       for (const a of asg) {
         const n = a.userId
           ? uname.get(a.userId)
           : a.jobRoleId
             ? `[${roles.find(r => r.id === a.jobRoleId)?.name ?? "Role"}]`
-            : null;
+            : a.companyId
+              ? (firms.find(c => c.id === a.companyId)?.name ?? "Company")
+              : null;
         if (!n) continue;
         if (!names.has(a.taskId)) names.set(a.taskId, []);
         names.get(a.taskId)!.push(n);

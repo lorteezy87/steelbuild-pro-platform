@@ -163,6 +163,7 @@ export const RELATIONS: Relation[] = [
     "equipment_bookings.equipmentId",
     "task_assignments.equipmentId"
   ),
+  ...to("companies")("task_assignments.companyId"),
   ...to("job_roles")(
     "daily_report_crew.jobRoleId",
     "task_assignments.jobRoleId",

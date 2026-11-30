@@ -239,9 +239,36 @@ describe("mergeAssignments", () => {
     ).toEqual([
       { userId: 9, jobRoleId: null, equipmentId: null, allocationPct: 50 },
       { userId: null, jobRoleId: null, equipmentId: 3, allocationPct: 100 },
-      { userId: null, jobRoleId: 2, equipmentId: null, allocationPct: 400 },
+      {
+        userId: null,
+        jobRoleId: 2,
+        equipmentId: null,
+        companyId: null,
+        allocationPct: 400,
+      },
     ]);
   });
+  it("adds a company once, beside the crew already on the task", () => {
+    const once = mergeAssignments(current, [{ companyId: 7 }], "add");
+    expect(once).toHaveLength(3);
+    expect(once[2]).toEqual({
+      userId: null,
+      jobRoleId: null,
+      equipmentId: null,
+      companyId: 7,
+      allocationPct: 100,
+    });
+    expect(mergeAssignments(once, [{ companyId: 7 }], "add")).toHaveLength(3);
+    expect(mergeAssignments(once, [{ companyId: 8 }], "add")).toHaveLength(4);
+  });
+  it("removes a company without touching a person or equipment", () =>
+    expect(
+      mergeAssignments(
+        mergeAssignments(current, [{ companyId: 7 }], "add"),
+        [{ companyId: 7 }],
+        "remove"
+      )
+    ).toEqual(current));
   it("removes matching resources only", () => {
     expect(mergeAssignments(current, [{ equipmentId: 3 }], "remove")).toEqual([
       current[0],
@@ -251,7 +278,13 @@ describe("mergeAssignments", () => {
     expect(
       mergeAssignments(current, [{ userId: 4 }, { userId: 4 }], "replace")
     ).toEqual([
-      { userId: 4, jobRoleId: null, equipmentId: null, allocationPct: 100 },
+      {
+        userId: 4,
+        jobRoleId: null,
+        equipmentId: null,
+        companyId: null,
+        allocationPct: 100,
+      },
     ]);
   });
 });

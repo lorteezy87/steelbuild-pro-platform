@@ -19,6 +19,7 @@ type Assignment = {
   userId: number | null;
   jobRoleId: number | null;
   equipmentId: number | null;
+  companyId?: number | null;
   allocationPct: number;
 };
 export function TaskResources({
@@ -28,7 +29,8 @@ export function TaskResources({
   data: Detail;
   changed: () => Promise<void>;
 }) {
-  const { ref, userName, jobRoleName, equipmentName } = useRefData();
+  const { ref, userName, jobRoleName, equipmentName, companyName } =
+    useRefData();
   const canEdit = data.privileges.includes("task.edit");
   const [assignments, setAssignments] = useState<Assignment[]>(
     data.assignments
@@ -74,7 +76,8 @@ export function TaskResources({
     >
       {!assignments.length && (
         <p className="text-[12px] text-muted-foreground">
-          No resources assigned. Add a person, job-role demand or equipment.
+          No resources assigned. Add a person, job-role demand, equipment or a
+          company.
         </p>
       )}
       {assignments.map((a, i) => (
@@ -86,7 +89,9 @@ export function TaskResources({
             {canEdit ? (
               <UserSelect
                 value={a.userId}
-                onChange={v => update(i, { userId: v })}
+                onChange={v =>
+                  update(i, v ? { userId: v, companyId: null } : { userId: v })
+                }
                 includePassive
               />
             ) : (
@@ -98,7 +103,14 @@ export function TaskResources({
               {canEdit ? (
                 <SimpleSelect
                   value={a.jobRoleId ? String(a.jobRoleId) : null}
-                  onChange={v => update(i, { jobRoleId: v ? Number(v) : null })}
+                  onChange={v =>
+                    update(
+                      i,
+                      v
+                        ? { jobRoleId: Number(v), companyId: null }
+                        : { jobRoleId: null }
+                    )
+                  }
                   options={(ref?.jobRoles ?? []).map(r => ({
                     value: String(r.id),
                     label: r.name,
@@ -115,7 +127,12 @@ export function TaskResources({
                 <SimpleSelect
                   value={a.equipmentId ? String(a.equipmentId) : null}
                   onChange={v =>
-                    update(i, { equipmentId: v ? Number(v) : null })
+                    update(
+                      i,
+                      v
+                        ? { equipmentId: Number(v), companyId: null }
+                        : { equipmentId: null }
+                    )
                   }
                   options={(ref?.equipment ?? []).map(e => ({
                     value: String(e.id),
@@ -126,6 +143,36 @@ export function TaskResources({
                 />
               ) : (
                 equipmentName(a.equipmentId)
+              )}
+            </Field>
+            {/* A company stands on its own line: picking one clears the person, role and equipment beside it. */}
+            <Field label="Company">
+              {canEdit ? (
+                <SimpleSelect
+                  value={a.companyId ? String(a.companyId) : null}
+                  onChange={v =>
+                    update(
+                      i,
+                      v
+                        ? {
+                            companyId: Number(v),
+                            userId: null,
+                            jobRoleId: null,
+                            equipmentId: null,
+                          }
+                        : { companyId: null }
+                    )
+                  }
+                  options={(ref?.companies ?? [])
+                    .filter(c => c.isActive || c.id === a.companyId)
+                    .map(c => ({ value: String(c.id), label: c.name }))}
+                  allowNone
+                  size="sm"
+                />
+              ) : a.companyId ? (
+                companyName(a.companyId)
+              ) : (
+                "—"
               )}
             </Field>
           </div>
@@ -159,7 +206,10 @@ export function TaskResources({
               save.isPending ||
               assignments.some(
                 a =>
-                  (!a.userId && !a.jobRoleId && !a.equipmentId) ||
+                  (!a.userId &&
+                    !a.jobRoleId &&
+                    !a.equipmentId &&
+                    !a.companyId) ||
                   a.allocationPct < 1 ||
                   a.allocationPct > 400
               )

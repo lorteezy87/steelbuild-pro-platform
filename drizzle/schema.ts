@@ -351,9 +351,17 @@ export const taskAssignments = mysqlTable(
     equipmentId: int("equipmentId").references(() => equipment.id, {
       onDelete: "restrict",
     }),
+    /** A company from the directory (GC, fabricator, another trade) that carries this task. Adds no crew effort. */
+    companyId: int("companyId").references(() => companies.id, {
+      onDelete: "restrict",
+    }),
     allocationPct: double("allocationPct").default(100).notNull(),
   },
-  t => [index("ta_task").on(t.taskId), index("ta_user").on(t.userId)]
+  t => [
+    index("ta_task").on(t.taskId),
+    index("ta_user").on(t.userId),
+    index("ta_company").on(t.companyId),
+  ]
 );
 
 export const checklistItems = mysqlTable(
