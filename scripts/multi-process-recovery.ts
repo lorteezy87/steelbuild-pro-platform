@@ -224,6 +224,10 @@ async function main() {
     await pools[i].query(
       "INSERT INTO tasks(id,projectId,name,kind,plannedTons,erectedTons,plannedPieces,erectedPieces) VALUES(1,1,'Sequence','sequence',10,2,10,2)"
     );
+    // A posting belongs to a report (foreign key), so the report row comes first.
+    await pools[i].query(
+      "INSERT INTO daily_reports(id,projectId,reportDate,status) VALUES(1,1,'2026-01-05','approved')"
+    );
     await pools[i].query(
       "INSERT INTO daily_report_postings(id,reportId,action,actorId,snapshot) VALUES(1,1,'approve',1,JSON_OBJECT('report',JSON_OBJECT('projectId',1)))"
     );
