@@ -37,7 +37,7 @@ import { backupStatus } from "../services/offsiteBackup";
 import { sharedBackupStatus } from "../services/sharedBackup";
 import { controlPool } from "../control/store";
 import { sessionAwareBodyParsers } from "./bodyLimit";
-import { registerReadiness } from "./readiness";
+import { platformHealthcheck, registerReadiness } from "./readiness";
 import { sdk } from "./sdk";
 import { installGracefulShutdown } from "./shutdown";
 import { registerContentSecurityPolicy } from "./csp";
@@ -98,6 +98,15 @@ async function startServer() {
   app.disable("x-powered-by");
   // gzip/brotli for JSON, scripts and model text. Crews on cell data were downloading every response uncompressed.
   app.use(compression({ threshold: 1024 }));
+  // The host's health checker calls from its own hostname; answer it before company routing turns it away.
+  if (sharedHosting() && process.env.CONTROL_DATABASE_URL)
+    app.use(
+      platformHealthcheck({
+        pingDatabase: () => controlPool().query("select 1"),
+        backupHealth: () => sharedBackupStatus().health,
+        isClosing: () => shutdown?.isClosing() ?? false,
+      })
+    );
   // Signup and the billing webhook answer on the platform's own hostname, ahead of company routing.
   registerPlatform(app);
   app.use(tenantMiddleware);
