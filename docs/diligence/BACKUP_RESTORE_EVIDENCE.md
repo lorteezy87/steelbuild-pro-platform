@@ -24,6 +24,13 @@ Design and commands: `../SHARED_BACKUP.md`.
 | Defect found by the drill | First run left files on the server's disk only. Fixed the same day and the drill repeated. |
 | Orphan check afterwards   | 151 links checked, 0 orphans, on all four companies                                        |
 
+## Backup with no server disk, 2026-11-30
+
+After the server's disk was removed, a backup of the live company was run by hand
+(`node dist/control.js backup fmsteel`): archive uploaded at 12:29 UTC with all 1,229 files, in
+1 minute 51 seconds. That is also roughly what a start that changes the schema adds per company of
+this size.
+
 ## Not yet proven
 
 - A restore timed end to end against a stated recovery-time target.
