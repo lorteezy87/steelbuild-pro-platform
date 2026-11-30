@@ -74,7 +74,7 @@ const url = process.env.POSTING_TEST_MYSQL;
     for (const table of ["user_notes", "projects"])
       await pool.query(`DELETE FROM ${table}`);
     await pool.query(
-      "INSERT INTO projects(id,workspaceId,code,name) VALUES(1,1,'26-006','CAMI'),(2,1,'25-014','Madison')"
+      "INSERT INTO projects(id,workspaceId,code,name) VALUES(1,1,'26-006','Harbor'),(2,1,'25-014','Madison')"
     );
   });
 
@@ -94,14 +94,14 @@ const url = process.env.POSTING_TEST_MYSQL;
     await nick.add({ projectId: 2, body: "Load 001 still late." });
     await nick.add({ projectId: null, body: "Renew OSHA 30." });
 
-    const cami = await nick.list({ projectId: 1 });
-    expect(cami.notes.map(n => n.body)).toEqual([
+    const harbor = await nick.list({ projectId: 1 });
+    expect(harbor.notes.map(n => n.body)).toEqual([
       "Called Chance re: FRPS treads.\nNo date yet.",
       "Stair 2 embeds blocked at L4.",
     ]);
-    expect(cami.notes[0]).toMatchObject({
+    expect(harbor.notes[0]).toMatchObject({
       projectCode: "26-006",
-      projectName: "CAMI",
+      projectName: "Harbor",
       pinned: false,
       editedAt: null,
     });

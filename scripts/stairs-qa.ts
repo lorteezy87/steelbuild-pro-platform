@@ -29,7 +29,7 @@ try {
   const before = await c.model.job({ projectId });
   const f = {
     ...newFlight(),
-    name: "CAMI dimensional QA (synthetic placement)",
+    name: "Stair dimensional QA (synthetic placement)",
     run: 143 / 12,
     width: 4.5,
     bottom: 0,

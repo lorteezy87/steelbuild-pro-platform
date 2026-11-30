@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { CAMI_PROFILES, CAMI_SHEETS, camiSheetNumber } from "./camiProfiles";
+import {
+  profileSheets,
+  sheetNumber,
+  stairSheets,
+  type StairProfileSet,
+} from "./stairProfiles";
 import {
   newFlight,
   stairFlightSchema,
@@ -17,8 +22,8 @@ const refSchema = z.object({
   page: z.number().int().min(1).max(500),
   hash: z.string().max(32),
 });
-export type CamiSource = z.infer<typeof refSchema>;
-export type CamiPage = Omit<CamiSource, "hash"> & {
+export type StairSetSource = z.infer<typeof refSchema>;
+export type StairSetPage = Omit<StairSetSource, "hash"> & {
   parts: string[];
   geometryHash?: string;
 };
@@ -42,9 +47,12 @@ const landingSchema = z.object({
   estimates: z.array(z.string().max(600)).max(30),
 });
 const overrideSchema = z.object({ dx: num, dy: num, dz: num });
-export const camiDraftSchema = z
+export const stairSetDraftSchema = z
   .object({
     v: z.literal(1),
+    /** Key and on-screen name of the profile set this draft was built from. */
+    ns: z.string().regex(/^[a-z][a-z0-9]{1,15}$/),
+    title: z.string().min(1).max(40),
     sourceKey: z.string().max(40),
     created: z.string().max(40),
     completeSources: z.boolean(),
@@ -53,7 +61,7 @@ export const camiDraftSchema = z
     assemblies: z
       .array(
         z.object({
-          number: z.number().int().min(1).max(3),
+          number: z.number().int().min(1).max(12),
           name: z.string().max(100),
           hold: z.boolean(),
           flights: z.array(flightSchema).max(60),
@@ -61,7 +69,7 @@ export const camiDraftSchema = z
           issues: z.array(z.string().max(800)).max(100),
         })
       )
-      .max(3),
+      .max(12),
     overrides: z
       .record(z.string().max(120), overrideSchema)
       .refine(
@@ -80,17 +88,17 @@ export const camiDraftSchema = z
     ]);
     return new Set(ids).size === ids.length;
   }, "Duplicate component identities");
-export type CamiDraft = z.infer<typeof camiDraftSchema>;
-export type CamiFlight = z.infer<typeof flightSchema>;
-export type CamiLanding = z.infer<typeof landingSchema>;
-export function camiHash(text: string) {
+export type StairSetDraft = z.infer<typeof stairSetDraftSchema>;
+export type StairSetFlight = z.infer<typeof flightSchema>;
+export type StairSetLanding = z.infer<typeof landingSchema>;
+export function textHash(text: string) {
   let h = 2166136261;
   for (let i = 0; i < text.length; i++)
     h = Math.imul(h ^ text.charCodeAt(i), 16777619);
   return (h >>> 0).toString(16);
 }
-export function camiSourceKey(sources: CamiSource[]) {
-  return camiHash(
+export function stairSetSourceKey(sources: StairSetSource[]) {
+  return textHash(
     JSON.stringify(
       [...sources].sort(
         (a, b) =>
@@ -99,34 +107,56 @@ export function camiSourceKey(sources: CamiSource[]) {
     )
   );
 }
-export function camiRef(source: Omit<CamiSource, "hash">) {
+export function pageRef(source: Omit<StairSetSource, "hash">) {
   return `${source.sheet} · Rev ${source.rev} · p${source.page}`;
 }
 
-export function buildCamiDraft(
-  input: CamiPage[],
-  previous?: CamiDraft
-): CamiDraft {
+/** The sources that belong to one assembly: the pages its components cite. */
+export function assemblySources(
+  draft: Pick<StairSetDraft, "sources">,
+  assembly: StairSetDraft["assemblies"][number]
+) {
+  const cited = new Set([
+    ...assembly.flights.flatMap(f => f.refs),
+    ...assembly.landings.flatMap(l => l.refs),
+  ]);
+  return draft.sources.filter(source => cited.has(pageRef(source)));
+}
+
+function escapeRegExp(text: string) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+export function buildStairSetDraft(
+  set: StairProfileSet,
+  input: StairSetPage[],
+  previous?: StairSetDraft
+): StairSetDraft {
+  const sheetsInSet = profileSheets(set);
+  const marker = set.marker
+    ? new RegExp(`\\b${escapeRegExp(set.marker)}\\b`, "i")
+    : null;
+  const marked = (p: StairSetPage) => !marker || marker.test(p.parts.join(" "));
   const pages = [
     ...new Map(
       input
-        .filter(p => CAMI_SHEETS.includes(camiSheetNumber(p.sheet)))
+        .filter(p => sheetsInSet.includes(sheetNumber(p.sheet)))
         .map(p => [
           `${p.sheetId}:${p.rev}:${p.page}`,
-          { ...p, sheet: camiSheetNumber(p.sheet) },
+          { ...p, sheet: sheetNumber(p.sheet) },
         ])
     ).values(),
   ];
-  if (!pages.length || !pages.some(p => /\bCAMI\b/i.test(p.parts.join(" "))))
+  if (!pages.length || !pages.some(marked))
     throw new Error(
-      "No recognized CAMI drawing set. This builder is specific to CAMI Stairs 1–3."
+      `No recognized ${set.title} stair sheets. This builder reads only the sheets named in the job's stair layout profile.`
     );
   // Use a single latest revision per sheet, including when the caller supplies old revisions.
   const latest = pages.filter(
     p => !pages.some(q => q.sheet === p.sheet && q.rev > p.rev)
   );
   const rejected = latest.filter(
-    p => !p.parts.some(t => t.trim()) || !/\bCAMI\b/i.test(p.parts.join(" "))
+    p => !p.parts.some(t => t.trim()) || !marked(p)
   );
   const read = latest
     .filter(p => !rejected.includes(p))
@@ -136,9 +166,9 @@ export function buildCamiDraft(
     sheet: p.sheet,
     rev: p.rev,
     page: p.page,
-    hash: camiHash(JSON.stringify([p.parts, p.geometryHash || "", notes.text])),
+    hash: textHash(JSON.stringify([p.parts, p.geometryHash || "", notes.text])),
   }));
-  const missing = CAMI_SHEETS.filter(
+  const missing = sheetsInSet.filter(
     name => !read.some(p => p.page.sheet === name)
   );
   const issues: string[] = missing.length
@@ -149,12 +179,14 @@ export function buildCamiDraft(
   issues.push(
     ...rejected.map(
       p =>
-        `${camiRef(p)}: unreadable or unrelated drawing text. Not counted as source coverage; attach a text-readable CAMI sheet.`
+        `${pageRef(p)}: unreadable or unrelated drawing text. Not counted as source coverage; attach a text-readable ${set.title} sheet.`
     )
   );
-  const result: CamiDraft = {
+  const result: StairSetDraft = {
     v: 1,
-    sourceKey: camiSourceKey(sources),
+    ns: set.ns,
+    title: set.title,
+    sourceKey: stairSetSourceKey(sources),
     created: new Date().toISOString(),
     sources,
     completeSources: !missing.length,
@@ -162,21 +194,24 @@ export function buildCamiDraft(
     assemblies: [],
     overrides: {},
   };
-  for (const profile of CAMI_PROFILES) {
-    const related = read.filter(p => p.page.sheet.startsWith(profile.prefix));
-    const refs = related.map(p => camiRef(p.page));
+  for (const profile of set.profiles) {
+    const own = stairSheets(profile).filter(name =>
+      name.startsWith(profile.prefix)
+    );
+    const related = read.filter(p => own.includes(p.page.sheet));
+    const refs = related.map(p => pageRef(p.page));
     const values = related.flatMap(p =>
       p.notes.elevations.map(note => ({
         value: elevationFromNote(note),
         note,
-        ref: camiRef(p.page),
+        ref: pageRef(p.page),
       }))
     );
     const matched = profile.levels.filter(level =>
       values.some(v => v.value != null && Math.abs(v.value - level) < 1 / 192)
     );
     if (
-      !related.some(p => p.page.sheet === `${profile.prefix}01`) ||
+      !related.some(p => p.page.sheet === profile.plan) ||
       !related.some(p => p.page.sheet === profile.elevation) ||
       matched.length < 3
     ) {
@@ -185,7 +220,7 @@ export function buildCamiDraft(
       );
       continue;
     }
-    const assembly: CamiDraft["assemblies"][number] = {
+    const assembly: StairSetDraft["assemblies"][number] = {
       number: profile.number,
       name: profile.name,
       hold: related.some(p => p.notes.hold || /\bHOLD\b/.test(p.notes.text)),
@@ -197,14 +232,14 @@ export function buildCamiDraft(
       p.notes.runs.map(note => ({
         note,
         value: runFromNote(note),
-        ref: camiRef(p.page),
+        ref: pageRef(p.page),
       }))
     );
     const rises = related.flatMap(p =>
       p.notes.rises.map(note => ({
         note,
         value: riseFromNote(note),
-        ref: camiRef(p.page),
+        ref: pageRef(p.page),
       }))
     );
     for (const run of runs.filter(r => !r.value))
@@ -212,16 +247,13 @@ export function buildCamiDraft(
         `${profile.name}: conflicting or unreadable tread equation on ${run.ref}: ${run.note}. It was not applied.`
       );
     assembly.issues.push(
-      "CAMI topology profile used. Plan registration, widths, landing footprints, framing positions and rail details remain estimates; inspect against the source views."
+      `${set.title} layout profile used. Plan registration, widths, landing footprints, framing positions and rail details remain estimates; inspect against the source views.`
     );
     if (assembly.hold)
       assembly.issues.push(
         "Source sheets contain HOLD / ON HOLD notes. Railing/cable scope is not released by this preview."
       );
-    if (profile.number === 3)
-      assembly.issues.push(
-        "Stair 3: sections distinguish walking surfaces, steel and a final stair endpoint below Level 2. The Level 2 connection and last rise remain estimated; check E3302–E3304 before use."
-      );
+    assembly.issues.push(...(profile.notes ?? []));
     const allRunValues = runs.filter(r => r.value);
     for (let i = 0; i < profile.levels.length - 1; i++) {
       const bottom = profile.levels[i],
@@ -234,12 +266,12 @@ export function buildCamiDraft(
           Math.abs(r.value.rise - (top - bottom)) < 1 / 192
       );
       const run = matchingRun?.value?.run ?? ((count - 1) * 11) / 12;
-      // Lower Stair 2 has three flights per story and a shorter horizontal footprint.
-      const envelope = profile.number === 2 && i < 6 ? 8.25 : profile.envelope;
+      // A flight can run within a shorter footprint than the rest of its stair.
+      const envelope = profile.envelopes?.[i] ?? profile.envelope;
       const odd = i % 2 === 1;
       const f = {
         ...newFlight(),
-        id: `cami-${profile.number}-flight-${i + 1}`,
+        id: `${set.ns}-${profile.number}-flight-${i + 1}`,
         name: `${profile.name} · flight ${i + 1}`,
         sheetId: related[0].page.sheetId,
         rev: related[0].page.rev,
@@ -260,7 +292,7 @@ export function buildCamiDraft(
         source: refs.slice(0, 4).join("; "),
       };
       const estimates = [
-        "Flight placement and view-to-component association use the CAMI layout profile, not verified automatic registration.",
+        "Flight placement and view-to-component association use the job's stair layout profile, not verified automatic registration.",
         "Clear width, tread thickness, stringer end details and rail layout are profile estimates until checked.",
       ];
       const supported: string[] = [];
@@ -277,7 +309,7 @@ export function buildCamiDraft(
           );
         else
           estimates.push(
-            `${label} ${value.toFixed(5)} ft is from the inspected CAMI profile; no matching current note was found.`
+            `${label} ${value.toFixed(5)} ft is from the stair layout profile; no matching current note was found.`
           );
       }
       if (matchingRun)
@@ -313,7 +345,7 @@ export function buildCamiDraft(
       const lo = Math.min(endpoint, other) - (near ? profile.landingDepth : 0),
         hi = Math.max(endpoint, other) + (near ? 0 : profile.landingDepth);
       assembly.landings.push({
-        id: `cami-${profile.number}-landing-${i + 1}`,
+        id: `${set.ns}-${profile.number}-landing-${i + 1}`,
         name: `${profile.name} · landing ${i + 1}`,
         x: profile.separation / 2,
         y: (lo + hi) / 2,
@@ -331,7 +363,7 @@ export function buildCamiDraft(
   }
   if (!result.assemblies.length)
     throw new Error(
-      "CAMI sheets were found, but no stair has enough matching plan and elevation evidence to bound an assembly."
+      `${set.title} stair sheets were found, but no stair has enough matching plan and elevation evidence to bound an assembly.`
     );
   if (previous?.sourceKey === result.sourceKey) {
     for (const a of result.assemblies)
@@ -353,5 +385,5 @@ export function buildCamiDraft(
       "Source evidence changed. Previous overrides were not carried into this new draft; the saved assembly remains unchanged until Save."
     );
   result.issues = [...new Set(result.issues)].slice(0, 500);
-  return camiDraftSchema.parse(result);
+  return stairSetDraftSchema.parse(result);
 }

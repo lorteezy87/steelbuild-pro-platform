@@ -22,7 +22,6 @@ import {
   ROLE_TEXT,
   type SheetRole,
 } from "@shared/autoModel";
-import { CAMI_SHEETS, camiSheetNumber } from "@shared/camiProfiles";
 import { openPdfUrl, pageGeometry } from "../drawings/pdf";
 import {
   analyzePage,
@@ -34,7 +33,7 @@ import {
   type PageFacts,
   type PageGeo,
 } from "./autoBuild";
-import { CamiBuilder } from "./CamiBuilder";
+import { StairSetBuilder } from "./StairSetBuilder";
 import { dataOf, isConflict, readSheet, type ModelApi } from "./data";
 import { MAX, MD, plural, type ReadRec } from "./domain";
 import { READER_VERSION } from "./reader";
@@ -84,9 +83,9 @@ export function AutoBuilder({
   );
   const stairProfile = useMemo(
     () =>
-      !!api.cfg.cami ||
-      api.sheets.some(x => CAMI_SHEETS.includes(camiSheetNumber(x.sheet))),
-    [api.cfg.cami, api.sheets]
+      // Shown to anyone who can set a layout profile, and to readers once there is something to see.
+      api.canEdit || !!api.cfg.stairSet || !!api.cfg.stairProfiles,
+    [api.canEdit, api.cfg.stairSet, api.cfg.stairProfiles]
   );
   const busy = phase !== "idle";
   const note = (s: string) => setFound(f => [...f, s].slice(-60));
@@ -614,10 +613,10 @@ export function AutoBuilder({
       {stairProfile && (
         <details className="rounded border border-[var(--ks-rule)] p-3">
           <summary className="cursor-pointer text-[15px] font-semibold">
-            Stair assemblies (stair profile for this job’s stair sheets)
+            Multi-flight stair assemblies (from this job’s stair layout profile)
           </summary>
           <div className="mt-3">
-            <CamiBuilder api={api} openSheet={openSheet} />
+            <StairSetBuilder api={api} openSheet={openSheet} />
           </div>
         </details>
       )}

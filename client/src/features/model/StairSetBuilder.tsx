@@ -8,21 +8,26 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import {
-  buildCamiDraft,
-  camiDraftSchema,
-  camiHash,
-  type CamiDraft,
-  type CamiPage,
-} from "@shared/cami";
-import { CAMI_SHEETS, camiSheetNumber } from "@shared/camiProfiles";
+  buildStairSetDraft,
+  stairSetDraftSchema,
+  textHash,
+  type StairSetDraft,
+  type StairSetPage,
+} from "@shared/stairSet";
+import {
+  profileSheets,
+  sheetNumber,
+  STAIR_PROFILE_TEMPLATE,
+  stairProfileSetSchema,
+} from "@shared/stairProfiles";
 import { flightErrors } from "@shared/stairs";
 import { openPdfUrl } from "../drawings/pdf";
 import { MD } from "./domain";
 import type { ModelApi } from "./data";
-import { buildCamiModel } from "./camiModel";
+import { buildStairSetModel } from "./stairSetModel";
 import { View3D, PlanView, type CamView } from "./View3D";
 
-export function CamiBuilder({
+export function StairSetBuilder({
   api,
   openSheet,
 }: {
@@ -31,21 +36,21 @@ export function CamiBuilder({
 }) {
   const fsRef = useRef<HTMLDivElement>(null);
   const fs = useFullscreen(fsRef);
-  const storageKey = `steelbuild-cami-draft:${api.projectId}`;
+  const storageKey = `steelbuild-stair-set-draft:${api.projectId}`;
   const [restored] = useState(() => {
     try {
       const raw = JSON.parse(sessionStorage.getItem(storageKey) || "null");
       return raw &&
         Number.isInteger(raw.version) &&
-        camiDraftSchema.safeParse(raw.draft).success
+        stairSetDraftSchema.safeParse(raw.draft).success
         ? raw
         : null;
     } catch {
       return null;
     }
   });
-  const [draft, setDraft] = useState<CamiDraft | undefined>(
-    () => restored?.draft ?? structuredClone(api.cfg.cami)
+  const [draft, setDraft] = useState<StairSetDraft | undefined>(
+    () => restored?.draft ?? structuredClone(api.cfg.stairSet)
   );
   const [version, setVersion] = useState<number>(
     restored?.version ?? api.job.data?.settings.version ?? 0
@@ -88,15 +93,15 @@ export function CamiBuilder({
   }, [dirty, draft, version, storageKey]);
   useEffect(() => {
     if (!dirty && !busy) {
-      setDraft(structuredClone(api.cfg.cami));
+      setDraft(structuredClone(api.cfg.stairSet));
       setVersion(api.job.data?.settings.version ?? 0);
     }
-  }, [api.cfg.cami, api.job.data?.settings.version]);
-  const visible = showSaved ? api.cfg.cami : draft;
+  }, [api.cfg.stairSet, api.job.data?.settings.version]);
+  const visible = showSaved ? api.cfg.stairSet : draft;
   const built = useMemo(
     () =>
       visible
-        ? buildCamiModel(visible, {
+        ? buildStairSetModel(visible, {
             assembly: assembly || undefined,
             component: component || undefined,
             minElevation: min.trim() ? Number(min) : undefined,
@@ -113,10 +118,65 @@ export function CamiBuilder({
       const current = api.sheets.find(p => p.id === s.sheetId);
       return !current || MD.curRev(current)?.n !== s.rev;
     }) ?? [];
+  const profiles = api.cfg.stairProfiles;
+  const wanted = profileSheets(profiles);
   const matching = api.sheets.filter(s =>
-    CAMI_SHEETS.includes(camiSheetNumber(s.sheet))
+    wanted.includes(sheetNumber(s.sheet))
   );
-  const edit = (update: (copy: CamiDraft) => void) => {
+  const download = (name: string, value: unknown) => {
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(value, null, 2) + "\n"], {
+        type: "application/json",
+      })
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+  const importProfile = async (file: File | undefined) => {
+    if (!file || !api.canEdit || busy || saving) return;
+    if (dirty)
+      return void toast.error(
+        "Save or discard the generated draft before changing the layout profile."
+      );
+    let parsed;
+    try {
+      parsed = stairProfileSetSchema.safeParse(JSON.parse(await file.text()));
+    } catch {
+      return void toast.error("That file is not valid JSON.");
+    }
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      return void toast.error(
+        `Layout profile not imported. ${issue.path.join(".") || "File"}: ${issue.message}`
+      );
+    }
+    // Component identities carry the set's key; a different key would orphan verified pieces.
+    if (api.cfg.stairSet && api.cfg.stairSet.ns !== parsed.data.ns)
+      return void toast.error(
+        `This job's saved stairs use the key "${api.cfg.stairSet.ns}". Import a profile with the same key, so verified pieces keep their records.`
+      );
+    setSaving(true);
+    try {
+      const now = latest.current,
+        expected = now.job.data?.settings.version ?? 0;
+      const ok = await now.saveSettings(
+        { ...now.cfg, stairProfiles: parsed.data },
+        expected
+      );
+      if (ok) {
+        setVersion(expected + 1);
+        toast.success(
+          `Stair layout profile saved: ${parsed.data.profiles.length} stair(s), ${profileSheets(parsed.data).length} sheets.`
+        );
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+  const edit = (update: (copy: StairSetDraft) => void) => {
     if (!api.canEdit || !draft || busy || saving || showSaved) return;
     const copy = structuredClone(draft);
     update(copy);
@@ -130,7 +190,7 @@ export function CamiBuilder({
     setError("");
     setProgress("Reading the current stair drawings…");
     const initialVersion = latest.current.job.data?.settings.version ?? 0;
-    const pages: CamiPage[] = [],
+    const pages: StairSetPage[] = [],
       errors: string[] = [];
     try {
       for (let i = 0; i < matching.length; i++) {
@@ -161,7 +221,7 @@ export function CamiBuilder({
             const items = text.items.filter(t => "str" in t);
             const parts = items.map(t => ("str" in t ? t.str : ""));
             // Include positions in source identity so moved labels invalidate retained overrides.
-            const geometryHash = camiHash(
+            const geometryHash = textHash(
               JSON.stringify(
                 items.map(t =>
                   "transform" in t
@@ -192,7 +252,9 @@ export function CamiBuilder({
       }
       if (cancel.current)
         throw new Error("Cancelled. Your previous model is unchanged.");
-      const next = buildCamiDraft(pages, draft);
+      if (!profiles)
+        throw new Error("Import this job's stair layout profile first.");
+      const next = buildStairSetDraft(profiles, pages, draft);
       next.issues.push(...errors);
       next.completeSources = next.completeSources && !errors.length;
       if (alive.current) {
@@ -226,7 +288,7 @@ export function CamiBuilder({
   };
   const save = async () => {
     if (!draft || !api.canEdit || busy || saving) return;
-    const valid = camiDraftSchema.safeParse(draft);
+    const valid = stairSetDraftSchema.safeParse(draft);
     if (!valid.success) {
       toast.error(valid.error.issues[0].message);
       return;
@@ -241,7 +303,7 @@ export function CamiBuilder({
     setSaving(true);
     try {
       const ok = await latest.current.saveSettings(
-        { ...latest.current.cfg, cami: draft },
+        { ...latest.current.cfg, stairSet: draft },
         version
       );
       if (ok) {
@@ -261,8 +323,9 @@ export function CamiBuilder({
         <div>
           <h2 className="text-lg font-semibold">Automatic stair assemblies</h2>
           <p className="text-sm text-muted-foreground">
-            Build Stairs 1, 2 and 3 together from the current stair sheets, with
-            visible estimates.
+            {profiles
+              ? `Build ${profiles.profiles.map(p => p.name).join(", ")} together from the current stair sheets, with visible estimates.`
+              : "Import a stair layout profile for this job, then build its stairs from the current sheets."}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -306,7 +369,7 @@ export function CamiBuilder({
           <div className="mt-2 flex gap-2">
             <Button
               onClick={() => {
-                setDraft(structuredClone(api.cfg.cami));
+                setDraft(structuredClone(api.cfg.stairSet));
                 setVersion(api.job.data?.settings.version ?? 0);
                 setDirty(false);
                 setDiscard(false);
@@ -329,8 +392,57 @@ export function CamiBuilder({
         marks estimated geometry. Side-by-side spacing is a display arrangement,
         not building coordinates.
       </p>
+      <div className="flex flex-wrap items-center gap-2 rounded border border-[var(--ks-rule)] p-3 text-sm">
+        <span className="mr-auto">
+          <b>Stair layout profile:</b>{" "}
+          {profiles
+            ? `${profiles.title} · ${profiles.profiles.length} stair(s) · ${wanted.length} sheets named`
+            : "none yet. A profile lists each stair's sheets, levels and riser counts."}
+        </span>
+        {api.canEdit && (
+          <label
+            className={`cursor-pointer rounded border border-[var(--ks-rule)] px-3 py-1.5 font-medium ${busy || saving ? "pointer-events-none opacity-50" : ""}`}
+          >
+            {profiles ? "Replace profile" : "Import profile"}
+            <input
+              type="file"
+              accept="application/json,.json"
+              className="sr-only"
+              disabled={busy || saving}
+              onChange={event => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                void importProfile(file);
+              }}
+            />
+          </label>
+        )}
+        {profiles && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              download(`${profiles.ns}-stair-layout-profile.json`, profiles)
+            }
+          >
+            Download profile
+          </Button>
+        )}
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() =>
+            download(
+              "stair-layout-profile-template.json",
+              STAIR_PROFILE_TEMPLATE
+            )
+          }
+        >
+          Download blank template
+        </Button>
+      </div>
       <p className="text-xs text-muted-foreground">
-        {matching.length} stair-profile sheets recognized in this job.{" "}
+        {matching.length} of {wanted.length} profile sheets found in this job.{" "}
         {busy ? "" : "No paid AI service is used."}{" "}
         {dirty ? "Unsaved draft (retained in this browser tab)." : ""}
       </p>
@@ -450,7 +562,7 @@ export function CamiBuilder({
                 </option>
               </select>
             </label>
-            {api.cfg.cami && (
+            {api.cfg.stairSet && (
               <label className="flex gap-2 text-xs">
                 <input
                   type="checkbox"

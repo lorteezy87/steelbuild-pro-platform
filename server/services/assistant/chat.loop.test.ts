@@ -28,14 +28,14 @@ vi.mock("./tools", async importOriginal => {
       state.toolCalls.push({ name, input });
       if (name === "job_overview")
         return {
-          text: JSON.stringify({ id: 330001, code: "26-006", name: "CAMI" }),
+          text: JSON.stringify({ id: 330001, code: "26-006", name: "Harbor" }),
           isError: false,
         };
       if (name === "read_drawing")
         return {
           text: JSON.stringify({
             found: true,
-            sheetNumber: "E3203",
+            sheetNumber: "K3203",
             text: "ST3009 9 EQ TREADS",
           }),
           isError: false,
@@ -91,7 +91,7 @@ describe("one assistant turn", () => {
         type: "tool_use",
         id: "t1",
         name: "read_drawing",
-        input: { sheetNumber: "E3203", search: "ST3009" },
+        input: { sheetNumber: "K3203", search: "ST3009" },
       },
     ];
     const paused = [
@@ -115,7 +115,7 @@ describe("one assistant turn", () => {
       },
     ];
     const final = [
-      { type: "text", text: "E3203 shows 9 equal treads on ST3009. " },
+      { type: "text", text: "K3203 shows 9 equal treads on ST3009. " },
       {
         type: "text",
         text: "Count them at delivery.",
@@ -160,7 +160,7 @@ describe("one assistant turn", () => {
     const result = await ask("How many treads on ST3009?", fetchImpl);
 
     expect(result.reply).toBe(
-      "E3203 shows 9 equal treads on ST3009. Count them at delivery."
+      "K3203 shows 9 equal treads on ST3009. Count them at delivery."
     );
     expect(result.sources).toEqual([
       { title: "AISC", url: "https://www.aisc.org/a" },

@@ -1,4 +1,4 @@
-import { camiHash } from "../../../../shared/cami";
+import { assemblySources, textHash } from "../../../../shared/stairSet";
 import {
   recordCurrent,
   type Correction,
@@ -7,7 +7,7 @@ import {
 import { MD, type SheetLite, type ReadRec, type Settings } from "./domain";
 import { MS, type MPiece, type Model } from "./space";
 import { buildStairs } from "./stairModel";
-import { buildCamiModel } from "./camiModel";
+import { buildStairSetModel } from "./stairSetModel";
 import {
   importPieceLabel,
   type ImportedPiece,
@@ -24,6 +24,15 @@ export type WorkspacePiece = {
   sourceStale: boolean;
   imported?: ImportedPiece;
 };
+/** The verification group one generated stair's pieces are listed under. */
+export function stairSetScope(
+  set: Settings["stairSet"],
+  assembly: number | undefined
+) {
+  const found = set?.assemblies.find(a => a.number === assembly);
+  return set && found ? `${set.title} ${found.name}` : "";
+}
+
 export function buildWorkspaceCatalog(
   sheets: SheetLite[],
   recs: ReadRec[],
@@ -69,7 +78,7 @@ export function buildWorkspaceCatalog(
       geometry: geometry ? { ...geometry, key } : null,
       source,
       estimated,
-      fingerprint: camiHash(fp) + camiHash(fp.split("").reverse().join("")),
+      fingerprint: textHash(fp) + textHash(fp.split("").reverse().join("")),
       sourceStale: source.some(
         s =>
           MD.curRev(sheets.find(x => x.id === s.sheetId) ?? { revs: [] })?.n !==
@@ -133,21 +142,30 @@ export function buildWorkspaceCatalog(
         flight,
         !flight.confirmed
       );
-  if (cfg.cami) {
-    const cami = buildCamiModel(cfg.cami);
-    for (const p of cami.model.pieces) {
-      const detail = cami.details[p.key];
-      const source = cfg.cami.sources
-        .filter(s => s.sheet.startsWith(`E3${detail.assembly}`))
-        .map(s => ({ sheetId: s.sheetId, rev: s.rev, page: s.page }));
+  if (cfg.stairSet) {
+    const set = cfg.stairSet,
+      built = buildStairSetModel(set);
+    const sources = new Map(
+      set.assemblies.map(a => [
+        a.number,
+        assemblySources(set, a).map(s => ({
+          sheetId: s.sheetId,
+          rev: s.rev,
+          page: s.page,
+        })),
+      ])
+    );
+    for (const p of built.model.pieces) {
+      const detail = built.details[p.key];
+      const source = sources.get(detail.assembly) ?? [];
       add(
-        "cami:" + p.key,
+        `${set.ns}:${p.key}`,
         p.mark,
-        `CAMI Stair ${detail.assembly}`,
+        stairSetScope(set, detail.assembly),
         p.seq,
         p,
         source,
-        [cfg.cami.sourceKey, p.key],
+        [set.sourceKey, p.key],
         true
       );
     }

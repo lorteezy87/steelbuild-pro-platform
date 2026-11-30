@@ -25,7 +25,7 @@ const flight = () => ({
   landingDepth: 4.5,
 });
 describe("drawing-based stair reconstruction", () => {
-  it("reads fragmented CAMI elevation, tread and riser notes without guessing their view", () => {
+  it("reads fragmented Harbor elevation, tread and riser notes without guessing their view", () => {
     const r = stairEvidence([
       "LANDING",
       "EL.",

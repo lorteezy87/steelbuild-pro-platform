@@ -91,7 +91,7 @@ describe("what memory may hold", () => {
     expect(looksFinancial("Okland approved the $4,500 change order")).toBe(
       true
     );
-    expect(looksFinancial("Budget for CAMI is tight")).toBe(true);
+    expect(looksFinancial("Budget for Harbor is tight")).toBe(true);
     expect(looksFinancial("Count treads on ST3009 before it flies")).toBe(
       false
     );
@@ -273,9 +273,9 @@ describe("reading files", { timeout: 30_000 }, () => {
   });
   it("reads a drawing's text in reading order and finds a piece mark", async () => {
     const data = await pdf([
-      ["SHEET E3201  STAIR 2 FLIGHT 1", "STRINGER ST3014  C12x20.7  A36"],
+      ["SHEET K3201  STAIR 2 FLIGHT 1", "STRINGER ST3014  C12x20.7  A36"],
       [
-        "SHEET E3203  STAIR 2 FLIGHT 5",
+        "SHEET K3203  STAIR 2 FLIGHT 5",
         "STRINGER ST3009  9 EQ TREADS = 8'-3\"",
         '(4) 3/4" A325-N BOLTS',
       ],
@@ -284,7 +284,7 @@ describe("reading files", { timeout: 30_000 }, () => {
     const all = await pdfText(new Uint8Array(data));
     expect(all).toMatchObject({ kind: "pdf", pageCount: 3, pages: [1, 2, 3] });
     expect(all.text).toContain(
-      '--- page 2 ---\nSHEET E3203 STAIR 2 FLIGHT 5\nSTRINGER ST3009 9 EQ TREADS = 8\'-3"\n(4) 3/4" A325-N BOLTS'
+      '--- page 2 ---\nSHEET K3203 STAIR 2 FLIGHT 5\nSTRINGER ST3009 9 EQ TREADS = 8\'-3"\n(4) 3/4" A325-N BOLTS'
     );
     const one = await pdfText(new Uint8Array(data), { pages: "3" });
     expect(one.pages).toEqual([3]);
@@ -337,7 +337,7 @@ describe("system prompt", () => {
     const p = buildSystemPrompt({
       userName: "Nick",
       today: "2026-11-11",
-      job: { id: 330001, name: "CAMI" },
+      job: { id: 330001, name: "Harbor" },
       memory: { ok: true, rows: [row] },
     });
     expect(p).toContain("## Live job data (authoritative");

@@ -185,7 +185,7 @@ export function runFromNote(
   );
   if (!m || +m[1] < 1 || +m[1] >= 120) return null;
   const run = feetValue(m[3]);
-  // CAMI uses both 11 and 0-11" for inch spacing.
+  // Drawings use both 11 and 0-11" for inch spacing.
   const spacing =
     /^(?:0\s*'?\s*-\s*)?(\d+(?:\.\d+)?)(?:\s+(\d+)\/(\d+))?\s*["']{0,2}$/.exec(
       m[2]

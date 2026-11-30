@@ -6,7 +6,7 @@ const task = (uid: number, name: string, level: number, extra = "") =>
 const link = (uid: number, type: number, lag = 0) =>
   `<PredecessorLink><PredecessorUID>${uid}</PredecessorUID><Type>${type}</Type><LinkLag>${lag}</LinkLag></PredecessorLink>`;
 const project = (body: string) =>
-  `<?xml version="1.0" encoding="UTF-8"?>\n<!-- exported -->\n<Project xmlns="http://schemas.microsoft.com/project"><Title>CAMI &amp; Stairs</Title><MinutesPerDay>480</MinutesPerDay><Tasks>${task(0, "CAMI", 0)}${body}</Tasks></Project>`;
+  `<?xml version="1.0" encoding="UTF-8"?>\n<!-- exported -->\n<Project xmlns="http://schemas.microsoft.com/project"><Title>Harbor &amp; Stairs</Title><MinutesPerDay>480</MinutesPerDay><Tasks>${task(0, "Harbor", 0)}${body}</Tasks></Project>`;
 
 describe("reading XML", () => {
   it("reads elements, text, entities and CDATA, and rejects broken files", () => {
@@ -60,8 +60,8 @@ describe("MS Project import", () => {
       )
   );
   it("brings across outline, durations, milestones, constraints, percent and links with lag", () => {
-    const got = parseMsProject(xml, "cami.xml");
-    expect(got.name).toBe("CAMI & Stairs");
+    const got = parseMsProject(xml, "harbor.xml");
+    expect(got.name).toBe("Harbor & Stairs");
     expect(got.tasks).toEqual([
       {
         key: "1",

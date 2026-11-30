@@ -1,8 +1,12 @@
-import { camiHash, type CamiDraft } from "@shared/cami";
+import {
+  assemblySources,
+  textHash,
+  type StairSetDraft,
+} from "@shared/stairSet";
 import { buildStairs } from "./stairModel";
 import type { Model, MPiece } from "./space";
 
-export type CamiDetail = {
+export type StairSetDetail = {
   assembly: number;
   name: string;
   refs: string[];
@@ -11,13 +15,16 @@ export type CamiDetail = {
   hold: boolean;
   flightId?: string;
 };
-export type CamiFilter = {
+export type StairSetFilter = {
   assembly?: number;
   component?: string;
   minElevation?: number;
   maxElevation?: number;
 };
-export function buildCamiModel(draft: CamiDraft, filter: CamiFilter = {}) {
+export function buildStairSetModel(
+  draft: StairSetDraft,
+  filter: StairSetFilter = {}
+) {
   const model: Model = {
     pieces: [],
     cols: [],
@@ -34,11 +41,11 @@ export function buildCamiModel(draft: CamiDraft, filter: CamiFilter = {}) {
     unplaced: [],
     noElev: [],
   };
-  const details: Record<string, CamiDetail> = {};
+  const details: Record<string, StairSetDetail> = {};
   for (const assembly of draft.assemblies) {
     if (filter.assembly && assembly.number !== filter.assembly) continue;
     const offset = filter.assembly ? 0 : (assembly.number - 1) * 32;
-    const add = (p: MPiece, detail: CamiDetail) => {
+    const add = (p: MPiece, detail: StairSetDetail) => {
       const candidate = draft.overrides[p.key];
       const override =
         candidate &&
@@ -85,7 +92,7 @@ export function buildCamiModel(draft: CamiDraft, filter: CamiFilter = {}) {
         : detail;
     };
     for (const f of assembly.flights) {
-      const detail: CamiDetail = {
+      const detail: StairSetDetail = {
         assembly: assembly.number,
         name: f.flight.name,
         refs: f.refs,
@@ -94,14 +101,14 @@ export function buildCamiModel(draft: CamiDraft, filter: CamiFilter = {}) {
         hold: assembly.hold,
         flightId: f.flight.id,
       };
-      const geometryKey = camiHash(JSON.stringify(f.flight));
+      const geometryKey = textHash(JSON.stringify(f.flight));
       for (const p of buildStairs([
         { ...f.flight, landingDepth: 0, confirmed: false },
       ]).pieces)
         add({ ...p, key: `${p.key}:${geometryKey}` }, detail);
     }
     for (const l of assembly.landings) {
-      const detail: CamiDetail = {
+      const detail: StairSetDetail = {
         assembly: assembly.number,
         name: l.name,
         refs: l.refs,
@@ -120,9 +127,7 @@ export function buildCamiModel(draft: CamiDraft, filter: CamiFilter = {}) {
         w: number,
         size = ""
       ) => {
-        const source = draft.sources.find(s =>
-          s.sheet.startsWith(`E3${assembly.number}`)
-        );
+        const source = assemblySources(draft, assembly)[0];
         add(
           {
             key: `${l.id}:${suffix}`,

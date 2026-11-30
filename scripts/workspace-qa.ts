@@ -67,7 +67,7 @@ try {
   assert.ok(catalog.length > 1500);
   const piece = catalog.find(
     p =>
-      p.scope === "CAMI Stair 3" && !baseline.settings.data.workspace?.[p.key]
+      / Stair \d+$/.test(p.scope) && !baseline.settings.data.workspace?.[p.key]
   )!;
   let version = baseline.settings.version;
   const pieces = [{ key: piece.key, fingerprint: piece.fingerprint }];

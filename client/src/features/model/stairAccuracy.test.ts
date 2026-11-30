@@ -10,7 +10,7 @@ import {
   returnFlight,
 } from "@shared/stairs";
 
-describe("CAMI drawing accuracy", () => {
+describe("Harbor drawing accuracy", () => {
   it("reads Stair 3 EQ.RISER total-rise notes", () => {
     const evidence = stairEvidence(["9 EQ.RISER@ 6 13/16 (-3/16)=5'-1 1/8"]);
     expect(evidence.rises).toHaveLength(1);
@@ -45,7 +45,7 @@ describe("CAMI drawing accuracy", () => {
       risers: 9,
     });
   });
-  it("reads CAMI's explicit corrected total rise instead of multiplying rounded risers", () => {
+  it("reads Harbor's explicit corrected total rise instead of multiplying rounded risers", () => {
     const note = "14R@ 6 13 16 / (+ 1 4 / '')=7'-11 5 8 /";
     const evidence = stairEvidence([note]);
     expect(evidence.rises).toHaveLength(1);

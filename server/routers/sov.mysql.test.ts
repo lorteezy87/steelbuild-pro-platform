@@ -53,7 +53,7 @@ const url = process.env.POSTING_TEST_MYSQL;
         role: "user",
       },
     } as any);
-    const CAMI: [string, number][] = [
+    const Harbor: [string, number][] = [
       ["Mobilization", 28_820],
       ["Courtyard fence, gallery head, gen yard framing", 61_160],
       ["Stair 1 work", 42_451],
@@ -103,16 +103,16 @@ const url = process.env.POSTING_TEST_MYSQL;
       ])
         await pool.query(`DELETE FROM ${table}`);
       await pool.query(
-        "INSERT INTO projects(id,workspaceId,code,name,contractValue,retainagePct) VALUES(1,1,'26-004','CAMI',454387,5),(2,1,'OTHER','Other',1000,10)"
+        "INSERT INTO projects(id,workspaceId,code,name,contractValue,retainagePct) VALUES(1,1,'26-004','Harbor',454387,5),(2,1,'OTHER','Other',1000,10)"
       );
     });
 
-    it("builds the CAMI schedule of values and reproduces application no. 1", async () => {
+    it("builds the Harbor schedule of values and reproduces application no. 1", async () => {
       expect(
         await api.addLines({
           projectId: 1,
           section: "base",
-          lines: CAMI.map(([description, scheduledValue]) => ({
+          lines: Harbor.map(([description, scheduledValue]) => ({
             description,
             scheduledValue,
           })),
@@ -194,7 +194,7 @@ const url = process.env.POSTING_TEST_MYSQL;
       await api.addLines({
         projectId: 1,
         section: "base",
-        lines: CAMI.map(([description, scheduledValue]) => ({
+        lines: Harbor.map(([description, scheduledValue]) => ({
           description,
           scheduledValue,
         })),

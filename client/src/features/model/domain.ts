@@ -1,6 +1,10 @@
 import { workspaceSchema, type Workspace } from "@shared/workspace";
 import { stairFlightsSchema, type StairFlight } from "@shared/stairs";
-import { camiDraftSchema, type CamiDraft } from "@shared/cami";
+import { stairSetDraftSchema, type StairSetDraft } from "@shared/stairSet";
+import {
+  stairProfileSetSchema,
+  type StairProfileSet,
+} from "@shared/stairProfiles";
 import { autoPlanSchema, type AutoPlan } from "@shared/autoModel";
 /**
  * Model (SteelBuild docs/model/01-plan.md): the framing read from the register's drawings, piece by piece. Record
@@ -63,7 +67,8 @@ export type ReadData = {
 };
 export type Settings = {
   workspace?: Workspace;
-  cami?: CamiDraft;
+  stairSet?: StairSetDraft;
+  stairProfiles?: StairProfileSet;
   auto?: AutoPlan;
   stairs?: StairFlight[];
   allow: number;
@@ -275,34 +280,28 @@ export const MD = {
       st: "auto" as const,
       ...(m.desc ? { desc: m.desc.slice(0, FIELD_MAX.desc) } : {}),
     })),
-    cols: (out.columns || [])
-      .slice(0, MAX.cols)
-      .map(c => ({
-        mark: c.mark,
-        size: c.label,
-        x: c.x,
-        y: c.y,
-        ...(c.desc ? { desc: c.desc.slice(0, FIELD_MAX.desc) } : {}),
-      })),
-    left: (out.unplaced || [])
-      .slice(0, MAX.left)
-      .map(u => ({
-        label: u.label,
-        k: u.kind,
-        mark: u.mark || "",
-        x: u.x || 0,
-        y: u.y || 0,
-        note: u.note || "",
-        ...(u.desc ? { desc: u.desc.slice(0, FIELD_MAX.desc) } : {}),
-      })),
-    aside: (out.otherViews || [])
-      .slice(0, MAX.aside)
-      .map(v => ({
-        label: v.label,
-        mark: v.mark || "",
-        view: v.view,
-        ...(v.desc ? { desc: v.desc.slice(0, FIELD_MAX.desc) } : {}),
-      })),
+    cols: (out.columns || []).slice(0, MAX.cols).map(c => ({
+      mark: c.mark,
+      size: c.label,
+      x: c.x,
+      y: c.y,
+      ...(c.desc ? { desc: c.desc.slice(0, FIELD_MAX.desc) } : {}),
+    })),
+    left: (out.unplaced || []).slice(0, MAX.left).map(u => ({
+      label: u.label,
+      k: u.kind,
+      mark: u.mark || "",
+      x: u.x || 0,
+      y: u.y || 0,
+      note: u.note || "",
+      ...(u.desc ? { desc: u.desc.slice(0, FIELD_MAX.desc) } : {}),
+    })),
+    aside: (out.otherViews || []).slice(0, MAX.aside).map(v => ({
+      label: v.label,
+      mark: v.mark || "",
+      view: v.view,
+      ...(v.desc ? { desc: v.desc.slice(0, FIELD_MAX.desc) } : {}),
+    })),
   }),
   /**
    * A read's data cut to what the server keeps (SteelBuild MD_SAN.mdlRead; the server's zod schema refuses rather than
@@ -432,7 +431,8 @@ export const MD = {
   /** Settings cut to what the server keeps (SteelBuild MD_SAN.mdlJob). */
   cleanSettings: (d: {
     workspace?: unknown;
-    cami?: unknown;
+    stairSet?: unknown;
+    stairProfiles?: unknown;
     auto?: unknown;
     stairs?: unknown;
     allow?: unknown;
@@ -447,7 +447,12 @@ export const MD = {
       ...(d.workspace !== undefined
         ? { workspace: workspaceSchema.parse(d.workspace) }
         : {}),
-      ...(d.cami !== undefined ? { cami: camiDraftSchema.parse(d.cami) } : {}),
+      ...(d.stairSet !== undefined
+        ? { stairSet: stairSetDraftSchema.parse(d.stairSet) }
+        : {}),
+      ...(d.stairProfiles !== undefined
+        ? { stairProfiles: stairProfileSetSchema.parse(d.stairProfiles) }
+        : {}),
       ...(d.auto !== undefined && d.auto !== null
         ? { auto: autoPlanSchema.parse(d.auto) }
         : {}),

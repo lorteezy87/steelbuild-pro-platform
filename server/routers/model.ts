@@ -24,7 +24,8 @@ import {
   type SheetLite,
 } from "../../client/src/features/model/domain";
 import { stairFlightsSchema } from "../../shared/stairs";
-import { camiDraftSchema } from "../../shared/cami";
+import { stairSetDraftSchema } from "../../shared/stairSet";
+import { stairProfileSetSchema } from "../../shared/stairProfiles";
 import { autoPlanSchema } from "../../shared/autoModel";
 /**
  * Model: framing read from the drawings (modules/model in SteelBuild). One read per sheet revision page holds the
@@ -147,7 +148,8 @@ export type ReadData = z.infer<typeof readData>;
 
 export const jobData = z.object({
   workspace: workspaceSchema.optional(),
-  cami: camiDraftSchema.optional(),
+  stairSet: stairSetDraftSchema.optional(),
+  stairProfiles: stairProfileSetSchema.optional(),
   auto: autoPlanSchema.optional(),
   stairs: stairFlightsSchema.optional(),
   /** lift allowance on bare steel, % */
@@ -358,15 +360,13 @@ export const modelRouter = router({
           .orderBy(asc(modelWorkspacePieces.id))
           .limit(201);
         return {
-          pieces: rows
-            .slice(0, 200)
-            .map(r => ({
-              id: r.id,
-              key: r.pieceKey,
-              record: workspaceSchema.parse({ [r.pieceKey]: r.state })[
-                r.pieceKey
-              ],
-            })),
+          pieces: rows.slice(0, 200).map(r => ({
+            id: r.id,
+            key: r.pieceKey,
+            record: workspaceSchema.parse({ [r.pieceKey]: r.state })[
+              r.pieceKey
+            ],
+          })),
           nextCursor: rows.length > 200 ? rows[199].id : null,
         };
       });
@@ -838,14 +838,12 @@ export const modelRouter = router({
         if (!changedKeys.size) {
           // Nothing to record (all already set or skipped): no version bump; still idempotent via receipt.
           const version = job?.version ?? 0;
-          await tx
-            .insert(modelWorkspaceReceipts)
-            .values({
-              projectId: input.projectId,
-              requestId: input.requestId,
-              payloadHash,
-              version,
-            });
+          await tx.insert(modelWorkspaceReceipts).values({
+            projectId: input.projectId,
+            requestId: input.requestId,
+            payloadHash,
+            version,
+          });
           return { version, applied, unchanged, skipped, replayed: false };
         }
         for (const key of changedKeys)
@@ -868,14 +866,12 @@ export const modelRouter = router({
             updatedBy: ctx.user.id,
           });
         const version = (job?.version ?? 0) + 1;
-        await tx
-          .insert(modelWorkspaceReceipts)
-          .values({
-            projectId: input.projectId,
-            requestId: input.requestId,
-            payloadHash,
-            version,
-          });
+        await tx.insert(modelWorkspaceReceipts).values({
+          projectId: input.projectId,
+          requestId: input.requestId,
+          payloadHash,
+          version,
+        });
         return { version, applied, unchanged, skipped, replayed: false };
       });
     }),

@@ -67,8 +67,8 @@ describe("model to lift handoff", () => {
   it("preserves unknown weights", () => {
     const l = liftFromPieces(
       defaultLiftPlanData(),
-      [piece("cami:a", { lb: null })],
-      ["cami:a"]
+      [piece("harbor:a", { lb: null })],
+      ["harbor:a"]
     );
     expect(l.pieces[0].lb).toBeNull();
     expect(l.loadLb).toBe(0);

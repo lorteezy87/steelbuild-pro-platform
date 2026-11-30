@@ -105,7 +105,7 @@ const url = process.env.POSTING_TEST_MYSQL;
         await pool.query(`DELETE FROM ${table}`);
       // 2026-01-05 is a Monday. Two jobs, so cross-job checks have somewhere to point.
       await pool.query(
-        "INSERT INTO projects(id,workspaceId,code,name,state,startDate) VALUES(1,1,'26-006','CAMI','active','2026-01-05'),(2,1,'25-014','Madison','active','2026-01-05')"
+        "INSERT INTO projects(id,workspaceId,code,name,state,startDate) VALUES(1,1,'26-006','Harbor','active','2026-01-05'),(2,1,'25-014','Madison','active','2026-01-05')"
       );
       await pool.query(
         "INSERT INTO tasks(id,projectId,name,kind,durationDays,sortOrder) VALUES(11,1,'Fabricate',  'task',3,10),(12,1,'Erect Stair 2','task',2,20),(21,2,'Other job','task',1,10)"

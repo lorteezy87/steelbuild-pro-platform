@@ -37,7 +37,7 @@ vi.mock("@/components/ks/FullscreenButton", () => ({
   FullscreenButton: () => null,
   FullscreenViewerBar: () => null,
 }));
-vi.mock("./CamiBuilder", () => ({ CamiBuilder: () => null }));
+vi.mock("./StairSetBuilder", () => ({ StairSetBuilder: () => null }));
 vi.mock("./View3D", () => ({ View3D: () => null }));
 vi.mock("@/lib/ref", () => ({
   useRefData: () => ({ ref: { me: { id: 1 } } }),

@@ -15,12 +15,8 @@ export function liftFromPieces(
 ): Lift {
   const wanted = new Set(
     keys.map(k =>
-      k.startsWith("framing:") ||
-      k.startsWith("manual:") ||
-      k.startsWith("cami:") ||
-      k.startsWith("ifc:")
-        ? k
-        : `framing:${k}`
+      // Already carries its source ("framing:", "manual:", "ifc:" or a stair set's own key).
+      /^[a-z][a-z0-9]{1,15}:/.test(k) ? k : `framing:${k}`
     )
   );
   const chosen = pieces.filter(p => wanted.has(p.key)),

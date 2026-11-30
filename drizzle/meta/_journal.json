@@ -204,6 +204,13 @@
       "when": 1796036669098,
       "tag": "0028_foreign_keys_core_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "5",
+      "when": 1796038762394,
+      "tag": "0029_stair_set_stored_key",
+      "breakpoints": true
     }
   ]
 }

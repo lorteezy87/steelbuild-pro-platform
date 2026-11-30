@@ -96,7 +96,7 @@ const url = process.env.POSTING_TEST_MYSQL;
     ])
       await pool.query(`DELETE FROM ${table}`);
     await pool.query(
-      "INSERT INTO projects(id,workspaceId,code,name,state,startDate) VALUES(1,1,'26-006','CAMI','active','2026-01-05')"
+      "INSERT INTO projects(id,workspaceId,code,name,state,startDate) VALUES(1,1,'26-006','Harbor','active','2026-01-05')"
     );
     await pool.query(
       "INSERT INTO tasks(id,projectId,name,kind,durationDays,sortOrder) VALUES(11,1,'Existing work','task',3,10)"

@@ -98,7 +98,7 @@ const values = (over: Record<string, unknown> = {}) => ({
     for (const table of ["sequence_releases", "tasks", "projects"])
       await pool.query(`DELETE FROM ${table}`);
     await pool.query(
-      "INSERT INTO projects(id,workspaceId,code,name,state,startDate) VALUES(1,1,'25-014','Madison','active','2026-12-01'),(2,1,'26-006','CAMI','active','2026-12-01')"
+      "INSERT INTO projects(id,workspaceId,code,name,state,startDate) VALUES(1,1,'25-014','Madison','active','2026-12-01'),(2,1,'26-006','Harbor','active','2026-12-01')"
     );
     await pool.query(
       "INSERT INTO tasks(id,projectId,name,kind,durationDays,sortOrder) VALUES(10,1,'SEQ 1 Bldg C columns','sequence',5,10),(11,1,'SEQ 2 Bldg C roof','sequence',5,20),(12,1,'Erect columns','task',2,30),(20,2,'SEQ 1 Stair 2','sequence',3,10)"

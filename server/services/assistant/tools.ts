@@ -163,7 +163,7 @@ async function erectionPieces(ctx: Ctx, projectId: number, input: Input) {
 async function readDrawing(ctx: Ctx, projectId: number, input: Input) {
   await requireJobModule(ctx, projectId);
   const number = str(input.sheetNumber, 64);
-  if (!number) throw new Error("sheetNumber is required (for example E3203)");
+  if (!number) throw new Error("sheetNumber is required (for example K3203)");
   const d = await db();
   const sheets = await d
     .select()

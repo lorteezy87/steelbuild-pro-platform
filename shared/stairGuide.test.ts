@@ -54,27 +54,27 @@ describe("guidance", () => {
   });
   it("sorts a job's sheets into plan, section and detail views", () => {
     const sheets = [
-      { id: 1, sheet: "E3212", title: "STAIR 2 SECTION & DETAILS" },
-      { id: 2, sheet: "E3203", title: "STAIR 2 PLAN" },
-      { id: 3, sheet: "E3209", title: "STAIR 2 ELEVATION" },
+      { id: 1, sheet: "K3212", title: "STAIR 2 SECTION & DETAILS" },
+      { id: 2, sheet: "K3203", title: "STAIR 2 PLAN" },
+      { id: 3, sheet: "K3209", title: "STAIR 2 ELEVATION" },
       { id: 4, sheet: "E1001", title: "ROOF FRAMING PLAN" },
-      { id: 5, sheet: "E3201", title: "STAIR 2 PLAN" },
+      { id: 5, sheet: "K3201", title: "STAIR 2 PLAN" },
     ];
     const views = stairSheets(sheets);
-    expect(views.plan.map(s => s.sheet)).toEqual(["E3201", "E3203"]);
-    expect(views.section.map(s => s.sheet)).toEqual(["E3209", "E3212"]);
-    expect(views.detail.map(s => s.sheet)).toEqual(["E3212"]);
+    expect(views.plan.map(s => s.sheet)).toEqual(["K3201", "K3203"]);
+    expect(views.section.map(s => s.sheet)).toEqual(["K3209", "K3212"]);
+    expect(views.detail.map(s => s.sheet)).toEqual(["K3212"]);
     const more = [
       ...sheets,
-      { id: 6, sheet: "E3303", title: "STAIR 3 PLAN" },
-      { id: 7, sheet: "E3120", title: "STAIR 12 PLAN" },
+      { id: 6, sheet: "K3303", title: "STAIR 3 PLAN" },
+      { id: 7, sheet: "K3120", title: "STAIR 12 PLAN" },
     ];
     expect(
       stairSheets(more, "Stair 2 · L3 to L4").plan.map(s => s.sheet)
-    ).toEqual(["E3201", "E3203"]);
+    ).toEqual(["K3201", "K3203"]);
     expect(
       stairSheets(more, "Stair #3 flight 1").plan.map(s => s.sheet)
-    ).toEqual(["E3303"]);
+    ).toEqual(["K3303"]);
     expect(stairSheets(more, "North stair").plan).toHaveLength(4);
     // No stair-titled sheets: fall back to every sheet rather than showing nothing.
     expect(

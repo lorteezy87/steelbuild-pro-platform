@@ -30,6 +30,7 @@ import {
   evidenceIsCurrent,
   workspaceModel,
   correctedPiece,
+  stairSetScope,
 } from "./workspaceModel";
 import { PieceVerification } from "./PieceVerification";
 import { View3D, PlanView, type CamView } from "./View3D";
@@ -77,7 +78,11 @@ export function VerificationWorkspace({ api }: { api: ModelApi }) {
     [api.sheets, api.recs, api.cfg, importedPieces]
   );
   const workspace = api.cfg.workspace ?? {};
-  const [scope, setScope] = useState("CAMI Stair 1"),
+  const [scope, setScope] = useState(
+      // Open on the first generated stair when the job has any; else the first group.
+      () =>
+        stairSetScope(api.cfg.stairSet, api.cfg.stairSet?.assemblies[0]?.number)
+    ),
     [search, setSearch] = useState(""),
     [filter, setFilter] = useState("all"),
     [selected, setSelected] = useState<string | null>(null),

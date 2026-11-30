@@ -63,7 +63,7 @@ describe("readiness records", () => {
     // The app record has no date: the entered forecast still places the gate.
     expect(
       resolveRecord(rec(1, { linkType: "sheet", linkId: 3 }), {
-        label: "E3203",
+        label: "K3203",
         status: "pending",
         date: null,
         actual: null,
@@ -135,7 +135,7 @@ describe("readiness records", () => {
     ).toMatchObject({ status: "complete", actual: "2026-12-05" });
     expect(
       sheetState({
-        sheetNumber: "E3203",
+        sheetNumber: "K3203",
         title: "Stair 2 plan",
         status: "REL",
         sentDate: null,
@@ -144,16 +144,16 @@ describe("readiness records", () => {
     ).toMatchObject({ status: "complete", actual: "2026-11-30" });
     expect(
       sheetState({
-        sheetNumber: "E3203",
+        sheetNumber: "K3203",
         title: null,
         status: "REV",
         sentDate: null,
         returnedDate: null,
       })
-    ).toEqual({ label: "E3203", status: "pending", date: null, actual: null });
+    ).toEqual({ label: "K3203", status: "pending", date: null, actual: null });
     expect(
       sheetState({
-        sheetNumber: "E3203",
+        sheetNumber: "K3203",
         title: null,
         status: "DET",
         sentDate: null,

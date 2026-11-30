@@ -4,12 +4,12 @@ import { parseBlocks } from "./Markdownish";
 describe("assistant reply formatting", () => {
   it("splits headings, lists, tables, code and paragraphs", () => {
     const b = parseBlocks(
-      "## Status\nCAMI is 7.7% complete.\nSecond line.\n\n1. First\n2. Second\n   continued\n\n- a\n- b\n\n| Piece | State |\n| --- | --- |\n| ST3009 | Erected |\n\n```\nraw <b>text</b>\n```"
+      "## Status\nHarbor is 7.7% complete.\nSecond line.\n\n1. First\n2. Second\n   continued\n\n- a\n- b\n\n| Piece | State |\n| --- | --- |\n| ST3009 | Erected |\n\n```\nraw <b>text</b>\n```"
     );
     expect(b.map(x => x.type)).toEqual(["h", "p", "ol", "ul", "table", "pre"]);
     expect(b[1]).toEqual({
       type: "p",
-      text: "CAMI is 7.7% complete.\nSecond line.",
+      text: "Harbor is 7.7% complete.\nSecond line.",
     });
     expect(b[2]).toEqual({ type: "ol", items: ["First", "Second continued"] });
     expect(b[4]).toEqual({

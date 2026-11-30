@@ -167,7 +167,7 @@ describe("the job's whole 3D model", () => {
 
   it("labels stringers only, and says where each piece came from", () => {
     const m = withStairs(empty(), empty(), flights.slice(0, 1), {}, id =>
-      id === 9 ? "E3203" : undefined
+      id === 9 ? "K3203" : undefined
     );
     const stair = m.pieces.filter(p => isStairKey(p.key));
     expect(stair.filter(p => p.mark).map(p => p.mark)).toEqual([
@@ -184,9 +184,9 @@ describe("the job's whole 3D model", () => {
     expect(stair[0].sheet).toBe("Stair builder");
     expect(
       withStairs(empty(), empty(), [{ ...flights[0], sheetId: 9 }], {}, id =>
-        id === 9 ? "E3203" : undefined
+        id === 9 ? "K3203" : undefined
       ).pieces[0].sheet
-    ).toBe("E3203");
+    ).toBe("K3203");
     expect(withStairs(empty(), empty(), [flights[1]]).pieces[0].desc).toContain(
       "(not checked yet)"
     );

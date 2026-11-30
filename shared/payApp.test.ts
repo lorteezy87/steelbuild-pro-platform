@@ -8,8 +8,8 @@ import {
   type SovLineInput,
 } from "./payApp";
 
-// CAMI, McCarthy subcontract 004924-0049: the schedule of values and application no. 1 as submitted.
-const CAMI: SovLineInput[] = [
+// A sample subcontract: the schedule of values and application no. 1 as submitted.
+const Harbor: SovLineInput[] = [
   [1, "Mobilization", 28_820],
   [2, "Courtyard fence, gallery head, gen yard framing", 61_160],
   [3, "Stair 1 work", 42_451],
@@ -40,8 +40,8 @@ const app1: PayAppInput = {
 const dollars = (value: number) => Math.round(value);
 
 describe("pay application math", () => {
-  it("reproduces the submitted CAMI application no. 1 to the dollar", () => {
-    const sheet = computePayApp(CAMI, [app1], 101);
+  it("reproduces the submitted Harbor application no. 1 to the dollar", () => {
+    const sheet = computePayApp(Harbor, [app1], 101);
     expect(sheet.summary.originalSum).toBe(454_387);
     expect(sheet.summary.changeOrders).toBe(0);
     expect(sheet.summary.sumToDate).toBe(454_387);
@@ -86,7 +86,7 @@ describe("pay application math", () => {
       ],
     };
     // Order of the list must not matter.
-    const sheet = computePayApp(CAMI, [app2, app1], 102);
+    const sheet = computePayApp(Harbor, [app2, app1], 102);
     const stair2 = sheet.rows.find(row => row.itemNo === 4)!;
     expect(stair2).toMatchObject({
       previous: 73_552,
@@ -112,7 +112,9 @@ describe("pay application math", () => {
     );
     // Application 1 is unchanged by the existence of application 2.
     expect(
-      dollars(computePayApp(CAMI, [app2, app1], 101).summary.currentPaymentDue)
+      dollars(
+        computePayApp(Harbor, [app2, app1], 101).summary.currentPaymentDue
+      )
     ).toBe(75_859);
   });
 
@@ -124,14 +126,14 @@ describe("pay application math", () => {
       storedRetainagePct: 0,
       entries: [],
     };
-    const sheet = computePayApp(CAMI, [app1, final], 103);
+    const sheet = computePayApp(Harbor, [app1, final], 103);
     expect(sheet.summary.retainage).toBe(0);
     expect(sheet.summary.currentPaymentDue).toBe(3_992.6);
   });
 
   it("totals change orders separately and flags an overbilled line", () => {
     const lines: SovLineInput[] = [
-      ...CAMI,
+      ...Harbor,
       {
         id: 50,
         section: "change_order",
