@@ -24,6 +24,18 @@ There is no platform-operator or support impersonation HTTP endpoint. OWNER_OPEN
 
 Use a MySQL migration account as narrowly scoped as possible. Runtime privileges can be reduced after migrations; no runtime global privilege or CREATE USER is needed. Each company pool allows five active connections and at most 100 waiting operations. Excess queued requests fail rather than growing memory without bound. Idle connections retire toward two after 60 seconds; connection establishment is limited to 10 seconds. This is not a transaction deadline. Reserve additional capacity for worker advisory-lock connections, migration/provisioning, monitoring and every application replica. A large fleet still requires measured capacity planning; see archive/CUSTOMER_LOAD_REPAIR.md.
 
+### Connection capacity (check before adding companies)
+
+Every company has its own pool in every app process, so the connections MySQL may be asked for grow as companies x replicas x pool size. Worst case = replicas x (companies x `TENANT_POOL_CONNECTIONS` + 4 control connections) + 10 kept free.
+
+Run `node dist/control.js capacity [replicas]` (read-only; default 2 replicas). It reads `max_connections`, current and peak connections, and the company count, and prints OK, WATCH (70% or more at worst case) or OVER (exit code 1).
+
+When it says WATCH, before adding companies do one of:
+1. Raise MySQL `max_connections` (Railway MySQL service, then restart it in a quiet window). Check the server's memory first: each connection costs memory.
+2. Lower `TENANT_POOL_CONNECTIONS` (1 to 20, default 5) in the web service's Variables. 2 or 3 is enough for a pilot company; requests queue for a free connection rather than fail, up to 100 waiting.
+
+At MySQL's default limit of 151 with 2 replicas and pool size 5, 13 companies fit; at pool size 2, 33 fit.
+
 ## Files, caches and workers
 
 Shared mode stores bytes under the selected private root, returns same-origin authenticated download URLs and authorizes DB file/project ownership before streaming. Old signed URLs and arbitrary external file URLs are not an authorization mechanism. Imported models use their authenticated model route, including deletion checks. Unsafe keys, traversal, filesystem symlinks/junctions and remote branding fallbacks are rejected. Drawings, photos/documents, receipts and branding remain company scoped.

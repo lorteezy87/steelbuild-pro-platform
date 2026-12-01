@@ -23,6 +23,12 @@ import {
 } from "../fileStore";
 import { deleteCompany } from "../control/deleteCompany";
 import { companyUsage } from "../control/usage";
+import {
+  CONNECTION_RESERVE,
+  CONTROL_POOL_CONNECTIONS,
+  connectionCapacity,
+  tenantPoolConnections,
+} from "../control/capacity";
 import { billingCheck } from "../billing/billingCheck";
 import { planCatalog, planPrices } from "../billing/plans";
 import {
@@ -67,13 +73,14 @@ import {
  *   node dist/control.js orphans [company]                  rows pointing at rows that no longer exist (read-only)
  *   node dist/control.js billing-check                      Stripe mode, each price against Stripe and the front page, stored customers (read-only)
  *   node dist/control.js billing-unlink <company>           forget a company's Stripe customer and subscription (plan and status stay as they are)
+ *   node dist/control.js capacity [replicas]                database connections at worst case against MySQL's limit (read-only)
  *   node dist/control.js usage [company]                    people, jobs and weekly activity from each company's records (read-only)
  *   node dist/control.js delete-company <company> [--confirm <company>]
  *        permanently remove a suspended company's files, database and hostnames; reports only without --confirm
  *
  * It prints plan and status only. It never prints a database URL or any secret.
  */
-const usage = `Usage: node dist/control.js list | show <company> | plan <company> <${PLAN_KEYS.join("|")}> [seats] | suspend <company> | activate <company> | sweep | backup [company] | backups [company] | secrets | files [company] | files-to-bucket [company] | disk-check | orphans [company] | traffic [hours] | usage [company] | billing-check | billing-unlink <company> | delete-company <company> [--confirm <company>] | import-backup <company> --admin-email <address> [options]`;
+const usage = `Usage: node dist/control.js list | show <company> | plan <company> <${PLAN_KEYS.join("|")}> [seats] | suspend <company> | activate <company> | sweep | backup [company] | backups [company] | secrets | files [company] | files-to-bucket [company] | disk-check | orphans [company] | traffic [hours] | usage [company] | capacity [replicas] | billing-check | billing-unlink <company> | delete-company <company> [--confirm <company>] | import-backup <company> --admin-email <address> [options]`;
 
 async function main(args: string[]) {
   const [command, id, ...rest] = args;
@@ -473,6 +480,51 @@ async function main(args: string[]) {
         `${id}: Stripe customer and subscription forgotten. Plan (${before.plan}), seats and status (${before.subscriptionStatus}) are unchanged; set them with "plan" if needed. Nothing was changed in Stripe.`
       );
       return show();
+    }
+    case "capacity": {
+      // Read-only. Run before adding companies, and weekly during the pilot.
+      const replicas = Number(rest[0] ?? id ?? 2);
+      if (!Number.isInteger(replicas) || replicas < 1)
+        throw new Error("Replicas must be a whole number of 1 or more");
+      const q = controlPool();
+      const [[limit]] = await q.query<mysql.RowDataPacket[]>(
+        "SELECT @@max_connections AS n"
+      );
+      const [status] = await q.query<mysql.RowDataPacket[]>(
+        "SHOW GLOBAL STATUS WHERE Variable_name IN ('Threads_connected','Max_used_connections')"
+      );
+      const [[served]] = await q.query<mysql.RowDataPacket[]>(
+        "SELECT COUNT(*) AS n FROM companies WHERE status <> 'deleted'"
+      );
+      const stat = Object.fromEntries(
+        status.map(r => [String(r.Variable_name), Number(r.Value)])
+      );
+      const perCompany = tenantPoolConnections();
+      const input = {
+        companies: Number(served.n),
+        replicas,
+        perCompany,
+        controlPerProcess: CONTROL_POOL_CONNECTIONS,
+        reserve: CONNECTION_RESERVE,
+        maxConnections: Number(limit.n),
+      };
+      const c = connectionCapacity(input);
+      console.log(
+        `MySQL max_connections ${input.maxConnections}; connected now ${stat.Threads_connected ?? "?"}; most ever at once ${stat.Max_used_connections ?? "?"}.`
+      );
+      console.log(
+        `${input.companies} companies x ${perCompany} connections x ${replicas} processes, plus ${CONTROL_POOL_CONNECTIONS} control connections per process and ${CONNECTION_RESERVE} kept free: worst case ${c.worstCase} (${Math.round(c.load * 100)}% of the limit).`
+      );
+      console.log(
+        `Companies that fit at this pool size: ${c.maxCompanies}. ` +
+          (c.level === "ok"
+            ? "OK."
+            : c.level === "watch"
+              ? "WATCH: above 70%. Before adding companies, raise max_connections or lower TENANT_POOL_CONNECTIONS."
+              : "OVER: at worst case MySQL would refuse connections. Raise max_connections or lower TENANT_POOL_CONNECTIONS now.")
+      );
+      if (c.level === "over") process.exitCode = 1;
+      return;
     }
     case "usage": {
       // Read-only. The evidence behind "weekly active use on real jobs", company by company.

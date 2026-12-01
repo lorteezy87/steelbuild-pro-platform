@@ -1,3 +1,4 @@
+import { CONTROL_POOL_CONNECTIONS } from "./capacity";
 import mysql from "mysql2/promise";
 import { BAND_COUNT, type StatRow } from "../_core/requestStats";
 import { isPlanKey, type PlanKey } from "../../shared/plans";
@@ -142,7 +143,7 @@ export function controlPool(): mysql.Pool {
     void pool?.pool.end().catch(() => undefined);
     const created = mysql.createPool({
       uri: url,
-      connectionLimit: 4,
+      connectionLimit: CONTROL_POOL_CONNECTIONS,
       maxIdle: 2,
       idleTimeout: 60_000,
       waitForConnections: true,

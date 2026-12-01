@@ -129,3 +129,7 @@ configured price looked up in Stripe and compared with the price on the front pa
 company's stored Stripe customer looked up with the current key. `billing-unlink` forgets a
 company's Stripe customer and subscription in the control database and changes nothing in Stripe;
 use it for records made in test mode. See `BILLING.md`, Going live.
+
+## capacity
+
+`node dist/control.js capacity [replicas]`: read-only. Worst-case database connections against MySQL's `max_connections`, with the number of companies that fit at the current pool size. Run before adding companies and weekly during the pilot. See SHARED_HOSTING.md, Connection capacity.
