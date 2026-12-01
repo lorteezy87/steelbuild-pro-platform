@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_PREFS, resolvePrefs, wantsEmail } from "@shared/prefs";
-import { sendMail, setMailTransportFactory } from "./mail";
+import {
+  resendConfig,
+  sendMail,
+  setMailTransportFactory,
+  setResendFetch,
+} from "./mail";
 import {
   composeNotificationEmail,
   readUnsubscribeToken,
@@ -194,5 +199,95 @@ describe("sending", () => {
     expect(sent[0].from).toBe(
       "SteelBuild Pro <notifications@steelbuild-pro.com>"
     );
+  });
+});
+
+describe("Resend over HTTPS (hosts that block mail ports)", () => {
+  afterEach(() => setResendFetch(null));
+  const key = "re_TestKey_123456789";
+
+  it("uses the key inside a Resend SMTP_URL and posts to Resend's API, not SMTP", async () => {
+    vi.stubEnv("SMTP_URL", `smtps://resend:${key}@smtp.resend.com:465`);
+    vi.stubEnv(
+      "MAIL_FROM",
+      "SteelBuild Pro <notifications@steelbuild-pro.com>"
+    );
+    expect(resendConfig()).toEqual({
+      apiKey: key,
+      from: "SteelBuild Pro <notifications@steelbuild-pro.com>",
+    });
+    const smtp = vi.fn();
+    setMailTransportFactory(() => ({ sendMail: smtp }));
+    const calls: { url: string; init: RequestInit }[] = [];
+    setResendFetch((async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      return new Response(JSON.stringify({ id: "x" }), { status: 200 });
+    }) as unknown as typeof fetch);
+    await sendMail({
+      to: "foreman@gmail.com",
+      subject: "s",
+      text: "t",
+      html: "<p>t</p>",
+      fromName: "Nick Lortz via SteelBuild Pro",
+      replyTo: "nick@fmsteel.com",
+      unsubscribeUrl: "https://x.test/u",
+    });
+    expect(smtp).not.toHaveBeenCalled();
+    expect(calls[0].url).toBe("https://api.resend.com/emails");
+    expect(
+      (calls[0].init.headers as Record<string, string>).Authorization
+    ).toBe(`Bearer ${key}`);
+    expect(JSON.parse(String(calls[0].init.body))).toEqual({
+      from: "Nick Lortz via SteelBuild Pro <notifications@steelbuild-pro.com>",
+      to: ["foreman@gmail.com"],
+      subject: "s",
+      text: "t",
+      html: "<p>t</p>",
+      reply_to: "nick@fmsteel.com",
+      headers: {
+        "List-Unsubscribe": "<https://x.test/u>",
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+      },
+    });
+  });
+
+  it("reports Resend's error name without the response body", async () => {
+    vi.stubEnv("RESEND_API_KEY", key);
+    vi.stubEnv(
+      "MAIL_FROM",
+      "SteelBuild Pro <notifications@steelbuild-pro.com>"
+    );
+    setResendFetch(
+      (async () =>
+        new Response(
+          JSON.stringify({
+            name: "validation_error",
+            message: "foreman@gmail.com is bad",
+          }),
+          { status: 422 }
+        )) as unknown as typeof fetch
+    );
+    const failure = await sendMail({
+      to: "foreman@gmail.com",
+      subject: "s",
+      text: "t",
+    }).catch(e => e as Error & { code?: string });
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as Error & { code?: string }).code).toBe(
+      "validation_error"
+    );
+    expect((failure as Error).message).not.toContain("gmail");
+  });
+
+  it("leaves other SMTP providers on SMTP and refuses a malformed key", () => {
+    expect(
+      resendConfig({
+        SMTP_URL: "smtps://u:p@smtp.postmarkapp.com:465",
+        MAIL_FROM: "a@b.test",
+      })
+    ).toBeNull();
+    expect(() =>
+      resendConfig({ RESEND_API_KEY: "YOUR_KEY", MAIL_FROM: "a@b.test" })
+    ).toThrow("re_");
   });
 });

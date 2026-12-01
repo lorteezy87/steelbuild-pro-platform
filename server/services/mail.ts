@@ -73,9 +73,90 @@ export function graphMailConfig(
   return { tenantId, clientId, clientSecret, from, sender };
 }
 
+/**
+ * Resend over HTTPS instead of SMTP. Hosts such as Railway's Hobby plan block outbound mail ports
+ * (25, 465, 587), so a Resend key is used through its web API on port 443. Taken from RESEND_API_KEY,
+ * or from an SMTP_URL that points at smtp.resend.com (its password is the API key), so the same
+ * setting works either way.
+ */
+export type ResendConfig = { apiKey: string; from: string };
+export function resendConfig(
+  env: NodeJS.ProcessEnv = process.env
+): ResendConfig | null {
+  const from = env.MAIL_FROM?.trim();
+  let apiKey = env.RESEND_API_KEY?.trim();
+  if (!apiKey) {
+    try {
+      const url = new URL(env.SMTP_URL?.trim() ?? "");
+      if (url.hostname.toLowerCase() === "smtp.resend.com")
+        apiKey = decodeURIComponent(url.password);
+    } catch {
+      /* not a Resend SMTP_URL */
+    }
+  }
+  if (!apiKey) return null;
+  if (!from) throw new Error("Resend email needs MAIL_FROM");
+  if (/[\r\n]/.test(from) || !/[^\s@<]+@[^\s@>]+\.[^\s@>]+/.test(from))
+    throw new Error("MAIL_FROM must contain one email address");
+  if (!/^re_[A-Za-z0-9_-]{8,}$/.test(apiKey))
+    throw new Error("The Resend API key is not in the expected form (re_...)");
+  return { apiKey, from };
+}
+
+let resendFetch: typeof fetch = (...args) => fetch(...args);
+/** Test hook: replace fetch for Resend calls; pass null to restore it. */
+export function setResendFetch(replacement: typeof fetch | null) {
+  resendFetch = replacement ?? ((...args) => fetch(...args));
+}
+
+async function sendWithResend(config: ResendConfig, mail: Mail) {
+  const sender = /[^\s@<]+@[^\s@>]+\.[^\s@>]+/.exec(config.from)![0];
+  const name = mail.fromName ? displayName(mail.fromName) : "";
+  const replyTo = validReplyTo(mail.replyTo);
+  const response = await resendFetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${config.apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from: name ? `${name} <${sender}>` : config.from,
+      to: [oneLine(mail.to)],
+      subject: oneLine(mail.subject).slice(0, 200),
+      text: mail.text,
+      ...(mail.html ? { html: mail.html } : {}),
+      ...(replyTo ? { reply_to: replyTo } : {}),
+      ...(mail.unsubscribeUrl
+        ? {
+            headers: {
+              "List-Unsubscribe": `<${oneLine(mail.unsubscribeUrl)}>`,
+              "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+            },
+          }
+        : {}),
+    }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => null)) as {
+      name?: string;
+    } | null;
+    // Resend's error name only (for example validation_error); never the body, which can echo the address.
+    const error = new Error(
+      `Resend refused the email (${payload?.name ?? response.status})`
+    ) as Error & { code?: string };
+    error.code = payload?.name ?? `HTTP_${response.status}`;
+    throw error;
+  }
+}
+
 export const mailEnabled = () => {
   try {
-    return graphMailConfig() !== null || mailConfig() !== null;
+    return (
+      graphMailConfig() !== null ||
+      resendConfig() !== null ||
+      mailConfig() !== null
+    );
   } catch {
     return false;
   }
@@ -219,6 +300,11 @@ export async function sendMail(mail: Mail): Promise<boolean> {
   const graph = graphMailConfig();
   if (graph) {
     await sendWithGraph(graph, mail);
+    return true;
+  }
+  const resend = resendConfig();
+  if (resend) {
+    await sendWithResend(resend, mail);
     return true;
   }
   const config = mailConfig();

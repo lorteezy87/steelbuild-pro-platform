@@ -76,3 +76,13 @@ Password reset, email verification and two-factor codes are sent by the sign-in 
 ## Not verified here
 
 Tested against a stand-in transport, not a live provider. After configuring a real provider, create one invitation to an address you control and confirm it arrives and is not marked as spam.
+
+## Hosts that block mail ports (Railway Hobby)
+
+Railway's Hobby plan blocks outbound SMTP (ports 25, 465, 587, 2525); connections time out (`ETIMEDOUT`).
+When the key is a Resend key, the server sends through Resend's HTTPS API on port 443 instead:
+
+- `RESEND_API_KEY=re_...`, or
+- an existing `SMTP_URL=smtps://resend:re_...@smtp.resend.com:465` (its password is the API key; used as-is).
+
+Other SMTP providers stay on SMTP and need a host that allows mail ports.
