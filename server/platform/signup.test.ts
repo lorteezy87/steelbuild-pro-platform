@@ -207,11 +207,21 @@ describe("signup rate limit", () => {
 });
 
 describe("legal documents", () => {
+  it("renders _underscore_ italics without touching snake_case", () => {
+    expect(renderMarkdown("_Version 1. Effective today._")).toContain(
+      "<em>Version 1. Effective today.</em>"
+    );
+    expect(renderMarkdown("Set TERMS_VERSION and DPA_URL.")).toContain(
+      "Set TERMS_VERSION and DPA_URL."
+    );
+  });
   it("publishes all three from the repository and links them by default", () => {
     for (const doc of ["terms", "privacy", "dpa"] as const) {
       const html = legalHtml(doc);
       expect(html, doc).toContain("<h1>");
-      expect(html, doc).toContain("Version 2026-11-30");
+      expect(html, doc).toContain(
+        "<em>Version 2026-11-30. Effective November 30, 2026.</em>"
+      );
       // Released as approved: no pilot notice and no passage left marked for review.
       expect(html, doc).not.toMatch(/pilot version|Open item/i);
       // Nothing left over from the draft templates or the earlier product build.

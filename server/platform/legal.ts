@@ -30,13 +30,17 @@ export const legalDocumentExists = (
 
 /** Bold, italic and links inside a line that has already been HTML-escaped. */
 function inline(escaped: string) {
-  return escaped
-    .replace(
-      /\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g,
-      '<a href="$2" rel="noopener noreferrer">$1</a>'
-    )
-    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-    .replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, "$1<em>$2</em>");
+  return (
+    escaped
+      .replace(
+        /\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g,
+        '<a href="$2" rel="noopener noreferrer">$1</a>'
+      )
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, "$1<em>$2</em>")
+      // _italic_ as well, only between spaces or line ends so names like snake_case stay as they are.
+      .replace(/(^|\s)_([^_]+)_(?=\s|$)/g, "$1<em>$2</em>")
+  );
 }
 
 export function renderMarkdown(markdown: string): string {
