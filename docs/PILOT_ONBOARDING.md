@@ -21,16 +21,16 @@ read from Stripe. Criterion 3 is the incident log at the end of this file plus
 | Prices on the page vs. Stripe         | Match, checked 2026-11-30: Pro $79 / $790, Team $59 / $590 per seat, Enterprise $89 / $890 per seat (month / year).                                                                                               |
 | Signup                                | Open by invitation: the form asks for an access code, and the front page says "Ask for access".                                                                                                                   |
 | Confirmation email                    | Not sent. Email delivery is parked; the access code stands in for it.                                                                                                                                             |
-| Taking payment (Stripe live checkout) | Parked. A pilot company cannot pay by card yet.                                                                                                                                                                   |
+| Taking payment (Stripe live checkout) | Live since 2026-11-30. Pro, Team and Enterprise can be bought by card, monthly or yearly. Sales tax off until the Arizona TPT licence is issued.                                                                  |
 | Terms, Privacy Policy, DPA            | In `legal/`, served on the platform host. Approved by the owner's attorneys as written; released as version 2026-11-30 with the pilot notice and the six review markers removed. They contain no clause on taxes. |
 | Outside security review               | Scope written (`SECURITY_REVIEW.md`). Not commissioned.                                                                                                                                                           |
 
 Two of these decide what a pilot can prove:
 
-- **Without live checkout nobody is "paying".** The 60-day clock for criterion 1 starts on the day a
-  company's first invoice is paid, not on the day it signs up.
-- **A trial lasts 14 days (`TRIAL_DAYS`, 1 to 90), then the workspace goes read-only.** Until live
-  checkout is on, keep a pilot company working past day 14 by setting its plan by hand:
+- **The 60-day clock for criterion 1 starts on the day a company's first invoice is paid**, not on
+  the day it signs up.
+- **A trial lasts 14 days (`TRIAL_DAYS`, 1 to 90), then the workspace goes read-only.** To keep a
+  pilot company working past day 14 without a card, set its plan by hand:
   `node dist/control.js plan <company> team <seats>`. That marks it active without a card. Record it
   in the pilot log below as unpaid, so it is never counted as revenue.
 
@@ -50,7 +50,7 @@ Two of these decide what a pilot can prove:
    one real job, its schedule, and the first daily report.
 6. **Confirm it from the operator side:** `node dist/control.js usage <company>` shows people
    signed in, 1 or more active jobs, and a daily report in the current week.
-7. **Before day 14:** either they subscribe (once live checkout is on) or set the plan by hand as
+7. **Before day 14:** either they subscribe from Billing & plan, or set the plan by hand as
    above.
 
 ## What "onboarded" means

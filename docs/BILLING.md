@@ -61,9 +61,16 @@ Never paste these values into chat or commit them. Enter them in Railway → Var
 
 ## Going live (test to live)
 
-State on 2026-11-30: the Stripe account can take charges and pay out; live mode already has the six
-prices, the webhook endpoint and the customer portal. The server is still on a test key with test
-price IDs.
+**Done 2026-11-30 (23:30 MST).** The server runs on a restricted live key, the live webhook
+signing secret and the six live price IDs below. `billing-check` on the live server: no problems,
+live mode, every price matches the front page. FM Steel and the rehearsal copy are `internal` with
+their test-mode Stripe records unlinked. As of the switch, Stripe live mode had recorded no checkout
+session, customer or subscription, so the webhook has not yet been seen to deliver a live event:
+watch `billing_events` on the first real purchase.
+
+Stripe Tax: head office set (Arizona), status active, no registration, `STRIPE_AUTOMATIC_TAX` not
+set. No tax is calculated or collected until an Arizona registration is added in Stripe (once the
+TPT licence is issued) and `STRIPE_AUTOMATIC_TAX=true` is set.
 
 Live price IDs (not secrets):
 
