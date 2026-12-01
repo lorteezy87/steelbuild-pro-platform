@@ -518,7 +518,11 @@ export const dailyReports = mysqlTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  t => [index("dr_project").on(t.projectId, t.reportDate)]
+  t => [
+    index("dr_project").on(t.projectId, t.reportDate),
+    // Reports by date across all jobs (the operator's usage report).
+    index("dr_date").on(t.reportDate, t.status),
+  ]
 );
 
 export const dailyReportCrew = mysqlTable(
@@ -1140,7 +1144,11 @@ export const activities = mysqlTable(
     summary: varchar("summary", { length: 500 }).notNull(),
     createdAt: createdAt(),
   },
-  t => [index("act_project").on(t.projectId, t.createdAt)]
+  t => [
+    index("act_project").on(t.projectId, t.createdAt),
+    // Company-wide activity by date (the operator's usage report).
+    index("act_created").on(t.createdAt, t.userId),
+  ]
 );
 
 export const documents = mysqlTable(
