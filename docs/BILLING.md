@@ -54,6 +54,7 @@ value stops the server at startup.
 | `STRIPE_SECRET_KEY`                                                                     | The restricted key (`rk_test_...` or `sk_test_...`)                                                                                                       |
 | `STRIPE_WEBHOOK_SECRET`                                                                 | The endpoint's signing secret (`whsec_...`)                                                                                                               |
 | `STRIPE_PRICE_PRO`, `STRIPE_PRICE_TEAM`, `STRIPE_PRICE_ENTERPRISE`                      | Monthly price IDs (`price_...`).                                                                                                                          |
+| `STRIPE_AUTOMATIC_TAX`                                                                  | `true` to add sales tax at checkout through Stripe Tax. See Sales tax below. Off unless set.                                                              |
 | `STRIPE_PRICE_PRO_ANNUAL`, `STRIPE_PRICE_TEAM_ANNUAL`, `STRIPE_PRICE_ENTERPRISE_ANNUAL` | Yearly price IDs. Optional. A plan is offered for an interval only when that price ID is set; with both set, the administrator chooses Monthly or Yearly. |
 
 Never paste these values into chat or commit them. Enter them in Railway → Variables.
@@ -94,6 +95,24 @@ IDs, or the reverse, breaks checkout.
    and the Terms and Privacy links.
 7. One real purchase on a card you own, then cancel and refund it: Billing shows the plan Active
    within a minute, and `billing_events` shows the events with no error.
+
+### Sales tax
+
+Off unless `STRIPE_AUTOMATIC_TAX=true`. With it on, checkout asks for the billing address, saves it
+on the Stripe customer, and Stripe Tax adds tax for customers in the places Stripe is registered to
+collect. Renewals and plan changes are taxed from the same address.
+
+It needs, in Stripe (live mode), before the setting is turned on:
+
+1. Tax → Settings: the head office address, preset product tax code "Software as a service (SaaS) -
+   business use" (`txcd_10103001`), and prices exclusive of tax.
+2. Tax → Registrations: one for each state where the seller holds a licence to collect, for example
+   Arizona once the Arizona TPT licence is issued. Stripe records a registration; it does not
+   register with the state.
+3. The restricted key also needs read access to Tax for `billing-check` to verify it.
+
+If the setting is on and Stripe Tax is not active, checkout fails; `billing-check` reports that as a
+problem. The Terms of Service do not yet say that taxes are added to the listed price.
 
 `billing-check` exits non-zero when anything is wrong, so it can be run after any change to the
 Stripe settings.

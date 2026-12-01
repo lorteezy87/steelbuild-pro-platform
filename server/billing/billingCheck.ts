@@ -38,6 +38,14 @@ export type BillingCheckInput = {
     subscriptionStatus: string;
     stripeCustomerId: string | null;
   }[];
+  /** STRIPE_AUTOMATIC_TAX: whether checkout asks Stripe Tax to add sales tax. */
+  automaticTax: boolean;
+  /** Stripe Tax as set up in the account: its status and where it is registered to collect. */
+  tax: () => Promise<{
+    status: string;
+    missing: string[];
+    registered: string[];
+  }>;
   price: (id: string) => Promise<StripePrice>;
   customer: (id: string) => Promise<{ id: string; deleted?: boolean }>;
 };
@@ -125,6 +133,36 @@ export async function billingCheck(input: BillingCheckInput): Promise<{
         );
       else ok(`${label}: $${dollars}, same as the front page.`);
     }
+  }
+
+  let tax: Awaited<ReturnType<BillingCheckInput["tax"]>> | null = null;
+  try {
+    tax = await input.tax();
+  } catch (error) {
+    (input.automaticTax ? problem : note)(
+      `Stripe Tax could not be read with this key (${reason(error)}). Give the key read access to Tax to have it checked.`
+    );
+  }
+  if (!input.automaticTax)
+    note(
+      "Sales tax is not added at checkout (STRIPE_AUTOMATIC_TAX is not true)." +
+        (tax?.registered.length
+          ? ` Stripe is registered to collect in ${tax.registered.join(", ")} but nothing asks it to.`
+          : "")
+    );
+  else if (tax) {
+    if (tax.status !== "active")
+      problem(
+        `Checkout asks for sales tax but Stripe Tax is not active${tax.missing.length ? ` (missing: ${tax.missing.join(", ")})` : ""}. Checkout will fail until it is.`
+      );
+    else if (!tax.registered.length)
+      problem(
+        "Checkout asks for sales tax but Stripe has no tax registration, so no tax is collected anywhere."
+      );
+    else
+      ok(
+        `Sales tax is added at checkout for customers in ${tax.registered.join(", ")}.`
+      );
   }
 
   for (const c of input.companies) {

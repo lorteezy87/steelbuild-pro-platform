@@ -15,15 +15,15 @@ read from Stripe. Criterion 3 is the incident log at the end of this file plus
 
 ## State on 2026-11-30
 
-| Item                                  | State                                                                                                               |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Front page with prices                | Live at `https://steelbuild-pro.com`.                                                                               |
-| Prices on the page vs. Stripe         | Match, checked 2026-11-30: Pro $79 / $790, Team $59 / $590 per seat, Enterprise $89 / $890 per seat (month / year). |
-| Signup                                | Open by invitation: the form asks for an access code, and the front page says "Ask for access".                     |
-| Confirmation email                    | Not sent. Email delivery is parked; the access code stands in for it.                                               |
-| Taking payment (Stripe live checkout) | Parked. A pilot company cannot pay by card yet.                                                                     |
-| Terms, Privacy Policy, DPA            | In `legal/`, served on the platform host. Not yet reviewed by an attorney.                                          |
-| Outside security review               | Scope written (`SECURITY_REVIEW.md`). Not commissioned.                                                             |
+| Item                                  | State                                                                                                                                                                                                                                                                                             |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Front page with prices                | Live at `https://steelbuild-pro.com`.                                                                                                                                                                                                                                                             |
+| Prices on the page vs. Stripe         | Match, checked 2026-11-30: Pro $79 / $790, Team $59 / $590 per seat, Enterprise $89 / $890 per seat (month / year).                                                                                                                                                                               |
+| Signup                                | Open by invitation: the form asks for an access code, and the front page says "Ask for access".                                                                                                                                                                                                   |
+| Confirmation email                    | Not sent. Email delivery is parked; the access code stands in for it.                                                                                                                                                                                                                             |
+| Taking payment (Stripe live checkout) | Parked. A pilot company cannot pay by card yet.                                                                                                                                                                                                                                                   |
+| Terms, Privacy Policy, DPA            | In `legal/`, served on the platform host. The owner reports attorney approval on 2026-11-30. The published text still carries a pilot notice and five passages marked "Open item" (liability cap, indemnity, venue and arbitration, retention period, DPA liability), and has no clause on taxes. |
+| Outside security review               | Scope written (`SECURITY_REVIEW.md`). Not commissioned.                                                                                                                                                                                                                                           |
 
 Two of these decide what a pilot can prove:
 

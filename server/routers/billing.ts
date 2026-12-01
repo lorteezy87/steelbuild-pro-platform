@@ -16,6 +16,7 @@ import {
 } from "../billing/entitlements";
 import { planCatalog, planPrices } from "../billing/plans";
 import {
+  automaticTaxEnabled,
   createCheckoutSession,
   createCustomer,
   createPortalSession,
@@ -176,6 +177,7 @@ export const billingRouter = router({
           quantity,
           successUrl: billingUrl("?checkout=success"),
           cancelUrl: billingUrl("?checkout=cancelled"),
+          automaticTax: automaticTaxEnabled(),
         });
         if (!session.url)
           throw new StripeError("No checkout page returned", 502);

@@ -9,6 +9,9 @@ import { createHmac, timingSafeEqual } from "node:crypto";
  *   STRIPE_SECRET_KEY       restricted or secret API key
  *   STRIPE_WEBHOOK_SECRET   signing secret of the webhook endpoint (whsec_...)
  *   STRIPE_PRICE_<PLAN>     price ID for each plan sold (see plans.ts)
+ *   STRIPE_AUTOMATIC_TAX    "true" to have Stripe Tax work out and add sales tax at checkout. Needs
+ *                           Stripe Tax switched on in the Stripe account, with a registration for
+ *                           each place tax is collected. Off unless set.
  */
 export type StripeConfig = { secretKey: string; webhookSecret: string | null };
 
@@ -23,6 +26,9 @@ export function stripeConfig(
   };
 }
 export const stripeEnabled = () => stripeConfig() !== null;
+/** Whether checkout asks Stripe Tax to add sales tax. */
+export const automaticTaxEnabled = (env: NodeJS.ProcessEnv = process.env) =>
+  env.STRIPE_AUTOMATIC_TAX?.trim().toLowerCase() === "true";
 
 export class StripeError extends Error {
   constructor(
@@ -143,6 +149,8 @@ export const createCheckoutSession = (input: {
   quantity: number;
   successUrl: string;
   cancelUrl: string;
+  /** Have Stripe Tax add sales tax from the billing address typed at checkout. */
+  automaticTax?: boolean;
 }) =>
   call<{ id: string; url: string | null }>("POST", "/checkout/sessions", {
     mode: "subscription",
@@ -153,6 +161,15 @@ export const createCheckoutSession = (input: {
     line_items: { "0": { price: input.priceId, quantity: input.quantity } },
     subscription_data: { metadata: { companyId: input.companyId } },
     allow_promotion_codes: true,
+    // Tax follows where the customer is, so the address is always asked for and saved on the
+    // customer: renewals and plan changes are then taxed from the same address.
+    ...(input.automaticTax
+      ? {
+          automatic_tax: { enabled: true },
+          billing_address_collection: "required",
+          customer_update: { address: "auto", name: "auto" },
+        }
+      : {}),
   });
 
 export const createPortalSession = (input: {
@@ -178,6 +195,20 @@ export type StripePrice = {
 /** Read-only. Used by the operator's billing check, never on a request. */
 export const retrievePrice = (id: string) =>
   call<StripePrice>("GET", `/prices/${encodeURIComponent(id)}`);
+/** Stripe Tax as set up in the account. Read-only, operator's check only. */
+export const retrieveTaxSettings = () =>
+  call<{
+    status: string;
+    status_details?: { pending?: { missing_fields?: string[] } };
+  }>("GET", "/tax/settings");
+export const listTaxRegistrations = () =>
+  call<{
+    data: {
+      country: string;
+      status: string;
+      country_options?: { us?: { state?: string } };
+    }[];
+  }>("GET", "/tax/registrations", { status: "active", limit: 100 });
 export const retrieveCustomer = (id: string) =>
   call<{ id: string; deleted?: boolean; livemode?: boolean }>(
     "GET",

@@ -25,7 +25,13 @@ import { deleteCompany } from "../control/deleteCompany";
 import { companyUsage } from "../control/usage";
 import { billingCheck } from "../billing/billingCheck";
 import { planCatalog, planPrices } from "../billing/plans";
-import { retrieveCustomer, retrievePrice } from "../billing/stripe";
+import {
+  automaticTaxEnabled,
+  listTaxRegistrations,
+  retrieveCustomer,
+  retrievePrice,
+  retrieveTaxSettings,
+} from "../billing/stripe";
 import { LIST_PRICES } from "../platform/landing";
 import { dropCompanyDatabase } from "../provisioning";
 import { DeleteObjectsCommand } from "@aws-sdk/client-s3";
@@ -418,6 +424,22 @@ async function main(args: string[]) {
           subscriptionStatus: String(r.subscriptionStatus),
           stripeCustomerId: r.stripeCustomerId ?? null,
         })),
+        automaticTax: automaticTaxEnabled(),
+        tax: async () => {
+          const [settings, registrations] = await Promise.all([
+            retrieveTaxSettings(),
+            listTaxRegistrations(),
+          ]);
+          return {
+            status: settings.status,
+            missing: settings.status_details?.pending?.missing_fields ?? [],
+            registered: registrations.data.map(r =>
+              r.country_options?.us?.state
+                ? `${r.country}-${r.country_options.us.state}`
+                : r.country
+            ),
+          };
+        },
         price: retrievePrice,
         customer: retrieveCustomer,
       });

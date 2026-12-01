@@ -1,11 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   billingCheck,
   keyIsRestricted,
   keyMode,
   type BillingCheckInput,
 } from "./billingCheck";
-import type { StripePrice } from "./stripe";
+import {
+  automaticTaxEnabled,
+  createCheckoutSession,
+  setStripeFetch,
+  type StripePrice,
+} from "./stripe";
 
 const price = (
   id: string,
@@ -42,6 +47,8 @@ const input = (extra: Partial<BillingCheckInput> = {}): BillingCheckInput => ({
   },
   purchasable: ["pro", "team"],
   companies: [],
+  automaticTax: false,
+  tax: async () => ({ status: "active", missing: [], registered: [] }),
   price: async id => {
     if (!live[id]) throw new Error(`No such price: '${id}'`);
     return live[id];
@@ -77,6 +84,7 @@ describe("billingCheck", () => {
     expect(result.mode).toBe("live");
     expect(result.problems).toBe(0);
     expect(result.lines.filter(l => l.level === "ok")).toHaveLength(6);
+    expect(result.lines.filter(l => l.level === "note")).toHaveLength(1);
     expect(JSON.stringify(result)).not.toContain("rk_live_abc");
   });
 
@@ -181,5 +189,120 @@ describe("billingCheck", () => {
       result.lines.some(l => l.text.startsWith("beta: Stripe customer found"))
     ).toBe(true);
     expect(result.lines.some(l => l.text.startsWith("gamma"))).toBe(false);
+  });
+});
+
+describe("billingCheck, sales tax", () => {
+  const texts = async (extra: Partial<BillingCheckInput>) =>
+    (await billingCheck(input(extra))).lines.map(l => `${l.level}: ${l.text}`);
+
+  it("says plainly when no tax is added, and when Stripe is registered but nothing asks it", async () => {
+    expect(await texts({})).toContain(
+      "note: Sales tax is not added at checkout (STRIPE_AUTOMATIC_TAX is not true)."
+    );
+    expect(
+      (
+        await texts({
+          tax: async () => ({
+            status: "active",
+            missing: [],
+            registered: ["US-AZ"],
+          }),
+        })
+      ).some(t =>
+        t.includes("registered to collect in US-AZ but nothing asks it")
+      )
+    ).toBe(true);
+  });
+
+  it("passes when tax is on, active and registered", async () => {
+    const result = await billingCheck(
+      input({
+        automaticTax: true,
+        tax: async () => ({
+          status: "active",
+          missing: [],
+          registered: ["US-AZ"],
+        }),
+      })
+    );
+    expect(result.problems).toBe(0);
+    expect(result.lines.map(l => l.text)).toContain(
+      "Sales tax is added at checkout for customers in US-AZ."
+    );
+  });
+
+  it("fails when tax is asked for but Stripe Tax is not ready, has no registration, or cannot be read", async () => {
+    expect(
+      await problems({
+        automaticTax: true,
+        tax: async () => ({
+          status: "pending",
+          missing: ["head_office"],
+          registered: [],
+        }),
+      })
+    ).toEqual([
+      "Checkout asks for sales tax but Stripe Tax is not active (missing: head_office). Checkout will fail until it is.",
+    ]);
+    expect(await problems({ automaticTax: true })).toEqual([
+      "Checkout asks for sales tax but Stripe has no tax registration, so no tax is collected anywhere.",
+    ]);
+    expect(
+      await problems({
+        automaticTax: true,
+        tax: async () => {
+          throw new Error("permission denied");
+        },
+      })
+    ).toEqual([expect.stringContaining("Stripe Tax could not be read")]);
+  });
+});
+
+describe("checkout and sales tax", () => {
+  const saved = process.env.STRIPE_SECRET_KEY;
+  afterEach(() => {
+    setStripeFetch();
+    if (saved === undefined) delete process.env.STRIPE_SECRET_KEY;
+    else process.env.STRIPE_SECRET_KEY = saved;
+  });
+  const sent = async (automaticTax?: boolean) => {
+    process.env.STRIPE_SECRET_KEY = "sk_test_x";
+    let body = "";
+    setStripeFetch((async (_url: unknown, init?: { body?: unknown }) => {
+      body = decodeURIComponent(String(init?.body ?? ""));
+      return new Response(JSON.stringify({ id: "cs_1", url: "https://pay" }), {
+        status: 200,
+      });
+    }) as typeof fetch);
+    await createCheckoutSession({
+      companyId: "acme",
+      customerId: "cus_1",
+      priceId: "price_1",
+      quantity: 3,
+      successUrl: "https://a/ok",
+      cancelUrl: "https://a/no",
+      automaticTax,
+    });
+    return body;
+  };
+
+  it("reads the setting strictly", () => {
+    expect(automaticTaxEnabled({ STRIPE_AUTOMATIC_TAX: "true" })).toBe(true);
+    expect(automaticTaxEnabled({ STRIPE_AUTOMATIC_TAX: " TRUE " })).toBe(true);
+    expect(automaticTaxEnabled({ STRIPE_AUTOMATIC_TAX: "1" })).toBe(false);
+    expect(automaticTaxEnabled({})).toBe(false);
+  });
+
+  it("asks for tax, the billing address and saving it on the customer only when switched on", async () => {
+    const off = await sent();
+    expect(off).not.toContain("automatic_tax");
+    expect(off).not.toContain("billing_address_collection");
+    const on = await sent(true);
+    expect(on).toContain("automatic_tax[enabled]=true");
+    expect(on).toContain("billing_address_collection=required");
+    expect(on).toContain("customer_update[address]=auto");
+    expect(on).toContain("customer_update[name]=auto");
+    expect(on).toContain("line_items[0][price]=price_1");
   });
 });

@@ -725,7 +725,7 @@ ${continuationSheet()}
 <div class="plans">${planColumn("pro", primary)}${planColumn("team", primary)}${planColumn("enterprise", primary)}</div>
 <div class="every">
 <p><strong>Every plan has</strong> the schedule and look-ahead, sequences and tasks, drawings, deliveries, lift plans, daily reports, RFI and submittal logs, documents, timesheets and reports.</p>
-<p><strong>For example,</strong> a project manager, two foremen and two people in the office on Team is ${exampleSeats} seats: $${(LIST_PRICES.team.month * exampleSeats).toLocaleString("en-US")} a month, or $${(LIST_PRICES.team.year * exampleSeats).toLocaleString("en-US")} for the year. A seat is one person who signs in. Prices are in US dollars. Change plans or seats, or cancel at the end of a period, from the billing page in your workspace.</p>
+<p><strong>For example,</strong> a project manager, two foremen and two people in the office on Team is ${exampleSeats} seats: $${(LIST_PRICES.team.month * exampleSeats).toLocaleString("en-US")} a month, or $${(LIST_PRICES.team.year * exampleSeats).toLocaleString("en-US")} for the year. A seat is one person who signs in. Prices are in US dollars and do not include sales tax, which is added at checkout where it applies. Change plans or seats, or cancel at the end of a period, from the billing page in your workspace.</p>
 </div>
 </div>
 </section>
