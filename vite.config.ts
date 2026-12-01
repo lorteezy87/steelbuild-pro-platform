@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { jsxLocPlugin } from "@builder.io/vite-plugin-jsx-loc";
+import { sentryVitePlugin } from "@sentry/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
@@ -32,12 +33,40 @@ function vitePluginPublicPlatformConfig(): Plugin {
 
 // The Windows local edition (LOCAL_MODE=true) runs without Manus Preview tooling.
 const localMode = process.env.LOCAL_MODE === "true";
+
+/**
+ * Browser source maps for Sentry. Only when all three settings are present at build time (Railway passes
+ * them to the Docker build): maps are made, uploaded with debug IDs that tie each built file to its map,
+ * and deleted before the files are served, so nobody else can download the original source.
+ * Without them the build is as before: no maps at all.
+ */
+const sentryUpload = (() => {
+  const authToken = process.env.SENTRY_AUTH_TOKEN?.trim();
+  const org = process.env.SENTRY_ORG?.trim();
+  const project = process.env.SENTRY_PROJECT?.trim();
+  if (!authToken || !org || !project) return null;
+  return sentryVitePlugin({
+    authToken,
+    org,
+    project,
+    telemetry: false,
+    // The release is set when the server starts (RAILWAY_DEPLOYMENT_ID); debug IDs need no release.
+    release: { create: false, finalize: false, inject: false },
+    sourcemaps: {
+      filesToDeleteAfterUpload: [
+        path.resolve(import.meta.dirname, "dist/public/**/*.map"),
+      ],
+    },
+  });
+})();
+
 const plugins = [
   offlineFieldPlugin(),
   vitePluginPublicPlatformConfig(),
   react(),
   tailwindcss(),
   ...(localMode ? [] : [jsxLocPlugin()]),
+  ...(sentryUpload ? [sentryUpload] : []),
 ];
 
 export default defineConfig({
@@ -55,6 +84,8 @@ export default defineConfig({
   build: {
     outDir: path.resolve(import.meta.dirname, "dist/public"),
     emptyOutDir: true,
+    // "hidden": maps are made for the upload, but the built files do not point to them.
+    sourcemap: sentryUpload ? "hidden" : false,
     rollupOptions: {
       output: {
         // Libraries change far less often than the app. In their own files, a browser that already has them

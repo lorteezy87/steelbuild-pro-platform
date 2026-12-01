@@ -11,6 +11,11 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY patches ./patches
 RUN CI=1 pnpm install --frozen-lockfile
 COPY . .
+# Optional browser source-map upload to Sentry (see vite.config.ts). Railway passes service variables
+# of these names as build arguments. Use a Sentry organization token, which can only upload.
+ARG SENTRY_AUTH_TOKEN
+ARG SENTRY_ORG
+ARG SENTRY_PROJECT
 RUN pnpm build
 
 ENV NODE_ENV=production
