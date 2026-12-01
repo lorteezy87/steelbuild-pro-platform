@@ -1,14 +1,5 @@
-import {
-  Fragment,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type MouseEvent,
-} from "react";
+import { Fragment } from "react";
 import { cn } from "@/lib/utils";
-import { useLocation, useSearch } from "wouter";
 import {
   ArrowDown,
   ArrowRightLeft,
@@ -29,7 +20,6 @@ import {
   UserPlus,
   X,
 } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -44,346 +34,25 @@ import {
 import { ConfirmButton, SimpleSelect } from "@/components/ks/Controls";
 import { EmptyState, ErrorState, Loading } from "@/components/ks/Layout";
 import { Pill, ProgressBar, ScheduleHealth } from "@/components/ks/Status";
-import {
-  CreateTaskDrawer,
-  InlineCell,
-  type NewTaskTarget,
-} from "@/features/tasks/GridControls";
+import { CreateTaskDrawer, InlineCell } from "@/features/tasks/GridControls";
 import { TaskDrawer } from "@/features/tasks/TaskDrawer";
-import {
-  AssignCell,
-  AssignPopover,
-  buildRollups,
-  rollupFor,
-  type Rollup,
-} from "@/features/tasks/AssignPopover";
+import { AssignCell, AssignPopover } from "@/features/tasks/AssignPopover";
 import { MoveToDialog, ShiftDialog } from "@/features/tasks/BulkDialogs";
-import { useTaskOps } from "@/features/tasks/useTaskOps";
-import { useWbsDrag } from "@/features/tasks/useWbsDrag";
-import { errMsg, fmtDateShort, fmtHours, fmtTons } from "@/lib/format";
-import { useRefData, type RouterOutputs } from "@/lib/ref";
-import { trpc } from "@/lib/trpc";
+import { fmtDateShort, fmtHours, fmtTons } from "@/lib/format";
 import {
   CONSTRAINT_TYPES,
   SCHEDULE_HEALTH,
   TASK_KINDS,
   TASK_STATUSES,
 } from "@shared/domain";
-import { leafIds } from "@shared/taskOps";
-import { useJob, useJobInvalidate } from "./JobContext";
-import { sortRows, VIEW_COLUMNS } from "@shared/views";
-import { useSavedViews } from "@/features/views/useSavedViews";
+import { useJob } from "./JobContext";
 import { SavedViewsBar } from "@/features/views/SavedViewsBar";
-import {
-  groupedOrder,
-  ViewCells,
-  ViewGroupHeader,
-} from "@/features/views/ViewTable";
-
-type Task = RouterOutputs["tasks"]["list"]["tasks"][number];
+import { ViewCells, ViewGroupHeader } from "@/features/views/ViewTable";
+import { useTasksPage } from "../../features/tasks/useTasksPage";
 export default function Tasks() {
   const { projectId, data, can } = useJob();
-  const invalidate = useJobInvalidate();
-  const utils = trpc.useUtils();
-  const { ref } = useRefData();
-  const q = trpc.tasks.list.useQuery({ projectId });
-  // On a phone the filter row is folded away so the task list is on screen when the tab opens.
-  const [showFilters, setShowFilters] = useState(false);
-  const [kind, setKind] = useState<string | null>(null);
-  const [status, setStatus] = useState<string | null>(null);
-  const [health, setHealth] = useState<string | null>(null);
-  const [assignee, setAssignee] = useState<string | null>(null);
-  const [critical, setCritical] = useState(false);
-  const [search, setSearch] = useState("");
-  const [mode, setMode] = useState<"tree" | "flat">("tree");
-  const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
-  const urlSearch = useSearch();
-  const queryTask = new URLSearchParams(urlSearch).get("task");
-  const [taskId, setTaskId] = useState<number | null>(() =>
-    queryTask && Number(queryTask) > 0 ? Number(queryTask) : null
-  );
-  const [creating, setCreating] = useState<NewTaskTarget | null>(null);
-  const [checked, setChecked] = useState<Set<number>>(new Set());
-  const lastChecked = useRef<number | null>(null);
-  const [moveIds, setMoveIds] = useState<number[] | null>(null);
-  const [shiftIds, setShiftIds] = useState<number[] | null>(null);
-  const [bulkAssignOpen, setBulkAssignOpen] = useState(false);
-  const [location, navigate] = useLocation();
-  useEffect(() => {
-    setTaskId(queryTask && Number(queryTask) > 0 ? Number(queryTask) : null);
-  }, [queryTask, projectId]);
-  const changed = async () => {
-    await Promise.all([
-      invalidate(projectId),
-      utils.tasks.get.invalidate(),
-      utils.tasks.mine.invalidate(),
-      utils.baselines.compare.invalidate(),
-    ]);
-  };
-  const onError = (e: unknown) => toast.error(errMsg(e));
-  const update = trpc.tasks.update.useMutation({ onSuccess: changed, onError });
-  const dates = trpc.tasks.moveDates.useMutation({
-    onSuccess: changed,
-    onError,
-  });
-  const move = trpc.tasks.move.useMutation({ onSuccess: changed, onError });
-  const indent = trpc.tasks.indent.useMutation({ onSuccess: changed, onError });
-  const outdent = trpc.tasks.outdent.useMutation({
-    onSuccess: changed,
-    onError,
-  });
-  const remove = trpc.tasks.delete.useMutation({
-    onSuccess: async () => {
-      toast.success("Task deleted.");
-      await changed();
-    },
-    onError,
-  });
-  const canEdit = can("task.edit");
-  const canProgress = canEdit || can("task.progress");
-  const all = q.data?.tasks ?? [];
-  const view = useSavedViews("tasks", {
-    filters: { kind, status, health, assignee, critical, search, mode },
-    explicitOpener: !!queryTask,
-    apply: c => {
-      setKind(c.filters.kind as string | null);
-      setStatus(c.filters.status as string | null);
-      setHealth(c.filters.health as string | null);
-      setAssignee(c.filters.assignee as string | null);
-      setCritical(c.filters.critical as boolean);
-      setSearch(c.filters.search as string);
-      setMode(c.filters.mode as "tree" | "flat");
-    },
-  });
-  const columnIds = VIEW_COLUMNS.tasks.map(c => c.id);
-  const value = (t: Task, field: string) =>
-    field === "tons"
-      ? t.erectedTons
-      : field === "status"
-        ? (TASK_STATUSES[t.status as keyof typeof TASK_STATUSES] ?? t.status)
-        : field === "scheduleHealth"
-          ? (SCHEDULE_HEALTH[
-              t.scheduleHealth as keyof typeof SCHEDULE_HEALTH
-            ] ?? t.scheduleHealth)
-          : (t as unknown as Record<string, unknown>)[field];
-  const filtering = !!(
-    kind ||
-    status ||
-    health ||
-    assignee ||
-    critical ||
-    search
-  );
-  const rows = useMemo(() => {
-    const tasks = q.data?.tasks ?? [];
-    const byId = new Map(tasks.map(t => [t.id, t]));
-    const matches = new Set(
-      tasks
-        .filter(
-          t =>
-            (!kind || t.kind === kind) &&
-            (!status || t.status === status) &&
-            (!health || t.scheduleHealth === health) &&
-            (!assignee ||
-              t.assignments.some(a => a.userId === Number(assignee))) &&
-            (!critical || (t.isCritical && !t.isSummary)) &&
-            (!search ||
-              `${t.wbs} ${t.name} ${t.location ?? ""}`
-                .toLowerCase()
-                .includes(search.toLowerCase()))
-        )
-        .map(t => t.id)
-    );
-    // Flat mode has no synthetic ancestor rows. Tree mode retains authoritative WBS order
-    // and the original ancestor context, collapse, multi-select and move behavior.
-    if (mode === "flat")
-      return groupedOrder(
-        sortRows(
-          tasks.filter(t => matches.has(t.id)),
-          view.config.sort,
-          value
-        ),
-        view.config,
-        value
-      ).map(task => ({ task, depth: 0, context: false }));
-    const included = new Set(matches);
-    if (filtering)
-      for (const id of matches) {
-        let parent = byId.get(id)?.parentId;
-        const seen = new Set<number>();
-        while (parent && !seen.has(parent)) {
-          seen.add(parent);
-          included.add(parent);
-          parent = byId.get(parent)?.parentId;
-        }
-      }
-    const children = new Map<number | null, Task[]>();
-    for (const t of tasks) {
-      const parent = t.parentId && byId.has(t.parentId) ? t.parentId : null;
-      if (!children.has(parent)) children.set(parent, []);
-      children.get(parent)!.push(t);
-    }
-    for (const siblings of children.values())
-      siblings.sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
-    const result: { task: Task; depth: number; context: boolean }[] = [];
-    const walk = (parent: number | null, depth: number) => {
-      for (const t of children.get(parent) ?? []) {
-        if (filtering && !included.has(t.id)) continue;
-        result.push({
-          task: t,
-          depth,
-          context: filtering && !matches.has(t.id),
-        });
-        if (filtering || !collapsed.has(t.id)) walk(t.id, depth + 1);
-      }
-    };
-    walk(null, 0);
-    return result;
-  }, [
-    q.data,
-    kind,
-    status,
-    health,
-    assignee,
-    critical,
-    search,
-    filtering,
-    collapsed,
-    mode,
-    view.config.sort?.field,
-    view.config.sort?.dir,
-    view.config.groupBy,
-  ]);
-  const ops = useTaskOps({
-    projectId,
-    tasks: all,
-    dependencies: q.data?.dependencies ?? [],
-    onChanged: changed,
-  });
-  const rollups = useMemo(() => buildRollups(all), [all]);
-  useEffect(() => {
-    setChecked(new Set());
-    lastChecked.current = null;
-  }, [projectId]);
-  useEffect(() => {
-    // Drop checked ids that no longer exist (deleted or moved to another job).
-    setChecked(prev => {
-      if (!prev.size) return prev;
-      const ids = new Set(all.map(t => t.id));
-      const next = new Set(Array.from(prev).filter(id => ids.has(id)));
-      return next.size === prev.size ? prev : next;
-    });
-  }, [all]);
-  const checkedIds = useMemo(() => Array.from(checked), [checked]);
-  const selectionRollup = useMemo<Rollup>(() => {
-    const leaves = leafIds(all, checkedIds);
-    const byId = new Map(all.map(t => [t.id, t]));
-    return rollupFor(
-      byId,
-      leaves,
-      leaves.length !== 1 || checkedIds.length !== 1
-    );
-  }, [all, checkedIds]);
-  function checkRow(id: number, index: number, event: MouseEvent) {
-    event.stopPropagation();
-    setChecked(prev => {
-      const next = new Set(prev);
-      const on = !prev.has(id);
-      if (event.shiftKey && lastChecked.current != null) {
-        const from = rows.findIndex(r => r.task.id === lastChecked.current);
-        const [a, b] =
-          from < 0
-            ? [index, index]
-            : [Math.min(from, index), Math.max(from, index)];
-        for (let i = a; i <= b; i++) {
-          if (on) next.add(rows[i].task.id);
-          else next.delete(rows[i].task.id);
-        }
-      } else if (on) next.add(id);
-      else next.delete(id);
-      return next;
-    });
-    lastChecked.current = id;
-  }
-  const allVisibleChecked =
-    rows.length > 0 && rows.every(r => checked.has(r.task.id));
-  const someVisibleChecked = rows.some(r => checked.has(r.task.id));
-  const drag = useWbsDrag({
-    tasks: all,
-    enabled: canEdit && mode === "tree" && !filtering && !ops.pending,
-    selection: checked,
-    expanded: id => !collapsed.has(id),
-    onDrop: (ids, parentId, beforeId) => {
-      ops.moveTasks(ids, parentId, beforeId);
-    },
-  });
-  function rowKeys(event: KeyboardEvent<HTMLTableRowElement>, t: Task) {
-    if (event.target !== event.currentTarget) return;
-    if (event.key === "Enter") {
-      event.preventDefault();
-      open(t.id);
-      return;
-    }
-    if (event.key === " ") {
-      event.preventDefault();
-      setChecked(prev => {
-        const next = new Set(prev);
-        next.has(t.id) ? next.delete(t.id) : next.add(t.id);
-        return next;
-      });
-      lastChecked.current = t.id;
-      return;
-    }
-    if (!event.altKey || !canEdit || structurePending || ops.pending) return;
-    const sibs = siblings(t);
-    const index = sibs.findIndex(x => x.id === t.id);
-    if (event.key === "ArrowUp" && index > 0) moveRow(t, -1);
-    else if (event.key === "ArrowDown" && index < sibs.length - 1)
-      moveRow(t, 1);
-    else if (event.key === "ArrowRight" && index > 0)
-      indent.mutate({ id: t.id });
-    else if (event.key === "ArrowLeft" && t.parentId)
-      outdent.mutate({ id: t.id });
-    else return;
-    event.preventDefault();
-  }
-  function toggle(id: number) {
-    setCollapsed(prev => {
-      const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
-      return next;
-    });
-  }
-  function open(id: number) {
-    setTaskId(id);
-    navigate(`${location.split("?")[0]}?task=${id}`);
-  }
-  function close() {
-    setTaskId(null);
-    navigate(location.split("?")[0]);
-  }
-  function add(t: Task, kind: string, child: boolean) {
-    setCreating({
-      parentId: child ? t.id : t.parentId,
-      afterId: child ? undefined : t.id,
-      kind,
-    });
-  }
-  function siblings(t: Task) {
-    return all
-      .filter(s => (s.parentId ?? null) === (t.parentId ?? null))
-      .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
-  }
-  function moveRow(t: Task, delta: number) {
-    const index = siblings(t).findIndex(s => s.id === t.id);
-    move.mutate({
-      id: t.id,
-      parentId: t.parentId,
-      position: Math.max(0, index + delta),
-    });
-  }
-  const structurePending =
-    move.isPending || indent.isPending || outdent.isPending || remove.isPending;
+  const pg = useTasksPage({ can, projectId });
+  const { shiftIds } = pg;
   return (
     <div className="flex min-h-full flex-col">
       <div className="flex flex-wrap items-center gap-2 border-b border-[var(--ks-rule)] bg-[var(--ks-paper)] px-4 py-2 sm:px-5 sm:py-3">
@@ -392,20 +61,20 @@ export default function Tasks() {
           variant="outline"
           size="sm"
           className="sm:hidden"
-          aria-expanded={showFilters}
+          aria-expanded={pg.showFilters}
           aria-controls="task-filters"
-          onClick={() => setShowFilters(v => !v)}
+          onClick={() => pg.setShowFilters(v => !v)}
         >
-          {showFilters
+          {pg.showFilters
             ? "Hide filters"
-            : filtering
+            : pg.filtering
               ? "Filters (on)"
               : "Filters"}
         </Button>
         <Button
           variant="outline"
           size="sm"
-          onClick={() => setCollapsed(new Set())}
+          onClick={() => pg.setCollapsed(new Set())}
         >
           Expand all
         </Button>
@@ -413,24 +82,26 @@ export default function Tasks() {
           variant="outline"
           size="sm"
           onClick={() =>
-            setCollapsed(new Set(all.filter(t => t.isSummary).map(t => t.id)))
+            pg.setCollapsed(
+              new Set(pg.all.filter(t => t.isSummary).map(t => t.id))
+            )
           }
         >
           Collapse all
         </Button>
         <div className="ml-auto hidden text-[12px] text-muted-foreground lg:block">
-          {canEdit
-            ? mode === "flat"
+          {pg.canEdit
+            ? pg.mode === "flat"
               ? "Flat list: check rows for bulk move, assign or shift. Switch to WBS tree to drag."
-              : filtering
+              : pg.filtering
                 ? "Clear filters to drag rows. Check rows for bulk move, assign or shift."
                 : "Drag ⠿ to reorder or drop onto a sequence. Check rows for bulk actions. Alt+arrows move the focused row."
             : "Inline edits save on blur. Automatic dates follow constraints."}
         </div>
-        {canEdit && (
+        {pg.canEdit && (
           <Button
             size="sm"
-            onClick={() => setCreating({ parentId: null, kind: "sequence" })}
+            onClick={() => pg.setCreating({ parentId: null, kind: "sequence" })}
           >
             <Plus className="size-3.5" />
             Add sequence / task
@@ -441,21 +112,21 @@ export default function Tasks() {
         id="task-filters"
         className={cn(
           "flex-wrap items-center gap-2 border-b border-[var(--ks-rule)] px-4 py-2 sm:flex sm:px-5",
-          showFilters ? "flex" : "hidden"
+          pg.showFilters ? "flex" : "hidden"
         )}
       >
         <div className="w-28">
           <SimpleSelect
-            value={mode}
-            onChange={v => setMode((v as "tree" | "flat") ?? "tree")}
+            value={pg.mode}
+            onChange={v => pg.setMode((v as "tree" | "flat") ?? "tree")}
             options={{ tree: "WBS tree", flat: "Flat list" }}
             size="sm"
           />
         </div>
         <div className="w-40">
           <SimpleSelect
-            value={kind}
-            onChange={setKind}
+            value={pg.kind}
+            onChange={pg.setKind}
             options={TASK_KINDS}
             allowNone
             noneLabel="All kinds"
@@ -464,8 +135,8 @@ export default function Tasks() {
         </div>
         <div className="w-36">
           <SimpleSelect
-            value={status}
-            onChange={setStatus}
+            value={pg.status}
+            onChange={pg.setStatus}
             options={TASK_STATUSES}
             allowNone
             noneLabel="All statuses"
@@ -474,8 +145,8 @@ export default function Tasks() {
         </div>
         <div className="w-36">
           <SimpleSelect
-            value={health}
-            onChange={setHealth}
+            value={pg.health}
+            onChange={pg.setHealth}
             options={SCHEDULE_HEALTH}
             allowNone
             noneLabel="All health"
@@ -484,9 +155,9 @@ export default function Tasks() {
         </div>
         <div className="w-44">
           <SimpleSelect
-            value={assignee}
-            onChange={setAssignee}
-            options={(ref?.users ?? []).map(u => ({
+            value={pg.assignee}
+            onChange={pg.setAssignee}
+            options={(pg.ref?.users ?? []).map(u => ({
               value: String(u.id),
               label: u.name || `User ${u.id}`,
             }))}
@@ -497,59 +168,59 @@ export default function Tasks() {
         </div>
         <label className="flex items-center gap-1.5 text-[12px]">
           <Checkbox
-            checked={critical}
-            onCheckedChange={v => setCritical(v === true)}
+            checked={pg.critical}
+            onCheckedChange={v => pg.setCritical(v === true)}
           />
           Critical only
         </label>
         <Input
           className="ml-auto h-8 w-52 bg-[var(--ks-paper)]"
-          value={search}
-          onChange={e => setSearch(e.target.value)}
+          value={pg.search}
+          onChange={e => pg.setSearch(e.target.value)}
           placeholder="Task, WBS or location…"
           aria-label="Search tasks"
         />
         <span className="num text-[11px] text-muted-foreground">
-          {rows.length} rows
+          {pg.rows.length} rows
         </span>
-        <SavedViewsBar view={view} flatOnly />
+        <SavedViewsBar view={pg.view} flatOnly />
       </div>
-      {canEdit && checked.size > 0 && (
+      {pg.canEdit && pg.checked.size > 0 && (
         <div
           className="sticky top-0 z-20 flex flex-wrap items-center gap-2 border-b border-[var(--ks-graphite)] bg-[var(--ks-solid)] px-5 py-2 text-white"
           role="toolbar"
           aria-label="Bulk actions for checked rows"
         >
           <span className="num text-[12.5px] font-semibold">
-            {checked.size} row{checked.size === 1 ? "" : "s"} checked
+            {pg.checked.size} row{pg.checked.size === 1 ? "" : "s"} checked
           </span>
           <span className="num text-[11.5px] text-white/70">
-            · {selectionRollup.leafIds.length} detail task
-            {selectionRollup.leafIds.length === 1 ? "" : "s"}
+            · {pg.selectionRollup.leafIds.length} detail task
+            {pg.selectionRollup.leafIds.length === 1 ? "" : "s"}
           </span>
           <div className="ml-3 flex flex-wrap gap-1.5">
             <Button
               size="sm"
               variant="secondary"
               className="h-7"
-              disabled={ops.pending}
-              onClick={() => setMoveIds(checkedIds)}
+              disabled={pg.ops.pending}
+              onClick={() => pg.setMoveIds(pg.checkedIds)}
             >
               <ArrowRightLeft className="size-3.5" /> Move to…
             </Button>
             <AssignPopover
-              ops={ops}
-              taskIds={checkedIds}
-              rollup={selectionRollup}
-              title={`${checked.size} checked row${checked.size === 1 ? "" : "s"}`}
-              open={bulkAssignOpen}
-              onOpenChange={setBulkAssignOpen}
+              ops={pg.ops}
+              taskIds={pg.checkedIds}
+              rollup={pg.selectionRollup}
+              title={`${pg.checked.size} checked row${pg.checked.size === 1 ? "" : "s"}`}
+              open={pg.bulkAssignOpen}
+              onOpenChange={pg.setBulkAssignOpen}
             >
               <Button
                 size="sm"
                 variant="secondary"
                 className="h-7"
-                disabled={ops.pending || !selectionRollup.leafIds.length}
+                disabled={pg.ops.pending || !pg.selectionRollup.leafIds.length}
               >
                 <UserPlus className="size-3.5" /> Assign…
               </Button>
@@ -558,8 +229,8 @@ export default function Tasks() {
               size="sm"
               variant="secondary"
               className="h-7"
-              disabled={ops.pending || !selectionRollup.leafIds.length}
-              onClick={() => setShiftIds(checkedIds)}
+              disabled={pg.ops.pending || !pg.selectionRollup.leafIds.length}
+              onClick={() => pg.setShiftIds(pg.checkedIds)}
             >
               <CalendarClock className="size-3.5" /> Shift dates…
             </Button>
@@ -568,22 +239,22 @@ export default function Tasks() {
             size="sm"
             variant="ghost"
             className="ml-auto h-7 text-white hover:bg-[var(--ks-solid-ink)]/10 hover:text-white"
-            onClick={() => setChecked(new Set())}
+            onClick={() => pg.setChecked(new Set())}
           >
             <X className="size-3.5" /> Clear
           </Button>
         </div>
       )}
-      {q.isLoading ? (
+      {pg.q.isLoading ? (
         <Loading label="Loading WBS…" />
-      ) : q.error ? (
-        <ErrorState error={q.error} />
-      ) : !rows.length ? (
+      ) : pg.q.error ? (
+        <ErrorState error={pg.q.error} />
+      ) : !pg.rows.length ? (
         <EmptyState
           icon={<FolderTree className="size-8" />}
-          title={all.length ? "No matching tasks" : "No tasks planned"}
+          title={pg.all.length ? "No matching tasks" : "No tasks planned"}
           body={
-            all.length
+            pg.all.length
               ? "Change the filters to show more tasks."
               : "Add the pre-construction tasks and erection sequences for this job."
           }
@@ -598,18 +269,18 @@ export default function Tasks() {
                     <Checkbox
                       aria-label="Check all visible rows"
                       checked={
-                        allVisibleChecked
+                        pg.allVisibleChecked
                           ? true
-                          : someVisibleChecked
+                          : pg.someVisibleChecked
                             ? "indeterminate"
                             : false
                       }
                       onCheckedChange={() =>
-                        setChecked(prev => {
+                        pg.setChecked(prev => {
                           const next = new Set(prev);
-                          if (allVisibleChecked)
-                            rows.forEach(r => next.delete(r.task.id));
-                          else rows.forEach(r => next.add(r.task.id));
+                          if (pg.allVisibleChecked)
+                            pg.rows.forEach(r => next.delete(r.task.id));
+                          else pg.rows.forEach(r => next.add(r.task.id));
                           return next;
                         })
                       }
@@ -617,10 +288,10 @@ export default function Tasks() {
                   </span>
                 </th>
                 <ViewCells
-                  ids={columnIds}
-                  columns={view.config.columns}
-                  view={view}
-                  sortable={mode === "flat"}
+                  ids={pg.columnIds}
+                  columns={pg.view.config.columns}
+                  view={pg.view}
+                  sortable={pg.mode === "flat"}
                 >
                   <th>WBS</th>
                   <th>Sequence / task</th>
@@ -642,10 +313,10 @@ export default function Tasks() {
               </tr>
             </thead>
             <tbody>
-              {rows.map(({ task: t, depth, context }, rowIndex) => {
-                const sibs = siblings(t),
+              {pg.rows.map(({ task: t, depth, context }, rowIndex) => {
+                const sibs = pg.siblings(t),
                   index = sibs.findIndex(s => s.id === t.id);
-                const predecessors = (q.data?.dependencies ?? []).filter(
+                const predecessors = (pg.q.data?.dependencies ?? []).filter(
                   d => d.successorId === t.id
                 );
                 const Icon = t.isSummary
@@ -657,45 +328,45 @@ export default function Tasks() {
                       : ListChecks;
                 return (
                   <Fragment key={t.id}>
-                    {mode === "flat" && (
+                    {pg.mode === "flat" && (
                       <ViewGroupHeader
-                        rows={rows.map(r => r.task)}
+                        rows={pg.rows.map(r => r.task)}
                         index={rowIndex}
-                        groupBy={view.config.groupBy}
-                        get={value}
-                        colSpan={view.config.columns.length + 2}
+                        groupBy={pg.view.config.groupBy}
+                        get={pg.value}
+                        colSpan={pg.view.config.columns.length + 2}
                       />
                     )}
                     <tr
                       key={t.id}
                       tabIndex={0}
                       aria-label={`${t.wbs ?? ""} ${t.name}`}
-                      className={`${taskId === t.id ? "is-selected" : checked.has(t.id) ? "is-checked" : ""} ${context ? "text-muted-foreground" : ""} ${drag.rowClass(t.id)} cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--ks-accent)]`}
-                      onClick={() => open(t.id)}
-                      onKeyDown={e => rowKeys(e, t)}
-                      {...drag.rowProps(t)}
+                      className={`${pg.taskId === t.id ? "is-selected" : pg.checked.has(t.id) ? "is-checked" : ""} ${context ? "text-muted-foreground" : ""} ${pg.drag.rowClass(t.id)} cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--ks-accent)]`}
+                      onClick={() => pg.open(t.id)}
+                      onKeyDown={e => pg.rowKeys(e, t)}
+                      {...pg.drag.rowProps(t)}
                     >
                       <td className="!pr-0" onClick={e => e.stopPropagation()}>
                         <span className="flex items-center gap-1">
                           <Checkbox
                             aria-label={`Check ${t.wbs ?? ""} ${t.name}`}
-                            checked={checked.has(t.id)}
-                            onClick={e => checkRow(t.id, rowIndex, e)}
+                            checked={pg.checked.has(t.id)}
+                            onClick={e => pg.checkRow(t.id, rowIndex, e)}
                             onKeyDown={e => {
                               if (e.key === " ") e.stopPropagation();
                             }}
                           />
-                          {canEdit && (
+                          {pg.canEdit && (
                             <span
-                              {...drag.handleProps(t)}
+                              {...pg.drag.handleProps(t)}
                               role="button"
                               tabIndex={-1}
-                              className={`ks-grip flex h-6 w-4 items-center justify-center ${mode === "flat" || filtering || ops.pending ? "pointer-events-none opacity-30" : ""}`}
+                              className={`ks-grip flex h-6 w-4 items-center justify-center ${pg.mode === "flat" || pg.filtering || pg.ops.pending ? "pointer-events-none opacity-30" : ""}`}
                               title={
-                                mode === "flat" || filtering
+                                pg.mode === "flat" || pg.filtering
                                   ? "Use unfiltered WBS tree to drag rows"
-                                  : checked.has(t.id) && checked.size > 1
-                                    ? `Drag ${checked.size} checked rows`
+                                  : pg.checked.has(t.id) && pg.checked.size > 1
+                                    ? `Drag ${pg.checked.size} checked rows`
                                     : "Drag to reorder, or drop onto a sequence"
                               }
                               aria-label={`Drag ${t.name}`}
@@ -705,13 +376,16 @@ export default function Tasks() {
                           )}
                         </span>
                       </td>
-                      <ViewCells ids={columnIds} columns={view.config.columns}>
+                      <ViewCells
+                        ids={pg.columnIds}
+                        columns={pg.view.config.columns}
+                      >
                         <td className="num">
                           <button
                             className="font-medium hover:text-[var(--ks-accent-ink)]"
                             onClick={e => {
                               e.stopPropagation();
-                              open(t.id);
+                              pg.open(t.id);
                             }}
                           >
                             {t.wbs}
@@ -725,16 +399,16 @@ export default function Tasks() {
                             {t.isSummary ? (
                               <button
                                 aria-label={
-                                  collapsed.has(t.id)
+                                  pg.collapsed.has(t.id)
                                     ? "Expand task"
                                     : "Collapse task"
                                 }
                                 onClick={e => {
                                   e.stopPropagation();
-                                  toggle(t.id);
+                                  pg.toggle(t.id);
                                 }}
                               >
-                                {!filtering && collapsed.has(t.id) ? (
+                                {!pg.filtering && pg.collapsed.has(t.id) ? (
                                   <ChevronRight className="size-3.5" />
                                 ) : (
                                   <ChevronDown className="size-3.5" />
@@ -753,9 +427,9 @@ export default function Tasks() {
                                 key={`name:${t.name}`}
                                 label={`Name for ${t.wbs}`}
                                 value={t.name}
-                                disabled={!canEdit}
+                                disabled={!pg.canEdit}
                                 onCommit={name =>
-                                  update.mutateAsync({ id: t.id, name })
+                                  pg.update.mutateAsync({ id: t.id, name })
                                 }
                               />
                             </div>
@@ -771,10 +445,12 @@ export default function Tasks() {
                             min={0}
                             max={2000}
                             disabled={
-                              !canEdit || t.isSummary || t.kind === "milestone"
+                              !pg.canEdit ||
+                              t.isSummary ||
+                              t.kind === "milestone"
                             }
                             onCommit={v =>
-                              update.mutateAsync({
+                              pg.update.mutateAsync({
                                 id: t.id,
                                 durationDays: Number(v),
                               })
@@ -783,7 +459,7 @@ export default function Tasks() {
                         </td>
                         <td className="right num">{fmtHours(t.effortHours)}</td>
                         <td className="min-w-32">
-                          {t.isSummary || !canEdit ? (
+                          {t.isSummary || !pg.canEdit ? (
                             <span className="num">
                               {fmtDateShort(t.startDate)}
                             </span>
@@ -795,11 +471,11 @@ export default function Tasks() {
                               type="date"
                               onCommit={v =>
                                 t.schedulingMode === "auto" && v
-                                  ? dates.mutateAsync({
+                                  ? pg.dates.mutateAsync({
                                       id: t.id,
                                       startDate: v,
                                     })
-                                  : update.mutateAsync({
+                                  : pg.update.mutateAsync({
                                       id: t.id,
                                       startDate: v || null,
                                     })
@@ -809,7 +485,7 @@ export default function Tasks() {
                         </td>
                         <td className="min-w-32">
                           {t.schedulingMode === "manual" &&
-                          canEdit &&
+                          pg.canEdit &&
                           !t.isSummary ? (
                             <InlineCell
                               key={`finish:${t.finishDate}`}
@@ -817,7 +493,7 @@ export default function Tasks() {
                               value={t.finishDate}
                               type="date"
                               onCommit={v =>
-                                update.mutateAsync({
+                                pg.update.mutateAsync({
                                   id: t.id,
                                   finishDate: v || null,
                                 })
@@ -853,7 +529,7 @@ export default function Tasks() {
                           title={predecessors
                             .map(
                               d =>
-                                `${all.find(p => p.id === d.predecessorId)?.name ?? q.data?.external.find(p => p.id === d.predecessorId)?.name ?? `Task ${d.predecessorId}`} ${d.type} ${d.lagDays}d`
+                                `${pg.all.find(p => p.id === d.predecessorId)?.name ?? pg.q.data?.external.find(p => p.id === d.predecessorId)?.name ?? `Task ${d.predecessorId}`} ${d.type} ${d.lagDays}d`
                             )
                             .join("; ")}
                         >
@@ -861,7 +537,7 @@ export default function Tasks() {
                             {predecessors
                               .map(
                                 d =>
-                                  `${all.find(p => p.id === d.predecessorId)?.wbs ?? `#${d.predecessorId}`} ${d.type}${d.lagDays ? `${d.lagDays > 0 ? "+" : ""}${d.lagDays}d` : ""}`
+                                  `${pg.all.find(p => p.id === d.predecessorId)?.wbs ?? `#${d.predecessorId}`} ${d.type}${d.lagDays ? `${d.lagDays > 0 ? "+" : ""}${d.lagDays}d` : ""}`
                               )
                               .join(", ") || "—"}
                           </div>
@@ -871,11 +547,11 @@ export default function Tasks() {
                           onClick={e => e.stopPropagation()}
                         >
                           <AssignCell
-                            ops={ops}
+                            ops={pg.ops}
                             taskId={t.id}
                             title={`${t.wbs ?? ""} ${t.name}`}
-                            rollup={rollups.get(t.id)}
-                            editable={canEdit}
+                            rollup={pg.rollups.get(t.id)}
+                            editable={pg.canEdit}
                           />
                         </td>
                         <td className="min-w-20">
@@ -887,14 +563,14 @@ export default function Tasks() {
                             min={0}
                             max={100}
                             disabled={
-                              !canProgress ||
+                              !pg.canProgress ||
                               t.isSummary ||
                               (t.kind === "sequence" &&
                                 (data.project.progressMethod === "tonnage" ||
                                   data.project.progressMethod === "pieces"))
                             }
                             onCommit={v =>
-                              update.mutateAsync({
+                              pg.update.mutateAsync({
                                 id: t.id,
                                 percentComplete: Number(v),
                               })
@@ -940,7 +616,7 @@ export default function Tasks() {
                       </ViewCells>
                       <td onClick={e => e.stopPropagation()}>
                         <div className="flex gap-1">
-                          {canEdit && (
+                          {pg.canEdit && (
                             <>
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
@@ -948,7 +624,7 @@ export default function Tasks() {
                                     aria-label={`Actions for ${t.name}`}
                                     size="icon"
                                     variant="ghost"
-                                    disabled={structurePending}
+                                    disabled={pg.structurePending}
                                   >
                                     <MoreHorizontal className="size-4" />
                                   </Button>
@@ -961,7 +637,7 @@ export default function Tasks() {
                                     ([kind, label]) => (
                                       <DropdownMenuItem
                                         key={`sibling:${kind}`}
-                                        onClick={() => add(t, kind, false)}
+                                        onClick={() => pg.add(t, kind, false)}
                                       >
                                         <Plus className="size-3.5" />
                                         {label}
@@ -976,7 +652,7 @@ export default function Tasks() {
                                     ([kind, label]) => (
                                       <DropdownMenuItem
                                         key={`child:${kind}`}
-                                        onClick={() => add(t, kind, true)}
+                                        onClick={() => pg.add(t, kind, true)}
                                       >
                                         <Plus className="size-3.5" />
                                         {label}
@@ -985,14 +661,14 @@ export default function Tasks() {
                                   )}
                                   <DropdownMenuSeparator />
                                   <DropdownMenuItem
-                                    onClick={() => setMoveIds([t.id])}
+                                    onClick={() => pg.setMoveIds([t.id])}
                                   >
                                     <ArrowRightLeft className="size-3.5" />
                                     Move to sequence…
                                   </DropdownMenuItem>
                                   <DropdownMenuItem
                                     disabled={!t.startDate}
-                                    onClick={() => setShiftIds([t.id])}
+                                    onClick={() => pg.setShiftIds([t.id])}
                                   >
                                     <CalendarClock className="size-3.5" />
                                     {t.isSummary
@@ -1002,28 +678,32 @@ export default function Tasks() {
                                   <DropdownMenuSeparator />
                                   <DropdownMenuItem
                                     disabled={index <= 0}
-                                    onClick={() => indent.mutate({ id: t.id })}
+                                    onClick={() =>
+                                      pg.indent.mutate({ id: t.id })
+                                    }
                                   >
                                     <Indent className="size-3.5" />
                                     Indent
                                   </DropdownMenuItem>
                                   <DropdownMenuItem
                                     disabled={!t.parentId}
-                                    onClick={() => outdent.mutate({ id: t.id })}
+                                    onClick={() =>
+                                      pg.outdent.mutate({ id: t.id })
+                                    }
                                   >
                                     <Outdent className="size-3.5" />
                                     Outdent
                                   </DropdownMenuItem>
                                   <DropdownMenuItem
                                     disabled={index <= 0}
-                                    onClick={() => moveRow(t, -1)}
+                                    onClick={() => pg.moveRow(t, -1)}
                                   >
                                     <ArrowUp className="size-3.5" />
                                     Move up (Alt+↑)
                                   </DropdownMenuItem>
                                   <DropdownMenuItem
                                     disabled={index >= sibs.length - 1}
-                                    onClick={() => moveRow(t, 1)}
+                                    onClick={() => pg.moveRow(t, 1)}
                                   >
                                     <ArrowDown className="size-3.5" />
                                     Move down (Alt+↓)
@@ -1040,8 +720,8 @@ export default function Tasks() {
                                     ? "This removes the summary and all child tasks, assignments and dependency links."
                                     : "This removes the task, assignments and dependency links."
                                 }
-                                onConfirm={() => remove.mutate({ id: t.id })}
-                                disabled={structurePending}
+                                onConfirm={() => pg.remove.mutate({ id: t.id })}
+                                disabled={pg.structurePending}
                               >
                                 <Trash2 className="size-3.5" />
                               </ConfirmButton>
@@ -1057,42 +737,42 @@ export default function Tasks() {
           </table>
         </div>
       )}
-      {creating && (
+      {pg.creating && (
         <CreateTaskDrawer
           projectId={projectId}
-          target={creating}
-          onClose={() => setCreating(null)}
+          target={pg.creating}
+          onClose={() => pg.setCreating(null)}
           onCreated={id => {
-            setCreating(null);
-            void changed();
-            open(id);
+            pg.setCreating(null);
+            void pg.changed();
+            pg.open(id);
           }}
         />
       )}
       <MoveToDialog
-        open={!!moveIds}
-        onOpenChange={o => !o && setMoveIds(null)}
-        ops={ops}
-        tasks={all}
-        ids={moveIds ?? []}
+        open={!!pg.moveIds}
+        onOpenChange={o => !o && pg.setMoveIds(null)}
+        ops={pg.ops}
+        tasks={pg.all}
+        ids={pg.moveIds ?? []}
       />
       <ShiftDialog
         open={!!shiftIds}
-        onOpenChange={o => !o && setShiftIds(null)}
-        ops={ops}
+        onOpenChange={o => !o && pg.setShiftIds(null)}
+        ops={pg.ops}
         ids={shiftIds ?? []}
         title={
           shiftIds?.length === 1
-            ? `"${all.find(x => x.id === shiftIds[0])?.name ?? "task"}"`
+            ? `"${pg.all.find(x => x.id === shiftIds[0])?.name ?? "task"}"`
             : `${shiftIds?.length ?? 0} rows`
         }
       />
-      {ops.dialog}
+      {pg.ops.dialog}
       <TaskDrawer
         projectId={projectId}
-        taskId={taskId}
-        onClose={close}
-        onChanged={() => void changed()}
+        taskId={pg.taskId}
+        onClose={pg.close}
+        onChanged={() => void pg.changed()}
       />
     </div>
   );

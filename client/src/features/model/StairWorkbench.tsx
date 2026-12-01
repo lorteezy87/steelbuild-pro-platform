@@ -1,32 +1,20 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useFullscreen } from "@/hooks/useFullscreen";
 import {
   FullscreenButton,
   FullscreenViewerBar,
 } from "@/components/ks/FullscreenButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { toast } from "sonner";
 import {
   flightErrors,
   elevationFromNote,
   runFromNote,
   riseFromNote,
-  flightWarnings,
-  tracePlanFlight,
   returnFlight,
-  type PlanPoint,
-  newFlight,
-  stairEvidence,
-  stairFlightsSchema,
-  type StairFlight,
 } from "@shared/stairs";
-import { openPdfUrl } from "../drawings/pdf";
-import { MD } from "./domain";
 import type { ModelApi } from "./data";
-import { buildStairs } from "./stairModel";
 import { StairFlightForm } from "./StairFlightForm";
-import { View3D, PlanView, type CamView } from "./View3D";
+import { View3D, PlanView } from "./View3D";
+import { useStairWorkbench } from "./useStairWorkbench";
 
 export function StairWorkbench({
   api,
@@ -35,236 +23,8 @@ export function StairWorkbench({
   api: ModelApi;
   openSheet: (id: number, opts?: { rev?: number }) => void;
 }) {
-  const fsRef = useRef<HTMLDivElement>(null);
-  const fs = useFullscreen(fsRef);
-  const draftKey = `steelbuild-stair-draft:${api.projectId}`;
-  const [restored] = useState(() => {
-    try {
-      const d = JSON.parse(sessionStorage.getItem(draftKey) || "null");
-      return d &&
-        Number.isInteger(d.version) &&
-        stairFlightsSchema.safeParse(d.flights).success
-        ? d
-        : null;
-    } catch {
-      return null;
-    }
-  });
-  const [flights, setFlights] = useState<StairFlight[]>(() =>
-    structuredClone(restored?.flights ?? api.cfg.stairs ?? [])
-  );
-  const [version, setVersion] = useState<number>(
-    restored?.version ?? api.job.data?.settings.version ?? 0
-  );
-  const [selected, setSelected] = useState(flights[0]?.id ?? "");
-  const [dirty, setDirty] = useState(!!restored),
-    [saving, setSaving] = useState(false);
-  const [sheetId, setSheetId] = useState(
-    api.sheets.find(s => /STAIR.*PLAN/i.test(s.title))?.id ??
-      api.sheets[0]?.id ??
-      0
-  );
-  const [page, setPage] = useState(1),
-    [pages, setPages] = useState(1);
-  const [image, setImage] = useState(""),
-    [reading, setReading] = useState(false),
-    [error, setError] = useState("");
-  const [evidence, setEvidence] = useState<ReturnType<
-    typeof stairEvidence
-  > | null>(null);
-  const [trace, setTrace] = useState<[number, number][]>([]);
-  const [reference, setReference] = useState<PlanPoint[]>([]);
-  const [traceMode, setTraceMode] = useState<"flight" | "reference">("flight");
-  const [planSize, setPlanSize] = useState<PlanPoint>([1, 1]);
-  const [calibration, setCalibration] = useState({
-    length: 0,
-    x: 0,
-    y: 0,
-    heading: 0,
-  });
-  const [returnGap, setReturnGap] = useState(0);
-  const [cam, setCam] = useState<CamView | null>(null),
-    [noGL, setNoGL] = useState(false);
-  const [visible, setVisible] = useState<"all" | "selected">("all");
-  const [picked, setPicked] = useState<string | null>(null);
-  const [color, setColor] = useState<"steel" | "sequence" | "review">("steel");
-  useEffect(() => {
-    try {
-      if (dirty)
-        sessionStorage.setItem(draftKey, JSON.stringify({ flights, version }));
-      else sessionStorage.removeItem(draftKey);
-    } catch {
-      /* The visible unsaved indicator remains when browser storage is unavailable. */
-    }
-  }, [dirty, flights, version, draftKey]);
-  const latest = useRef(api);
-  latest.current = api;
-  const sheet = api.sheets.find(s => s.id === sheetId),
-    rev = sheet ? MD.curRev(sheet) : null;
-  const current = flights.find(f => f.id === selected);
-  useEffect(() => {
-    setTrace([]);
-  }, [selected]);
-  const model = useMemo(
-    () =>
-      buildStairs(
-        visible === "selected"
-          ? flights.filter(f => f.id === selected)
-          : flights
-      ),
-    [flights, selected, visible]
-  );
-  useEffect(() => {
-    const stop = (event: BeforeUnloadEvent) => {
-      if (dirty) {
-        event.preventDefault();
-        event.returnValue = "";
-      }
-    };
-    window.addEventListener("beforeunload", stop);
-    return () => window.removeEventListener("beforeunload", stop);
-  }, [dirty]);
-  useEffect(() => {
-    let cancelled = false;
-    let doc: Awaited<ReturnType<typeof openPdfUrl>> | null = null;
-    setImage("");
-    setEvidence(null);
-    setTrace([]);
-    setReference([]);
-    setCalibration({ length: 0, x: 0, y: 0, heading: 0 });
-    setTraceMode("flight");
-    setError("");
-    if (!rev?.pdf) {
-      setReading(false);
-      setError("Attach a PDF to this sheet to read notes and trace flights.");
-      return;
-    }
-    setReading(true);
-    void (async () => {
-      try {
-        doc = await openPdfUrl(rev.pdf!);
-        if (cancelled) return;
-        setPages(doc.numPages);
-        const pg = await doc.getPage(Math.min(page, doc.numPages));
-        const text = await pg.getTextContent();
-        const notes = stairEvidence(
-          text.items.map(t => ("str" in t ? t.str : ""))
-        );
-        const base = pg.getViewport({ scale: 1 });
-        const vp = pg.getViewport({ scale: Math.min(2, 1800 / base.width) });
-        const canvas = document.createElement("canvas");
-        canvas.width = vp.width;
-        canvas.height = vp.height;
-        await pg.render({
-          canvasContext: canvas.getContext("2d")!,
-          viewport: vp,
-        }).promise;
-        if (!cancelled) {
-          setEvidence(notes);
-          setPlanSize([base.width, base.height]);
-          setImage(canvas.toDataURL("image/png"));
-        }
-        pg.cleanup();
-      } catch (e) {
-        if (!cancelled)
-          setError(
-            e instanceof Error ? e.message : "Drawing could not be read"
-          );
-      } finally {
-        if (!cancelled) setReading(false);
-        if (doc) void doc.destroy();
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [rev?.pdf, page]);
-  const patch = (values: Partial<StairFlight>) => {
-    if (!api.canEdit) return;
-    setFlights(all =>
-      all.map(f =>
-        f.id === selected
-          ? {
-              ...f,
-              ...values,
-              confirmed:
-                values.confirmed === true &&
-                !flightWarnings({ ...f, ...values }).length,
-            }
-          : f
-      )
-    );
-    setDirty(true);
-  };
-  const add = () => {
-    if (flights.length >= 60) return;
-    const f = newFlight();
-    f.name = `Flight ${flights.length + 1}`;
-    f.sheetId = sheetId;
-    f.rev = rev?.n ?? null;
-    f.page = page;
-    f.source = sheet ? `${sheet.sheet} Rev ${rev?.n ?? "—"} p${page}` : "";
-    setFlights([...flights, f]);
-    setSelected(f.id);
-    setDirty(true);
-    setTrace([]);
-  };
-  const save = async () => {
-    const valid = stairFlightsSchema.safeParse(flights);
-    if (!valid.success) {
-      toast.error(valid.error.issues[0].message);
-      return;
-    }
-    setSaving(true);
-    const ok = await api.saveSettings(
-      { ...latest.current.cfg, stairs: flights },
-      version
-    );
-    setSaving(false);
-    if (ok) {
-      setDirty(false);
-      setVersion(version + 1);
-      toast.success("Stair model saved.");
-    }
-  };
-  const errors = current ? flightErrors(current) : [];
-  const warnings = current ? flightWarnings(current) : [];
-  const point = (p: PlanPoint): PlanPoint => [
-    p[0] * planSize[0],
-    p[1] * planSize[1],
-  ];
-  const measured =
-    reference.length === 2 && trace.length === 2
-      ? tracePlanFlight(
-          { ...calibration, a: point(reference[0]), b: point(reference[1]) },
-          point(trace[0]),
-          point(trace[1])
-        )
-      : null;
-  const noteSource = (note: string) =>
-    `${current?.source || ""}\n${sheet?.sheet} Rev ${rev?.n} p${page}: ${note}`.slice(
-      -1000
-    );
-  const appendFlight = (f: StairFlight) => {
-    setFlights([...flights, f]);
-    setSelected(f.id);
-    setDirty(true);
-    setTrace([]);
-  };
-  const stale = current?.sheetId
-    ? api.sheets.find(s => s.id === current.sheetId)
-    : null;
-  const isStale = stale && MD.curRev(stale)?.n !== current?.rev;
-  const chooseNote = (note: string) => {
-    if (current)
-      patch({
-        source:
-          `${current.source}\n${sheet?.sheet} Rev ${rev?.n} p${page}: ${note}`.slice(
-            0,
-            1000
-          ),
-      });
-  };
+  const wb = useStairWorkbench({ api });
+  const { current } = wb;
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -278,25 +38,25 @@ export function StairWorkbench({
         <div className="flex gap-2">
           <Button
             variant="outline"
-            disabled={!api.canEdit || flights.length >= 60}
-            onClick={add}
+            disabled={!api.canEdit || wb.flights.length >= 60}
+            onClick={wb.add}
           >
             Add flight
           </Button>
-          {dirty && (
+          {wb.dirty && (
             <Button
               variant="outline"
-              disabled={saving}
+              disabled={wb.saving}
               onClick={() => {
                 if (
                   window.confirm(
                     "Discard the local draft and reload the saved stair model?"
                   )
                 ) {
-                  setFlights(structuredClone(api.cfg.stairs ?? []));
-                  setVersion(api.job.data?.settings.version ?? 0);
-                  setSelected(api.cfg.stairs?.[0]?.id ?? "");
-                  setDirty(false);
+                  wb.setFlights(structuredClone(api.cfg.stairs ?? []));
+                  wb.setVersion(api.job.data?.settings.version ?? 0);
+                  wb.setSelected(api.cfg.stairs?.[0]?.id ?? "");
+                  wb.setDirty(false);
                 }
               }}
             >
@@ -304,16 +64,16 @@ export function StairWorkbench({
             </Button>
           )}
           <Button
-            disabled={!api.canEdit || !dirty || saving}
-            onClick={() => void save()}
+            disabled={!api.canEdit || !wb.dirty || wb.saving}
+            onClick={() => void wb.save()}
           >
-            {saving ? "Saving…" : dirty ? "Save stair model" : "Saved"}
+            {wb.saving ? "Saving…" : wb.dirty ? "Save stair model" : "Saved"}
           </Button>
         </div>
       </div>
       <details
         className="rounded border bg-muted/40 p-3 text-xs"
-        open={flights.length === 0}
+        open={wb.flights.length === 0}
       >
         <summary className="cursor-pointer text-sm font-medium">
           How to build a stair (5 steps)
@@ -360,10 +120,10 @@ export function StairWorkbench({
               <select
                 aria-label="Stair source drawing"
                 className="mt-1 w-full rounded border bg-background p-2"
-                value={sheetId}
+                value={wb.sheetId}
                 onChange={e => {
-                  setSheetId(Number(e.target.value));
-                  setPage(1);
+                  wb.setSheetId(Number(e.target.value));
+                  wb.setPage(1);
                 }}
               >
                 {api.sheets.map(s => (
@@ -380,23 +140,23 @@ export function StairWorkbench({
                 className="mt-1 w-20"
                 type="number"
                 min={1}
-                max={pages}
-                value={page}
+                max={wb.pages}
+                value={wb.page}
                 onChange={e =>
-                  setPage(
-                    Math.max(1, Math.min(pages, Number(e.target.value) || 1))
+                  wb.setPage(
+                    Math.max(1, Math.min(wb.pages, Number(e.target.value) || 1))
                   )
                 }
               />
             </label>
           </div>
-          {reading && <p role="status">Reading drawing locally…</p>}
-          {error && (
+          {wb.reading && <p role="status">Reading drawing locally…</p>}
+          {wb.error && (
             <p role="alert" className="text-sm text-red-600">
-              {error}
+              {wb.error}
             </p>
           )}
-          {image && (
+          {wb.image && (
             <>
               <p className="text-xs text-muted-foreground">
                 Calibrate within ONE plan view using a known dimension. Point 1
@@ -411,10 +171,10 @@ export function StairWorkbench({
                   <select
                     aria-label="Plan click mode"
                     className="block w-full rounded border bg-background p-2"
-                    value={traceMode}
+                    value={wb.traceMode}
                     onChange={e => {
-                      setTraceMode(e.target.value as typeof traceMode);
-                      setTrace([]);
+                      wb.setTraceMode(e.target.value as typeof wb.traceMode);
+                      wb.setTrace([]);
                     }}
                   >
                     <option value="reference">
@@ -438,10 +198,10 @@ export function StairWorkbench({
                     <Input
                       type="number"
                       step="any"
-                      value={calibration[key]}
+                      value={wb.calibration[key]}
                       onChange={e =>
-                        setCalibration({
-                          ...calibration,
+                        wb.setCalibration({
+                          ...wb.calibration,
                           [key]: Number(e.target.value),
                         })
                       }
@@ -458,20 +218,20 @@ export function StairWorkbench({
                     (e.clientX - box.left) / box.width,
                     (e.clientY - box.top) / box.height,
                   ];
-                  if (traceMode === "reference") {
-                    setReference(
-                      reference.length === 1 ? [reference[0], pt] : [pt]
+                  if (wb.traceMode === "reference") {
+                    wb.setReference(
+                      wb.reference.length === 1 ? [wb.reference[0], pt] : [pt]
                     );
-                    setTrace([]);
+                    wb.setTrace([]);
                     return;
                   }
-                  const next = trace.length === 1 ? [trace[0], pt] : [pt];
-                  setTrace(next);
+                  const next = wb.trace.length === 1 ? [wb.trace[0], pt] : [pt];
+                  wb.setTrace(next);
                 }}
               >
                 <img
-                  src={image}
-                  alt={`${sheet?.sheet} page ${page}; click two points to trace uphill direction`}
+                  src={wb.image}
+                  alt={`${wb.sheet?.sheet} page ${wb.page}; click two points to trace uphill direction`}
                   className="w-full cursor-crosshair"
                 />
                 <svg
@@ -479,17 +239,17 @@ export function StairWorkbench({
                   viewBox="0 0 100 100"
                   preserveAspectRatio="none"
                 >
-                  {reference.length === 2 && (
+                  {wb.reference.length === 2 && (
                     <line
-                      x1={reference[0][0] * 100}
-                      y1={reference[0][1] * 100}
-                      x2={reference[1][0] * 100}
-                      y2={reference[1][1] * 100}
+                      x1={wb.reference[0][0] * 100}
+                      y1={wb.reference[0][1] * 100}
+                      x2={wb.reference[1][0] * 100}
+                      y2={wb.reference[1][1] * 100}
                       stroke="#2563eb"
                       strokeWidth="0.4"
                     />
                   )}
-                  {reference.map((p, i) => (
+                  {wb.reference.map((p, i) => (
                     <circle
                       key={`ref${i}`}
                       cx={p[0] * 100}
@@ -498,17 +258,17 @@ export function StairWorkbench({
                       fill="#2563eb"
                     />
                   ))}
-                  {trace.length === 2 && (
+                  {wb.trace.length === 2 && (
                     <line
-                      x1={trace[0][0] * 100}
-                      y1={trace[0][1] * 100}
-                      x2={trace[1][0] * 100}
-                      y2={trace[1][1] * 100}
+                      x1={wb.trace[0][0] * 100}
+                      y1={wb.trace[0][1] * 100}
+                      x2={wb.trace[1][0] * 100}
+                      y2={wb.trace[1][1] * 100}
                       stroke="#ea580c"
                       strokeWidth="0.4"
                     />
                   )}
-                  {trace.map((p, i) => (
+                  {wb.trace.map((p, i) => (
                     <circle
                       key={i}
                       cx={p[0] * 100}
@@ -520,17 +280,17 @@ export function StairWorkbench({
                 </svg>
               </div>
               <p className="text-xs">
-                Blue: reference dimension ({reference.length}/2 points).
-                Orange/green: flight ({trace.length}/2 points).{" "}
-                {measured &&
-                  `Measured run ${measured.run.toFixed(3)} ft; start (${measured.x.toFixed(3)}, ${measured.y.toFixed(3)}); heading ${measured.heading.toFixed(2)}°.`}
+                Blue: reference dimension ({wb.reference.length}/2 points).
+                Orange/green: flight ({wb.trace.length}/2 points).{" "}
+                {wb.measured &&
+                  `Measured run ${wb.measured.run.toFixed(3)} ft; start (${wb.measured.x.toFixed(3)}, ${wb.measured.y.toFixed(3)}); heading ${wb.measured.heading.toFixed(2)}°.`}
               </p>
-              {measured &&
+              {wb.measured &&
                 current?.run != null &&
-                Math.abs(measured.run - current.run) * 12 > 0.5 && (
+                Math.abs(wb.measured.run - current.run) * 12 > 0.5 && (
                   <p role="status" className="text-xs text-amber-700">
                     Traced run differs from the entered run by{" "}
-                    {(Math.abs(measured.run - current.run) * 12).toFixed(2)}{" "}
+                    {(Math.abs(wb.measured.run - current.run) * 12).toFixed(2)}{" "}
                     inches. Check endpoints and scale; prefer the printed
                     dimension.
                   </p>
@@ -539,18 +299,18 @@ export function StairWorkbench({
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={!current || !api.canEdit || !measured}
+                  disabled={!current || !api.canEdit || !wb.measured}
                   onClick={() => {
-                    if (measured)
-                      patch({
-                        x: measured.x,
-                        y: measured.y,
-                        heading: measured.heading,
-                        sheetId,
-                        rev: rev?.n ?? null,
-                        page,
-                        source: noteSource(
-                          `calibrated position; ${calibration.length} ft reference; printed run retained`
+                    if (wb.measured)
+                      wb.patch({
+                        x: wb.measured.x,
+                        y: wb.measured.y,
+                        heading: wb.measured.heading,
+                        sheetId: wb.sheetId,
+                        rev: wb.rev?.n ?? null,
+                        page: wb.page,
+                        source: wb.noteSource(
+                          `calibrated position; ${wb.calibration.length} ft reference; printed run retained`
                         ),
                       });
                   }}
@@ -563,19 +323,19 @@ export function StairWorkbench({
                   disabled={
                     !current ||
                     !api.canEdit ||
-                    !measured ||
-                    measured.run < 0.5 ||
-                    measured.run > 100
+                    !wb.measured ||
+                    wb.measured.run < 0.5 ||
+                    wb.measured.run > 100
                   }
                   onClick={() => {
-                    if (measured)
-                      patch({
-                        ...measured,
-                        sheetId,
-                        rev: rev?.n ?? null,
-                        page,
-                        source: noteSource(
-                          `calibrated trace; ${calibration.length} ft reference; run ${measured.run.toFixed(4)} ft (verify)`
+                    if (wb.measured)
+                      wb.patch({
+                        ...wb.measured,
+                        sheetId: wb.sheetId,
+                        rev: wb.rev?.n ?? null,
+                        page: wb.page,
+                        source: wb.noteSource(
+                          `calibrated trace; ${wb.calibration.length} ft reference; run ${wb.measured.run.toFixed(4)} ft (verify)`
                         ),
                       });
                   }}
@@ -585,15 +345,15 @@ export function StairWorkbench({
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={!current || !api.canEdit || trace.length !== 2}
+                  disabled={!current || !api.canEdit || wb.trace.length !== 2}
                   onClick={() => {
-                    const a = point(trace[0]),
-                      b = point(trace[1]);
+                    const a = wb.point(wb.trace[0]),
+                      b = wb.point(wb.trace[1]);
                     if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1) return;
-                    patch({
+                    wb.patch({
                       heading:
                         (Math.atan2(a[1] - b[1], b[0] - a[0]) * 180) / Math.PI,
-                      source: noteSource(
+                      source: wb.noteSource(
                         "uncalibrated direction only; verify model orientation"
                       ),
                     });
@@ -605,38 +365,38 @@ export function StairWorkbench({
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => openSheet(sheetId, { rev: rev?.n })}
+                onClick={() => openSheet(wb.sheetId, { rev: wb.rev?.n })}
               >
                 Open full drawing
               </Button>
             </>
           )}
-          {evidence && (
+          {wb.evidence && (
             <details open>
               <summary className="cursor-pointer text-sm font-medium">
-                Drawing evidence · {sheet?.sheet}
+                Drawing evidence · {wb.sheet?.sheet}
               </summary>
               <p className="my-2 text-xs">
                 Click a note to attach it to the selected flight’s source
                 record. Check its view and meaning before entering dimensions.
               </p>
-              {!evidence.hasText && (
+              {!wb.evidence.hasText && (
                 <p className="text-xs">
                   Scanned page: trace visually and enter printed dimensions.
                   Automatic structural recognition is unavailable for scans.
                 </p>
               )}
-              {evidence.hold && (
+              {wb.evidence.hold && (
                 <p className="text-xs text-amber-700">
                   This sheet contains an ON HOLD note. Check the affected scope.
                 </p>
               )}
               <div className="max-h-52 overflow-auto space-y-2">
                 {[
-                  ["Elevation notes", evidence.elevations],
-                  ["Tread/run notes", evidence.runs],
-                  ["Total-rise notes", evidence.rises],
-                  ["Riser counts", evidence.risers.map(n => `${n} risers`)],
+                  ["Elevation notes", wb.evidence.elevations],
+                  ["Tread/run notes", wb.evidence.runs],
+                  ["Total-rise notes", wb.evidence.rises],
+                  ["Riser counts", wb.evidence.risers.map(n => `${n} risers`)],
                 ].map(([label, notes]) => (
                   <div key={String(label)}>
                     <b className="text-xs">{label}</b>
@@ -646,7 +406,7 @@ export function StairWorkbench({
                           key={i}
                           disabled={!current || !api.canEdit}
                           className="rounded border px-2 py-1 text-xs text-left hover:bg-muted disabled:opacity-50"
-                          onClick={() => chooseNote(note)}
+                          onClick={() => wb.chooseNote(note)}
                         >
                           {note}
                         </button>
@@ -661,7 +421,7 @@ export function StairWorkbench({
                 ))}
               </div>
               <div className="mt-3 space-y-2">
-                {evidence.elevations.map((note, i) => (
+                {wb.evidence.elevations.map((note, i) => (
                   <div
                     key={i}
                     className="flex flex-wrap items-center gap-2 text-xs"
@@ -679,10 +439,10 @@ export function StairWorkbench({
                         onClick={() => {
                           const value = elevationFromNote(note);
                           if (value != null)
-                            patch({
+                            wb.patch({
                               [key]: value,
                               source:
-                                `${current?.source}\n${sheet?.sheet} Rev ${rev?.n} p${page}: ${key} ${note}`.slice(
+                                `${current?.source}\n${wb.sheet?.sheet} Rev ${wb.rev?.n} p${wb.page}: ${key} ${note}`.slice(
                                   0,
                                   1000
                                 ),
@@ -694,7 +454,7 @@ export function StairWorkbench({
                     ))}
                   </div>
                 ))}
-                {evidence.runs.map((note, i) => (
+                {wb.evidence.runs.map((note, i) => (
                   <button
                     key={i}
                     disabled={!current || !api.canEdit || !runFromNote(note)}
@@ -702,12 +462,12 @@ export function StairWorkbench({
                     onClick={() => {
                       const value = runFromNote(note);
                       if (value)
-                        patch({
+                        wb.patch({
                           run: value.run,
                           risers: current?.risers ?? value.risers,
                           measuredTread: (value.run * 12) / (value.risers - 1),
                           source:
-                            `${current?.source}\n${sheet?.sheet} Rev ${rev?.n} p${page}: ${note}`.slice(
+                            `${current?.source}\n${wb.sheet?.sheet} Rev ${wb.rev?.n} p${wb.page}: ${note}`.slice(
                               0,
                               1000
                             ),
@@ -717,13 +477,13 @@ export function StairWorkbench({
                     Use run (infer risers only if blank): {note}
                   </button>
                 ))}
-                {evidence.runs.some(note => !runFromNote(note)) && (
+                {wb.evidence.runs.some(note => !runFromNote(note)) && (
                   <p className="text-xs text-amber-700">
                     Some tread equations could not be validated. Check the
                     drawing before entering those values manually.
                   </p>
                 )}
-                {evidence.rises.map((note, i) => {
+                {wb.evidence.rises.map((note, i) => {
                   const value = riseFromNote(note);
                   return (
                     <div key={i} className="rounded border p-2 text-xs">
@@ -740,12 +500,12 @@ export function StairWorkbench({
                           }
                           onClick={() => {
                             if (value && current?.bottom != null)
-                              patch({
+                              wb.patch({
                                 top: current.bottom + value.rise,
                                 risers: value.risers,
                                 measuredRise: value.rise,
                                 measuredRisers: value.risers,
-                                source: noteSource(note),
+                                source: wb.noteSource(note),
                               });
                           }}
                         >
@@ -762,12 +522,12 @@ export function StairWorkbench({
                           }
                           onClick={() => {
                             if (value && current?.top != null)
-                              patch({
+                              wb.patch({
                                 bottom: current.top - value.rise,
                                 risers: value.risers,
                                 measuredRise: value.rise,
                                 measuredRisers: value.risers,
-                                source: noteSource(note),
+                                source: wb.noteSource(note),
                               });
                           }}
                         >
@@ -783,14 +543,14 @@ export function StairWorkbench({
         </section>
         <section className="space-y-3 rounded-lg border p-3">
           <div className="flex flex-wrap gap-1">
-            {flights.map(f => (
+            {wb.flights.map(f => (
               <button
                 key={f.id}
-                aria-pressed={selected === f.id}
-                className={`rounded border px-2 py-1 text-xs ${selected === f.id ? "bg-primary text-primary-foreground" : ""}`}
+                aria-pressed={wb.selected === f.id}
+                className={`rounded border px-2 py-1 text-xs ${wb.selected === f.id ? "bg-primary text-primary-foreground" : ""}`}
                 onClick={() => {
-                  setSelected(f.id);
-                  setTrace([]);
+                  wb.setSelected(f.id);
+                  wb.setTrace([]);
                 }}
               >
                 {f.name} {f.confirmed ? "✓" : "· draft"}
@@ -806,7 +566,7 @@ export function StairWorkbench({
             <>
               <StairFlightForm
                 flight={current}
-                patch={patch}
+                patch={wb.patch}
                 canEdit={api.canEdit}
                 sheets={api.sheets.map(s => ({
                   id: s.id,
@@ -815,7 +575,7 @@ export function StairWorkbench({
                 }))}
                 openSheet={id => openSheet(id)}
               />
-              {errors
+              {wb.errors
                 .filter(e => !/^Set |^Top elevation/.test(e))
                 .map(e => (
                   <p
@@ -826,12 +586,12 @@ export function StairWorkbench({
                     Cannot draw this flight: {e}.
                   </p>
                 ))}
-              {!!warnings.length && (
+              {!!wb.warnings.length && (
                 <div
                   role="alert"
                   className="rounded border border-amber-500 p-2 text-xs"
                 >
-                  {warnings.map(w => (
+                  {wb.warnings.map(w => (
                     <p key={w}>{w}</p>
                   ))}
                   <p>
@@ -854,11 +614,11 @@ export function StairWorkbench({
                     variant="outline"
                     disabled={!api.canEdit}
                     onClick={() =>
-                      patch({
+                      wb.patch({
                         measuredRise: null,
                         measuredTread: null,
                         measuredRisers: null,
-                        source: noteSource(
+                        source: wb.noteSource(
                           "Cleared selected dimension checks; recheck against drawing"
                         ),
                       })
@@ -875,10 +635,10 @@ export function StairWorkbench({
                   maxLength={1000}
                   value={current.source}
                   disabled={!api.canEdit}
-                  onChange={e => patch({ source: e.target.value })}
+                  onChange={e => wb.patch({ source: e.target.value })}
                 />
               </label>
-              {isStale && (
+              {wb.isStale && (
                 <p role="alert" className="text-xs text-amber-700">
                   A newer source revision exists. Recheck this flight against
                   the current drawing.
@@ -889,12 +649,14 @@ export function StairWorkbench({
                   type="checkbox"
                   disabled={
                     !api.canEdit ||
-                    !!errors.length ||
-                    !!warnings.length ||
-                    !!isStale
+                    !!wb.errors.length ||
+                    !!wb.warnings.length ||
+                    !!wb.isStale
                   }
-                  checked={current.confirmed && !warnings.length && !isStale}
-                  onChange={e => patch({ confirmed: e.target.checked })}
+                  checked={
+                    current.confirmed && !wb.warnings.length && !wb.isStale
+                  }
+                  onChange={e => wb.patch({ confirmed: e.target.checked })}
                 />
                 4. Checked: the picture and the numbers match the drawings
               </label>
@@ -903,7 +665,9 @@ export function StairWorkbench({
                   size="sm"
                   variant="outline"
                   disabled={
-                    !api.canEdit || !!errors.length || flights.length >= 60
+                    !api.canEdit ||
+                    !!wb.errors.length ||
+                    wb.flights.length >= 60
                   }
                   onClick={() => {
                     const f = {
@@ -931,9 +695,9 @@ export function StairWorkbench({
                     f.landingOffset = 0;
                     f.source =
                       current.source + " · continuation; verify position";
-                    setFlights([...flights, f]);
-                    setSelected(f.id);
-                    setDirty(true);
+                    wb.setFlights([...wb.flights, f]);
+                    wb.setSelected(f.id);
+                    wb.setDirty(true);
                   }}
                 >
                   Continue from top
@@ -943,9 +707,9 @@ export function StairWorkbench({
                   variant="outline"
                   disabled={!api.canEdit}
                   onClick={() => {
-                    setFlights(flights.filter(f => f.id !== selected));
-                    setSelected("");
-                    setDirty(true);
+                    wb.setFlights(wb.flights.filter(f => f.id !== wb.selected));
+                    wb.setSelected("");
+                    wb.setDirty(true);
                   }}
                 >
                   Remove flight from draft
@@ -968,8 +732,8 @@ export function StairWorkbench({
                     min={0}
                     max={30}
                     step="any"
-                    value={returnGap}
-                    onChange={e => setReturnGap(Number(e.target.value))}
+                    value={wb.returnGap}
+                    onChange={e => wb.setReturnGap(Number(e.target.value))}
                   />
                 </label>
                 <div className="mt-2 flex gap-2">
@@ -980,16 +744,16 @@ export function StairWorkbench({
                       variant="outline"
                       disabled={
                         !api.canEdit ||
-                        !!errors.length ||
+                        !!wb.errors.length ||
                         current.landingDepth <= 0 ||
-                        flights.length >= 60 ||
-                        !Number.isFinite(returnGap) ||
-                        returnGap < 0 ||
-                        returnGap > 30
+                        wb.flights.length >= 60 ||
+                        !Number.isFinite(wb.returnGap) ||
+                        wb.returnGap < 0 ||
+                        wb.returnGap > 30
                       }
                       onClick={() => {
-                        const next = returnFlight(current, side, returnGap);
-                        if (next) appendFlight(next);
+                        const next = returnFlight(current, side, wb.returnGap);
+                        if (next) wb.appendFlight(next);
                       }}
                     >
                       Return to {side === 1 ? "left" : "right"} uphill
@@ -1005,14 +769,14 @@ export function StairWorkbench({
         <div className="flex flex-wrap items-center gap-2">
           <b className="mr-auto text-sm">
             3D stair preview ·{" "}
-            {flights.filter(f => !flightErrors(f).length).length} complete
+            {wb.flights.filter(f => !flightErrors(f).length).length} complete
             flights
           </b>
           <select
             aria-label="Visible stair flights"
             className="rounded border bg-background p-2 text-xs"
-            value={visible}
-            onChange={e => setVisible(e.target.value as "all" | "selected")}
+            value={wb.visible}
+            onChange={e => wb.setVisible(e.target.value as "all" | "selected")}
           >
             <option value="all">All flights</option>
             <option value="selected">Selected flight only</option>
@@ -1020,8 +784,8 @@ export function StairWorkbench({
           <select
             aria-label="Stair appearance"
             className="rounded border bg-background p-2 text-xs"
-            value={color}
-            onChange={e => setColor(e.target.value as typeof color)}
+            value={wb.color}
+            onChange={e => wb.setColor(e.target.value as typeof wb.color)}
           >
             <option value="steel">Realistic materials</option>
             <option value="sequence">Components</option>
@@ -1032,7 +796,7 @@ export function StairWorkbench({
               key={v}
               variant="outline"
               size="sm"
-              onClick={() => setCam({ v, n: Date.now() })}
+              onClick={() => wb.setCam({ v, n: Date.now() })}
             >
               {v === "3d"
                 ? "Perspective"
@@ -1045,50 +809,50 @@ export function StairWorkbench({
                       : "Fit"}
             </Button>
           ))}
-          <FullscreenButton active={fs.active} onToggle={fs.toggle} />
+          <FullscreenButton active={wb.fs.active} onToggle={wb.fs.toggle} />
         </div>
         <div
-          ref={fsRef}
+          ref={wb.fsRef}
           data-fs-bare
           className="relative h-[clamp(320px,calc(100vh-260px),1600px)] overflow-hidden rounded-xl border"
         >
           <FullscreenViewerBar
-            active={fs.active}
-            onExit={fs.exit}
+            active={wb.fs.active}
+            onExit={wb.fs.exit}
             views={(["fit", "top", "front", "side", "3d"] as const).map(v => ({
               label:
                 v === "3d" ? "Perspective" : v[0].toUpperCase() + v.slice(1),
-              onClick: () => setCam({ v, n: Date.now() }),
+              onClick: () => wb.setCam({ v, n: Date.now() }),
             }))}
           />
-          {!model.pieces.length ? (
+          {!wb.model.pieces.length ? (
             <div className="grid h-full place-items-center text-sm text-muted-foreground">
               Complete a flight’s dimensions to preview it.
             </div>
-          ) : noGL ? (
-            <PlanView model={model} sel={picked} onPick={setPicked} />
+          ) : wb.noGL ? (
+            <PlanView model={wb.model} sel={wb.picked} onPick={wb.setPicked} />
           ) : (
             <View3D
-              model={model}
-              sel={picked}
-              view={cam}
-              colorBy={color}
-              onPick={setPicked}
-              onNoGL={() => setNoGL(true)}
+              model={wb.model}
+              sel={wb.picked}
+              view={wb.cam}
+              colorBy={wb.color}
+              onPick={wb.setPicked}
+              onNoGL={() => wb.setNoGL(true)}
               label="Stair reconstruction preview"
             />
           )}
         </div>
-        {picked && (
+        {wb.picked && (
           <p className="text-xs">
-            {model.pieces.find(p => p.key === picked)?.mark}
+            {wb.model.pieces.find(p => p.key === wb.picked)?.mark}
           </p>
         )}
       </div>
       <p className="text-xs text-muted-foreground">
         Drag to orbit · Right-drag to pan · Scroll to zoom · Double-click to
         focus.{" "}
-        {dirty
+        {wb.dirty
           ? "Unsaved edits: held in this browser tab; save to keep them after closing the browser."
           : "Saved stair assemblies are restored when you return."}
       </p>
