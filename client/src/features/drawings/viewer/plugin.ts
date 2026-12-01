@@ -65,9 +65,7 @@ export type ViewerPlugin = {
   drag?: (v: ViewerCtx, handle: unknown, p: Pt) => void;
   drop?: (v: ViewerCtx, handle: unknown, p: Pt, moved: boolean) => void;
   /** extra lines drawn into "PDF with markups" (page units), with a caption list page */
-  pdf?: (
-    v: ViewerCtx
-  ) => {
+  pdf?: (v: ViewerCtx) => {
     lines: { a: Pt; b: Pt; color: string; width?: number }[];
     labels: { at: Pt; text: string; color: string }[];
     listTitle?: string;
