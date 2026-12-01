@@ -4,12 +4,9 @@ import { z } from "zod";
 import { PRIORITIES, RESPONSIBLE_PARTIES } from "@shared/domain";
 import { validateFormula } from "@shared/formula";
 import {
-  companies,
-  customFieldDefs,
   customFieldValues,
   deliveries,
   drawingSheets,
-  projectCompanies,
   projects,
   tasks,
   users,
@@ -20,12 +17,7 @@ import {
   wfStates,
   wfTransitions,
 } from "../../drizzle/schema";
-import {
-  adminProcedure,
-  createCallerFactory,
-  protectedProcedure,
-  router,
-} from "../_core/trpc";
+import { adminProcedure, protectedProcedure, router } from "../_core/trpc";
 import { db } from "../db";
 import { effectivePrivileges } from "../security/access";
 import {
@@ -51,71 +43,16 @@ import {
   transitionItem,
   validateItemLinks,
 } from "../services/wf";
-import { projectsRouter } from "./projects";
 import { bad, getProjectOr404, zDayOpt, zId, zText } from "./_util";
-
-const enumOf = <T extends Record<string, string>>(o: T) =>
-  z.enum(Object.keys(o) as [string, ...string[]]);
-type Ctx = Parameters<typeof sec>[0];
-
-/** Can the user see items of this app on this project (or globally for global apps)? */
-async function assertItemAccess(
-  ctx: Ctx,
-  app: { scope: string },
-  projectId: number | null,
-  privilege: "log.view" | "log.create" | "log.edit" | "log.transition"
-) {
-  if (app.scope === "global") {
-    await requirePriv(ctx, "bid.manage");
-    return;
-  }
-  if (!projectId) bad("Choose a job");
-  await requirePriv(ctx, privilege, projectId);
-}
-
-async function loadItem(id: number) {
-  const d = await db();
-  const [item] = await d
-    .select()
-    .from(wfItems)
-    .where(eq(wfItems.id, id))
-    .limit(1);
-  if (!item)
-    throw new TRPCError({ code: "NOT_FOUND", message: "Log item not found" });
-  return item;
-}
-
-async function finFor(ctx: Ctx, projectId: number | null) {
-  if (projectId) return hasPriv(ctx, "project.financials", projectId);
-  return ctx.user.role === "admin" || (await hasPriv(ctx, "bid.manage"));
-}
-
-const itemFields = {
-  title: zText(255).min(1),
-  description: z.string().max(20000).nullable(),
-  priority: enumOf(PRIORITIES),
-  assigneeId: zId.nullable(),
-  responsibleParty: enumOf(RESPONSIBLE_PARTIES).nullable(),
-  dueDate: zDayOpt,
-  linkedTaskId: zId.nullable(),
-  linkedDeliveryId: zId.nullable(),
-};
-
-/** Designer guard: every referenced state must belong to the app being edited. */
-async function assertStatesInApp(
-  appId: number,
-  stateIds: (number | null | undefined)[]
-) {
-  const ids = stateIds.filter((x): x is number => typeof x === "number");
-  if (!ids.length) return;
-  const d = await db();
-  const rows = await d
-    .select({ id: wfStates.id, appId: wfStates.appId })
-    .from(wfStates)
-    .where(inArray(wfStates.id, ids));
-  if (rows.length !== new Set(ids).size || rows.some(r => r.appId !== appId))
-    bad("State does not belong to this log type");
-}
+import {
+  enumOf,
+  assertItemAccess,
+  loadItem,
+  finFor,
+  itemFields,
+  assertStatesInApp,
+} from "./wfProcedures/shared";
+import { bidsProcedures } from "./wfProcedures/bids";
 
 export const wfRouter = router({
   app: protectedProcedure
@@ -579,91 +516,6 @@ export const wfRouter = router({
       .orderBy(asc(projects.code), asc(projects.name));
   }),
 
-  /** Bid pipeline: create a job from an awarded bid and close the bid as Converted. */
-  convertBid: protectedProcedure
-    .input(
-      z.object({
-        id: zId,
-        code: zText(32).nullable().optional(),
-        name: zText(255).min(1).optional(),
-        startDate: zDayOpt,
-        deadline: zDayOpt,
-        sequenceCount: z.number().int().min(1).max(40).default(4),
-      })
-    )
-    .mutation(async ({ ctx, input }) => {
-      const item = await loadItem(input.id);
-      const app = await getApp(item.appId);
-      if (app.key !== "bid") bad("Only bids can be converted to jobs");
-      await requirePriv(ctx, "bid.manage");
-      await requirePriv(ctx, "project.create");
-      const { states } = await getAppStructure(app.id);
-      const cur = states.find(x => x.id === item.stateId);
-      if (!(app.config?.convertStates ?? []).includes(cur?.name ?? ""))
-        bad("Only awarded bids can be converted");
-      const vals = (await getValues("app:bid", [item.id])).get(item.id) ?? {};
-      const d = await db();
-      const links: { companyId: number; role: "gc" }[] = [];
-      const gcName =
-        typeof vals.gc_name === "string" ? vals.gc_name.trim() : "";
-      if (gcName) {
-        const [existing] = await d
-          .select()
-          .from(companies)
-          .where(eq(companies.name, gcName))
-          .limit(1);
-        const companyId =
-          existing?.id ??
-          (
-            await d
-              .insert(companies)
-              .values({ name: gcName, type: "gc" })
-              .$returningId()
-          )[0].id;
-        links.push({ companyId, role: "gc" });
-      }
-      const caller = createCallerFactory(projectsRouter)(ctx as never);
-      const num = (v: unknown) =>
-        typeof v === "number" && Number.isFinite(v) ? v : 0;
-      const { id: projectId } = await caller.create({
-        name: input.name ?? item.title,
-        code: input.code ?? null,
-        description:
-          [
-            item.description,
-            typeof vals.scope_notes === "string"
-              ? `Scope notes: ${vals.scope_notes}`
-              : null,
-          ]
-            .filter(Boolean)
-            .join("\n\n") || null,
-        projectType:
-          typeof vals.project_type === "string" ? vals.project_type : null,
-        siteAddress: typeof vals.location === "string" ? vals.location : null,
-        totalTons: num(vals.est_tons),
-        contractValue: num(vals.est_value),
-        budget:
-          num(vals.est_value) *
-          (1 - Math.min(90, num(vals.est_margin_pct)) / 100),
-        startDate: input.startDate ?? null,
-        deadline: input.deadline ?? null,
-        state: "draft",
-        template: "erection",
-        sequenceCount: input.sequenceCount,
-        companies: links,
-      });
-      const to = states.find(
-        x => x.name === (app.config?.convertToStateName ?? "Converted")
-      );
-      if (to)
-        await transitionItem(ctx, item.id, {
-          toStateId: to.id,
-          auto: true,
-          comment: `Converted to job #${projectId}`,
-        });
-      return { projectId };
-    }),
-
   /* ---------------- Designer (admin) ---------------- */
   designer: router({
     upsertApp: adminProcedure
@@ -986,32 +838,5 @@ export const wfRouter = router({
       return d.select().from(wfApps).orderBy(asc(wfApps.sortOrder));
     }),
   }),
-
-  /** Responsible-party companies on a job (for pre-filling logs). */
-  jobCompanies: protectedProcedure
-    .input(z.object({ projectId: zId }))
-    .query(async ({ ctx, input }) => {
-      await requirePriv(ctx, "project.view", input.projectId);
-      const d = await db();
-      return d
-        .select({
-          role: projectCompanies.role,
-          companyId: companies.id,
-          name: companies.name,
-        })
-        .from(projectCompanies)
-        .innerJoin(companies, eq(companies.id, projectCompanies.companyId))
-        .where(eq(projectCompanies.projectId, input.projectId));
-    }),
-
-  fieldDefsFor: protectedProcedure
-    .input(z.object({ appKey: z.string() }))
-    .query(async ({ input }) => {
-      const d = await db();
-      return d
-        .select()
-        .from(customFieldDefs)
-        .where(eq(customFieldDefs.entityType, `app:${input.appKey}`))
-        .orderBy(asc(customFieldDefs.sortOrder));
-    }),
+  ...bidsProcedures,
 });
