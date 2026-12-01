@@ -13,6 +13,7 @@ import { createMcpRouter } from "../api/mcp";
 import { startJobs } from "../jobs";
 import { registerDrawingFiles } from "../drawingFiles";
 import { registerModelImportFiles } from "../modelImportFiles";
+import { registerEmailRoutes } from "../emailRoutes";
 import { registerExportRoutes } from "../exportRoutes";
 import { prepareLocal, isLocal, isSelfHosted } from "../local";
 import {
@@ -121,7 +122,11 @@ async function startServer() {
   // (which are checked per procedure). Sign-in and public configuration always answer.
   if (sharedHosting())
     app.use("/api", (req, res, next) => {
-      if (/^\/(trpc|auth|oidc|oauth|platform|health|mcp)(\/|$)/.test(req.path))
+      if (
+        /^\/(trpc|auth|oidc|oauth|platform|health|mcp|email)(\/|$)/.test(
+          req.path
+        )
+      )
         return next();
       const denied = httpAccessError({ method: req.method });
       if (denied) return void res.status(denied.status).json(denied);
@@ -177,6 +182,7 @@ async function startServer() {
   registerDrawingFiles(app);
   registerModelImportFiles(app);
   registerExportRoutes(app);
+  registerEmailRoutes(app);
   // REST API v2 (bearer tokens)
   app.use(
     "/api/v2",

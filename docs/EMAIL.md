@@ -36,7 +36,38 @@ administrator of the organization:
 Messages are not saved to the mailbox's Sent Items. Not yet proven against a real Microsoft 365
 organization; the code is tested against a stand-in for Microsoft's API.
 
+## Live setup (steelbuild-pro.com, Resend)
+
+The platform sends from one address on its own domain, for every company:
+`MAIL_FROM` = `SteelBuild Pro <notifications@steelbuild-pro.com>`. Mail reaches any address on a
+person's user profile (company domain, Gmail, Outlook). Each message shows who caused it
+("Nick Lortz via SteelBuild Pro") and replies go to that person.
+
+1. Resend → Domains → add `steelbuild-pro.com`. Its records are new names only: TXT
+   `resend._domainkey`, CNAME `rsend` and CNAME `send` (DNS only). Existing MX and TXT records are
+   not changed.
+2. Resend → API keys → a key with **Sending access**, limited to `steelbuild-pro.com`.
+3. Railway → web → Variables: `SMTP_URL` = `smtps://resend:<key>@smtp.resend.com:465` and
+   `MAIL_FROM` as above.
+4. Invite yourself and confirm the email arrives and is not marked as spam.
+
 ## What is sent
+
+**Notifications.** Every in-app notification can also go by email: mentions, assignments,
+approvals, RFI response due, late deliveries, delay-notice windows, drawing review and change order
+status are emailed by default; scheduled reports and other updates stay in the app unless turned
+on. Each person chooses per category in Settings → Notifications ("In the app", "By email"), plus
+the daily digest by email. Administrators set the starting choice for everyone in Admin → User
+defaults. A category switched off in the app is never emailed. Email is sent after the action is
+saved, so a slow or failing provider never slows or fails the action.
+
+**Stopping email.** Every notification email has a "Stop these emails" link (and one-click
+unsubscribe in mail apps over SMTP). It turns off that one category for that one person. Opening the
+link only shows a button, so link-scanning mail filters change nothing. Links are signed with the
+company's session secret.
+
+**Not yet:** bounce handling. A wrong address fails quietly (logged without the address). Next step
+is Resend's webhook to flag bounced addresses to the company administrator.
 
 **Invitation links (shared hosting).** When an administrator creates an invitation, the join link is emailed to the invited address. The same link is still shown once to the administrator, so nothing depends on delivery: if the provider refuses the message, the invitation still exists and the administrator can copy the link. Emailing the link grants nothing by itself. The invited person must still sign in, and an administrator must still approve the claim.
 

@@ -142,6 +142,13 @@ async function sendWithGraph(config: GraphMailConfig, mail: Mail) {
             ? { contentType: "HTML", content: mail.html }
             : { contentType: "Text", content: mail.text },
           toRecipients: [{ emailAddress: { address: oneLine(mail.to) } }],
+          ...(validReplyTo(mail.replyTo)
+            ? {
+                replyTo: [
+                  { emailAddress: { address: validReplyTo(mail.replyTo) } },
+                ],
+              }
+            : {}),
         },
         saveToSentItems: false,
       }),
@@ -159,7 +166,31 @@ async function sendWithGraph(config: GraphMailConfig, mail: Mail) {
   }
 }
 
-export type Mail = { to: string; subject: string; text: string; html?: string };
+export type Mail = {
+  to: string;
+  subject: string;
+  text: string;
+  html?: string;
+  /** Shown as the sender's name, for example "Nick Lortz via SteelBuild Pro". The address stays MAIL_FROM. */
+  fromName?: string;
+  /** Where replies go, usually the person whose action sent the email. */
+  replyTo?: string;
+  /** One-click unsubscribe address (List-Unsubscribe); SMTP only, Microsoft does not allow the header. */
+  unsubscribeUrl?: string;
+};
+
+const EMAIL = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
+/** A display name safe for a From header: one line, no quotes or angle brackets, at most 80 characters. */
+export const displayName = (value: string) =>
+  value
+    .replace(/[\r\n"<>\\]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80);
+const validReplyTo = (value?: string) => {
+  const v = value?.trim();
+  return v && EMAIL.test(v) ? v : undefined;
+};
 
 type Transport = { sendMail(message: object): Promise<unknown> };
 const defaultTransport = (url: string): Transport =>
@@ -192,12 +223,24 @@ export async function sendMail(mail: Mail): Promise<boolean> {
   }
   const config = mailConfig();
   if (!config) return false;
+  const sender = /[^\s@<]+@[^\s@>]+\.[^\s@>]+/.exec(config.from)![0];
+  const name = mail.fromName ? displayName(mail.fromName) : "";
+  const replyTo = validReplyTo(mail.replyTo);
   await transportFactory(config.url).sendMail({
-    from: config.from,
+    from: name ? { name, address: sender } : config.from,
     to: oneLine(mail.to),
     subject: oneLine(mail.subject).slice(0, 200),
     text: mail.text,
     html: mail.html,
+    ...(replyTo ? { replyTo } : {}),
+    ...(mail.unsubscribeUrl
+      ? {
+          headers: {
+            "List-Unsubscribe": `<${oneLine(mail.unsubscribeUrl)}>`,
+            "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+          },
+        }
+      : {}),
   });
   return true;
 }

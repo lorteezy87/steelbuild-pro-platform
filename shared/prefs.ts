@@ -113,6 +113,10 @@ const notifications = z.object({
     enabled: z.boolean(),
     hour: z.number().int().min(0).max(23),
   }),
+  /** Which categories also arrive by email. Missing key = on, except those off in DEFAULT_PREFS. */
+  emailEvents: z.partialRecord(z.enum(NOTIFY_EVENT_KEYS), z.boolean()),
+  /** Send the daily digest by email as well. */
+  emailDigest: z.boolean(),
 });
 
 /** Display only; never part of a saved lift plan or its safety evaluation. */
@@ -190,6 +194,9 @@ export const DEFAULT_PREFS: Prefs = {
     events: {},
     quietHours: { enabled: false, start: "20:00", end: "06:00" },
     digest: { enabled: false, hour: 6 },
+    // Scheduled reports and general updates stay in the app unless a person turns them on.
+    emailEvents: { report: false, other: false },
+    emailDigest: false,
   },
   liftOverlays: { ...DEFAULT_LIFT_OVERLAYS },
   defaultViews: {},
@@ -212,6 +219,10 @@ export const prefsPatchSchema = z
           .optional(),
         quietHours: notifications.shape.quietHours.optional(),
         digest: notifications.shape.digest.optional(),
+        emailEvents: z
+          .partialRecord(z.enum(NOTIFY_EVENT_KEYS), z.boolean())
+          .optional(),
+        emailDigest: z.boolean().optional(),
       })
       .strict()
       .optional(),
@@ -256,7 +267,10 @@ export function sanitizeOverrides(raw: unknown): PrefsPatch {
     for (const [k, v] of Object.entries(value)) {
       const leaf = shape[k];
       if (!leaf) continue;
-      if (section === "notifications" && k === "events") {
+      if (
+        section === "notifications" &&
+        (k === "events" || k === "emailEvents")
+      ) {
         const ev: Obj = {};
         if (isObj(v))
           for (const [e, on] of Object.entries(v))
@@ -265,7 +279,7 @@ export function sanitizeOverrides(raw: unknown): PrefsPatch {
               typeof on === "boolean"
             )
               ev[e] = on;
-        if (Object.keys(ev).length) sec.events = ev;
+        if (Object.keys(ev).length) sec[k] = ev;
         continue;
       }
       if (leaf.safeParse(v).success) sec[k] = v;
@@ -290,8 +304,12 @@ export function mergeOverrides(
       if (section === "defaultViews") {
         if (v === null) delete cur[k];
         else cur[k] = v;
-      } else if (section === "notifications" && k === "events" && isObj(v)) {
-        cur.events = { ...(isObj(cur.events) ? cur.events : {}), ...v };
+      } else if (
+        section === "notifications" &&
+        (k === "events" || k === "emailEvents") &&
+        isObj(v)
+      ) {
+        cur[k] = { ...(isObj(cur[k]) ? cur[k] : {}), ...v };
       } else {
         cur[k] = v;
       }
@@ -323,8 +341,12 @@ export function resolvePrefs(company: unknown, user: unknown): Prefs {
       if (!isObj(l)) continue;
       const target = out[section] as Obj;
       for (const [k, v] of Object.entries(l)) {
-        if (section === "notifications" && k === "events" && isObj(v))
-          target.events = { ...(target.events as Obj), ...v };
+        if (
+          section === "notifications" &&
+          (k === "events" || k === "emailEvents") &&
+          isObj(v)
+        )
+          target[k] = { ...(target[k] as Obj), ...v };
         else if (section === "defaultViews") target[k] = v;
         else target[k] = v;
       }
@@ -336,6 +358,17 @@ export function resolvePrefs(company: unknown, user: unknown): Prefs {
 /** Whether an in-app notification of this kind should be created for the user. */
 export function wantsNotification(prefs: Prefs, kind: NotifyEvent): boolean {
   return prefs.notifications.events[kind] !== false;
+}
+
+/**
+ * Whether a notification of this kind should also be emailed. Email is a copy of the in-app
+ * notification, so a category switched off in the app is never emailed.
+ */
+export function wantsEmail(prefs: Prefs, kind: NotifyEvent): boolean {
+  return (
+    wantsNotification(prefs, kind) &&
+    prefs.notifications.emailEvents[kind] !== false
+  );
 }
 
 /** Legacy notifications have no kind column. New notifications retain exact kinds in settings sidecars. */

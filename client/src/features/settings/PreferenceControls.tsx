@@ -84,6 +84,9 @@ export function PreferenceControls({
     staleTime: 60_000,
   });
   const menu = useMenuChoices(company);
+  const emailStatus = trpc.prefs.emailStatus.useQuery(undefined, {
+    staleTime: 300_000,
+  });
   const [jobId, setJobId] = useState("");
   const [zoneError, setZoneError] = useState("");
   const order = [
@@ -608,18 +611,31 @@ export function PreferenceControls({
       bodyClassName="space-y-6 p-5"
     >
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {NOTIFY_EVENTS.map(e =>
-          field(
+        {NOTIFY_EVENTS.map(e => {
+          const inApp = n.events[e.key] !== false;
+          const email = inApp && n.emailEvents[e.key] !== false;
+          return field(
             e.label,
-            n.events[e.key] !== false,
-            dn.events[e.key] !== false,
-            check(
-              `Receive ${e.label.toLowerCase()}`,
-              n.events[e.key] !== false,
-              on => onChange({ notifications: { events: { [e.key]: on } } })
-            )
-          )
-        )}
+            [inApp, n.emailEvents[e.key] !== false],
+            [dn.events[e.key] !== false, dn.emailEvents[e.key] !== false],
+            <div className="flex flex-wrap gap-x-4">
+              {check("In the app", inApp, on =>
+                onChange({ notifications: { events: { [e.key]: on } } })
+              )}
+              <span className={inApp ? undefined : "opacity-50"}>
+                {check("By email", email, on =>
+                  onChange({
+                    notifications: {
+                      // Email is a copy of the in-app notice, so turning email on turns that on too.
+                      ...(on && !inApp ? { events: { [e.key]: true } } : {}),
+                      emailEvents: { [e.key]: on },
+                    },
+                  })
+                )}
+              </span>
+            </div>
+          );
+        })}
       </div>
       <div className="grid gap-6 sm:grid-cols-2">
         <div className="space-y-3">
@@ -668,6 +684,21 @@ export function PreferenceControls({
             ),
             "Previous 24 hours of unread updates, once daily. Uses your timestamp zone, or the company zone when blank."
           )}
+          {field(
+            "Digest by email",
+            n.emailDigest,
+            dn.emailDigest,
+            check("Also email my daily digest", n.emailDigest, on =>
+              onChange({
+                notifications: {
+                  emailDigest: on,
+                  ...(on && !n.digest.enabled
+                    ? { digest: { ...n.digest, enabled: true } }
+                    : {}),
+                },
+              })
+            )
+          )}
           {select(
             "Digest hour",
             String(n.digest.hour),
@@ -687,7 +718,11 @@ export function PreferenceControls({
         </div>
       </div>
       <p className="text-sm text-muted-foreground">
-        Email delivery isn't available until an email provider is connected.
+        {emailStatus.data?.available === false
+          ? "Email is not set up for this company yet. These choices are saved and take effect once it is."
+          : company
+            ? "Email goes to each person's address on their user profile. Every email has a link to stop that kind, and people can change these for themselves."
+            : "Email goes to the address on your user profile. Every email has a link to stop that kind."}
       </p>
     </Panel>
   );

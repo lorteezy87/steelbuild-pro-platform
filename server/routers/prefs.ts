@@ -1,7 +1,8 @@
+import { mailEnabled } from "../services/mail";
 import { TRPCError } from "@trpc/server";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { projects, settings, userPrefs, users } from "../../drizzle/schema";
+import { projects, settings, users } from "../../drizzle/schema";
 import { adminProcedure, protectedProcedure, router } from "../_core/trpc";
 import {
   loadCompanyDefaults,
@@ -18,9 +19,9 @@ import {
   resetOverrides,
   resolvePrefs,
   sanitizeOverrides,
-  type PrefsPatch,
   type PrefsSection,
 } from "@shared/prefs";
+import { writeOverrides } from "../services/prefsWrite";
 
 async function snapshot(userId: number) {
   const [row, company] = await Promise.all([
@@ -36,52 +37,6 @@ async function snapshot(userId: number) {
   };
 }
 
-const isDuplicate = (e: unknown) => {
-  const err = e as { code?: string; cause?: { code?: string } } | null;
-  return err?.code === "ER_DUP_ENTRY" || err?.cause?.code === "ER_DUP_ENTRY";
-};
-
-/**
- * Write new sparse overrides with optimistic concurrency. Patches merge leaf by
- * leaf, so on a concurrent write we re-read and re-apply instead of failing.
- */
-async function writeOverrides(
-  userId: number,
-  change: (current: PrefsPatch) => PrefsPatch
-) {
-  const d = await db();
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const row = await loadPrefsRow(userId);
-    const next = change(sanitizeOverrides(row?.prefs ?? {}));
-    if (!row) {
-      try {
-        await d
-          .insert(userPrefs)
-          .values({
-            userId,
-            prefs: next as Record<string, unknown>,
-            version: 1,
-          });
-        return;
-      } catch (e) {
-        if (isDuplicate(e)) continue; // created concurrently: retry as an update
-        throw e;
-      }
-    }
-    const [res] = await d
-      .update(userPrefs)
-      .set({ prefs: next as Record<string, unknown>, version: row.version + 1 })
-      .where(
-        and(eq(userPrefs.userId, userId), eq(userPrefs.version, row.version))
-      );
-    if (res.affectedRows === 1) return;
-  }
-  throw new TRPCError({
-    code: "CONFLICT",
-    message: "Settings were changed in another window. Reload and try again.",
-  });
-}
-
 const sectionInput = z.enum(
   PREFS_SECTIONS as [PrefsSection, ...PrefsSection[]]
 );
@@ -90,6 +45,9 @@ const sectionInput = z.enum(
 export const prefsRouter = router({
   /** Effective settings, the user's own overrides, the company defaults and the row version. */
   get: protectedProcedure.query(({ ctx }) => snapshot(ctx.user.id)),
+
+  /** Whether email can be sent at all, so the settings screen can say so. */
+  emailStatus: protectedProcedure.query(() => ({ available: mailEnabled() })),
 
   /** Reuse the dashboard router's sharing/access policy; only expose visible jobs. */
   homeChoices: protectedProcedure.query(async ({ ctx }) => {

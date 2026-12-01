@@ -3,6 +3,7 @@ import { notifications, settings, users } from "../../drizzle/schema";
 import { getSetting } from "../bootstrap";
 import { db } from "../db";
 import { loadPrefsFor } from "./prefs";
+import { queueNotificationEmail } from "./notificationEmail";
 import {
   inferNotificationKind,
   NOTIFY_EVENTS,
@@ -95,6 +96,7 @@ export async function runNotificationDigests(): Promise<void> {
       org.timezone
     );
     if (!timing.due) continue;
+    let made: { title: string; body: string; link: string } | null = null;
     await d.transaction(async tx => {
       // INSERT IGNORE is atomic on settings' primary key. Rollback also removes the claim on failure.
       const [claim] = await tx
@@ -144,12 +146,14 @@ export async function runNotificationDigests(): Promise<void> {
           };
         });
       // Direct insert intentionally bypasses event toggles: digest.enabled is the only opt-in.
-      await tx.insert(notifications).values({
-        userId: person.id,
+      made = {
         title: `Daily digest · ${timing.day}`,
         body: digestContent(content),
         link: "/settings?notifications=1",
-      });
+      };
+      await tx.insert(notifications).values({ userId: person.id, ...made });
     });
+    // Email copy after the digest is saved; emailNotification checks the person's emailDigest switch.
+    if (made) queueNotificationEmail([person.id], made, "digest");
   }
 }

@@ -14,8 +14,12 @@ import {
 } from "../../drizzle/schema";
 import { db } from "../db";
 import { enqueueEvent } from "../webhooks/dispatcher";
+import { queueNotificationEmail, type Actor } from "./notificationEmail";
 
-type EvCtx = { user: { id: number; name: string | null }; quiet?: boolean };
+type EvCtx = {
+  user: { id: number; name: string | null; email?: string | null };
+  quiet?: boolean;
+};
 
 export async function logActivity(
   ctx: EvCtx,
@@ -43,7 +47,8 @@ export async function notify(
   await notifyUsers(
     userIds.filter(x => x !== ctx.user.id),
     n,
-    kind
+    kind,
+    ctx.user
   );
 }
 
@@ -55,7 +60,9 @@ export async function notify(
 export async function notifyUsers(
   userIds: (number | null | undefined)[],
   n: { title: string; body?: string; link?: string },
-  kind: NotifyEvent = "other"
+  kind: NotifyEvent = "other",
+  /** The person whose action caused this; email replies go to them. */
+  actor?: Actor | null
 ): Promise<number[]> {
   const ids = Array.from(
     new Set(userIds.filter((x): x is number => typeof x === "number" && x > 0))
@@ -89,6 +96,7 @@ export async function notifyUsers(
         }))
       );
   });
+  queueNotificationEmail(keep, n, kind, actor);
   return keep;
 }
 
