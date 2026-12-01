@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { useRefData } from "@/lib/ref";
 import { Button } from "@/components/ui/button";
+import { ConfirmButton } from "@/components/ks/Controls";
 import { Input } from "@/components/ui/input";
 import { Panel, PageHeader, Loading, ErrorState } from "@/components/ks/Layout";
 import { JobFormDrawer } from "@/features/jobs/JobFormDrawer";
@@ -20,12 +21,83 @@ export default function GettingStarted() {
         subtitle="A clear path from company setup to your first approved field report. Return here whenever you need."
       />
       <div className="space-y-5 p-4 md:p-6">
+        {isAdmin && <ExampleJob />}
         {isAdmin ? <CompanySetup /> : <TeamGuide />}
         <Panel title="Billing" bodyClassName="p-4">
           <BillingNote />
         </Panel>
       </div>
     </div>
+  );
+}
+/** A removable job to look around in before entering real work (server/services/exampleJob.ts). */
+function ExampleJob() {
+  const q = trpc.onboarding.exampleJob.useQuery();
+  const utils = trpc.useUtils();
+  const refresh = () => utils.invalidate();
+  const load = trpc.onboarding.loadExampleJob.useMutation({
+    onSuccess: async () => {
+      await refresh();
+      toast.success("Example job added");
+    },
+    onError: e => toast.error(e.message),
+  });
+  const remove = trpc.onboarding.removeExampleJob.useMutation({
+    onSuccess: async () => {
+      await refresh();
+      toast.success("Example job removed");
+    },
+    onError: e => toast.error(e.message),
+  });
+  if (!q.data) return null;
+  const id = q.data.projectId;
+  return (
+    <Panel title="Look around first" bodyClassName="space-y-3 p-4">
+      {id === null ? (
+        <>
+          <p className="text-sm text-muted-foreground">
+            Add one example job with a schedule, three sequences and their
+            loads, so the schedule, look-ahead and deliveries have something in
+            them. It adds no people and no hours, and you can remove it here at
+            any time.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={load.isPending}
+            onClick={() => load.mutate()}
+          >
+            {load.isPending ? "Adding…" : "Add the example job"}
+          </Button>
+        </>
+      ) : (
+        <>
+          <p className="text-sm text-muted-foreground">
+            The example job is in your workspace. Nothing in it is real. Remove
+            it before you approve a daily report on it: a job with approved
+            reports is kept as a record and can no longer be deleted.
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              className="text-sm font-medium underline"
+              href={`/jobs/${id}`}
+            >
+              Open the example job
+            </Link>
+            <ConfirmButton
+              title="Remove the example job?"
+              body="This deletes the example job, its schedule and its loads, and the two example companies. Your own jobs are not touched."
+              confirmLabel="Remove example job"
+              destructive
+              disabled={remove.isPending}
+              onConfirm={() => remove.mutate()}
+            >
+              Remove the example job
+            </ConfirmButton>
+          </div>
+        </>
+      )}
+    </Panel>
   );
 }
 function CompanySetup() {

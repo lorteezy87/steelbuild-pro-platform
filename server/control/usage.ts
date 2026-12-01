@@ -1,4 +1,5 @@
 import type mysql from "mysql2/promise";
+import { EXAMPLE_JOB_CODE } from "../../shared/exampleJob";
 
 /**
  * How much one company uses the product, read from its own database. Read-only.
@@ -73,7 +74,9 @@ export async function companyUsage(
     [end, end]
   );
   const [[jobs]] = await db.query<Rows>(
-    "SELECT COUNT(*) AS n FROM projects WHERE state = 'active'"
+    // The removable example job (services/exampleJob.ts) is not the company's work.
+    "SELECT COUNT(*) AS n FROM projects WHERE state = 'active' AND (code IS NULL OR code <> ?)",
+    [EXAMPLE_JOB_CODE]
   );
   const [[span]] = await db.query<Rows>(
     "SELECT DATE(MIN(createdAt)) AS firstAt, DATE(MAX(createdAt)) AS lastAt FROM activities WHERE userId IS NOT NULL"

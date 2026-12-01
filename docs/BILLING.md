@@ -19,6 +19,16 @@ Prices are set in Stripe, not in code.
 | Internal   | No limit        | Yes                       | Yes      | Yes       | Yes              | $50 / month         |
 
 Every plan includes scheduling, daily reports, drawings, deliveries, lift plans, time and expenses.
+
+**Office seats and field sign-ins.** The "Sign-in seats" column counts office seats: administrators,
+and anyone whose access type is Full or Logs Only. These are the seats that are billed. People whose
+access type is Team Member or Timesheet Only are field sign-ins and are not billed: they turn in
+daily reports, deliveries, progress and their own hours, and can never see money, approve or edit
+the schedule (`ACCESS_TYPE_CAPS` in `shared/domain.ts`). Each office seat allows 10 field sign-ins
+(`FIELD_SEATS_PER_SEAT`); the trial allows 10 in all; Internal has no limit. An administrator is
+always an office seat, whatever the access type. A foreman who accepts an invitation joins as a
+Team Member. Override per plan with `fieldSeats` in `PLAN_OVERRIDES` (a number, `"per_seat"` or
+`null`). The rule is `seatKindOf` in `shared/plans.ts`.
 Internal is for operator-owned companies and is never billed.
 
 Change the packaging without a code change:
@@ -29,7 +39,7 @@ PLAN_OVERRIDES={"pro":{"seats":2,"modules":["assistant","financials"]},"team":{"
 
 Team starts at 3 seats and Enterprise at 10 (`minSeats`). Checkout refuses fewer. The Stripe customer portal has its own quantity limits; set the same minimums there (Settings → Billing → Customer portal → Subscriptions → quantity limits), because a seat change made in the portal does not pass through this check.
 
-Adjustable per plan: `label`, `seats`, `minSeats` (a number, `"subscription"`, or `null` for no limit),
+Adjustable per plan: `label`, `seats`, `minSeats`, `fieldSeats` (a number, `"subscription"`, or `null` for no limit),
 `modules` (`financials`, `model`, `assistant`, `integrations`), `assistantBudgetUsd`. A malformed
 value stops the server at startup.
 
@@ -138,13 +148,13 @@ Checkout refuses to sell fewer seats than are already in use.
 
 ## What the server enforces
 
-| State                                                              | Result                                                                                                                                                                             |
-| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Active, trialing, or past due                                      | Full access to the plan. Past due keeps access while Stripe is still retrying the card.                                                                                            |
-| Cancelled, unpaid, payment never completed, paused, or trial ended | **Read-only.** Everyone can still sign in, read and export. Every change is refused by the API, except billing and personal display settings. A banner says why.                   |
-| Suspended by the operator                                          | **Blocked.** Only billing and sign-out respond.                                                                                                                                    |
-| Module not on the plan                                             | That part of the API refuses reads and writes with "not included in the … plan". The REST API (`/api/v2`) counts as the `integrations` module.                                     |
-| All seats in use                                                   | Adding a person who can sign in, approving an invitation, or re-activating someone is refused. Crew kept only for time and cost records (access type "Passive") do not use a seat. |
+| State                                                              | Result                                                                                                                                                                                                                                      |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Active, trialing, or past due                                      | Full access to the plan. Past due keeps access while Stripe is still retrying the card.                                                                                                                                                     |
+| Cancelled, unpaid, payment never completed, paused, or trial ended | **Read-only.** Everyone can still sign in, read and export. Every change is refused by the API, except billing and personal display settings. A banner says why.                                                                            |
+| Suspended by the operator                                          | **Blocked.** Only billing and sign-out respond.                                                                                                                                                                                             |
+| Module not on the plan                                             | That part of the API refuses reads and writes with "not included in the … plan". The REST API (`/api/v2`) counts as the `integrations` module.                                                                                              |
+| All seats in use                                                   | Adding a person to that allowance (office or field), approving an invitation, re-activating someone, or moving someone from field to office is refused. Crew kept only for time and cost records (access type "Passive") do not use a seat. |
 
 Known gap: a module that is not on the plan is refused by the server, but its menu entry is still
 shown and opens to an error message. Hiding those entries is a client-only follow-up.

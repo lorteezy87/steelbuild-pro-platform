@@ -70,6 +70,9 @@ A company counts as onboarded when all of these are true, from its own records:
 3. `node dist/control.js backups`. Every company has a backup from the last 24 hours.
 4. Add a line to the pilot log.
 
+5. `node dist/control.js funnel`. For each pilot company, `nextStep` is what to help with this
+   week, and `daysSinceProgress` over 7 means it has stalled.
+
 ## What to fix during the pilot
 
 Only blockers: something that stops a pilot company's weekly use, loses or exposes data, or gives a

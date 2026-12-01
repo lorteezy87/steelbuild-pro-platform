@@ -1,4 +1,9 @@
-import { DEFAULT_PLANS, MODULE_LABELS, type PlanKey } from "../../shared/plans";
+import {
+  DEFAULT_PLANS,
+  FIELD_SEATS_PER_SEAT,
+  MODULE_LABELS,
+  type PlanKey,
+} from "../../shared/plans";
 import { escapeHtml } from "../services/mail";
 
 /**
@@ -320,7 +325,7 @@ ${featured ? BOLTS : ""}<h3 id="plan-${key}">${e(plan.label)}</h3>
 <p class="plan-for">${e(PLAN_BLURB[key])}</p>
 <p class="price mo"><b>$${price.month}</b> a month${unit}</p>
 <p class="price yr"><b>$${price.year}</b> a year${unit}</p>
-<p class="seats">${e(seats)}</p>
+<p class="seats">${e(seats)}${plan.fieldSeats === "per_seat" ? ` · ${FIELD_SEATS_PER_SEAT} field sign-ins free with each` : ""}</p>
 <ul>${extras.map(x => `<li>${e(x)}</li>`).join("")}</ul>
 ${cta.replace('class="btn go"', `class="btn ${featured ? "go" : "line"} wide"`)}
 </section>`;
@@ -639,7 +644,7 @@ export function landingPage(options: LandingOptions) {
       : `We are bringing steel contractors on a few at a time. Write to <a href="${mail}">${e(contactEmail)}</a>.`;
   const trial = DEFAULT_PLANS.trial;
   const team = DEFAULT_PLANS.team;
-  const exampleSeats = 5;
+  const exampleSeats = 3;
   const firstStep = selfServe
     ? `<h3>Start the trial</h3><p>Name your company and sign in. ${trialDays} days, every module, ${trial.seats} seats, no card.</p>`
     : `<h3>Ask for access</h3><p>Write to us and we send you an access code. Then ${trialDays} days, every module, ${trial.seats} seats, no card.</p>`;
@@ -804,7 +809,7 @@ ${continuationSheet()}
 <div class="plans">${planColumn("pro", primary)}${planColumn("team", primary)}${planColumn("enterprise", primary)}</div>
 <div class="every">
 <p><strong>Every plan has</strong> the schedule and look-ahead, sequences and tasks, drawings, deliveries, lift plans, daily reports, RFI and submittal logs, documents, timesheets and reports.</p>
-<p><strong>For example,</strong> a project manager, two foremen and two people in the office on Team is ${exampleSeats} seats: $${(LIST_PRICES.team.month * exampleSeats).toLocaleString("en-US")} a month, or $${(LIST_PRICES.team.year * exampleSeats).toLocaleString("en-US")} for the year. A seat is one person who signs in. Prices are in US dollars and do not include sales tax, which is added at checkout where it applies. Change plans or seats, or cancel at the end of a period, from the billing page in your workspace.</p>
+<p><strong>For example,</strong> a project manager and two people in the office on Team is ${exampleSeats} seats, and their foremen and crew sign in at no charge: $${(LIST_PRICES.team.month * exampleSeats).toLocaleString("en-US")} a month, or $${(LIST_PRICES.team.year * exampleSeats).toLocaleString("en-US")} for the year. A seat is one person in the office: someone who runs the schedule, approves reports and hours, or sees job cost. Foremen and crew who turn in daily reports, deliveries, progress and their own hours sign in free, up to ${FIELD_SEATS_PER_SEAT} for each seat. Prices are in US dollars and do not include sales tax, which is added at checkout where it applies. Change plans or seats, or cancel at the end of a period, from the billing page in your workspace.</p>
 </div>
 </div>
 </section>
@@ -816,9 +821,9 @@ ${continuationSheet()}
 <div><h3>Is it for erectors or fabricators?</h3><p>Erectors. It is built around the erection job: sequences, loads, lift plans, daily reports and pay applications. It tracks the fabricator's release and delivery dates because they drive the field. It does not run a fabrication shop.</p></div>
 <div><h3>Can I bring in the schedule I already have?</h3><p>Yes. Save it from Microsoft Project in XML format, or use a spreadsheet saved as CSV. Tasks, outline, durations, links, milestones and percent complete come across.</p></div>
 <div><h3>Can I load a model?</h3><p>Yes. Load an IFC or GLB model, up to 150 MB, and work from it in the browser. The 3D model workspace is on the Team and Enterprise plans.</p></div>
-<div><h3>Do I have to move every job at once?</h3><p>No. Start with one job. Seats are per person, not per job, so adding the next job costs nothing more.</p></div>
+<div><h3>Do I have to move every job at once?</h3><p>No. Start with one job. Seats are per person, not per job, so adding the next job costs nothing more. The crew on it sign in free.</p></div>
 <div><h3>What happens when the trial ends?</h3><p>Pick a plan and keep working. If you do not, the workspace becomes read-only: your people can still sign in and read what is there.</p></div>
-<div><h3>How do my people sign in?</h3><p>Everyone uses this address. After signing in, each person is taken to their own company's workspace. The administrator invites the rest of the team from inside the workspace, up to the number of seats on the plan (${team.minSeats} or more on Team).</p></div>
+<div><h3>How do my people sign in?</h3><p>Everyone uses this address. After signing in, each person is taken to their own company's workspace. The administrator invites the rest of the team from inside the workspace, up to the number of seats on the plan (${team.minSeats} or more on Team), plus foremen and crew on field sign-ins.</p></div>
 <div><h3>Who do I talk to?</h3><p>Write to <a href="${mail}">${e(contactEmail)}</a>. A person reads it.</p></div>
 </div>
 </div>

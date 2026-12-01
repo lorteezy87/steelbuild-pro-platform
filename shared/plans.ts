@@ -29,7 +29,41 @@ export type Plan = {
   purchasable: boolean;
   /** Fewest seats that can be bought, for plans priced per seat. */
   minSeats?: number;
+  /**
+   * Field sign-ins (see seatKindOf), which are not billed. A number is a fixed allowance;
+   * "per_seat" allows FIELD_SEATS_PER_SEAT for each office seat; null is unlimited.
+   */
+  fieldSeats: number | "per_seat" | null;
 };
+
+/** Field sign-ins allowed for each office seat on plans whose fieldSeats is "per_seat". */
+export const FIELD_SEATS_PER_SEAT = 10;
+
+/**
+ * Access types that sign in without using a paid seat: crew leads and crew who file daily reports,
+ * deliveries, progress and their own hours. They cannot see money, approve, or edit the schedule
+ * (ACCESS_TYPE_CAPS in shared/domain.ts), which is what keeps a field seat from standing in for an
+ * office one.
+ */
+export const FIELD_ACCESS_TYPES = ["team_member", "timesheet"] as const;
+
+export type SeatKind = "office" | "field";
+
+/**
+ * Which allowance a person counts against, or null when they cannot sign in at all.
+ * An administrator is always an office seat: administrators bypass the access-type caps.
+ */
+export function seatKindOf(person: {
+  isActive: boolean;
+  accessType: string;
+  role: string;
+}): SeatKind | null {
+  if (!person.isActive || person.accessType === "passive") return null;
+  if (person.role === "admin") return "office";
+  return (FIELD_ACCESS_TYPES as readonly string[]).includes(person.accessType)
+    ? "field"
+    : "office";
+}
 
 export const BILLING_INTERVALS = ["month", "year"] as const;
 export type BillingInterval = (typeof BILLING_INTERVALS)[number];
@@ -51,6 +85,7 @@ export const DEFAULT_PLANS: Record<PlanKey, Plan> = {
     modules: MODULES,
     assistantBudgetUsd: 50,
     purchasable: false,
+    fieldSeats: null,
   },
   trial: {
     label: "Trial",
@@ -58,6 +93,7 @@ export const DEFAULT_PLANS: Record<PlanKey, Plan> = {
     modules: MODULES,
     assistantBudgetUsd: 5,
     purchasable: false,
+    fieldSeats: FIELD_SEATS_PER_SEAT,
   },
   /** One project manager. */
   pro: {
@@ -66,6 +102,7 @@ export const DEFAULT_PLANS: Record<PlanKey, Plan> = {
     modules: ["financials", "assistant"],
     assistantBudgetUsd: 10,
     purchasable: true,
+    fieldSeats: "per_seat",
   },
   team: {
     label: "Team",
@@ -74,6 +111,7 @@ export const DEFAULT_PLANS: Record<PlanKey, Plan> = {
     modules: ["financials", "model", "assistant"],
     assistantBudgetUsd: 50,
     purchasable: true,
+    fieldSeats: "per_seat",
   },
   enterprise: {
     label: "Enterprise",
@@ -82,6 +120,7 @@ export const DEFAULT_PLANS: Record<PlanKey, Plan> = {
     modules: MODULES,
     assistantBudgetUsd: 200,
     purchasable: true,
+    fieldSeats: "per_seat",
   },
 };
 

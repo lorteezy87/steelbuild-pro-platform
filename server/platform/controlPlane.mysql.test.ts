@@ -775,6 +775,21 @@ describe.skipIf(!enabled)(
       await expect(
         inCompany(id, () => api.admin.users.create(person("four")))
       ).rejects.toThrow(/All 3 sign-in seats/);
+      // A crew lead signs in on a field sign-in, which is not billed, so there is room for one.
+      const lead = await inCompany(id, () =>
+        api.admin.users.create(person("lead", "team_member"))
+      );
+      // Moving them into the office, or making them an administrator, needs an office seat.
+      await expect(
+        inCompany(id, () =>
+          api.admin.users.update({ id: lead.id, accessType: "full" })
+        )
+      ).rejects.toThrow(/All 3 sign-in seats/);
+      await expect(
+        inCompany(id, () =>
+          api.admin.users.update({ id: lead.id, isAdmin: true })
+        )
+      ).rejects.toThrow(/All 3 sign-in seats/);
       // Crew kept for time records do not use a seat.
       const crew = await inCompany(id, () =>
         api.admin.users.create(person("crew", "passive"))
@@ -801,6 +816,7 @@ describe.skipIf(!enabled)(
         plan: "team",
         access: "full",
         seats: { used: 3, limit: 3 },
+        fieldSeats: { used: 1, limit: 30, perSeat: 10 },
       });
       expect(status.managed && status.terms.length).toBe(3);
 
@@ -839,7 +855,7 @@ describe.skipIf(!enabled)(
       // Checkout from the lapsed state, never for fewer seats than are in use.
       await expect(
         inCompany(id, () => api.billing.checkout({ plan: "pro" }))
-      ).rejects.toThrow(/3 people can sign in/);
+      ).rejects.toThrow(/3 people hold office seats/);
       await expect(
         inCompany(id, () => api.billing.checkout({ plan: "trial" }))
       ).rejects.toThrow(/not available/);

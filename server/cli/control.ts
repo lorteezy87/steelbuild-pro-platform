@@ -24,6 +24,14 @@ import {
 import { deleteCompany } from "../control/deleteCompany";
 import { companyUsage } from "../control/usage";
 import {
+  FUNNEL_LABELS,
+  companyFunnel,
+  funnelRow,
+  funnelTotals,
+  signupCounts,
+  type FunnelDates,
+} from "../control/funnel";
+import {
   CONNECTION_RESERVE,
   CONTROL_POOL_CONNECTIONS,
   connectionCapacity,
@@ -78,13 +86,14 @@ import {
  *   node dist/control.js billing-check                      Stripe mode, each price against Stripe and the front page, stored customers (read-only)
  *   node dist/control.js billing-unlink <company>           forget a company's Stripe customer and subscription (plan and status stay as they are)
  *   node dist/control.js capacity [replicas]                database connections at worst case against MySQL's limit (read-only)
+ *   node dist/control.js funnel [days]                      signup to paying, company by company: the step each one has reached and where it stopped (read-only)
  *   node dist/control.js usage [company]                    people, jobs and weekly activity from each company's records (read-only)
  *   node dist/control.js delete-company <company> [--confirm <company>]
  *        permanently remove a suspended company's files, database and hostnames; reports only without --confirm
  *
  * It prints plan and status only. It never prints a database URL or any secret.
  */
-const usage = `Usage: node dist/control.js list | show <company> | plan <company> <${PLAN_KEYS.join("|")}> [seats] | suspend <company> | activate <company> | sweep | backup [company] | backups [company] | secrets | files [company] | files-to-bucket [company] | disk-check | orphans [company] | traffic [hours] | usage [company] | capacity [replicas] | billing-check | billing-unlink <company> | delete-company <company> [--confirm <company>] | import-backup <company> --admin-email <address> [options] | restore-control <schema> [--keep] [--key <key> | --file <path>]`;
+const usage = `Usage: node dist/control.js list | show <company> | plan <company> <${PLAN_KEYS.join("|")}> [seats] | suspend <company> | activate <company> | sweep | backup [company] | backups [company] | secrets | files [company] | files-to-bucket [company] | disk-check | orphans [company] | traffic [hours] | usage [company] | funnel [days] | capacity [replicas] | billing-check | billing-unlink <company> | delete-company <company> [--confirm <company>] | import-backup <company> --admin-email <address> [options] | restore-control <schema> [--keep] [--key <key> | --file <path>]`;
 
 async function main(args: string[]) {
   const [command, id, ...rest] = args;
@@ -573,6 +582,83 @@ async function main(args: string[]) {
       }
       console.log(
         "Weeks run Monday to Sunday (UTC dates). Daily reports exclude drafts. Paying status and revenue come from Stripe, not from this report."
+      );
+      return;
+    }
+    case "funnel": {
+      // Read-only. Where each company stopped between signing up and paying.
+      const days = Number(id ?? 90);
+      if (!Number.isInteger(days) || days < 1 || days > 3650)
+        throw new Error("funnel [days]: days is a whole number from 1 to 3650");
+      const today = new Date().toISOString().slice(0, 10);
+      const [created] = await controlPool().query<mysql.RowDataPacket[]>(
+        "SELECT id, createdAt FROM companies"
+      );
+      const createdOn = new Map(
+        created.map(r => [
+          String(r.id),
+          new Date(r.createdAt).toISOString().slice(0, 10),
+        ])
+      );
+      const signups = await signupCounts(controlPool(), days);
+      console.log(
+        `Signup attempts in the last ${days} days: ${
+          Object.entries(signups)
+            .map(([status, n]) => `${n} ${status.replace(/_/g, " ")}`)
+            .join(", ") || "none"
+        }.`
+      );
+      const lines: Record<string, unknown>[] = [];
+      const forTotals: { dates: FunnelDates; paying: boolean }[] = [];
+      // Internal companies are the operator's own and are left out of the funnel.
+      for (const c of (await listServedCompanies()).filter(
+        c => c.plan !== "internal"
+      )) {
+        const connection = await mysql.createConnection({
+          uri: c.config.databaseUrl,
+          connectTimeout: 10_000,
+        });
+        try {
+          const f = await companyFunnel(connection, today);
+          const row = funnelRow(
+            {
+              id: c.id,
+              createdAt: createdOn.get(c.id) ?? today,
+              plan: c.plan,
+              subscriptionStatus: c.subscriptionStatus,
+            },
+            f.dates,
+            today
+          );
+          forTotals.push({ dates: f.dates, paying: row.reached === "paying" });
+          lines.push({
+            company: row.company,
+            signedUp: row.signedUp,
+            plan: `${c.plan} / ${c.subscriptionStatus}`,
+            reached: row.reached ? FUNNEL_LABELS[row.reached] : "Nothing yet",
+            nextStep: row.stuckAt ? FUNNEL_LABELS[row.stuckAt] : "Done",
+            daysToFirstReport: row.daysToFirstReport ?? "",
+            daysSinceProgress: row.daysSinceProgress,
+            officeIn7d: f.active7.office,
+            fieldIn7d: f.active7.field,
+          });
+        } finally {
+          await connection.end().catch(() => undefined);
+        }
+      }
+      if (lines.length) console.table(lines);
+      else console.log("No companies other than internal ones.");
+      const totals = funnelTotals(forTotals);
+      console.log(
+        `Of ${forTotals.length} companies: ${Object.entries(totals)
+          .map(
+            ([step, n]) =>
+              `${n} ${FUNNEL_LABELS[step as keyof typeof FUNNEL_LABELS].toLowerCase()}`
+          )
+          .join("; ")}.`
+      );
+      console.log(
+        'Each step is the date of the first record that proves it. "Signed in" dates are the date the person\'s account was created. The example job is not counted as a job. Internal companies are left out.'
       );
       return;
     }

@@ -138,13 +138,28 @@ export default function Billing() {
               </dd>
             </div>
             <div>
-              <dt className="label-caps">Sign-in seats</dt>
+              <dt className="label-caps">Office seats (billed)</dt>
               <dd className="mt-1">
                 {s.seats.used} in use
                 {s.seats.limit === null
                   ? " · no limit"
                   : ` of ${s.seats.limit}`}
                 {over ? " · all seats used" : ""}
+              </dd>
+            </div>
+            <div>
+              <dt className="label-caps">Field sign-ins (no charge)</dt>
+              <dd className="mt-1">
+                {s.fieldSeats.used} in use
+                {s.fieldSeats.limit === null
+                  ? " · no limit"
+                  : ` of ${s.fieldSeats.limit}`}
+              </dd>
+              <dd className="mt-1 text-sm text-muted-foreground">
+                People with Team Member or Timesheet Only access.
+                {s.fieldSeats.perSeat
+                  ? ` ${s.fieldSeats.perSeat} for each office seat.`
+                  : ""}
               </dd>
             </div>
             <div>
@@ -215,11 +230,20 @@ export default function Billing() {
                     <ul className="list-disc space-y-1 pl-5 text-sm">
                       <li>
                         {perSeat
-                          ? "Priced per sign-in seat"
+                          ? "Priced per office seat"
                           : p.seats === null
-                            ? "Unlimited sign-in seats"
-                            : `${p.seats} sign-in seat${p.seats === 1 ? "" : "s"}`}
+                            ? "Unlimited office seats"
+                            : `${p.seats} office seat${p.seats === 1 ? "" : "s"}`}
                       </li>
+                      {p.fieldSeats !== 0 && (
+                        <li>
+                          {p.fieldSeats === null
+                            ? "Unlimited field sign-ins at no charge"
+                            : p.fieldSeats === "per_seat"
+                              ? `${s.fieldSeats.perSeat ?? 10} field sign-ins at no charge for each seat`
+                              : `${p.fieldSeats} field sign-ins at no charge`}
+                        </li>
+                      )}
                       <li>Scheduling, daily reports, drawings, lift plans</li>
                       {p.modules.map(m => (
                         <li key={m}>{m}</li>

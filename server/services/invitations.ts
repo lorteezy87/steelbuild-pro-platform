@@ -225,7 +225,14 @@ export async function approveInvite(
         code: "PRECONDITION_FAILED",
         message: "Role preset unavailable",
       });
-    await assertSeatAvailable(tx);
+    // A foreman's preset fits inside Team Member access, so a crew lead joins on a field sign-in
+    // and does not use a paid seat. Every other preset needs full access.
+    const accessType = invite.roleKey === "foreman" ? "team_member" : "full";
+    await assertSeatAvailable(
+      tx,
+      undefined,
+      accessType === "full" ? "office" : "field"
+    );
     const [{ id: userId }] = await tx
       .insert(users)
       .values({
@@ -234,7 +241,7 @@ export async function approveInvite(
         email: invite.claimedEmail,
         loginMethod: "oauth",
         role: "user",
-        accessType: "full",
+        accessType,
         isActive: true,
       })
       .$returningId();

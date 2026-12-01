@@ -133,3 +133,26 @@ use it for records made in test mode. See `BILLING.md`, Going live.
 ## capacity
 
 `node dist/control.js capacity [replicas]`: read-only. Worst-case database connections against MySQL's `max_connections`, with the number of companies that fit at the current pool size. Run before adding companies and weekly during the pilot. See SHARED_HOSTING.md, Connection capacity.
+
+## Funnel: signup to paying
+
+```
+node dist/control.js funnel        signup attempts over the last 90 days
+node dist/control.js funnel 30     signup attempts over the last 30 days
+```
+
+Read-only. One line per company (Internal companies are left out): the day it signed up, the
+furthest step it has reached, the first step it has not done, days from signup to the first daily
+report turned in, days since it last moved forward, and how many office and field people signed in
+during the last 7 days. Above the table: signup attempts by outcome. Below it: how many companies
+have done each step.
+
+The steps, in order: administrator signed in, first real job created, second person signed in,
+first daily report turned in, first daily report approved, first pay application, paying
+subscription. Each is the date of the first record that proves it, read from the company's own
+database, so the report needs no tracking script and sends nothing to an outside service. Two
+limits: a "signed in" date is the date the person's account was created, and the example job
+(Getting started, "Look around first") is never counted as a job.
+
+`usage` says whether a company is still using the product; `funnel` says where a company stopped.
+Call the company named in `nextStep` about that step.

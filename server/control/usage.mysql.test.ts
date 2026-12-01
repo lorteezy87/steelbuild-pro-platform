@@ -32,7 +32,7 @@ describe.skipIf(!enabled)("company usage on MySQL", () => {
       "CREATE TABLE users (id INT PRIMARY KEY, openId VARCHAR(64), isActive TINYINT(1), lastSignedIn TIMESTAMP)"
     );
     await db.query(
-      "CREATE TABLE projects (id INT PRIMARY KEY, state VARCHAR(16))"
+      "CREATE TABLE projects (id INT PRIMARY KEY, state VARCHAR(16), code VARCHAR(32) NULL)"
     );
     await db.query(
       "CREATE TABLE activities (id INT AUTO_INCREMENT PRIMARY KEY, userId INT NULL, createdAt TIMESTAMP)"
@@ -78,7 +78,7 @@ describe.skipIf(!enabled)("company usage on MySQL", () => {
         (5,'oidc|e',1,'2026-09-01 15:00:00')`
     );
     await db.query(
-      "INSERT INTO projects VALUES (1,'active'),(2,'active'),(3,'closed'),(4,'draft')"
+      "INSERT INTO projects (id, state, code) VALUES (1,'active',NULL),(2,'active','26-101'),(3,'closed',NULL),(4,'draft',NULL),(5,'active','EXAMPLE')"
     );
     await db.query(
       `INSERT INTO activities (userId, createdAt) VALUES
