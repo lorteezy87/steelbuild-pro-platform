@@ -3,14 +3,15 @@
 One folder for a buyer's first-round technical questions. Each file states what is true today
 and where the proof is. Nothing here is a projection.
 
-| Question                                       | File                                                     |
-| ---------------------------------------------- | -------------------------------------------------------- |
-| What is it and how is it built?                | [ARCHITECTURE.md](ARCHITECTURE.md)                       |
-| How is customer data kept apart and protected? | [SECURITY_SUMMARY.md](SECURITY_SUMMARY.md)               |
-| What third-party code ships, under what terms? | [DEPENDENCIES.md](DEPENDENCIES.md) (generated)           |
-| Can it be restored, and has that been proven?  | [BACKUP_RESTORE_EVIDENCE.md](BACKUP_RESTORE_EVIDENCE.md) |
-| Who uses it and what does it earn?             | [METRICS.md](METRICS.md)                                 |
-| How is quality checked on every change?        | [QUALITY_EVIDENCE.md](QUALITY_EVIDENCE.md)               |
+| Question                                       | File                                                                       |
+| ---------------------------------------------- | -------------------------------------------------------------------------- |
+| What is it and how is it built?                | [ARCHITECTURE.md](ARCHITECTURE.md)                                         |
+| How is customer data kept apart and protected? | [SECURITY_SUMMARY.md](SECURITY_SUMMARY.md)                                 |
+| What third-party code ships, under what terms? | [DEPENDENCIES.md](DEPENDENCIES.md) (generated)                             |
+| Can it be restored, and has that been proven?  | [BACKUP_RESTORE_EVIDENCE.md](BACKUP_RESTORE_EVIDENCE.md)                   |
+| Who uses it and what does it earn?             | [METRICS.md](METRICS.md)                                                   |
+| How is quality checked on every change?        | [QUALITY_EVIDENCE.md](QUALITY_EVIDENCE.md)                                 |
+| How are outside pilots run and tracked?        | [../PILOT_ONBOARDING.md](../PILOT_ONBOARDING.md) (pilot log, incident log) |
 
 ## Known gaps, stated up front
 

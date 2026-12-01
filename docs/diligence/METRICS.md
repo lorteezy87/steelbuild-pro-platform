@@ -15,12 +15,12 @@ Prices are a starting point, not a decision (`../BILLING.md`).
 
 ## Usage
 
-| Figure                                            | How to produce it                                                                                           |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Companies, plan, status                           | `node dist/control.js list`                                                                                 |
-| Requests, errors, response times per company      | `node dist/control.js traffic 720` (last 30 days)                                                           |
-| Stored files per company                          | `node dist/control.js files`                                                                                |
-| Active users, jobs, daily reports posted per week | Not yet a single command. Query per company database; add a `usage` operator command before a sale process. |
+| Figure                                                                   | How to produce it                                                |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| Companies, plan, status                                                  | `node dist/control.js list`                                      |
+| Requests, errors, response times per company                             | `node dist/control.js traffic 720` (last 30 days)                |
+| Stored files per company                                                 | `node dist/control.js files`                                     |
+| Active people, active jobs, daily reports and hours per week, by company | `node dist/control.js usage [company]` (last 8 weeks, read-only) |
 
 Snapshot, 2026-11-30: 1,598 requests and 0 errors in the measured window after request
 statistics went live; the live company holds 1,229 stored files (644.6 MB).

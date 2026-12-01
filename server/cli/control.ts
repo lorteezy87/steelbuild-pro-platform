@@ -22,6 +22,7 @@ import {
   objectKey,
 } from "../fileStore";
 import { deleteCompany } from "../control/deleteCompany";
+import { companyUsage } from "../control/usage";
 import { dropCompanyDatabase } from "../provisioning";
 import { DeleteObjectsCommand } from "@aws-sdk/client-s3";
 import { findOrphans } from "../integrity/orphans";
@@ -54,12 +55,13 @@ import {
  *   node dist/control.js files-to-bucket [company]          copy files from disk into object storage (safe to rerun)
  *   node dist/control.js disk-check                         what still lives only on this server's disk (read-only)
  *   node dist/control.js orphans [company]                  rows pointing at rows that no longer exist (read-only)
+ *   node dist/control.js usage [company]                    people, jobs and weekly activity from each company's records (read-only)
  *   node dist/control.js delete-company <company> [--confirm <company>]
  *        permanently remove a suspended company's files, database and hostnames; reports only without --confirm
  *
  * It prints plan and status only. It never prints a database URL or any secret.
  */
-const usage = `Usage: node dist/control.js list | show <company> | plan <company> <${PLAN_KEYS.join("|")}> [seats] | suspend <company> | activate <company> | sweep | backup [company] | backups [company] | secrets | files [company] | files-to-bucket [company] | disk-check | orphans [company] | traffic [hours] | delete-company <company> [--confirm <company>] | import-backup <company> --admin-email <address> [options]`;
+const usage = `Usage: node dist/control.js list | show <company> | plan <company> <${PLAN_KEYS.join("|")}> [seats] | suspend <company> | activate <company> | sweep | backup [company] | backups [company] | secrets | files [company] | files-to-bucket [company] | disk-check | orphans [company] | traffic [hours] | usage [company] | delete-company <company> [--confirm <company>] | import-backup <company> --admin-email <address> [options]`;
 
 async function main(args: string[]) {
   const [command, id, ...rest] = args;
@@ -390,6 +392,52 @@ async function main(args: string[]) {
         return;
       }
       console.table(summarizeTraffic(rows));
+      return;
+    }
+    case "usage": {
+      // Read-only. The evidence behind "weekly active use on real jobs", company by company.
+      const companies = (await listServedCompanies()).filter(
+        c => !id || c.id === id
+      );
+      if (!companies.length)
+        throw new Error(`Unknown company: ${id ?? "(none)"}`);
+      const today = new Date().toISOString().slice(0, 10);
+      for (const c of companies) {
+        const connection = await mysql.createConnection({
+          uri: c.config.databaseUrl,
+          connectTimeout: 10_000,
+        });
+        try {
+          const u = await companyUsage(connection, today);
+          console.log(
+            `\n${c.id} (${c.name}): ${c.status}, plan ${c.plan}, subscription ${c.subscriptionStatus}`
+          );
+          console.log(
+            `  People: ${u.people} switched on, ${u.signedInEver} have signed in, ${u.signedIn7} in the last 7 days, ${u.signedIn30} in the last 30.`
+          );
+          console.log(
+            `  Active jobs: ${u.activeJobs}. First recorded action ${u.firstAction ?? "none"}, latest ${u.lastAction ?? "none"}.`
+          );
+          console.log(
+            `  Full weeks in a row with an active person and a daily report, up to last week: ${u.weeksInARow}.`
+          );
+          console.table(
+            u.weeks.map((w, i) => ({
+              weekOf:
+                w.weekStart + (i === u.weeks.length - 1 ? " (so far)" : ""),
+              activePeople: w.activePeople,
+              dailyReports: w.dailyReports,
+              jobsReporting: w.jobsReporting,
+              hoursEntered: w.hours,
+            }))
+          );
+        } finally {
+          await connection.end().catch(() => undefined);
+        }
+      }
+      console.log(
+        "Weeks run Monday to Sunday (UTC dates). Daily reports exclude drafts. Paying status and revenue come from Stripe, not from this report."
+      );
       return;
     }
     case "orphans": {

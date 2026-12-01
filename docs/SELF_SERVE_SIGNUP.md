@@ -105,8 +105,6 @@ Check whether schema `sbp<name>` exists and is empty, then drop it and its accou
 
 ## Not built yet
 
-- A public marketing or pricing page (Phase 5, task 5.3). `/` on the platform host redirects to the
-  form.
 - Re-acceptance when `TERMS_VERSION` changes.
 - Companies bringing their own domain or their own sign-in provider through the form. An operator
   can still set either by hand.

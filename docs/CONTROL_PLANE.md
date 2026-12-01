@@ -102,3 +102,17 @@ node dist/control.js delete-company <company> --confirm <company>   # deletes
 - The company's row stays, marked deleted, with billing history and terms acceptances.
 - Off-site backup archives are not touched; they age out under backup retention.
 - Needs `PROVISIONING_DATABASE_URL` in the environment it runs in.
+
+## Usage by company
+
+```
+node dist/control.js usage [company]
+```
+
+Read-only. For each company, from its own database: people switched on and how many have signed in
+(ever, last 7 days, last 30), active jobs, the first and latest recorded action, and a table of the
+last 8 weeks (Monday to Sunday, UTC dates) with people who did something, daily reports turned in
+(drafts excluded), jobs with a report, and hours entered. "Full weeks in a row" counts back from
+last week and stops at the first week with no active person or no daily report: it is the measure
+for the pilot exit criterion "weekly active use on real jobs". Paying status and revenue come from
+Stripe, not from this report.
