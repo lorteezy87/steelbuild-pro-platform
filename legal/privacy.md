@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Version 2026-11-30. Effective November 30, 2026._
+_Version 2026-12-01. Effective December 1, 2026._
 
 This Privacy Policy explains how Nick Lortz, an individual doing business as SteelBuild Pro ("SteelBuild Pro," "we," "us," or "our"), collects, uses, discloses, and retains personal information when we act as the business or controller of that information.
 
@@ -188,18 +188,19 @@ Third-party applications chosen and independently controlled by a customer proce
 
 We use service providers to operate SteelBuild Pro:
 
-| Provider   | Purpose                                                            |
-| ---------- | ------------------------------------------------------------------ |
-| Railway    | Hosting of the application, customer databases, and uploaded files |
-| WorkOS     | Sign-in and authentication                                         |
-| Stripe     | Payments, subscriptions, invoicing, and billing                    |
-| Anthropic  | The Assistant, when a user uses it                                 |
-| Microsoft  | Account and transactional email, when enabled                      |
-| Cloudflare | Domain name service for steelbuild-pro.com                         |
+| Provider   | Purpose                                                                                                            |
+| ---------- | ------------------------------------------------------------------------------------------------------------------ |
+| Railway    | Hosting of the application and customer databases                                                                  |
+| WorkOS     | Sign-in and authentication                                                                                         |
+| Stripe     | Payments, subscriptions, invoicing, and billing                                                                    |
+| Anthropic  | The Assistant, when a user uses it                                                                                 |
+| Microsoft  | Account and transactional email, when enabled                                                                      |
+| Cloudflare | Storage of uploaded files and encrypted daily backups (R2), and domain name service for steelbuild-pro.com         |
+| Sentry     | Error reports: the error, company identifier and request identifier; no request contents, names or email addresses |
 
 These providers may process information only as necessary to provide their respective services to SteelBuild Pro, subject to applicable agreements.
 
-The application, customer databases, and uploaded files are hosted in the United States. Other providers process information in the locations described in their own terms.
+The application and customer databases are hosted in the United States. Uploaded files and the encrypted backups are stored with Cloudflare R2 in its Western North America location. Other providers process information in the locations described in their own terms.
 
 SteelBuild Pro does not currently use an analytics provider or an error-monitoring provider in the application.
 

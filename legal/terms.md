@@ -1,6 +1,6 @@
 # Terms of Service
 
-_Version 2026-11-30. Effective November 30, 2026._
+_Version 2026-12-01. Effective December 1, 2026._
 
 These Terms of Service ("Terms") govern access to and use of SteelBuild Pro, including its websites, applications, APIs, integrations, AI-enabled features, and related services (collectively, the "Service").
 

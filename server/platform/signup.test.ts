@@ -220,7 +220,7 @@ describe("legal documents", () => {
       const html = legalHtml(doc);
       expect(html, doc).toContain("<h1>");
       expect(html, doc).toContain(
-        "<em>Version 2026-11-30. Effective November 30, 2026.</em>"
+        "<em>Version 2026-12-01. Effective December 1, 2026.</em>"
       );
       // Released as approved: no pilot notice and no passage left marked for review.
       expect(html, doc).not.toMatch(/pilot version|Open item/i);
