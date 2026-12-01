@@ -43,6 +43,7 @@ export function planCatalog(
             "label",
             "seats",
             "minSeats",
+            "fieldSeats",
             "modules",
             "assistantBudgetUsd",
           ].includes(field)
@@ -75,6 +76,17 @@ export function planCatalog(
             `PLAN_OVERRIDES.${key}.minSeats must be a whole number from 1 to 500`
           );
         plan.minSeats = c.minSeats as number;
+      }
+      if (c.fieldSeats !== undefined) {
+        const ok =
+          c.fieldSeats === null ||
+          c.fieldSeats === "per_seat" ||
+          (Number.isInteger(c.fieldSeats) && (c.fieldSeats as number) >= 0);
+        if (!ok)
+          throw new Error(
+            `PLAN_OVERRIDES.${key}.fieldSeats must be a whole number, "per_seat" or null`
+          );
+        plan.fieldSeats = c.fieldSeats as Plan["fieldSeats"];
       }
       if (c.modules !== undefined) {
         if (

@@ -6,8 +6,10 @@ import {
   accessFor,
   assertAllowed,
   httpAccessError,
+  fieldSeatLimit,
   seatLimit,
 } from "./entitlements";
+import { seatKindOf } from "../../shared/plans";
 import { planCatalog, planForPrice, planPrices } from "./plans";
 import { encodeForm, StripeError, verifyWebhook } from "./stripe";
 import { billingFromSubscription, eventReferences } from "./webhook";
@@ -134,6 +136,34 @@ describe("entitlements", () => {
     expect(seatLimit(account({ plan: "team", seats: 0 }))).toBe(1);
     expect(seatLimit(account({ plan: "pro", seats: 9 }))).toBe(1);
     expect(seatLimit(account({ plan: "internal" }))).toBeNull();
+  });
+  it("allows ten field sign-ins for each office seat, and ten on the trial", () => {
+    expect(fieldSeatLimit(account({ plan: "pro", seats: 9 }))).toBe(10);
+    expect(fieldSeatLimit(account({ plan: "team", seats: 3 }))).toBe(30);
+    expect(fieldSeatLimit(account({ plan: "enterprise", seats: 12 }))).toBe(
+      120
+    );
+    expect(fieldSeatLimit(account({ plan: "trial" }))).toBe(10);
+    expect(fieldSeatLimit(account({ plan: "internal" }))).toBeNull();
+    expect(
+      planCatalog({ PLAN_OVERRIDES: '{"team":{"fieldSeats":0}}' }).team
+        .fieldSeats
+    ).toBe(0);
+    expect(() =>
+      planCatalog({ PLAN_OVERRIDES: '{"team":{"fieldSeats":-1}}' })
+    ).toThrow(/fieldSeats/);
+  });
+  it("puts crew on field sign-ins and everyone who can see money or approve on office seats", () => {
+    const person = (accessType: string, role = "user", isActive = true) =>
+      seatKindOf({ accessType, role, isActive });
+    expect(person("team_member")).toBe("field");
+    expect(person("timesheet")).toBe("field");
+    expect(person("full")).toBe("office");
+    expect(person("app_only")).toBe("office");
+    // An administrator bypasses the access-type caps, so is never a free sign-in.
+    expect(person("team_member", "admin")).toBe("office");
+    expect(person("passive")).toBeNull();
+    expect(person("full", "user", false)).toBeNull();
   });
   it("blocks changes for a lapsed company but keeps reading and billing open", () => {
     const lapsed = account({ subscriptionStatus: "canceled" });

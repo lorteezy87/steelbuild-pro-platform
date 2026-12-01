@@ -1,5 +1,6 @@
+import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { eq, asc, and, ne, notLike } from "drizzle-orm";
+import { eq, asc, and, ne, notLike, or, isNull } from "drizzle-orm";
 import { adminProcedure, publicProcedure, router } from "../_core/trpc";
 import { db } from "../db";
 import {
@@ -22,8 +23,33 @@ import {
   revokeInvite,
   requireInvitations,
 } from "../services/invitations";
+import {
+  EXAMPLE_JOB_CODE,
+  exampleJob,
+  loadExampleJob,
+  removeExampleJob,
+} from "../services/exampleJob";
 const idInput = z.object({ id: z.number().int().positive() });
 export const onboardingRouter = router({
+  /** The removable example job (services/exampleJob.ts), if this company has loaded it. */
+  exampleJob: adminProcedure.query(async () => ({
+    projectId: (await exampleJob())?.projectId ?? null,
+  })),
+  loadExampleJob: adminProcedure.mutation(async ({ ctx }) => {
+    try {
+      return await loadExampleJob(ctx.user);
+    } catch (error) {
+      if (error instanceof TRPCError) throw error;
+      throw new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message:
+          error instanceof Error
+            ? error.message
+            : "The example job could not be created.",
+      });
+    }
+  }),
+  removeExampleJob: adminProcedure.mutation(({ ctx }) => removeExampleJob(ctx)),
   status: adminProcedure.query(async () => {
     const d = await db();
     const [org, configured, firstProject, team, report] = await Promise.all([
@@ -35,6 +61,8 @@ export const onboardingRouter = router({
       d
         .select({ id: projects.id })
         .from(projects)
+        // The example job is not the company's first job.
+        .where(or(isNull(projects.code), ne(projects.code, EXAMPLE_JOB_CODE)))
         .orderBy(asc(projects.id))
         .limit(1),
       d

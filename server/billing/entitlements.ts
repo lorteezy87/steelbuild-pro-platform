@@ -1,9 +1,12 @@
 import { TRPCError } from "@trpc/server";
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, notInArray, or, sql } from "drizzle-orm";
 import {
+  FIELD_ACCESS_TYPES,
+  FIELD_SEATS_PER_SEAT,
   MODULE_LABELS,
   ROUTER_MODULES,
   type ModuleKey,
+  type SeatKind,
 } from "../../shared/plans";
 import { users } from "../../drizzle/schema";
 import type { CompanyAccount } from "../control/store";
@@ -42,6 +45,15 @@ export function seatLimit(account: CompanyAccount): number | null {
   const seats = planCatalog()[account.plan].seats;
   if (seats === null) return null;
   return seats === "subscription" ? Math.max(1, account.seats) : seats;
+}
+
+/** Field sign-ins the company may have (unbilled; see seatKindOf in shared/plans.ts), or null for no limit. */
+export function fieldSeatLimit(account: CompanyAccount): number | null {
+  const allowance = planCatalog()[account.plan].fieldSeats;
+  if (allowance === null) return null;
+  if (allowance !== "per_seat") return allowance;
+  const office = seatLimit(account);
+  return office === null ? null : office * FIELD_SEATS_PER_SEAT;
 }
 
 export const hasModule = (account: CompanyAccount, module: ModuleKey) =>
@@ -129,8 +141,22 @@ export function httpAccessError(
 
 type Reader = Pick<Awaited<ReturnType<typeof db>>, "select">;
 
-/** People who can sign in. Crew members kept only for time and cost records (passive) do not use a seat. */
-export async function seatsInUse(reader?: Reader, excludeUserId?: number) {
+const FIELD = [...FIELD_ACCESS_TYPES] as string[];
+/** Mirrors seatKindOf: an administrator is an office seat whatever the access type says. */
+const kindFilter = (kind: SeatKind) =>
+  kind === "field"
+    ? and(ne(users.role, "admin"), inArray(users.accessType, FIELD))
+    : or(eq(users.role, "admin"), notInArray(users.accessType, FIELD));
+
+/**
+ * People who can sign in, by allowance. Office seats are the billed ones. Crew members kept only
+ * for time and cost records (passive) use neither.
+ */
+export async function seatsInUse(
+  reader?: Reader,
+  excludeUserId?: number,
+  kind: SeatKind = "office"
+) {
   const d = reader ?? (await db());
   const [row] = await d
     .select({ n: sql<number>`count(*)` })
@@ -139,6 +165,7 @@ export async function seatsInUse(reader?: Reader, excludeUserId?: number) {
       and(
         eq(users.isActive, true),
         ne(users.accessType, "passive"),
+        kindFilter(kind),
         excludeUserId === undefined ? undefined : ne(users.id, excludeUserId)
       )
     );
@@ -146,23 +173,29 @@ export async function seatsInUse(reader?: Reader, excludeUserId?: number) {
 }
 
 /**
- * Call inside the transaction that is about to give one more person the ability to sign in.
- * `excludeUserId` is the person being changed, so re-saving an existing seat holder never fails.
+ * Call inside the transaction that is about to give one more person the ability to sign in, or to
+ * move a person from one allowance to the other. `excludeUserId` is the person being changed, so
+ * re-saving an existing seat holder never fails.
  */
 export async function assertSeatAvailable(
   reader?: Reader,
-  excludeUserId?: number
+  excludeUserId?: number,
+  kind: SeatKind = "office"
 ) {
   const account = currentAccount();
   if (!account) return;
-  const limit = seatLimit(account);
+  const limit = kind === "field" ? fieldSeatLimit(account) : seatLimit(account);
   if (limit === null) return;
-  const used = await seatsInUse(reader, excludeUserId);
-  if (used >= limit)
-    throw new TRPCError({
-      code: "FORBIDDEN",
-      message: `All ${limit} sign-in seat${limit === 1 ? "" : "s"} on the ${planCatalog()[account.plan].label} plan are in use. Add seats under Administration → Billing, or deactivate someone first.`,
-    });
+  const used = await seatsInUse(reader, excludeUserId, kind);
+  if (used < limit) return;
+  const plan = planCatalog()[account.plan].label;
+  throw new TRPCError({
+    code: "FORBIDDEN",
+    message:
+      kind === "field"
+        ? `All ${limit} field sign-in${limit === 1 ? "" : "s"} on the ${plan} plan are in use. Add an office seat under Administration → Billing, or deactivate someone first.`
+        : `All ${limit} sign-in seat${limit === 1 ? "" : "s"} on the ${plan} plan are in use. Add seats under Administration → Billing, deactivate someone first, or give this person Team Member or Timesheet Only access, which does not use a paid seat.`,
+  });
 }
 
 /** Company-wide assistant spend stop for the month, or null to use the server-wide setting. */

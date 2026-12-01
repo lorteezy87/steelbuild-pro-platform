@@ -1,4 +1,5 @@
 import { assertSeatAvailable } from "../billing/entitlements";
+import { seatKindOf } from "@shared/plans";
 import { CHARGE_BASES, CHARGE_BASIS_KEYS } from "@shared/equipmentPricing";
 import { randomUUID } from "node:crypto";
 import { TRPCError } from "@trpc/server";
@@ -106,11 +107,12 @@ export const adminRouter = router({
         if (dup.length) bad("A user with this email already exists");
       }
       return d.transaction(async tx => {
-        if (
-          (input.isActive ?? true) &&
-          (input.accessType ?? "team_member") !== "passive"
-        )
-          await assertSeatAvailable(tx);
+        const kind = seatKindOf({
+          isActive: input.isActive ?? true,
+          accessType: input.accessType ?? "team_member",
+          role: input.isAdmin ? "admin" : "user",
+        });
+        if (kind) await assertSeatAvailable(tx, undefined, kind);
         const [{ id }] = await tx
           .insert(users)
           .values({
@@ -166,12 +168,15 @@ export const adminRouter = router({
             .where(eq(users.id, id))
             .limit(1);
           if (!current) bad("User not found");
-          const couldSignIn =
-            current.isActive && current.accessType !== "passive";
-          const canSignIn =
-            (rest.isActive ?? current.isActive) &&
-            (rest.accessType ?? current.accessType) !== "passive";
-          if (canSignIn && !couldSignIn) await assertSeatAvailable(tx, id);
+          // A seat is checked when the person starts using one, or moves between field and office.
+          const before = seatKindOf(current);
+          const after = seatKindOf({
+            isActive: rest.isActive ?? current.isActive,
+            accessType: rest.accessType ?? current.accessType,
+            role: (set.role as string | undefined) ?? current.role,
+          });
+          if (after && after !== before)
+            await assertSeatAvailable(tx, id, after);
           const email =
             (rest.email === undefined ? current.email : rest.email)
               ?.trim()

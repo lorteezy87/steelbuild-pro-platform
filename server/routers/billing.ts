@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import {
   BILLING_INTERVALS,
+  FIELD_SEATS_PER_SEAT,
   MODULES,
   MODULE_LABELS,
   PLAN_KEYS,
@@ -11,6 +12,7 @@ import {
   accessFor,
   currentAccount,
   hasModule,
+  fieldSeatLimit,
   seatLimit,
   seatsInUse,
 } from "../billing/entitlements";
@@ -85,6 +87,14 @@ export const billingRouter = router({
           account.subscriptionStatus
         ),
       seats: { used: await seatsInUse(), limit: seatLimit(account) },
+      fieldSeats: {
+        used: await seatsInUse(undefined, undefined, "field"),
+        limit: fieldSeatLimit(account),
+        perSeat:
+          catalog[account.plan].fieldSeats === "per_seat"
+            ? FIELD_SEATS_PER_SEAT
+            : null,
+      },
       modules: MODULES.map(key => ({
         key,
         label: MODULE_LABELS[key],
@@ -100,6 +110,7 @@ export const billingRouter = router({
         modules: catalog[key].modules.map(m => MODULE_LABELS[m]),
         assistantBudgetUsd: catalog[key].assistantBudgetUsd,
         minSeats: catalog[key].minSeats ?? 1,
+        fieldSeats: catalog[key].fieldSeats,
         intervals: BILLING_INTERVALS.filter(i => prices[key]?.[i]),
       })),
       terms: await listTermsAcceptances(account.id),
@@ -153,7 +164,7 @@ export const billingRouter = router({
       if (used > needed)
         throw new TRPCError({
           code: "BAD_REQUEST",
-          message: `${used} people can sign in today. Choose at least ${used} seats, or deactivate people first.`,
+          message: `${used} people hold office seats today. Choose at least ${used} seats, deactivate people first, or move crew to Team Member or Timesheet Only access.`,
         });
       try {
         let customerId = account.stripeCustomerId;

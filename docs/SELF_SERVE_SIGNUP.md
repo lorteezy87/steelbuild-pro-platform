@@ -103,6 +103,28 @@ Check whether schema `sbp<name>` exists and is empty, then drop it and its accou
 
 - Unconfirmed signups expire after 24 hours and create nothing.
 
+## Opening signup to anyone (go-live checklist)
+
+Signup is invitation-only while `SIGNUP_ACCESS_CODE` is set. Removing it opens signup: the form
+drops the code field, a confirmation link is emailed instead, and the front page buttons change from
+"Ask for access" to "Start the trial" with no code change. Do these in order.
+
+1. Two outside companies are onboarded and each reached "First daily report turned in" in
+   `node dist/control.js funnel` without a call. If either needed one, fix what they got stuck on
+   first.
+2. Email works: send yourself an invitation from the Getting started page and open it. Signup refuses
+   to start with neither email nor a code, and the log says so.
+3. `SIGNUP_MAX_COMPANIES` is a number you can support (default 100). Start at 10.
+4. `PLATFORM_TRUST_PROXY=true` is set, or every visitor shares one attempt limit.
+5. Backups are current (`node dist/control.js backups`) and `node dist/control.js capacity` is not
+   "over".
+6. In Railway, delete the `SIGNUP_ACCESS_CODE` variable on the web service and let it redeploy.
+7. Check: `https://steelbuild-pro.com/signup` shows no access code field; create a throwaway
+   company with a real address, open the emailed link, sign in, then remove it with
+   `node dist/control.js delete-company <company>`.
+8. To close signup again, set `SIGNUP_ACCESS_CODE` back (12 or more characters). Nothing else
+   changes.
+
 ## Not built yet
 
 - Re-acceptance when `TERMS_VERSION` changes.
