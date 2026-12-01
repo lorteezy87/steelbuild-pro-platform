@@ -31,7 +31,6 @@ import {
   FilterChips,
   IconTool,
   StatStrip,
-  ToggleTool,
   TOOL_HEIGHT,
 } from "@/features/gantt/CommandBar";
 import {
@@ -46,29 +45,21 @@ import {
   KeyboardShortcuts,
   type RowAction,
 } from "@/features/gantt/RowControls";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import { Input } from "@/components/ui/input";
+import { ConfirmDialog } from "@/components/ks/ConfirmDialog";
+import { ScheduleLegend } from "@/features/gantt/ScheduleLegend";
 import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogCancel,
-} from "@/components/ui/alert-dialog";
+  ColumnPicker,
+  ExportMenu,
+  ReadinessButton,
+} from "@/features/gantt/ScheduleDataTools";
+import {
+  keepToggle,
+  ScheduleViewTools,
+} from "@/features/gantt/ScheduleViewTools";
 import { useTaskOps } from "@/features/tasks/useTaskOps";
 import { useWbsDrag } from "@/features/tasks/useWbsDrag";
-import {
-  Timeline,
-  TimelineRuler,
-  type DragPreview,
-  type GestureMode,
-} from "@/features/gantt/Timeline";
+import { Timeline, TimelineRuler } from "@/features/gantt/Timeline";
 import { FIXED_WIDTH, WbsGrid, WbsHeader } from "@/features/gantt/WbsGrid";
 import { ReadinessChips, ReadinessDialog } from "@/features/gantt/Readiness";
 import {
@@ -88,14 +79,10 @@ import {
   ancestorIds,
   DAY_WIDTH,
   DIVIDER_WIDTH,
-  durationThrough,
-  finishFor,
   HEADER_HEIGHT,
-  nextWorkDay,
   ROW_HEIGHT,
   taskTree,
   timelineRange,
-  shiftPreview,
   workDayDelta,
   type GanttTask,
   type Zoom,
@@ -120,46 +107,24 @@ import {
   Copy,
   IndentDecrease,
   IndentIncrease,
-  PanelRight,
   Search,
-  ChevronsDownUp,
-  ChevronsUpDown,
-  Crosshair,
   Boxes,
-  Download,
   GitBranch,
   Redo2,
-  ShieldCheck,
   Undo2,
   Upload,
-  Tag,
-  Layers,
   Trash2,
   X,
   Plus,
-  Minus,
-  Scan,
-  Columns3,
 } from "lucide-react";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type PointerEvent,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useJob, useJobInvalidate, useSearchParam } from "./JobContext";
+import {
+  reportDateMove,
+  useBarGestures,
+} from "@/features/gantt/useBarGestures";
 
-type Gesture = {
-  task: GanttTask;
-  mode: GestureMode;
-  pointerId: number;
-  initialX: number;
-  moved: boolean;
-  preview: DragPreview;
-};
 type LinkType = keyof typeof DEP_TYPES;
 
 export default function Schedule() {
@@ -279,7 +244,6 @@ export default function Schedule() {
     inspector && wide && taskId != null
       ? Math.min(paneSaved, Math.max(300, Math.round(viewport.width * 0.46)))
       : paneSaved;
-  const [preview, setPreview] = useState<DragPreview | null>(null);
   const [selectedDependency, setSelectedDependency] = useState<number | null>(
     null
   );
@@ -289,9 +253,7 @@ export default function Schedule() {
   const bodyRef = useRef<HTMLDivElement>(null);
   const gridHeaderRef = useRef<HTMLDivElement>(null);
   const gridBodyRef = useRef<HTMLDivElement>(null);
-  const gestureRef = useRef<Gesture | null>(null);
   const resizeRef = useRef<{ x: number; width: number } | null>(null);
-  const suppressClickUntil = useRef(0);
   const pendingFocus = useRef<number | null>(null);
   const handledTaskParam = useRef<string | null>(null);
   const initializedProject = useRef<number | null>(null);
@@ -494,6 +456,58 @@ export default function Schedule() {
     addLink.isPending ||
     removeLink.isPending ||
     updateLink.isPending;
+  const gestures = useBarGestures({
+    data: query.data,
+    editable,
+    progressable,
+    blocked: busy || !!editor.state.draft,
+    busy,
+    summaryIds,
+    dayWidth,
+    paneWidth,
+    rangeFirst: range.first,
+    bodyRef,
+    scrollRef,
+    onGrab: () => setSelectedDependency(null),
+    saveProgress: (task, percent) => {
+      editor.begin(task, "percentComplete", String(percent));
+      // Save on the next frame after the reducer has retained the progress draft.
+      requestAnimationFrame(() => {
+        void editor.save("down");
+      });
+    },
+    link: (predecessorId, successorId) =>
+      addLink.mutate({ predecessorId, successorId, type: "FS", lagDays: 0 }),
+    shift: async (id, workDays) => {
+      setSavingDates(true);
+      try {
+        await ops.shift([id], workDays);
+        await query.refetch();
+      } finally {
+        setSavingDates(false);
+      }
+    },
+    moveDates: async (task, draft) => {
+      setSavingDates(true);
+      try {
+        await move.mutateAsync({
+          id: task.id,
+          startDate: draft.start,
+          ...(draft.mode === "resize" ? { durationDays: draft.duration } : {}),
+        });
+        await invalidate(projectId);
+        const result = await query.refetch();
+        reportDateMove(
+          draft,
+          result.data?.tasks.find(t => t.id === task.id)
+        );
+      } catch {
+        /* The mutation's onError displays the server's exact message. */
+      } finally {
+        setSavingDates(false);
+      }
+    },
+  });
 
   useEffect(() => {
     setTaskId(null);
@@ -503,9 +517,8 @@ export default function Schedule() {
     setFilter("all");
     setRowError(null);
     setCollapsed(new Set());
-    gestureRef.current = null;
+    gestures.reset();
     pendingFocus.current = null;
-    setPreview(null);
   }, [projectId]);
 
   useEffect(() => {
@@ -620,8 +633,7 @@ export default function Schedule() {
   useEffect(() => {
     function escape(event: KeyboardEvent) {
       if (event.key === "Escape") {
-        gestureRef.current = null;
-        setPreview(null);
+        gestures.reset();
         setSelectedDependency(null);
         // Native fullscreen normally handles Escape, but not every host/browser
         // delivers its native exit. Respect dialogs/editors, then exit explicitly.
@@ -640,7 +652,7 @@ export default function Schedule() {
   }, [fs.active, fs.exit]);
 
   function openTask(id: number) {
-    if (Date.now() < suppressClickUntil.current) return;
+    if (gestures.clickSuppressed()) return;
     setSelectedDependency(null);
     setTaskId(id);
   }
@@ -1196,246 +1208,6 @@ export default function Schedule() {
     rows.length > 0,
   ]);
 
-  function begin(
-    event: PointerEvent<HTMLElement>,
-    task: GanttTask,
-    mode: GestureMode
-  ) {
-    if (
-      !(mode === "progress" ? progressable : editable) ||
-      busy ||
-      !!editor.state.draft ||
-      (summaryIds.has(task.id) && mode !== "move") ||
-      !task.startDate ||
-      !task.finishDate ||
-      event.button !== 0
-    )
-      return;
-    event.preventDefault();
-    const rect = bodyRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    const draft: DragPreview = {
-      taskId: task.id,
-      mode,
-      start: task.startDate,
-      finish: task.finishDate,
-      duration: task.durationDays,
-      x: event.clientX - rect.left,
-      y: event.clientY - rect.top,
-      targetId: null,
-      changed: false,
-      percentComplete: task.percentComplete,
-      shift: summaryIds.has(task.id)
-        ? { dates: new Map(), workDays: 0 }
-        : undefined,
-    };
-    gestureRef.current = {
-      task,
-      mode,
-      pointerId: event.pointerId,
-      initialX: draft.x,
-      moved: false,
-      preview: draft,
-    };
-    setPreview(draft);
-    setSelectedDependency(null);
-  }
-  function drag(event: PointerEvent<HTMLElement>) {
-    const gesture = gestureRef.current;
-    const data = query.data;
-    const rect = bodyRef.current?.getBoundingClientRect();
-    if (
-      !gesture ||
-      gesture.pointerId !== event.pointerId ||
-      !data ||
-      !rect ||
-      !gesture.task.startDate ||
-      !gesture.task.finishDate
-    )
-      return;
-    const node = scrollRef.current;
-    const scrollRect = node?.getBoundingClientRect();
-    if (node && scrollRect) {
-      if (event.clientX > scrollRect.right - 30) node.scrollLeft += dayWidth;
-      else if (
-        event.clientX < scrollRect.left + paneWidth + 25 &&
-        node.scrollLeft > 0
-      )
-        node.scrollLeft -= dayWidth;
-      if (event.clientY > scrollRect.bottom - 25) node.scrollTop += ROW_HEIGHT;
-      else if (
-        event.clientY < scrollRect.top + HEADER_HEIGHT + 25 &&
-        node.scrollTop > 0
-      )
-        node.scrollTop -= ROW_HEIGHT;
-    }
-    const currentRect = bodyRef.current?.getBoundingClientRect() ?? rect;
-    const x = event.clientX - currentRect.left;
-    const y = event.clientY - currentRect.top;
-    const delta = Math.round((x - gesture.initialX) / dayWidth);
-    gesture.moved ||= Math.abs(x - gesture.initialX) > 3;
-    const draft = { ...gesture.preview, x, y, changed: delta !== 0 };
-    if (gesture.mode === "progress") {
-      const startX = diffDays(range.first, gesture.task.startDate) * dayWidth;
-      const width = Math.max(
-        8,
-        (diffDays(gesture.task.startDate, gesture.task.finishDate) + 1) *
-          dayWidth
-      );
-      draft.percentComplete = Math.max(
-        0,
-        Math.min(100, Math.round(((x - startX) / width) * 100))
-      );
-      draft.changed =
-        draft.percentComplete !== Math.round(gesture.task.percentComplete);
-    } else if (gesture.mode === "link") {
-      const target = document
-        .elementFromPoint(event.clientX, event.clientY)
-        ?.closest<HTMLElement>("[data-gantt-task]");
-      const targetId = Number(target?.dataset.ganttTask);
-      draft.targetId =
-        targetId && targetId !== gesture.task.id && !summaryIds.has(targetId)
-          ? targetId
-          : null;
-      draft.changed = gesture.moved;
-    } else if (gesture.mode === "move" && draft.shift) {
-      // Summary / sequence bar: shift every detail task by whole work days.
-      const n = workDayDelta(
-        gesture.task.startDate,
-        addDays(gesture.task.startDate, delta),
-        data.calendar
-      );
-      if (n !== draft.shift.workDays || (n !== 0 && !draft.shift.dates.size)) {
-        const dates = shiftPreview(
-          data.tasks,
-          gesture.task.id,
-          n,
-          data.calendar
-        );
-        const own = dates.get(gesture.task.id);
-        dates.delete(gesture.task.id);
-        draft.start = own?.start ?? gesture.task.startDate;
-        draft.finish = own?.finish ?? gesture.task.finishDate;
-        draft.shift = { dates, workDays: n };
-      }
-      draft.duration = gesture.task.durationDays;
-      draft.changed = n !== 0;
-    } else if (gesture.mode === "move") {
-      draft.start = nextWorkDay(
-        addDays(gesture.task.startDate, delta),
-        data.calendar
-      );
-      draft.finish =
-        gesture.task.kind === "milestone"
-          ? draft.start
-          : finishFor(draft.start, gesture.task.durationDays, data.calendar);
-    } else {
-      draft.duration = durationThrough(
-        gesture.task.startDate,
-        addDays(gesture.task.finishDate, delta),
-        data.calendar
-      );
-      draft.finish = finishFor(
-        gesture.task.startDate,
-        draft.duration,
-        data.calendar
-      );
-      draft.changed = draft.duration !== gesture.task.durationDays;
-    }
-    gesture.preview = draft;
-    setPreview(draft);
-  }
-  function end(event: PointerEvent<HTMLElement>) {
-    const gesture = gestureRef.current;
-    if (!gesture || gesture.pointerId !== event.pointerId) return;
-    gestureRef.current = null;
-    setPreview(null);
-    if (event.currentTarget.hasPointerCapture(event.pointerId))
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    if (gesture.moved || gesture.preview.changed || gesture.mode !== "move")
-      suppressClickUntil.current = Date.now() + 350;
-    if (!(gesture.mode === "progress" ? progressable : editable) || busy)
-      return;
-    const draft = gesture.preview;
-    if (gesture.mode === "progress") {
-      if (draft.changed && draft.percentComplete !== undefined) {
-        editor.begin(
-          gesture.task,
-          "percentComplete",
-          String(draft.percentComplete)
-        );
-        // Save on the next frame after the reducer has retained the progress draft.
-        requestAnimationFrame(() => {
-          void editor.save("down");
-        });
-      }
-    } else if (gesture.mode === "link") {
-      if (draft.targetId)
-        addLink.mutate({
-          predecessorId: gesture.task.id,
-          successorId: draft.targetId,
-          type: "FS",
-          lagDays: 0,
-        });
-      else if (gesture.moved)
-        toast.message(
-          "Drop the end handle onto another detail bar to link tasks."
-        );
-    } else if (draft.changed && draft.shift)
-      void commitShift(draft.shift.workDays, gesture.task.id);
-    else if (draft.changed) void commitDates(gesture.task, draft);
-  }
-  async function commitShift(workDays: number, id: number) {
-    setSavingDates(true);
-    try {
-      await ops.shift([id], workDays);
-      await query.refetch();
-    } finally {
-      setSavingDates(false);
-    }
-  }
-  async function commitDates(task: GanttTask, draft: DragPreview) {
-    setSavingDates(true);
-    try {
-      await move.mutateAsync({
-        id: task.id,
-        startDate: draft.start,
-        ...(draft.mode === "resize" ? { durationDays: draft.duration } : {}),
-      });
-      await invalidate(projectId);
-      const result = await query.refetch();
-      const saved = result.data?.tasks.find(t => t.id === task.id);
-      if (saved?.constraintViolated)
-        toast.warning(
-          "Schedule updated. This task violates its finish constraint; inspect the task dates."
-        );
-      else if (saved?.startDate && saved.startDate !== draft.start)
-        toast.message(
-          `Dependencies moved the start to ${fmtDate(saved.startDate)}.`,
-          {
-            description:
-              "Automatic scheduling keeps predecessor limits in force.",
-          }
-        );
-      else
-        toast.success(
-          draft.mode === "resize"
-            ? "Duration updated. Schedule recalculated."
-            : "Task moved. Schedule recalculated."
-        );
-    } catch {
-      /* The mutation's onError displays the server's exact message. */
-    } finally {
-      setSavingDates(false);
-    }
-  }
-  function cancelDrag() {
-    gestureRef.current = null;
-    setPreview(null);
-    suppressClickUntil.current = Date.now() + 350;
-  }
-
   if (query.isLoading) return <Loading label="Loading job schedule…" />;
   if (query.error || !query.data) return <ErrorState error={query.error} />;
   // The row the Edit buttons act on: the one checked row, else the open task, else the cell the cursor is in.
@@ -1661,257 +1433,58 @@ export default function Schedule() {
             </IconTool>
           </BarGroup>
         )}
-        <BarGroup label="View">
-          <div className="inline-flex" aria-label="Timeline zoom">
-            {(["day", "week", "month"] as Zoom[]).map(value => (
-              <Button
-                key={value}
-                size="sm"
-                variant={zoom === value ? "secondary" : "outline"}
-                className={cn(
-                  TOOL_HEIGHT,
-                  "rounded-none px-2.5 first:rounded-l-md last:rounded-r-md",
-                  zoom === value &&
-                    "border border-[var(--ks-accent)] bg-[var(--ks-accent-soft)] text-[var(--ks-accent-ink)]"
-                )}
-                aria-pressed={zoom === value}
-                onClick={() => changeZoom(value)}
-              >
-                {value[0].toUpperCase() + value.slice(1)}
-              </Button>
-            ))}
-          </div>
-          <IconTool label="Zoom out" onClick={() => zoomStep(-1)}>
-            <Minus className="size-4" />
-          </IconTool>
-          <IconTool label="Zoom in" onClick={() => zoomStep(1)}>
-            <Plus className="size-4" />
-          </IconTool>
-          <IconTool label="Fit the whole job" onClick={fitProject}>
-            <Scan className="size-4" />
-          </IconTool>
-          <IconTool label="Go to today" onClick={goToday}>
-            <Crosshair className="size-4" />
-          </IconTool>
-          <IconTool
-            label="Expand all summary rows"
-            onClick={() => setCollapsed(new Set())}
-          >
-            <ChevronsUpDown className="size-4" />
-          </IconTool>
-          <IconTool
-            label="Collapse all summary rows"
-            onClick={() => setCollapsed(new Set(summaryIds))}
-          >
-            <ChevronsDownUp className="size-4" />
-          </IconTool>
-        </BarGroup>
-        <BarGroup label="Show">
-          <ToggleTool pressed={critical} onClick={() => setCritical(v => !v)}>
-            <GitBranch className="size-3.5" /> Critical
-          </ToggleTool>
-          <ToggleTool
-            pressed={showBaseline && activeBaseline}
-            disabled={!activeBaseline}
-            title={
-              activeBaseline
-                ? "Compare against the active baseline"
-                : "Save and activate a baseline in the Baselines tab"
-            }
-            onClick={() => setShowBaseline(v => !v)}
-          >
-            <Layers className="size-3.5" /> Baseline
-          </ToggleTool>
-          <ToggleTool
-            pressed={showDependencies}
-            title="Dependency lines between bars"
-            onClick={() => {
-              setShowDependencies(value => !value);
-              setSelectedDependency(null);
-            }}
-          >
-            <GitBranch className="size-3.5 rotate-90" /> Links
-          </ToggleTool>
-          <ToggleTool
-            pressed={showLabels}
-            title="Task names beside the bars"
-            onClick={() =>
-              setShowLabels(value => {
-                try {
-                  localStorage.setItem(
-                    "sbp.gantt.labels",
-                    value ? "off" : "on"
-                  );
-                } catch {
-                  /* not kept */
-                }
-                return !value;
-              })
-            }
-          >
-            <Tag className="size-3.5" /> Labels
-          </ToggleTool>
-          <ToggleTool
-            pressed={inspector}
-            title={
-              wide
-                ? "Keep task details beside the timeline"
-                : "Task details open beside the timeline on a wider screen"
-            }
-            onClick={() =>
-              setInspector(value => {
-                try {
-                  localStorage.setItem(
-                    "sbp.gantt.inspector",
-                    value ? "off" : "on"
-                  );
-                } catch {
-                  /* not kept */
-                }
-                return !value;
-              })
-            }
-          >
-            <PanelRight className="size-3.5" /> Inspector
-          </ToggleTool>
-        </BarGroup>
+        <ScheduleViewTools
+          zoom={zoom}
+          onZoom={changeZoom}
+          onZoomStep={zoomStep}
+          onFit={fitProject}
+          onToday={goToday}
+          onExpandAll={() => setCollapsed(new Set())}
+          onCollapseAll={() => setCollapsed(new Set(summaryIds))}
+          critical={critical}
+          onCritical={() => setCritical(v => !v)}
+          baselineActive={activeBaseline}
+          showBaseline={showBaseline && activeBaseline}
+          onBaseline={() => setShowBaseline(v => !v)}
+          showLinks={showDependencies}
+          onLinks={() => {
+            setShowDependencies(value => !value);
+            setSelectedDependency(null);
+          }}
+          showLabels={showLabels}
+          onLabels={() =>
+            setShowLabels(value => keepToggle("sbp.gantt.labels", value))
+          }
+          inspector={inspector}
+          wide={wide}
+          onInspector={() =>
+            setInspector(value => keepToggle("sbp.gantt.inspector", value))
+          }
+        />
         <BarGroup label="Data" className="pr-0">
-          <Button
-            size="sm"
-            variant="outline"
-            className={cn(TOOL_HEIGHT, "gap-1.5 px-2")}
-            onClick={() => setReadinessOpen({ taskId: null })}
-          >
-            <ShieldCheck className="size-4" />
-            Readiness
-            {(() => {
-              const open =
-                query.data?.readiness.records.filter(
-                  r => r.status !== "complete"
-                ).length ?? 0;
-              const blocked = Object.values(
-                query.data?.readiness.byTask ?? {}
-              ).filter(s => s.blocked).length;
-              return open ? (
-                <span
-                  className={cn(
-                    "num ml-1 rounded-sm px-1 text-[11px]",
-                    blocked
-                      ? "bg-[var(--ks-red-strong)] text-white"
-                      : "bg-[var(--ks-rule-soft)]"
-                  )}
-                >
-                  {blocked ? `${blocked} blocked` : `${open} open`}
-                </span>
-              ) : null;
-            })()}
-          </Button>
-          <Popover>
-            <PopoverTrigger asChild>
-              <IconTool label="Choose columns" disabled={!!editor.state.draft}>
-                <Columns3 className="size-4" />
-              </IconTool>
-            </PopoverTrigger>
-            <PopoverContent className="w-56">
-              <h3 className="mb-2 text-xs font-semibold">Visible columns</h3>
-              {COLUMNS.map(column => (
-                <label
-                  key={column.key}
-                  className="flex min-h-11 items-center gap-3 text-xs"
-                >
-                  <input
-                    type="checkbox"
-                    checked={columns.includes(column.key)}
-                    disabled={column.key === "name"}
-                    onChange={event =>
-                      changeColumns(
-                        COLUMNS.filter(
-                          c =>
-                            c.key === "name" ||
-                            (c.key === column.key
-                              ? event.target.checked
-                              : columns.includes(c.key))
-                        ).map(c => c.key)
-                      )
-                    }
-                  />
-                  {column.label}
-                </label>
-              ))}
-              <p className="text-[10px] text-muted-foreground">
-                Remembered for your user in this browser.
-              </p>
-            </PopoverContent>
-          </Popover>
-          <Popover>
-            <PopoverTrigger asChild>
-              <IconTool label="Export" disabled={!query.data?.tasks.length}>
-                <Download className="size-4" />
-              </IconTool>
-            </PopoverTrigger>
-            <PopoverContent
-              align="start"
-              className="w-64 space-y-1 p-2 text-[13px]"
-            >
-              <button
-                type="button"
-                disabled={pdfBusy}
-                className="block w-full rounded px-2 py-2 text-left hover:bg-[var(--ks-surface)] disabled:opacity-50"
-                onClick={() => exportPdf("tabloid")}
-              >
-                <span className="font-medium">PDF, 11 x 17</span>
-                <span className="block text-[12px] text-muted-foreground">
-                  Task table and Gantt chart as shown: filters, baseline and
-                  critical marking apply
-                </span>
-              </button>
-              <button
-                type="button"
-                disabled={pdfBusy}
-                className="block w-full rounded px-2 py-2 text-left hover:bg-[var(--ks-surface)] disabled:opacity-50"
-                onClick={() => exportPdf("letter")}
-              >
-                <span className="font-medium">PDF, Letter</span>
-                <span className="block text-[12px] text-muted-foreground">
-                  The same sheet on 8.5 x 11, more pages
-                </span>
-              </button>
-              <button
-                type="button"
-                className="block w-full rounded px-2 py-2 text-left hover:bg-[var(--ks-surface)]"
-                onClick={() =>
-                  query.data &&
-                  exportSchedule(
-                    "csv",
-                    query.data,
-                    `${job.project.code} ${job.project.name}`
-                  )
-                }
-              >
-                <span className="font-medium">CSV for a spreadsheet</span>
-                <span className="block text-[12px] text-muted-foreground">
-                  One row per task with dates, links, float and readiness
-                </span>
-              </button>
-              <button
-                type="button"
-                className="block w-full rounded px-2 py-2 text-left hover:bg-[var(--ks-surface)]"
-                onClick={() =>
-                  query.data &&
-                  exportSchedule(
-                    "json",
-                    query.data,
-                    `${job.project.code} ${job.project.name}`
-                  )
-                }
-              >
-                <span className="font-medium">JSON (full data)</span>
-                <span className="block text-[12px] text-muted-foreground">
-                  Tasks, links, readiness records and the calendar
-                </span>
-              </button>
-            </PopoverContent>
-          </Popover>
+          <ReadinessButton
+            readiness={query.data?.readiness}
+            onOpen={() => setReadinessOpen({ taskId: null })}
+          />
+          <ColumnPicker
+            columns={columns}
+            disabled={!!editor.state.draft}
+            onChange={changeColumns}
+          />
+          <ExportMenu
+            disabled={!query.data?.tasks.length}
+            pdfBusy={pdfBusy}
+            onExport={kind => {
+              if (kind === "pdf-tabloid") void exportPdf("tabloid");
+              else if (kind === "pdf-letter") void exportPdf("letter");
+              else if (query.data)
+                exportSchedule(
+                  kind,
+                  query.data,
+                  `${job.project.code} ${job.project.name}`
+                );
+            }}
+          />
           <FullscreenButton active={fs.active} onToggle={fs.toggle} />
           <KeyboardShortcuts />
         </BarGroup>
@@ -2354,14 +1927,14 @@ export default function Schedule() {
                   editable={editable}
                   progressable={progressable}
                   busy={busy || !!editor.state.draft}
-                  preview={preview}
+                  preview={gestures.preview}
                   bodyRef={bodyRef}
                   onOpen={openTask}
                   onSelectDependency={setSelectedDependency}
-                  onBegin={begin}
-                  onMove={drag}
-                  onEnd={end}
-                  onCancel={cancelDrag}
+                  onBegin={gestures.begin}
+                  onMove={gestures.drag}
+                  onEnd={gestures.end}
+                  onCancel={gestures.cancel}
                 />
               </div>
             </div>
@@ -2467,59 +2040,12 @@ export default function Schedule() {
           </Button>
         </form>
       )}
-      <div
-        className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10.5px] text-muted-foreground"
-        aria-label="Schedule legend"
-      >
-        <span className="flex items-center gap-1.5">
-          <span className="h-[5px] w-5 bg-[var(--ks-ink-2)] [clip-path:polygon(0_0,100%_0,100%_100%,80%_55%,20%_55%,0_100%)]" />{" "}
-          Summary
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-5 rounded-[3px] bg-[var(--ks-accent)]" />{" "}
-          Erection sequence
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-5 rounded-[3px] bg-[var(--ks-gantt-fill)]" />{" "}
-          Task
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="size-2 rotate-45 rounded-[1px] border-2 border-[var(--ks-ink-2)]" />{" "}
-          Milestone
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-5 rounded-[3px] border-2 border-[var(--ks-red-fill)]" />{" "}
-          Critical
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-5 rounded-[3px] bg-[var(--ks-red-fill)]" />{" "}
-          Delayed
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-1.5 w-5 border border-dashed border-[var(--ks-muted)]" />{" "}
-          Baseline
-        </span>
-        {!!externalCount && (
-          <span className="num">{externalCount} cross-job links (EXT)</span>
-        )}
-        <span className="ml-auto">
-          {busy
-            ? "Recalculating schedule…"
-            : editable
-              ? "Drag bar: move · drag summary/sequence bar: shift its tasks · right edge: resize · end circle: FS link · grip ⠿: reorder rows · Esc: cancel"
-              : "Read-only schedule"}
-        </span>
-      </div>
-      <div className="mt-1 text-[10.5px] text-muted-foreground">
-        Work-calendar duration. Automatic drags set Start No Earlier Than;
-        manual drags shift dates. Dragging a summary shifts its unstarted detail
-        tasks by whole work days; started tasks keep actual dates.
-        {query.data.tasks.some(t => t.constraintViolated) && (
-          <span className="ml-2 text-[var(--ks-red-strong)]">
-            A task constraint is violated. Open the flagged task to inspect it.
-          </span>
-        )}
-      </div>
+      <ScheduleLegend
+        busy={busy}
+        editable={editable}
+        externalCount={externalCount}
+        constraintViolated={query.data.tasks.some(t => t.constraintViolated)}
+      />
       {ops.dialog}
       <MoveToDialog
         open={bulkDialog === "move"}
@@ -2535,127 +2061,59 @@ export default function Schedule() {
         ids={dialogIds}
         title={`${dialogIds.length} selected rows`}
       />
-      <AlertDialog
+      <ConfirmDialog
         open={!!deleteTask}
-        onOpenChange={open => {
-          if (!open && !removeTask.isPending) {
-            setDeleteTask(null);
-            setRowError(null);
-          }
+        onClose={() => {
+          setDeleteTask(null);
+          setRowError(null);
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete “{deleteTask?.name}”?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This uses the existing task deletion rules. Its entire subtree,
-              assignments, checklists and dependency links will be deleted. This
-              cannot be undone. Existing time-entry restrictions, if any, are
-              enforced by the server.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          {rowError && (
-            <p role="alert" className="text-xs text-[var(--ks-red-strong)]">
-              {rowError}
-            </p>
-          )}
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={removeTask.isPending}>
-              Cancel
-            </AlertDialogCancel>
-            <Button
-              variant="destructive"
-              disabled={removeTask.isPending}
-              onClick={() => void confirmDelete()}
-            >
-              {removeTask.isPending ? "Deleting…" : "Delete task and subtasks"}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-      <AlertDialog
+        title={`Delete “${deleteTask?.name}”?`}
+        description="This uses the existing task deletion rules. Its entire subtree, assignments, checklists and dependency links will be deleted. This cannot be undone. Existing time-entry restrictions, if any, are enforced by the server."
+        error={rowError}
+        busy={removeTask.isPending}
+        destructive
+        confirmLabel="Delete task and subtasks"
+        busyLabel="Deleting…"
+        onConfirm={() => void confirmDelete()}
+      />
+      <ConfirmDialog
         open={!!confirmSubtask}
-        onOpenChange={open => !open && setConfirmSubtask(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              Turn “{confirmSubtask?.name}” into a summary?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              Adding a subtask makes this a summary. Its dates and progress will
-              roll up from its children and its dependency links will be
-              removed. Re-link the detail tasks afterward if needed.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <Button
-              onClick={() => {
-                const task = confirmSubtask;
-                setConfirmSubtask(null);
-                if (task) void addRow(task, "subtask", true);
-              }}
-            >
-              Add subtask and remove links
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-      <AlertDialog
-        open={!!bulkDelete}
-        onOpenChange={open => {
-          if (!open && !bulkBusy) {
-            setBulkDelete(null);
-            setRowError(null);
-          }
+        onClose={() => setConfirmSubtask(null)}
+        title={`Turn “${confirmSubtask?.name}” into a summary?`}
+        description="Adding a subtask makes this a summary. Its dates and progress will roll up from its children and its dependency links will be removed. Re-link the detail tasks afterward if needed."
+        confirmLabel="Add subtask and remove links"
+        onConfirm={() => {
+          const task = confirmSubtask;
+          setConfirmSubtask(null);
+          if (task) void addRow(task, "subtask", true);
         }}
+      />
+      <ConfirmDialog
+        open={!!bulkDelete}
+        onClose={() => {
+          setBulkDelete(null);
+          setRowError(null);
+        }}
+        title={`Delete ${bulkDelete?.length === 1 ? `“${bulkDelete[0].name}”` : `${bulkDelete?.length ?? 0} rows`}?`}
+        description="Each row is deleted with its entire subtree, assignments, checklists and dependency links. This cannot be undone. A row with time entered against it is refused by the server and the rest stop there."
+        error={rowError}
+        busy={bulkBusy}
+        destructive
+        confirmLabel={`Delete ${bulkDelete?.length === 1 ? "row" : `${bulkDelete?.length ?? 0} rows`}`}
+        busyLabel="Deleting…"
+        onConfirm={() => void confirmBulkDelete()}
       >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              Delete{" "}
-              {bulkDelete?.length === 1
-                ? `“${bulkDelete[0].name}”`
-                : `${bulkDelete?.length ?? 0} rows`}
-              ?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              Each row is deleted with its entire subtree, assignments,
-              checklists and dependency links. This cannot be undone. A row with
-              time entered against it is refused by the server and the rest stop
-              there.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          {bulkDelete && bulkDelete.length > 1 && (
-            <ul className="max-h-40 overflow-y-auto rounded-md border border-[var(--ks-rule)] px-3 py-2 text-[12.5px]">
-              {bulkDelete.map(task => (
-                <li key={task.id} className="truncate">
-                  <span className="num text-muted-foreground">{task.wbs}</span>{" "}
-                  {task.name}
-                </li>
-              ))}
-            </ul>
-          )}
-          {rowError && (
-            <p role="alert" className="text-xs text-[var(--ks-red-strong)]">
-              {rowError}
-            </p>
-          )}
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={bulkBusy}>Cancel</AlertDialogCancel>
-            <Button
-              variant="destructive"
-              disabled={bulkBusy}
-              onClick={() => void confirmBulkDelete()}
-            >
-              {bulkBusy
-                ? "Deleting…"
-                : `Delete ${bulkDelete?.length === 1 ? "row" : `${bulkDelete?.length ?? 0} rows`}`}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        {bulkDelete && bulkDelete.length > 1 && (
+          <ul className="max-h-40 overflow-y-auto rounded-md border border-[var(--ks-rule)] px-3 py-2 text-[12.5px]">
+            {bulkDelete.map(task => (
+              <li key={task.id} className="truncate">
+                <span className="num text-muted-foreground">{task.wbs}</span>{" "}
+                {task.name}
+              </li>
+            ))}
+          </ul>
+        )}
+      </ConfirmDialog>
       {!docked && (
         <TaskDrawer
           projectId={projectId}
