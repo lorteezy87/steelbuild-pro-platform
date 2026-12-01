@@ -36,8 +36,21 @@ The browser part loads its reporting library only after the page is up, in its o
 load is not slower. On servers that send the page Content-Security-Policy, the policy allows posts to
 the DSN's ingest host and no other outside host.
 
-Stack traces from the browser show built file names and line numbers. Uploading source maps so they
-show original files is not set up yet.
+**Readable stack traces.** The server is built with a source map and started with
+`--enable-source-maps`, so its stack traces name the original files and lines.
+
+Browser stack traces show original files when these three Railway variables are set on the web
+service (they are passed to the Docker build):
+
+| Variable            | Value                                                                                                     |
+| ------------------- | --------------------------------------------------------------------------------------------------------- |
+| `SENTRY_AUTH_TOKEN` | A Sentry **organization token** (Settings > Developer Settings > Organization Tokens); it can only upload |
+| `SENTRY_ORG`        | The organization slug from the Sentry address                                                             |
+| `SENTRY_PROJECT`    | The project slug                                                                                          |
+
+With them, each build makes source maps, uploads them to Sentry and deletes them before the files
+are served, so the original source is never downloadable from the site. Without them, no maps are
+made. A failed upload is logged in the build output and does not stop the deploy.
 
 ## Finding one failure
 

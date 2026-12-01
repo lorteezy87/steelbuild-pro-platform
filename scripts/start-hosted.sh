@@ -54,7 +54,7 @@ if [ "$SHARED_HOSTING" = "true" ]; then
   # A company with a pending schema change is backed up off site first (hosted-bootstrap does it);
   # a failed backup stops the boot before the schema is touched. MIGRATE_WITHOUT_BACKUP=true overrides once.
   $AS_APP node dist/hosted-bootstrap.js
-  exec $AS_APP node dist/index.js
+  exec $AS_APP node --enable-source-maps dist/index.js
 fi
 
 # Waits for MySQL (about 2 minutes), then backs up off site only when a schema change is pending.
@@ -72,4 +72,4 @@ until $AS_APP node node_modules/drizzle-kit/bin.cjs migrate; do
   sleep 5
 done
 
-exec $AS_APP node dist/index.js
+exec $AS_APP node --enable-source-maps dist/index.js

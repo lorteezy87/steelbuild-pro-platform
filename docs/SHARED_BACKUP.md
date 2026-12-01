@@ -73,7 +73,31 @@ drill on 2026-11-30 found that files were being left on the server's disk only; 
 
 ## Losing the whole server
 
-Company archives restore with the commands above onto a new server once it has a control database. Rebuilding the registry itself from `shared/control/` is a manual operator task today: restore that archive's database dump into the new control database and put `control.key` back in `<data>/private/`. Rehearse it before relying on it.
+**Drill (safe on the live server, run monthly):**
+
+```
+node dist/control.js restore-control control_drill
+```
+
+It downloads the newest `shared/control/` archive, decrypts it, restores it into a scratch schema
+`control_drill` on the same MySQL server, checks every table's row count, checks that the current
+`CONTROL_SECRET_KEY` opens every company's settings, prints a report and drops `control_drill`. The
+live registry is never touched. A non-zero exit or any name in `companiesNotOpened` is a failed drill.
+
+**Recovery, after the control database is lost:**
+
+1. On the new MySQL server, set `CONTROL_DATABASE_URL` to a temporary schema (for example
+   `.../control_tmp`), with the same `BACKUP_*` settings and the same `CONTROL_SECRET_KEY`.
+2. `node dist/control.js restore-control control --keep`
+3. Change `CONTROL_DATABASE_URL` to `.../control` and redeploy. Drop `control_tmp`.
+4. Restore each company with `import-backup <company> --from-company <company> --admin-email ... --replace --discard-current-work`.
+
+**Not yet automatic:** if the MySQL server holding the company databases is also gone, each
+company's stored database address still points at the old server. That address lives in the
+sealed settings and has to be changed per company before step 4.
+
+Keep `BACKUP_ENCRYPTION_KEY` and `CONTROL_SECRET_KEY` somewhere outside Railway (a password
+manager). Without both, the backups cannot be opened.
 
 ## Before a schema change: timing and the health check
 

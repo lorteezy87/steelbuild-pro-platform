@@ -40,17 +40,25 @@ const hostOf = (req: Request) =>
 
 /**
  * Address for rate limits and the acceptance record. Behind the hosting provider's proxy
- * (PLATFORM_TRUST_PROXY=true) the last X-Forwarded-For entry is the one that proxy wrote; earlier
- * entries are whatever the caller claimed and are ignored.
+ * (PLATFORM_TRUST_PROXY=true) the address comes from the proxy's own header:
+ *  1. X-Real-IP, which Railway's edge sets to the connecting client and overwrites on every request
+ *     (a caller's copy is replaced), and which still names the visitor behind Cloudflare's proxy;
+ *  2. otherwise the last X-Forwarded-For entry, the one the nearest proxy wrote. Earlier entries are
+ *     whatever the caller claimed and are ignored.
+ * Without the setting every request comes from the proxy's address, so per-address limits are shared.
  */
+const IP = /^[0-9a-f:.]{3,45}$/i;
 export function clientAddress(req: Request) {
   if (process.env.PLATFORM_TRUST_PROXY === "true") {
+    const real = req.headers["x-real-ip"];
+    const value = (Array.isArray(real) ? real[0] : real)?.trim();
+    if (value && IP.test(value)) return value;
     const forwarded = String(req.headers["x-forwarded-for"] ?? "")
       .split(",")
       .map(part => part.trim())
       .filter(Boolean);
     const last = forwarded.at(-1);
-    if (last && /^[0-9a-f:.]{3,45}$/i.test(last)) return last;
+    if (last && IP.test(last)) return last;
   }
   return req.socket.remoteAddress ?? null;
 }
