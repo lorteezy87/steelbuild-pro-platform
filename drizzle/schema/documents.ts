@@ -287,6 +287,8 @@ export const drawingRevisions = mysqlTable(
     /** Page image (JPEG) shown as the preview and used when the revision has no PDF. */
     previewKey: varchar("previewKey", { length: 500 }),
     previewUrl: varchar("previewUrl", { length: 1000 }),
+    /** Small JPEG (long edge 480 px) for the drawings thumbnail view. */
+    thumbKey: varchar("thumbKey", { length: 500 }),
     /** What the revision is (from the revision block or typed), and its date on the drawing. */
     description: varchar("description", { length: 600 }),
     revDate: day("revDate"),

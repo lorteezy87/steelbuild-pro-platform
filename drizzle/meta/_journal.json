@@ -232,6 +232,13 @@
       "when": 1796107732979,
       "tag": "0032_usage_report_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "5",
+      "when": 1796124601107,
+      "tag": "0033_drawing_thumbnails",
+      "breakpoints": true
     }
   ]
 }

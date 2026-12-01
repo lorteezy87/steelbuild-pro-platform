@@ -6,7 +6,7 @@
  * Privileges: viewing needs project.view; sheets, revisions and holds need document.upload; drawing sets and
  * recording set issues need project.edit (editors), as does renumbering or deleting a sheet a set issue sent.
  */
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { nextRevNo, pendingRev } from "@shared/drawings";
 import { drawingRevisions } from "../../../drizzle/schema";
@@ -20,6 +20,7 @@ import {
   zRevMeta,
   putFile,
   putPreview,
+  putThumb,
   revMeta,
   sheetOr404,
   lockProject,
@@ -49,7 +50,7 @@ export const revisionsProcedures = {
       await requireJobModule(ctx, pre.projectId, "document.upload");
       const meta = revMeta(input, await orgToday());
       const f = input.file ? await putFile(pre.projectId, input.file) : null;
-      const pv = await putPreview(pre.projectId, input.preview);
+      const pv = await putPreview(pre.projectId, input.preview, input.thumb);
       const d = await db();
       const n = await d.transaction(async tx => {
         await lockProject(tx, pre.projectId);
@@ -130,6 +131,39 @@ export const revisionsProcedures = {
         `attached ${input.file.fileName} to ${pre.sheetNumber} Rev ${r0.number}`
       );
       return { ok: true };
+    }),
+
+  /**
+   * Store a thumbnail for a revision that has none (sheets imported before thumbnails existed).
+   * Made in the browser of someone who can upload drawings; an existing thumbnail is kept.
+   */
+  saveThumb: protectedProcedure
+    .input(z.object({ revisionId: zId, thumb: zFile }))
+    .mutation(async ({ ctx, input }) => {
+      const d = await db();
+      const [r] = await d
+        .select({
+          sheetId: drawingRevisions.sheetId,
+          thumbKey: drawingRevisions.thumbKey,
+        })
+        .from(drawingRevisions)
+        .where(eq(drawingRevisions.id, input.revisionId))
+        .limit(1);
+      if (!r) notFound("Revision");
+      const pre = await sheetOr404(r.sheetId);
+      await requireJobModule(ctx, pre.projectId, "document.upload");
+      if (r.thumbKey) return { saved: false };
+      const key = await putThumb(pre.projectId, input.thumb);
+      const [res] = await d
+        .update(drawingRevisions)
+        .set({ thumbKey: key })
+        .where(
+          and(
+            eq(drawingRevisions.id, input.revisionId),
+            isNull(drawingRevisions.thumbKey)
+          )
+        );
+      return { saved: res.affectedRows === 1 };
     }),
 
   /** Sign off a draft revision (checked). */

@@ -480,7 +480,7 @@ export const drawingsRouter = router({
             ? await putFile(input.projectId, input.file)
             : null;
         const pv = !input.id
-          ? await putPreview(input.projectId, input.preview)
+          ? await putPreview(input.projectId, input.preview, input.thumb)
           : null;
         const result = await d.transaction(async tx => {
           await lockProject(tx, input.projectId);

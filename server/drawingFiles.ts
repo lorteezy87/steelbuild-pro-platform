@@ -18,7 +18,10 @@ import {
   streamDrawingBody,
 } from "./drawingFileResponse";
 
-export const revFileUrl = (revId: number, kind: "pdf" | "preview") =>
+export const revFileUrl = (
+  revId: number,
+  kind: "pdf" | "preview" | "thumb"
+) =>
   `/api/drawings/rev/${revId}/${kind}`;
 
 export function registerDrawingFiles(app: Express) {
@@ -31,7 +34,7 @@ export function registerDrawingFiles(app: Express) {
       if (
         !Number.isInteger(id) ||
         id <= 0 ||
-        (kind !== "pdf" && kind !== "preview")
+        (kind !== "pdf" && kind !== "preview" && kind !== "thumb")
       )
         return void res.status(400).send("Bad request");
       let user: User;
@@ -76,10 +79,17 @@ export function registerDrawingFiles(app: Express) {
             .status(403)
             .send("You can't view drawings on this job");
         }
-        const key = kind === "pdf" ? r.fileKey : r.previewKey;
+        const key =
+          kind === "pdf"
+            ? r.fileKey
+            : kind === "thumb"
+              ? r.thumbKey
+              : r.previewKey;
         if (!key)
           return void res.status(404).send("No drawing on this revision");
-        const etag = drawingFileEtag(key, kind);
+        // A thumbnail is an image like the preview; only its storage key differs.
+        const as = kind === "pdf" ? "pdf" : "preview";
+        const etag = drawingFileEtag(key, as);
         res.set({ "Cache-Control": "private, no-cache", ETag: etag });
         // Never let a conditional request bypass authentication or job-access checks.
         if (drawingEtagMatches(req.get("If-None-Match"), etag))
@@ -99,11 +109,11 @@ export function registerDrawingFiles(app: Express) {
         const filename =
           kind === "pdf"
             ? r.fileName || `${x.sheetNumber}.pdf`
-            : `${x.sheetNumber}-R${r.number}.jpg`;
+            : `${x.sheetNumber}-R${r.number}${kind === "thumb" ? "-thumb" : ""}.jpg`;
         await streamDrawingBody(
           up.body,
           res,
-          kind,
+          as,
           filename,
           controller.signal
         );

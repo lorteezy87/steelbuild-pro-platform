@@ -1,0 +1,1 @@
+ALTER TABLE `drawing_revisions` ADD `thumbKey` varchar(500);

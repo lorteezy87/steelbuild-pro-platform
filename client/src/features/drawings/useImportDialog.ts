@@ -1,3 +1,4 @@
+import { thumbUpload } from "./thumbs";
 /**
  * Import drawings (ported from SteelBuild app/import.jsx): a drawing set — combined PDFs, single sheets or images —
  * becomes one row per page. Mark the title block once (sheet no., title, revision boxes, saved per job); every page is
@@ -788,8 +789,14 @@ export function useImportDialog({
             mimeType: "image/jpeg",
             base64: await blobToBase64(r.i.preview!),
           };
+          // The thumbnail is a convenience: a failure here never stops the import.
+          const thumb = await thumbUpload(
+            r.i.preview!,
+            r.i.f.sheet.trim()
+          ).catch(() => undefined);
           const meta = {
             preview,
+            thumb,
             file,
             revDescription:
               r.i.f.revDesc.trim() ||

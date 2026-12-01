@@ -1,3 +1,4 @@
+import type { Rev } from "../model";
 /**
  * Sheet viewer (ported from SteelBuild app/viewer.jsx): a full-screen drawing viewer for every sheet in the job's
  * register. Renders the revision's PDF sharp at any zoom (a whole-page image plus, once the view settles, a sharp
@@ -154,30 +155,7 @@ export function useSheetCanvas({
   sheetId: number;
   sheetsRef: React.RefObject<
     {
-      revs: {
-        url: string | null;
-        previewUrl: string | null;
-        number: number;
-        id: number;
-        createdAt: Date;
-        description: string | null;
-        source: string | null;
-        createdBy: number | null;
-        state: string;
-        notes: string | null;
-        fileName: string | null;
-        mimeType: string | null;
-        revDate: string | null;
-        readVia: string | null;
-        sheetId: number;
-        fileKey: string | null;
-        size: number | null;
-        checkedBy: number | null;
-        checkedAt: Date | null;
-        issuedBy: number | null;
-        issuedAt: string | null;
-        previewKey: string | null;
-      }[];
+      revs: Rev[];
       holdRfi: {
         id: number;
         label: string;

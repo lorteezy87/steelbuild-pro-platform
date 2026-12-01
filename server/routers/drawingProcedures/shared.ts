@@ -69,6 +69,8 @@ export const zPurpose = z.enum(
 /** What an import (or a new revision) knows about the revision: its page image, revision block and where it came from. */
 export const zRevMeta = {
   preview: zFile.optional(),
+  /** Small copy of the page image for the thumbnail view. */
+  thumb: zFile.optional(),
   revDescription: zText(600).nullable().optional(),
   revDate: zDayOpt,
   source: zText(300).nullable().optional(),
@@ -185,13 +187,34 @@ export async function putFile(projectId: number, file: z.infer<typeof zFile>) {
 
 export async function putPreview(
   projectId: number,
-  file: z.infer<typeof zFile> | undefined
+  file: z.infer<typeof zFile> | undefined,
+  thumb?: z.infer<typeof zFile>
 ) {
   if (!file) return null;
   if (!drawingImageMime(Buffer.from(file.base64, "base64")))
     bad("The page preview must be a JPEG, PNG or WebP image");
   const f = await putFile(projectId, file);
-  return { previewKey: f.fileKey, previewUrl: f.url };
+  const t = thumb ? await putThumb(projectId, thumb) : null;
+  return {
+    previewKey: f.fileKey,
+    previewUrl: f.url,
+    ...(t ? { thumbKey: t } : {}),
+  };
+}
+
+/** Largest thumbnail accepted: a 480 px JPEG is 20 to 60 KB. */
+export const THUMB_MAX_BYTES = 300_000;
+
+/** Store a sheet thumbnail; returns its storage key. */
+export async function putThumb(
+  projectId: number,
+  file: z.infer<typeof zFile>
+) {
+  const buf = Buffer.from(file.base64, "base64");
+  if (buf.length > THUMB_MAX_BYTES) bad("The thumbnail is too large");
+  if (!drawingImageMime(buf))
+    bad("The thumbnail must be a JPEG, PNG or WebP image");
+  return (await putFile(projectId, file)).fileKey;
 }
 
 /** The revision fields an import or new revision carries (validated: a revision date can't be in the future). */
@@ -292,6 +315,7 @@ export const revOut = (r: DrawingRevision) => ({
   ...r,
   url: r.fileKey ? revFileUrl(r.id, "pdf") : null,
   previewUrl: r.previewKey ? revFileUrl(r.id, "preview") : null,
+  thumbUrl: r.thumbKey ? revFileUrl(r.id, "thumb") : null,
 });
 
 /** Is this sheet listed on a recorded set issue? Such a sheet keeps its number for editors only. */

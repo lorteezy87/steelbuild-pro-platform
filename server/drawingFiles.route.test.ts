@@ -27,6 +27,7 @@ let revision: {
   number: number;
   fileKey: string;
   previewKey: string | null;
+  thumbKey?: string | null;
   fileName: string;
   mimeType: string;
 };
@@ -84,13 +85,11 @@ function call(request: Request, sink = new Sink()) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  requestStorage = vi
-    .fn()
-    .mockResolvedValue(
-      new globalThis.Response("%PDF-1.7\nfixture", {
-        headers: { "content-length": "16", "content-type": "text/html" },
-      })
-    );
+  requestStorage = vi.fn().mockResolvedValue(
+    new globalThis.Response("%PDF-1.7\nfixture", {
+      headers: { "content-length": "16", "content-type": "text/html" },
+    })
+  );
   vi.stubGlobal("fetch", requestStorage);
   revision = {
     id: 1,
@@ -236,6 +235,34 @@ describe("authorized drawing file route", () => {
     expect(sink.headers["content-disposition"]).toContain(
       "%E6%A5%BC%E5%B1%82-1-R3.jpg"
     );
+  });
+
+  it("serves the sheet thumbnail as an image, from its own storage key", async () => {
+    revision.thumbKey = "thumb.jpg";
+    requestStorage.mockResolvedValueOnce(
+      new globalThis.Response(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))
+    );
+    const sink = new Sink();
+    await call(req("thumb"), sink);
+    expect(mocks.signedUrl).toHaveBeenCalledWith("thumb.jpg");
+    expect(sink.headers["content-type"]).toBe("image/jpeg");
+    expect(sink.headers["content-disposition"]).toContain("-R3-thumb.jpg");
+    expect(revFileUrl(12, "thumb")).toBe("/api/drawings/rev/12/thumb");
+  });
+
+  it("answers 404 for a revision with no thumbnail yet, after the access check", async () => {
+    revision.thumbKey = null;
+    const sink = new Sink();
+    await call(req("thumb"), sink);
+    expect(mocks.access).toHaveBeenCalled();
+    expect(sink.statusCode).toBe(404);
+    expect(requestStorage).not.toHaveBeenCalled();
+  });
+
+  it("refuses any other file kind", async () => {
+    const sink = new Sink();
+    await call(req("original"), sink);
+    expect(sink.statusCode).toBe(400);
   });
 
   it("aborts upstream when the client disconnects before the stream finishes", async () => {

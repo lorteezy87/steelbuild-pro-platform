@@ -5,6 +5,8 @@ import {
   ChevronRight,
   Download,
   FileStack,
+  LayoutGrid,
+  List,
   Plus,
   Upload,
 } from "lucide-react";
@@ -26,6 +28,7 @@ import { BulkBar } from "@/features/drawings/BulkBar";
 import { SetForm, SheetForm } from "@/features/drawings/Forms";
 import { SetDrawer } from "@/features/drawings/SetDrawer";
 import { SheetDrawer } from "@/features/drawings/SheetDrawer";
+import { SheetGrid } from "@/features/drawings/SheetGrid";
 import { SheetViewer } from "@/features/drawings/viewer/SheetViewer";
 import { VIEWER_PLUGINS } from "@/features/drawings/viewerPlugins";
 import {
@@ -56,6 +59,7 @@ import { SavedViewsBar } from "@/features/views/SavedViewsBar";
 import { ViewCells } from "@/features/views/ViewTable";
 
 const NO_SET = "none";
+const LAYOUT_KEY = "sbp.drawings.layout";
 
 export default function Drawings() {
   const { projectId, data } = useJob();
@@ -72,6 +76,22 @@ export default function Drawings() {
   const [search, setSearch] = useState("");
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [picked, setPicked] = useState<Set<number>>(new Set());
+  // List or thumbnails, remembered for this person in this browser.
+  const [layout, setLayout] = useState<"list" | "grid">(() => {
+    try {
+      return localStorage.getItem(LAYOUT_KEY) === "grid" ? "grid" : "list";
+    } catch {
+      return "list";
+    }
+  });
+  const chooseLayout = (next: "list" | "grid") => {
+    setLayout(next);
+    try {
+      localStorage.setItem(LAYOUT_KEY, next);
+    } catch {
+      /* not kept */
+    }
+  };
   const lastPicked = useRef<number | null>(null);
   // The full-screen sheet viewer. The sheet drawer is a modal (it traps focus), so it closes while the viewer is open
   // and the sheet the viewer ended on opens again when it closes.
@@ -539,7 +559,31 @@ export default function Drawings() {
               Clear filters
             </Button>
           )}
-          <div className="ml-auto text-[12px] text-muted-foreground">
+          <div
+            role="group"
+            aria-label="Show drawings as"
+            className="ml-auto inline-flex"
+          >
+            {(
+              [
+                ["list", "List", List],
+                ["grid", "Thumbnails", LayoutGrid],
+              ] as const
+            ).map(([key, label, Icon]) => (
+              <Button
+                key={key}
+                size="sm"
+                variant={layout === key ? "secondary" : "outline"}
+                aria-pressed={layout === key}
+                className="gap-1.5 rounded-none px-2.5 first:rounded-l-md last:rounded-r-md"
+                onClick={() => chooseLayout(key)}
+              >
+                <Icon className="size-3.5" />
+                {label}
+              </Button>
+            ))}
+          </div>
+          <div className="text-[12px] text-muted-foreground">
             {reg.sets.length} set{reg.sets.length === 1 ? "" : "s"} ·{" "}
             {view.filtering ? `${view.F.length} of ` : ""}
             {total} sheet{total === 1 ? "" : "s"}
@@ -591,6 +635,28 @@ export default function Drawings() {
                 }
               />
             )
+          ) : layout === "grid" ? (
+            <SheetGrid
+              groups={view.groups}
+              today={reg.today}
+              collapsed={collapsed}
+              onToggleGroup={key =>
+                setCollapsed(c => ({ ...c, [key]: !c[key] }))
+              }
+              showCheck={showCheck}
+              canUpload={reg.canUpload}
+              picked={picked}
+              onPickGroup={(ids, on) => toggle(ids, on)}
+              onPick={pickRow}
+              onOpen={id => open("sheet", id)}
+              onView={id => {
+                viewerAt.current = null;
+                setViewer({ sheetId: id });
+              }}
+              onOpenSet={id => open("set", id)}
+              selectedId={sheet?.id ?? null}
+              filtering={view.filtering}
+            />
           ) : (
             <table className="ks-table min-w-[900px]">
               <thead>

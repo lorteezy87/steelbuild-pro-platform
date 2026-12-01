@@ -1,3 +1,4 @@
+import type { Rev } from "../model";
 import type { After } from "./viewerShared";
 import type { Mark } from "./marks";
 import type { ViewerCtx } from "./plugin";
@@ -83,30 +84,7 @@ export function ViewerSidePanel({
   follow: (l: Link<number>) => Promise<void>;
   hasText: boolean;
   jobSheets: {
-    revs: {
-      url: string | null;
-      previewUrl: string | null;
-      number: number;
-      id: number;
-      createdAt: Date;
-      description: string | null;
-      source: string | null;
-      createdBy: number | null;
-      state: string;
-      notes: string | null;
-      fileName: string | null;
-      mimeType: string | null;
-      revDate: string | null;
-      readVia: string | null;
-      sheetId: number;
-      fileKey: string | null;
-      size: number | null;
-      checkedBy: number | null;
-      checkedAt: Date | null;
-      issuedBy: number | null;
-      issuedAt: string | null;
-      previewKey: string | null;
-    }[];
+    revs: Rev[];
     holdRfi: { id: number; label: string; title: string; open: boolean } | null;
     inSetIssue: boolean;
     id: number;
@@ -143,30 +121,7 @@ export function ViewerSidePanel({
   setSide: React.Dispatch<React.SetStateAction<string | null>>;
   setTool: React.Dispatch<React.SetStateAction<Tool>>;
   sheet: {
-    revs: {
-      url: string | null;
-      previewUrl: string | null;
-      number: number;
-      id: number;
-      createdAt: Date;
-      description: string | null;
-      source: string | null;
-      createdBy: number | null;
-      state: string;
-      notes: string | null;
-      fileName: string | null;
-      mimeType: string | null;
-      revDate: string | null;
-      readVia: string | null;
-      sheetId: number;
-      fileKey: string | null;
-      size: number | null;
-      checkedBy: number | null;
-      checkedAt: Date | null;
-      issuedBy: number | null;
-      issuedAt: string | null;
-      previewKey: string | null;
-    }[];
+    revs: Rev[];
     holdRfi: { id: number; label: string; title: string; open: boolean } | null;
     inSetIssue: boolean;
     id: number;
