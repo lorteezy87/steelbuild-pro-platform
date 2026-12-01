@@ -15,7 +15,7 @@
  * mark may be any mark form directly above its size (B12, 501AA101); a COLUMN/POST description is a column; a leader may
  * start at the mark row; a span callout "(N PLC'S)" along a dimension line names the N members the dimension crosses.
  */
-import { ReadOther, G, Member } from "./readerTypes";
+import { type ReadOther, type G, type Member } from "./readerTypes";
 
 export function readOtherViews({
   calloutAt,

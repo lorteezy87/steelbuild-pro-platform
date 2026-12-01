@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { trpc } from "@/lib/trpc";
 import { card } from "./MarkCard";
 import { fpuOf, polyArea, sqft } from "./marks";
-import { Pending } from "./viewerShared";
+import { type Pending } from "./viewerShared";
 
 export function MarkPrompt({
   commitPending,

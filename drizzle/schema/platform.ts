@@ -16,7 +16,11 @@ import type { ReleaseGates } from "../../shared/release";
 import { id, createdAt, updatedAt, day } from "./columns";
 import { equipment } from "./organization";
 import { dailyReports, projects, tasks } from "./jobs";
-import { DashboardFilters, DashboardWidget, ReportConfig } from "./documents";
+import {
+  type DashboardFilters,
+  type DashboardWidget,
+  type ReportConfig,
+} from "./documents";
 
 /* ------------------------------------------------------------------ */
 /* Personalization, templates, scheduled reports, equipment calendar   */

@@ -17,14 +17,14 @@
  */
 import type { PageText } from "../drawings/pdf";
 import {
-  Kind,
-  ReadColumn,
-  ReadUnplaced,
-  T,
-  G,
-  Line,
-  Grid,
-  Member,
+  type Kind,
+  type ReadColumn,
+  type ReadUnplaced,
+  type T,
+  type G,
+  type Line,
+  type Grid,
+  type Member,
 } from "./readerTypes";
 
 export function readMembers({

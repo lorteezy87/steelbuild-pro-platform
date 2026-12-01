@@ -5,9 +5,7 @@
  * A tiny verification PDF is uploaded to exercise durable storage. Record cleanup
  * does not physically delete that object (the runtime has no storage delete API).
  */
-import {
-  eq,
-} from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import {
   drawingRevisions,
   drawingSheets,
@@ -16,14 +14,8 @@ import {
   drawingScales,
   modelReads,
 } from "../drizzle/schema";
-import {
-  db,
-} from "../server/db";
-import {
-  caller,
-  check,
-  rejects,
-} from "./drawings-safe-smoke-lib";
+import { db } from "../server/db";
+import { caller, check, rejects } from "./drawings-safe-smoke-lib";
 
 export async function bulkChecks({
   A,

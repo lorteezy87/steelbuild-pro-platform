@@ -32,7 +32,13 @@ import {
 import { type Area } from "./callouts";
 import { type Tool } from "./marks";
 import { revStateLabel } from "./revs";
-import { Place, LoadState, TB, Sep, darkSelect } from "./viewerShared";
+import {
+  type Place,
+  type LoadState,
+  TB,
+  Sep,
+  darkSelect,
+} from "./viewerShared";
 
 export function ViewerTopBar({
   back,

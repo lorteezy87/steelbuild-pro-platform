@@ -33,7 +33,14 @@ import {
 } from "./marks";
 import type { ViewerCtx, ViewerPlugin } from "./plugin";
 import { viewRev } from "./revs";
-import { View, Place, After, LoadState, Draft, Pending } from "./viewerShared";
+import {
+  type View,
+  type Place,
+  type After,
+  type LoadState,
+  type Draft,
+  type Pending,
+} from "./viewerShared";
 
 export function useMarkActions({
   applyView,

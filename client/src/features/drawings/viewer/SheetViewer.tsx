@@ -29,12 +29,12 @@ import { SEARCH_IDLE, type SearchAll } from "./Panels";
 import type { ViewerPlugin } from "./plugin";
 import { revStateLabel, sheetIndex, sortSheets, viewRev } from "./revs";
 import {
-  SheetViewerProps,
-  View,
-  Place,
-  LoadState,
-  Draft,
-  Pending,
+  type SheetViewerProps,
+  type View,
+  type Place,
+  type LoadState,
+  type Draft,
+  type Pending,
   NARROW,
   LOADING,
 } from "./viewerShared";
@@ -47,7 +47,7 @@ import { ViewerToolBar } from "./ViewerToolBar";
 import { ViewerSidePanel } from "./ViewerSidePanel";
 import { MarkupOverlay } from "./MarkupOverlay";
 import { MarkPrompt } from "./MarkPrompt";
-export { SheetViewerProps } from "./viewerShared";
+export type { SheetViewerProps } from "./viewerShared";
 
 /* ------------------------------------------------------------------ */
 /* Viewer                                                              */

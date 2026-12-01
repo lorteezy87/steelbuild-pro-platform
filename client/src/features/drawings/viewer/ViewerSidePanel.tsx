@@ -25,7 +25,7 @@ import {
   type SearchAll,
 } from "./Panels";
 import type { ViewerPlugin } from "./plugin";
-import { LoadState } from "./viewerShared";
+import { type LoadState } from "./viewerShared";
 
 export function ViewerSidePanel({
   all,

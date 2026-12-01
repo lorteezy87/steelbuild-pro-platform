@@ -15,10 +15,19 @@
  * mark may be any mark form directly above its size (B12, 501AA101); a COLUMN/POST description is a column; a leader may
  * start at the mark row; a span callout "(N PLC'S)" along a dimension line names the N members the dimension crosses.
  */
-import { Geo, ReadOut, T, G, Line, Dashed, Grid, Member } from "./readerTypes";
+import {
+  type Geo,
+  type ReadOut,
+  type T,
+  type G,
+  type Line,
+  type Dashed,
+  type Grid,
+  type Member,
+} from "./readerTypes";
 import { readOtherViews } from "./readerViews";
 import { readMembers } from "./readerMembers";
-export {
+export type {
   Geo,
   Kind,
   ReadGrid,

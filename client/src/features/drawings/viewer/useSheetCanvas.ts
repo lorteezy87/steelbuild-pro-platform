@@ -28,11 +28,11 @@ import { type P2 } from "./marks";
 import { viewRev } from "./revs";
 import { rememberOnePage } from "./search";
 import {
-  View,
-  After,
-  LoadState,
-  Draft,
-  Pending,
+  type View,
+  type After,
+  type LoadState,
+  type Draft,
+  type Pending,
   MAX_ZOOM,
   BASE_PX,
   LOADING,

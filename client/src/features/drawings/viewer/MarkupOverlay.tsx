@@ -14,7 +14,7 @@ import { type Area, type Link } from "./callouts";
 import { MarkupLayer, Shape } from "./MarkupLayer";
 import { fpuOf, handles, toPage, type P2, type Tool } from "./marks";
 import type { ViewerPlugin } from "./plugin";
-import { Pending } from "./viewerShared";
+import { type Pending } from "./viewerShared";
 
 export function MarkupOverlay({
   color,

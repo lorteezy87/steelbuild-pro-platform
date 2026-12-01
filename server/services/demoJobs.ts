@@ -8,7 +8,7 @@ import {
 import { createCallerFactory } from "../_core/trpc";
 import { recomputeProject } from "./recompute";
 import { applyErectionTemplate } from "./templates";
-import { DemoDb, DemoCtx } from "./demoTypes";
+import { type DemoDb, type DemoCtx } from "./demoTypes";
 
 export async function seedJobs({
   admin,

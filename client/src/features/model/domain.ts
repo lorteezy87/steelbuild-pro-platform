@@ -15,20 +15,21 @@
  */
 import {
   MD_CORE,
-  Kind,
-  PieceState,
-  Line4,
-  Piece,
-  ReadData,
-  Settings,
-  RevLite,
-  SheetLite,
-  ReadRec,
+  type Kind,
+  type PieceState,
+  type Line4,
+  type Piece,
+  type ReadData,
+  type Settings,
+  type RevLite,
+  type SheetLite,
+  type ReadRec,
   STATES,
   MAX,
   FIELD_MAX,
 } from "./domainCore";
-export {
+export { STATES, MAX, FIELD_MAX, PAGES } from "./domainCore";
+export type {
   Kind,
   PieceState,
   Line4,
@@ -38,10 +39,6 @@ export {
   RevLite,
   SheetLite,
   ReadRec,
-  STATES,
-  MAX,
-  FIELD_MAX,
-  PAGES,
 } from "./domainCore";
 
 export const MD = {

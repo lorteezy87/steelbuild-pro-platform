@@ -21,7 +21,7 @@ import { getSetting, setSetting } from "../bootstrap";
 import { addCalendarDays } from "../engine/calendar";
 import { getCalendar, orgToday } from "./calendars";
 import { recomputeProject } from "./recompute";
-import { DemoDb, DemoCtx } from "./demoTypes";
+import { type DemoDb, type DemoCtx } from "./demoTypes";
 import { seedLogs } from "./demoLogs";
 import { seedJobs } from "./demoJobs";
 

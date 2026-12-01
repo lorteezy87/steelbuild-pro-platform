@@ -18,7 +18,12 @@ import { type SearchAll } from "./Panels";
 import type { Pt, ViewerCtx, ViewerPlugin } from "./plugin";
 import { viewRev } from "./revs";
 import { SEARCH_RESULT_CAP, hitsIn, pdfLines, type SearchHit } from "./search";
-import { View, Place, After, LoadState } from "./viewerShared";
+import {
+  type View,
+  type Place,
+  type After,
+  type LoadState,
+} from "./viewerShared";
 
 export function useViewerNavigation({
   all,

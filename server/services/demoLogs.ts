@@ -1,7 +1,7 @@
 import { eq, inArray } from "drizzle-orm";
 import { wfApps, wfItems, wfStates, type User } from "../../drizzle/schema";
 import { createItem, refreshItem, transitionItem } from "./wf";
-import { DemoDb, DemoCtx } from "./demoTypes";
+import { type DemoDb, type DemoCtx } from "./demoTypes";
 
 export async function seedLogs({
   admin,

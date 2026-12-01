@@ -21,7 +21,7 @@ import {
   readOfflineTitleBlock,
 } from "../../offlineDrawingReader";
 import { bad, zId } from "../_util";
-import { InvokeOut, zRect, TB_DEFAULT } from "./shared";
+import { type InvokeOut, zRect, TB_DEFAULT } from "./shared";
 
 /** titleBlock: spread into drawingsRouter; procedure names are part of the API. */
 export const titleBlockProcedures = {

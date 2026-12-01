@@ -28,7 +28,7 @@ import {
   type Tool,
 } from "./marks";
 import type { Pt, ViewerCtx, ViewerPlugin } from "./plugin";
-import { View, Draft, Pending, MAX_ZOOM } from "./viewerShared";
+import { type View, type Draft, type Pending, MAX_ZOOM } from "./viewerShared";
 
 export function useViewerInput({
   allMarks,
