@@ -79,9 +79,10 @@ import {
   type Link,
   type PrintedScale,
 } from "./callouts";
-import { CMP_BOTH, CMP_NEW, CMP_OLD, buildOverlay } from "./compare";
+import { buildOverlay } from "./compare";
 import { exportMarkupPdf } from "./exportPdf";
 import { MarkupLayer, Shape } from "./MarkupLayer";
+import { card, MarkCard, OverlayKey } from "./MarkCard";
 import {
   KIND_NAMES,
   MARK_COLORS,
@@ -257,8 +258,6 @@ const Sep = () => (
 );
 const darkSelect =
   "h-[30px] rounded-[3px] border border-[var(--ks-graphite-3)] bg-[var(--ks-paper)] px-1.5 text-[12px] font-medium text-[var(--ks-ink)]";
-const card =
-  "absolute z-[3] rounded-[4px] border border-[var(--ks-rule)] bg-[var(--ks-paper)] text-[var(--ks-ink)] shadow-[0_6px_24px_rgba(0,0,0,0.35)]";
 
 /* ------------------------------------------------------------------ */
 /* Viewer                                                              */
@@ -2110,37 +2109,11 @@ export function SheetViewer({
             </span>
           )}
           {cmp && (
-            <span>
-              Overlay of Rev {cmp.rev} on Rev {cur.rev}:{" "}
-              <b>
-                <span aria-hidden style={{ color: CMP_OLD }}>
-                  ■
-                </span>{" "}
-                only in Rev {cmp.rev}
-              </b>{" "}
-              ·{" "}
-              <b>
-                <span aria-hidden style={{ color: CMP_NEW }}>
-                  ■
-                </span>{" "}
-                only in Rev {cur.rev}
-              </b>{" "}
-              ·{" "}
-              <b>
-                <span aria-hidden style={{ color: CMP_BOTH }}>
-                  ■
-                </span>{" "}
-                both
-              </b>
-              . Aligned by the sheet edges.{" "}
-              <button
-                type="button"
-                onClick={closeOverlay}
-                className="underline"
-              >
-                Turn off
-              </button>
-            </span>
+            <OverlayKey
+              oldRev={cmp.rev}
+              newRev={cur.rev}
+              onClose={closeOverlay}
+            />
           )}
           {ld.note && <span>{ld.note}</span>}
         </div>
@@ -2544,101 +2517,17 @@ export function SheetViewer({
 
         {/* the selected markup */}
         {selM && !pending && (
-          <div
-            className={cn(
-              card,
-              "bottom-3 right-3 flex w-[320px] max-w-[calc(100vw-24px)] flex-col gap-1.5 px-3 py-2.5"
-            )}
-          >
-            <span className="num text-[12px] font-semibold">
-              {selM.label ? selM.label + " · " : ""}
-              {KIND_NAMES[selM.kind] ?? selM.kind} · Rev {selM.rev}
-              {selM.kind === "length" ||
-              selM.kind === "area" ||
-              selM.kind === "count"
-                ? ` · ${measureText(selM.kind, toPage(selM.points, W, H), fpu)}`
-                : ""}
-            </span>
-            {mayEditSel ? (
-              <input
-                key={selM.id + "|" + (selM.note ?? "")}
-                aria-label="Note"
-                defaultValue={selM.note ?? ""}
-                placeholder="Add a note"
-                maxLength={500}
-                onKeyDown={e => {
-                  if (e.key === "Enter") e.currentTarget.blur();
-                }}
-                onBlur={e => {
-                  const t = e.currentTarget.value.trim();
-                  if (t !== (selM.note ?? "") && !(selM.kind === "text" && !t))
-                    void saveFields(selM, { note: t || null }, "note saved");
-                }}
-                className="h-[30px] rounded-[3px] border border-[var(--ks-rule)] bg-[var(--ks-paper)] px-2 text-[13px] outline-none focus:border-[var(--ks-accent)]"
-              />
-            ) : (
-              <span className="text-[13px] leading-snug">
-                {selM.note || "No note."}
-              </span>
-            )}
-            {mayEditSel && (
-              <span
-                role="group"
-                aria-label="Colour"
-                className="flex items-center gap-1.5"
-              >
-                {MARK_COLORS.map(c => (
-                  <button
-                    key={c.hex}
-                    type="button"
-                    aria-label={c.label}
-                    aria-pressed={selM.color.toUpperCase() === c.hex}
-                    onClick={() =>
-                      void saveFields(selM, { color: c.hex }, "recoloured")
-                    }
-                    className={cn(
-                      "size-[18px] rounded-full border-2",
-                      selM.color.toUpperCase() === c.hex
-                        ? "border-[var(--ks-ink)]"
-                        : "border-[var(--ks-rule)]"
-                    )}
-                    style={{ background: c.hex }}
-                  />
-                ))}
-                {selM.kind !== "note" && selM.kind !== "text" && (
-                  <span className="text-[11px] text-[var(--ks-ink-2)]">
-                    Drag to move; drag a square to reshape.
-                  </span>
-                )}
-                {(selM.kind === "note" || selM.kind === "text") && (
-                  <span className="text-[11px] text-[var(--ks-ink-2)]">
-                    Drag to move.
-                  </span>
-                )}
-              </span>
-            )}
-            <span className="text-[11px] text-[var(--ks-ink-2)]">
-              {userName(selM.createdBy)} · {fmtDateTime(selM.createdAt)}
-            </span>
-            <span className="flex gap-3 text-[12px] font-semibold">
-              {mayEditSel && (
-                <button
-                  type="button"
-                  onClick={() => void delMark(selM)}
-                  className="text-[var(--ks-red-strong)] hover:underline"
-                >
-                  Delete
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setSel(null)}
-                className="hover:underline"
-              >
-                Close
-              </button>
-            </span>
-          </div>
+          <MarkCard
+            mark={selM}
+            editable={mayEditSel}
+            W={W}
+            H={H}
+            fpu={fpu}
+            author={userName(selM.createdBy)}
+            onSave={(patch, verb) => void saveFields(selM, patch, verb)}
+            onDelete={() => void delMark(selM)}
+            onClose={() => setSel(null)}
+          />
         )}
 
         {msg && (
