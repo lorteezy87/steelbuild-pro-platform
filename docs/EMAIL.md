@@ -66,8 +66,7 @@ unsubscribe in mail apps over SMTP). It turns off that one category for that one
 link only shows a button, so link-scanning mail filters change nothing. Links are signed with the
 company's session secret.
 
-**Not yet:** bounce handling. A wrong address fails quietly (logged without the address). Next step
-is Resend's webhook to flag bounced addresses to the company administrator.
+**Bounces:** hard bounces and complaints block the address; see "Bounces and complaints" below.
 
 **Invitation links (shared hosting).** When an administrator creates an invitation, the join link is emailed to the invited address. The same link is still shown once to the administrator, so nothing depends on delivery: if the provider refuses the message, the invitation still exists and the administrator can copy the link. Emailing the link grants nothing by itself. The invited person must still sign in, and an administrator must still approve the claim.
 
@@ -86,3 +85,15 @@ When the key is a Resend key, the server sends through Resend's HTTPS API on por
 - an existing `SMTP_URL=smtps://resend:re_...@smtp.resend.com:465` (its password is the API key; used as-is).
 
 Other SMTP providers stay on SMTP and need a host that allows mail ports.
+
+## Bounces and complaints
+
+Resend reports hard bounces and spam complaints to `https://<PLATFORM_HOST>/api/email/resend/webhook`.
+Those addresses go on `email_suppressions` in the control database and are never emailed again (sending
+fails with code `SUPPRESSED`; an invitation still shows its copyable link). Temporary bounces are ignored.
+
+Setup: Resend → Webhooks → Add endpoint, events `email.bounced` and `email.complained`; copy the signing
+secret (`whsec_...`) into Railway as `RESEND_WEBHOOK_SECRET`. Without that variable the route answers 404.
+
+To let an address receive email again:
+`DELETE FROM email_suppressions WHERE email = 'name@example.com';`

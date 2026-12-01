@@ -132,6 +132,12 @@ const STATEMENTS = [
     userAgent VARCHAR(400) NULL,
     KEY terms_company (companyId)
   )`,
+  `CREATE TABLE IF NOT EXISTS email_suppressions (
+    email VARCHAR(320) NOT NULL PRIMARY KEY,
+    reason VARCHAR(32) NOT NULL,
+    detail VARCHAR(200) NULL,
+    createdAt DATETIME NOT NULL
+  )`,
 ];
 
 let pool: { url: string; pool: mysql.Pool } | undefined;

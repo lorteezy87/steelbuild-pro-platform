@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { isSuppressed } from "./emailSuppression";
 
 /**
  * Outbound email over SMTP. Works with any provider that offers SMTP (Resend, Postmark, Amazon SES,
@@ -297,6 +298,16 @@ const oneLine = (value: string) => value.replace(/[\r\n]+/g, " ").trim();
  * provider refuses, so callers can decide whether that matters.
  */
 export async function sendMail(mail: Mail): Promise<boolean> {
+  // An address that bounced hard or complained is not emailed again (see emailSuppression.ts).
+  if (await isSuppressed(mail.to)) {
+    const error = new Error(
+      "This address is blocked after a bounce or complaint"
+    ) as Error & {
+      code?: string;
+    };
+    error.code = "SUPPRESSED";
+    throw error;
+  }
   const graph = graphMailConfig();
   if (graph) {
     await sendWithGraph(graph, mail);
