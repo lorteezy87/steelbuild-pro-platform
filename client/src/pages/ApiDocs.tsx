@@ -99,6 +99,7 @@ function Section({
 }
 export default function ApiDocs() {
   const base = `${window.location.origin}/api/v2`;
+  const mcpUrl = `${window.location.origin}/api/mcp`;
   const curl = (path: string) =>
     `curl '${base}${path}' \\\n  -H 'Authorization: Bearer <YOUR_TOKEN>'`;
   const index = [
@@ -109,6 +110,7 @@ export default function ApiDocs() {
     { id: "resources", label: "Supported methods" },
     ...API_RESOURCES.map(r => ({ id: r.key, label: r.label })),
     { id: "webhooks", label: "Webhooks & verification" },
+    { id: "mcp", label: "MCP for AI assistants" },
   ];
   return (
     <div>
@@ -592,6 +594,39 @@ export default function ApiDocs() {
               receiver recommendations. Register this raw-body route before a
               global JSON parser, persist the event or queue work, then
               acknowledge quickly.
+            </p>
+          </Section>
+          <Section id="mcp" title="MCP for AI assistants">
+            <p>
+              AI assistants that speak the Model Context Protocol (Highlight,
+              Claude and others) can read this workspace at{" "}
+              <code className="font-mono">{mcpUrl}</code>. Sign in with the same
+              personal API token, sent as{" "}
+              <code>Authorization: Bearer &lt;token&gt;</code>. The assistant
+              sees what the token&apos;s owner can open, and nothing more.
+            </p>
+            <Code
+              value={`URL:    ${mcpUrl}\nHeader: Authorization: Bearer <YOUR_TOKEN>`}
+              label="Clients that take a URL and a header"
+            />
+            <Code
+              value={`npx -y mcp-remote ${mcpUrl} --header "Authorization: Bearer <YOUR_TOKEN>"`}
+              label="Clients that run a command (needs Node.js)"
+            />
+            <p>
+              Read-only: jobs, schedules, look-ahead, logs, daily reports,
+              deliveries, drawings, documents and crew workload. It cannot
+              change data. Dollar figures, pay and bill rates and cost
+              indicators are removed from every result, and the financial,
+              schedule-of-values, pay-application and expense lookups are not
+              offered. Free text such as log descriptions and document text is
+              passed through as written.
+            </p>
+            <p>
+              Calls count against the same 600-per-hour budget as the REST API.
+              On Windows PowerShell, use <code>npx.cmd</code> in place of{" "}
+              <code>npx</code>. Revoke the token on the Account page to cut an
+              assistant off.
             </p>
           </Section>
         </main>

@@ -929,7 +929,9 @@ export async function runTool(
   ctx: Ctx,
   name: string,
   input: Input,
-  openProjectId: number | null
+  openProjectId: number | null,
+  /** Applied to a lookup's result before it is turned into text (the MCP endpoint removes money here). */
+  transform?: (value: unknown) => unknown
 ): Promise<{
   text: string;
   isError: boolean;
@@ -941,7 +943,8 @@ export async function runTool(
       const { appRouter } = await import("../../routers");
       const api = appRouter.createCaller(ctx);
       const pid = () => int(input.projectId ?? openProjectId, "projectId");
-      const value = await lookup.run({ ctx, api, input, pid });
+      const raw = await lookup.run({ ctx, api, input, pid });
+      const value = transform ? transform(raw) : raw;
       return {
         text: LONG_TEXT.has(name)
           ? toResultText(value, 18_000, 15_000)

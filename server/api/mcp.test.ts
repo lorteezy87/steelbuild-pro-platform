@@ -19,13 +19,22 @@ vi.mock("./v2", () => {
 
 import { ApiError } from "./v2";
 import { MCP_EXCLUDED, MCP_TOOLS, createMcpRouter } from "./mcp";
+import { redactMoney } from "./mcpRedact";
 import { LOOKUP_TOOLS, TOOLS } from "../services/assistant/tools";
 
 const user = { id: 7, name: "Test PM", role: "admin", accessType: "full" };
-const runTool = vi.fn(async (_ctx: unknown, name: string, input: unknown) => ({
-  text: JSON.stringify({ name, input }),
-  isError: false,
-}));
+const runTool = vi.fn(
+  async (
+    _ctx: unknown,
+    name: string,
+    input: unknown,
+    _open?: unknown,
+    _transform?: unknown
+  ) => ({
+    text: JSON.stringify({ name, input }),
+    isError: false,
+  })
+);
 const authenticate = vi.fn(async (req: express.Request) => {
   if (req.header("authorization") !== "Bearer good")
     throw new ApiError(401, "unauthorized", "Invalid API token");
@@ -145,14 +154,17 @@ describe("MCP endpoint", () => {
       name: "job_schedule",
       input: { projectId: 3 },
     });
-    const [ctx, , , openProject] = runTool.mock.calls[0] as unknown as [
+    const [ctx, , , openProject, transform] = runTool.mock
+      .calls[0] as unknown as [
       { user: typeof user },
       string,
       unknown,
       number | null,
+      (v: unknown) => unknown,
     ];
     expect(ctx.user).toBe(user);
     expect(openProject).toBeNull();
+    expect(transform).toBe(redactMoney);
   });
 
   it("will not run a hidden or unknown tool, even when asked by name", async () => {

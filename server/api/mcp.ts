@@ -3,7 +3,8 @@
  *
  * Read-only. It offers the in-app assistant's lookups, each of which runs the app's own permission-checked
  * procedure as the token's owner, so a caller sees exactly what that person could open in the app. The memory
- * actions and the money lookups are left out.
+ * actions and the money lookups are left out, and money fields are removed from every other result
+ * (see mcpRedact.ts).
  *
  * Transport: MCP "streamable HTTP" answered as plain JSON, with no session. Every POST is authenticated with a
  * personal API token (the same `Authorization: Bearer ks_…` tokens as /api/v2) and stands alone, so any app
@@ -17,6 +18,7 @@ import {
   TOOL_LABELS,
   runTool,
 } from "../services/assistant/tools";
+import { redactMoney } from "./mcpRedact";
 import { ApiError, authenticate, type Authed } from "./v2";
 
 export const MCP_PROTOCOL_VERSIONS = [
@@ -126,7 +128,7 @@ export async function handleMcpMessage(
         return rpcError(rid, -32602, `Unknown tool: ${String(name)}`);
       if (!isObject(args))
         return rpcError(rid, -32602, "arguments must be an object");
-      const out = await run(ctx, name, args, null);
+      const out = await run(ctx, name, args, null, redactMoney);
       return rpcResult(rid, {
         content: [{ type: "text", text: out.text }],
         isError: out.isError,
