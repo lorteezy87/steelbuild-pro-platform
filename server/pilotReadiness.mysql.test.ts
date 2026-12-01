@@ -91,6 +91,15 @@ const enabled =
       expect((await caller.exampleJob()).projectId).toBeNull();
       const first = await caller.loadExampleJob();
       expect(first.created).toBe(true);
+      // Two administrators pressing the button together still get one job.
+      const both = await Promise.all([
+        caller.loadExampleJob(),
+        caller.loadExampleJob(),
+      ]);
+      expect(both.map(r => r.projectId)).toEqual([
+        first.projectId,
+        first.projectId,
+      ]);
       // Asking again gives the same job back; it never makes a second one.
       expect(await caller.loadExampleJob()).toEqual({
         projectId: first.projectId,

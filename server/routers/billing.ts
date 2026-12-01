@@ -166,6 +166,17 @@ export const billingRouter = router({
           code: "BAD_REQUEST",
           message: `${used} people hold office seats today. Choose at least ${used} seats, deactivate people first, or move crew to Team Member or Timesheet Only access.`,
         });
+      // The same for field sign-ins, which follow the office seats being bought.
+      const fieldAllowed =
+        plan.fieldSeats === "per_seat"
+          ? needed * FIELD_SEATS_PER_SEAT
+          : plan.fieldSeats;
+      const fieldUsed = await seatsInUse(undefined, undefined, "field");
+      if (fieldAllowed !== null && fieldUsed > fieldAllowed)
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: `${fieldUsed} people hold field sign-ins today and this choice allows ${fieldAllowed}. Choose more seats, or deactivate people first.`,
+        });
       try {
         let customerId = account.stripeCustomerId;
         if (!customerId) {

@@ -14,6 +14,7 @@ import { db } from "../db";
 import { getSetting, setSetting } from "../bootstrap";
 import { addCalendarDays } from "../engine/calendar";
 import { getCalendar, orgToday } from "./calendars";
+import { withDatabaseLock } from "./databaseLock";
 import { recomputeProject } from "./recompute";
 import { applyErectionTemplate } from "./templates";
 import { EXAMPLE_JOB_CODE } from "../../shared/exampleJob";
@@ -69,6 +70,16 @@ export async function exampleJob(): Promise<Stored | null> {
 }
 
 export async function loadExampleJob(admin: User) {
+  // One at a time per company: two administrators pressing the button together must not make two.
+  const result = await withDatabaseLock("example-job", () => build(admin), 20);
+  if (!result)
+    throw new Error(
+      "The example job is being added in another window. Try again in a moment."
+    );
+  return result;
+}
+
+async function build(admin: User) {
   const d = await db();
   const existing = await exampleJob();
   if (existing) return { projectId: existing.projectId, created: false };
