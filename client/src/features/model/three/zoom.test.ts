@@ -37,6 +37,8 @@ vi.mock("./SteelScene", () => ({
     }
     setHover() {}
     setSelected() {}
+    setViewport() {}
+    setEdges() {}
     updateTheme() {}
     dispose() {}
   },

@@ -17,6 +17,12 @@ export type ViewerProps = {
   imports?: ImportLayer[];
   /** piece-mark labels drawn over the model: off (default), marks, or marks with sizes */
   labels?: "off" | "marks" | "marks+size";
+  /** Outline the steel's flange, web and plate corners (default on). */
+  edges?: boolean;
+  /** Measuring mode: clicks place measurement points instead of selecting pieces. */
+  measuring?: boolean;
+  /** The viewer asks to turn measuring on or off (M key, Escape with no point placed). */
+  onMeasuringChange?: (on: boolean) => void;
 };
 
 /** Stable, muted colors based on the complete model's sequence order. */

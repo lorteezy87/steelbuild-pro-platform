@@ -1,0 +1,151 @@
+import * as THREE from "three";
+
+/**
+ * Point-to-point measuring on the 3D model. Pure geometry and text here; the viewer owns input and
+ * drawing. All coordinates are model feet, z up.
+ */
+
+/** What the measured point locked onto. */
+export type SnapKind = "corner" | "edge" | "surface" | "ground";
+export type MeasurePoint = { p: [number, number, number]; snap: SnapKind };
+export type Measurement = { id: number; a: MeasurePoint; b: MeasurePoint };
+
+/** Screen distance (CSS pixels) within which a corner wins over the surface point under the cursor. */
+export const CORNER_SNAP_PX = 12;
+/** Screen distance within which a point on a real edge wins over the surface point. */
+export const EDGE_SNAP_PX = 8;
+/** Shorter than this (feet) is a double click on one spot, not a measurement. */
+export const MIN_MEASURE_FT = 1 / 192;
+
+export const SNAP_LABELS: Record<SnapKind, string> = {
+  corner: "Corner",
+  edge: "Edge",
+  surface: "Surface",
+  ground: "Ground",
+};
+
+type ToScreen = (point: THREE.Vector3) => THREE.Vector2 | null;
+
+const closestOnSegment = (
+  p: THREE.Vector3,
+  a: THREE.Vector3,
+  b: THREE.Vector3
+) => {
+  const ab = b.clone().sub(a);
+  const t = THREE.MathUtils.clamp(
+    p.clone().sub(a).dot(ab) / Math.max(1e-12, ab.lengthSq()),
+    0,
+    1
+  );
+  return a.clone().addScaledVector(ab, t);
+};
+
+/**
+ * Edges of a hit triangle that are real edges of the steel. Steel faces are rectangles split into two
+ * triangles; the split runs corner to corner and is the side opposite the triangle's right angle.
+ * Snapping to it would put a point in the middle of a flange, so it is left out.
+ */
+export function realEdges(
+  triangle: [THREE.Vector3, THREE.Vector3, THREE.Vector3]
+): [THREE.Vector3, THREE.Vector3][] {
+  const edges: [THREE.Vector3, THREE.Vector3][] = [];
+  for (let i = 0; i < 3; i++) {
+    const a = triangle[i],
+      b = triangle[(i + 1) % 3],
+      opposite = triangle[(i + 2) % 3];
+    const u = a.clone().sub(opposite),
+      v = b.clone().sub(opposite);
+    const cos =
+      u.dot(v) / Math.max(1e-12, Math.sqrt(u.lengthSq() * v.lengthSq()));
+    // Right angle opposite this side (within about 1.5 degrees): it is the split, not an edge.
+    if (Math.abs(cos) < 0.026) continue;
+    edges.push([a, b]);
+  }
+  return edges;
+}
+
+/**
+ * The point to measure from, given the surface point under the cursor and the triangle it lies on.
+ * A triangle corner within CORNER_SNAP_PX wins; else the nearest point on a real edge within
+ * EDGE_SNAP_PX; else the surface point itself.
+ */
+export function snapPoint(
+  hit: THREE.Vector3,
+  triangle: [THREE.Vector3, THREE.Vector3, THREE.Vector3] | null,
+  cursor: THREE.Vector2,
+  toScreen: ToScreen
+): { point: THREE.Vector3; snap: SnapKind } {
+  if (!triangle) return { point: hit.clone(), snap: "surface" };
+  let best: { point: THREE.Vector3; px: number } | null = null;
+  for (const corner of triangle) {
+    const screen = toScreen(corner);
+    if (!screen) continue;
+    const px = screen.distanceTo(cursor);
+    if (px <= CORNER_SNAP_PX && (!best || px < best.px))
+      best = { point: corner.clone(), px };
+  }
+  if (best) return { point: best.point, snap: "corner" };
+  for (const [a, b] of realEdges(triangle)) {
+    const onEdge = closestOnSegment(hit, a, b),
+      screen = toScreen(onEdge);
+    if (!screen) continue;
+    const px = screen.distanceTo(cursor);
+    if (px <= EDGE_SNAP_PX && (!best || px < best.px))
+      best = { point: onEdge, px };
+  }
+  if (best) return { point: best.point, snap: "edge" };
+  return { point: hit.clone(), snap: "surface" };
+}
+
+export type MeasureParts = {
+  /** Straight-line distance. */
+  total: number;
+  /** Distance in plan (x and y). */
+  horizontal: number;
+  /** Rise or drop, always positive. */
+  vertical: number;
+  dx: number;
+  dy: number;
+};
+
+export function measureParts(
+  a: readonly number[],
+  b: readonly number[]
+): MeasureParts {
+  const dx = Math.abs(b[0] - a[0]),
+    dy = Math.abs(b[1] - a[1]),
+    dz = Math.abs(b[2] - a[2]);
+  return {
+    total: Math.hypot(dx, dy, dz),
+    horizontal: Math.hypot(dx, dy),
+    vertical: dz,
+    dx,
+    dy,
+  };
+}
+
+/** Below this, a component is noise from snapping to a surface, not a real offset (1/32 inch). */
+const NOISE_FT = 1 / 384;
+
+/**
+ * The second line under a measurement: plan and vertical components, shown only when both exist
+ * (a level beam or a plumb column needs no breakdown).
+ */
+export function componentsText(
+  parts: MeasureParts,
+  format: (feet: number) => string
+): string | null {
+  if (parts.horizontal < NOISE_FT || parts.vertical < NOISE_FT) return null;
+  return `Horiz ${format(parts.horizontal)} · Vert ${format(parts.vertical)}`;
+}
+
+/** Plain-text line for copying a measurement elsewhere (an RFI, an email). */
+export function measurementLine(
+  m: Measurement,
+  index: number,
+  format: (feet: number) => string
+): string {
+  const parts = measureParts(m.a.p, m.b.p);
+  const extra = componentsText(parts, format);
+  return `${index + 1}. ${format(parts.total)}${extra ? ` (${extra})` : ""}`;
+}

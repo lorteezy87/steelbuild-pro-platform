@@ -28,10 +28,13 @@ export type SteelBatch = GeometryData & {
   sequence: string;
   ranges: FaceRange[];
 };
+/** Line pairs (LineSegments) outlining the steel: flange, web, plate and tube corners. */
+export type EdgeBatch = { position: Float32Array; scale: Float32Array };
 export type BuildResult = {
   steel: SteelBatch[];
   bolts: GeometryData[];
   concrete: GeometryData[];
+  edges: EdgeBatch[];
   bounds: Bounds;
   pieceBounds: [string, Bounds][];
   foundations: string[];
@@ -86,6 +89,7 @@ export function buildBatches(
     steel: [],
     bolts: [],
     concrete: [],
+    edges: [],
     bounds: boxData(bounds),
     pieceBounds: [],
     foundations: [],
@@ -100,7 +104,8 @@ export function buildBatches(
   };
   const pending = new Map<string, Pending>();
   const bolts: THREE.BufferGeometry[] = [],
-    concrete: THREE.BufferGeometry[] = [];
+    concrete: THREE.BufferGeometry[] = [],
+    edges: THREE.BufferGeometry[] = [];
   const flush = (bucket: Pending) => {
     if (!bucket.parts.length) return;
     const geometry = mergeGeometries(bucket.parts, false);
@@ -169,14 +174,14 @@ export function buildBatches(
       lowest.set(key, Math.min(lowest.get(key) ?? Infinity, q.z0));
     }
     for (const q of model.pieces) {
-      const geometry = factory.piece(q);
+      const geometry = factory.piece(q, edges);
       if (geometry) add(q, geometry);
     }
     for (const q of model.cols) {
       const foundation =
         q.z0 === lowest.get(q.xy.map(v => v.toFixed(2)).join(","));
       if (foundation) result.foundations.push(q.key);
-      const parts = factory.column(q, foundation);
+      const parts = factory.column(q, foundation, edges);
       if (!parts) continue;
       add(q, parts.steel);
       if (parts.bolts) bolts.push(parts.bolts);
@@ -186,6 +191,34 @@ export function buildBatches(
     staticBatches(bolts, result.bolts);
     staticBatches(concrete, result.concrete);
     bolts.length = concrete.length = 0;
+    // Edge lines: copied straight into packed arrays, no merge step (they carry position only).
+    let chunk: THREE.BufferGeometry[] = [],
+      chunkFloats = 0;
+    const finishEdges = () => {
+      if (!chunk.length) return;
+      const position = new Float32Array(chunkFloats),
+        scale = new Float32Array(chunkFloats / 3);
+      let at = 0;
+      for (const g of chunk) {
+        const source = g.getAttribute("position").array as Float32Array;
+        position.set(source, at);
+        const size = g.getAttribute("edgeScale");
+        scale.fill(size ? size.getX(0) : 1, at / 3, (at + source.length) / 3);
+        at += source.length;
+        g.dispose();
+      }
+      result.edges.push({ position, scale });
+      chunk = [];
+      chunkFloats = 0;
+    };
+    for (const g of edges) {
+      const floats = g.getAttribute("position").count * 3;
+      if (chunkFloats + floats > MAX_BATCH_VERTICES * 3) finishEdges();
+      chunk.push(g);
+      chunkFloats += floats;
+    }
+    finishEdges();
+    edges.length = 0;
     if (bounds.isEmpty())
       bounds.set(new THREE.Vector3(-5, -5, -1), new THREE.Vector3(5, 5, 10));
     result.bounds = boxData(bounds);
@@ -193,6 +226,7 @@ export function buildBatches(
     return result;
   } finally {
     pending.forEach(b => b.parts.forEach(g => g.dispose()));
+    edges.forEach(g => g.dispose());
     bolts.forEach(g => g.dispose());
     concrete.forEach(g => g.dispose());
     factory.dispose();
@@ -231,6 +265,10 @@ export function buildTransfers(result: BuildResult): ArrayBuffer[] {
       data.bvh.roots.forEach(root => buffers.add(root));
       buffers.add(data.bvh.indirectBuffer.buffer as ArrayBuffer);
     }
+  }
+  for (const data of result.edges) {
+    buffers.add(data.position.buffer as ArrayBuffer);
+    buffers.add(data.scale.buffer as ArrayBuffer);
   }
   return [...buffers];
 }

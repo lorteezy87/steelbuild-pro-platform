@@ -17,6 +17,7 @@ import {
 import { sequenceColor, type ColorBy } from "./types";
 import { keyAtFace, type FaceRange } from "./picking";
 import { ImportLayers } from "./importLayers";
+import { EdgeMaterial } from "./edgeMaterial";
 import type { ImportLayer } from "../imports/types";
 
 type SteelBucket = {
@@ -98,6 +99,9 @@ export class SteelScene {
     depthTest: true,
   });
   private grid: THREE.LineSegments | null = null;
+  /** Crisp outlines on the steel (built in the worker with the meshes; see EDGE_ANGLE). */
+  private edges = new THREE.Group();
+  private edgeMaterial = new EdgeMaterial();
   private slab: THREE.Mesh | null = null;
   private colorBy: ColorBy = "steel";
   private raycaster = new THREE.Raycaster();
@@ -155,6 +159,7 @@ export class SteelScene {
     });
     this.scene.add(
       this.root,
+      this.edges,
       this.highlight,
       this.hoverGroup,
       this.imports.root,
@@ -181,6 +186,10 @@ export class SteelScene {
       envMapIntensity: 1,
       bumpMap: this.textures[0],
       bumpScale: 0.0015,
+      // Pushed back a hair so the edge lines on its corners win the depth test without flicker.
+      polygonOffset: true,
+      polygonOffsetFactor: 1,
+      polygonOffsetUnits: 1,
     });
   }
   private build(built: BuildResult) {
@@ -221,6 +230,17 @@ export class SteelScene {
         freezeTransform(mesh);
         this.root.add(mesh);
       }
+    }
+    for (const data of built.edges ?? []) {
+      const lines = new THREE.LineSegments(
+        new THREE.BufferGeometry()
+          .setAttribute("position", new THREE.BufferAttribute(data.position, 3))
+          .setAttribute("edgeScale", new THREE.BufferAttribute(data.scale, 1)),
+        this.edgeMaterial
+      );
+      lines.renderOrder = 1;
+      freezeTransform(lines);
+      this.edges.add(lines);
     }
     this.buildGround();
     this.fitLight();
@@ -321,6 +341,17 @@ export class SteelScene {
     camera.far = Math.max(camera.near + 10, -shadowBounds.min.z + 5);
     camera.updateProjectionMatrix();
   }
+  /** Show or hide the steel outlines. */
+  setEdges(on: boolean) {
+    this.edges.visible = on;
+  }
+  get edgesShown() {
+    return this.edges.visible;
+  }
+  /** Keeps the edge fade in screen pixels; call on resize. */
+  setViewport(heightPixels: number, fovDegrees: number) {
+    this.edgeMaterial.setViewport(heightPixels, fovDegrees);
+  }
   setColorBy(mode: ColorBy) {
     this.colorBy = mode;
     this.buckets.forEach(bucket => {
@@ -363,6 +394,9 @@ export class SteelScene {
     this.fill.color.set(dark ? 0xbdcee0 : 0xdceafa);
     this.fill.groundColor.set(dark ? 0x465360 : 0x71716a);
     this.renderer.toneMappingExposure = dark ? 1.12 : 1;
+    // Darker than the steel in both themes, softer in dark so the model does not look inked.
+    this.edgeMaterial.color.set(dark ? 0x0b0f14 : 0x1c232a);
+    this.edgeMaterial.setOpacity(dark ? 0.42 : 0.5);
     // Selection stays orange in both themes (not the theme's navy accent).
     const orange = new THREE.Color(SEL_COLOR[1]);
     this.selectionMaterial.color.copy(orange);
@@ -411,6 +445,53 @@ export class SteelScene {
     if (steel && (!ground || steel.distance <= ground.distance))
       return { distance: steel.distance, steel: true };
     return ground ? { distance: ground.distance, steel: false } : null;
+  }
+  /**
+   * The nearest solid surface under a screen point, for measuring: steel, bolts, footings, an
+   * imported model, or the ground slab. Returns the world point and, for anything but the ground,
+   * the triangle it lies on (world space) so the caller can snap to its corners and edges.
+   */
+  measureHit(
+    x: number,
+    y: number,
+    camera: THREE.Camera
+  ): {
+    point: THREE.Vector3;
+    triangle: [THREE.Vector3, THREE.Vector3, THREE.Vector3] | null;
+  } | null {
+    if (!this.aim(x, y, camera)) return null;
+    const solids = this.root.children.filter(
+      (o): o is THREE.Mesh =>
+        o instanceof THREE.Mesh && o !== this.slab && o.visible
+    );
+    const hits = this.raycaster.intersectObjects(
+      [...solids, ...this.imports.meshes],
+      false
+    );
+    const hit = hits.find(h => h.face);
+    const ground = this.slab
+      ? this.raycaster.intersectObject(this.slab, false)[0]
+      : undefined;
+    if (hit && hit.face && (!ground || hit.distance <= ground.distance)) {
+      const position = (hit.object as THREE.Mesh).geometry.getAttribute(
+        "position"
+      );
+      const corner = (i: number) =>
+        new THREE.Vector3()
+          .fromBufferAttribute(position, i)
+          .applyMatrix4(hit.object.matrixWorld);
+      return {
+        point: hit.point.clone(),
+        triangle: [corner(hit.face.a), corner(hit.face.b), corner(hit.face.c)],
+      };
+    }
+    if (ground) {
+      // The slab's top face, not its sides: a measurement starts on the ground, not inside it.
+      const point = ground.point.clone();
+      point.z = Math.min(point.z, this.groundTop);
+      return { point, triangle: null };
+    }
+    return null;
   }
   pick(x: number, y: number, camera: THREE.Camera): string | null {
     if (!this.aim(x, y, camera)) return null;
@@ -467,6 +548,8 @@ export class SteelScene {
   dispose() {
     this.clearOverlay(this.highlight);
     this.clearOverlay(this.hoverGroup);
+    this.clearOverlay(this.edges);
+    this.edgeMaterial.dispose();
     this.imports.dispose();
     this.root.traverse(object => {
       if (

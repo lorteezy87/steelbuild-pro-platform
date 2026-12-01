@@ -11,6 +11,17 @@ import { lenText } from "../lengthText";
 import { isInFullscreenPanel } from "@/hooks/useFullscreen";
 import { viewerKeyAction } from "./shortcuts";
 import { PieceLabels, type LabelMode } from "./labels";
+import { MeasureOverlay } from "./measureOverlay";
+import {
+  MIN_MEASURE_FT,
+  measurementLine,
+  measureParts,
+  componentsText,
+  snapPoint,
+  type Measurement,
+  type MeasurePoint,
+} from "./measure";
+import { fmtLength } from "@/lib/format";
 
 type Hover = { key: string; x: number; y: number } | null;
 type Transition = {
@@ -79,6 +90,13 @@ export class SteelViewer {
   private labelMode: LabelMode = "off";
   private viewportWidth = 1;
   private viewportHeight = 1;
+  private measure: MeasureOverlay | null = null;
+  private measuring = false;
+  private measureFrom: MeasurePoint | null = null;
+  /** A finished measurement (first point, second point). */
+  onMeasured: ((a: MeasurePoint, b: MeasurePoint) => void) | null = null;
+  /** The viewer asks to turn measuring on or off. */
+  onMeasuringChange: ((on: boolean) => void) | null = null;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -87,7 +105,8 @@ export class SteelViewer {
     private hover: (value: Hover) => void,
     private noGL: () => void,
     built: BuildResult,
-    labelHost?: HTMLDivElement
+    labelHost?: HTMLDivElement,
+    measureHost?: HTMLDivElement
   ) {
     this.renderer = new THREE.WebGLRenderer({
       canvas,
@@ -141,6 +160,10 @@ export class SteelViewer {
     }
     if (labelHost)
       this.labels = new PieceLabels(labelHost, model, this.steel.pieceBounds);
+    if (measureHost) {
+      this.measure = new MeasureOverlay(measureHost, fmtLength);
+      this.steel.scene.add(this.measure.group);
+    }
     const radius = Math.max(
       5,
       this.steel.bounds.getSize(new THREE.Vector3()).length() / 2
@@ -222,6 +245,7 @@ export class SteelViewer {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.steel.setViewport(h, this.camera.fov);
     this.invalidate();
   };
   invalidate = () => {
@@ -258,6 +282,11 @@ export class SteelViewer {
           this.viewportWidth,
           this.viewportHeight
         );
+      this.measure?.update(
+        this.camera,
+        this.viewportWidth,
+        this.viewportHeight
+      );
     } catch {
       this.noGL();
       return;
@@ -265,6 +294,71 @@ export class SteelViewer {
     // The quiet-period draw restores DPR and is the final crisp frame. No idle loop.
     if (moving || this.animation || pending) this.invalidate();
   };
+  /** Measuring mode: clicks place points; piece hover and selection are paused. */
+  setMeasuring(on: boolean) {
+    if (this.measuring === on) return;
+    this.measuring = on;
+    this.measureFrom = null;
+    this.measure?.setCursor(null, null);
+    this.hovered = null;
+    this.steel.setHover(null);
+    this.hover(null);
+    this.canvas.style.cursor = on ? "crosshair" : "grab";
+    this.invalidate();
+  }
+  setMeasurements(list: readonly Measurement[]) {
+    this.measure?.set(list);
+    this.invalidate();
+  }
+  setEdges(on: boolean) {
+    this.steel.setEdges(on);
+    this.invalidate();
+  }
+  /** The snapped point under a screen position, or null over empty sky. */
+  private measurePointAt(
+    clientX: number,
+    clientY: number
+  ): MeasurePoint | null {
+    const hit = this.steel.measureHit(clientX, clientY, this.camera);
+    if (!hit) return null;
+    const rect = this.canvas.getBoundingClientRect();
+    const toScreen = (p: THREE.Vector3) => {
+      const v = p.clone().project(this.camera);
+      if (v.z < -1 || v.z > 1) return null;
+      return new THREE.Vector2(
+        rect.left + ((v.x + 1) / 2) * rect.width,
+        rect.top + ((1 - v.y) / 2) * rect.height
+      );
+    };
+    const snapped = hit.triangle
+      ? snapPoint(
+          hit.point,
+          hit.triangle,
+          new THREE.Vector2(clientX, clientY),
+          toScreen
+        )
+      : { point: hit.point, snap: "ground" as const };
+    return {
+      p: snapped.point.toArray() as [number, number, number],
+      snap: snapped.snap,
+    };
+  }
+  private measureClick(clientX: number, clientY: number) {
+    const point = this.measurePointAt(clientX, clientY);
+    if (!point) return;
+    const from = this.measureFrom;
+    if (!from) {
+      this.measureFrom = point;
+      this.measure?.setCursor(point, null);
+      this.measure?.setAnchor(point);
+    } else {
+      if (measureParts(from.p, point.p).total < MIN_MEASURE_FT) return;
+      this.measureFrom = null;
+      this.measure?.setCursor(null, null);
+      this.onMeasured?.(from, point);
+    }
+    this.invalidate();
+  }
   setLabels(mode: LabelMode) {
     if (this.labelMode === mode) return;
     this.labelMode = mode;
@@ -534,6 +628,15 @@ export class SteelViewer {
       this.hoverFrame = requestAnimationFrame(() => {
         this.hoverFrame = 0;
         if (!this.hoverPosition || this.stopped || this.pointers.size) return;
+        if (this.measuring) {
+          const { x, y } = this.hoverPosition;
+          const point = this.measurePointAt(x, y);
+          this.measure?.setCursor(point, this.measureFrom);
+          if (!point) this.measure?.setAnchor(this.measureFrom);
+          this.canvas.style.cursor = "crosshair";
+          this.invalidate();
+          return;
+        }
         const { x, y } = this.hoverPosition,
           key = this.steel.pick(x, y, this.camera),
           rect = this.canvas.getBoundingClientRect();
@@ -560,8 +663,12 @@ export class SteelViewer {
     if (this.pointers.size) return;
     const press = this.press;
     this.press = null;
-    this.canvas.style.cursor = "grab";
+    this.canvas.style.cursor = this.measuring ? "crosshair" : "grab";
     if (!press || press.moved || press.button !== 0) return;
+    if (this.measuring) {
+      this.measureClick(e.clientX, e.clientY);
+      return;
+    }
     const key = this.steel.pick(e.clientX, e.clientY, this.camera);
     this.pick(key, press.multi);
     if (e.pointerType === "touch") {
@@ -582,7 +689,7 @@ export class SteelViewer {
     this.pointers.delete(e.pointerId);
     if (this.pointers.size < 2) this.pinchSpread = 0;
     this.press = null;
-    this.canvas.style.cursor = "grab";
+    this.canvas.style.cursor = this.measuring ? "crosshair" : "grab";
   };
   private showWheelHint() {
     const host = this.canvas.parentElement;
@@ -607,6 +714,10 @@ export class SteelViewer {
   }
   private leave = () => {
     this.engaged = false;
+    if (this.measuring) {
+      this.measure?.setCursor(null, null);
+      this.measure?.setAnchor(this.measureFrom);
+    }
     this.hoverPosition = null;
     this.hovered = null;
     this.steel.setHover(null);
@@ -614,6 +725,7 @@ export class SteelViewer {
     this.invalidate();
   };
   private doubleClick = (e: MouseEvent) => {
+    if (this.measuring) return;
     const key = this.steel.pick(e.clientX, e.clientY, this.camera);
     if (key) {
       e.preventDefault();
@@ -624,7 +736,15 @@ export class SteelViewer {
     const action = viewerKeyAction(e, isInFullscreenPanel(this.canvas));
     if (action === "fit" || action === "top" || action === "3d")
       this.setView(action);
-    else if (action === "clear") this.pick(null);
+    else if (action === "measure") this.onMeasuringChange?.(!this.measuring);
+    else if (action === "clear" && this.measuring) {
+      // First Escape drops a half-placed measurement; the next leaves measuring.
+      if (this.measureFrom) {
+        this.measureFrom = null;
+        this.measure?.setCursor(null, null);
+        this.invalidate();
+      } else this.onMeasuringChange?.(false);
+    } else if (action === "clear") this.pick(null);
     else if (action === "zoomIn" || action === "zoomOut") {
       const rect = this.canvas.getBoundingClientRect();
       this.zoomBy(
@@ -659,6 +779,7 @@ export class SteelViewer {
     this.canvas.removeEventListener("webglcontextlost", this.contextLost);
     // React reuses this canvas when filters change. Forcing context loss here would poison its next renderer.
     this.labels?.dispose();
+    this.measure?.dispose();
     this.steel.dispose();
     this.renderer.dispose();
   }
@@ -688,12 +809,17 @@ function scrollableAncestor(el: HTMLElement): boolean {
 export default function Viewer3D(props: ViewerProps) {
   const canvas = useRef<HTMLCanvasElement>(null),
     labelHost = useRef<HTMLDivElement>(null),
+    measureHost = useRef<HTMLDivElement>(null),
     engine = useRef<SteelViewer | null>(null),
     latest = useRef(props),
     focusDone = useRef<number | null>(null);
   latest.current = props;
   const [hover, setHover] = useState<Hover>(null);
   const [building, setBuilding] = useState(true);
+  // Kept here, not in the engine, so measurements survive the viewer rebuilding when filters change.
+  const [measurements, setMeasurements] = useState<Measurement[]>([]);
+  const measured = useRef(measurements);
+  measured.current = measurements;
   useEffect(() => {
     if (!canvas.current) return;
     let viewer: SteelViewer | null = null;
@@ -711,9 +837,20 @@ export default function Viewer3D(props: ViewerProps) {
             setHover,
             () => latest.current.onNoGL(),
             built,
-            labelHost.current ?? undefined
+            labelHost.current ?? undefined,
+            measureHost.current ?? undefined
           );
           engine.current = viewer;
+          viewer.onMeasured = (a, b) =>
+            setMeasurements(list => [
+              ...list,
+              { id: (list.at(-1)?.id ?? 0) + 1, a, b },
+            ]);
+          viewer.onMeasuringChange = on =>
+            latest.current.onMeasuringChange?.(on);
+          viewer.setEdges(latest.current.edges ?? true);
+          viewer.setMeasurements(measured.current);
+          viewer.setMeasuring(!!latest.current.measuring);
           viewer.steel.setColorBy(latest.current.colorBy ?? "steel");
           viewer.setLabels(latest.current.labels ?? "off");
           viewer.setImports(latest.current.imports ?? []);
@@ -745,6 +882,15 @@ export default function Viewer3D(props: ViewerProps) {
   useEffect(() => {
     engine.current?.setLabels(props.labels ?? "off");
   }, [props.labels]);
+  useEffect(() => {
+    engine.current?.setEdges(props.edges ?? true);
+  }, [props.edges]);
+  useEffect(() => {
+    engine.current?.setMeasuring(!!props.measuring);
+  }, [props.measuring]);
+  useEffect(() => {
+    engine.current?.setMeasurements(measurements);
+  }, [measurements]);
   useEffect(() => {
     engine.current?.setImports(props.imports ?? []);
   }, [props.imports]);
@@ -778,7 +924,7 @@ export default function Viewer3D(props: ViewerProps) {
         ref={canvas}
         role="img"
         aria-label={props.label || "3D structural steel model"}
-        aria-description="Drag to orbit. Right-drag or Shift-drag to pan. Scroll to zoom. Double-click to focus. F fits the model, T looks from above, A shows an angle. Shift+F toggles fullscreen. Escape exits fullscreen, or clears selection outside fullscreen. Shift, Control or Command-click toggles multiple pieces."
+        aria-description="Drag to orbit. Right-drag or Shift-drag to pan. Scroll to zoom. Double-click to focus. F fits the model, T looks from above, A shows an angle. M turns measuring on or off; while measuring, click two points, and Escape drops a half-placed point. Shift+F toggles fullscreen. Escape exits fullscreen, or clears selection outside fullscreen. Shift, Control or Command-click toggles multiple pieces."
         tabIndex={0}
         onContextMenu={e => e.preventDefault()}
         className="block h-full w-full cursor-grab touch-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ks-accent)]"
@@ -788,6 +934,18 @@ export default function Viewer3D(props: ViewerProps) {
         className="sbp-piece-label-layer"
         aria-hidden="true"
       />
+      <div ref={measureHost} className="sbp-measure-layer" aria-hidden="true" />
+      {(props.measuring || measurements.length > 0) && (
+        <MeasurePanel
+          measuring={!!props.measuring}
+          list={measurements}
+          onRemove={id =>
+            setMeasurements(list => list.filter(m => m.id !== id))
+          }
+          onClear={() => setMeasurements([])}
+          onDone={() => props.onMeasuringChange?.(false)}
+        />
+      )}
       {building && (
         <div
           role="status"
@@ -814,5 +972,97 @@ export default function Viewer3D(props: ViewerProps) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Measurement list over the model's top-left corner: each length, its plan and vertical legs, copy and clear. */
+function MeasurePanel({
+  measuring,
+  list,
+  onRemove,
+  onClear,
+  onDone,
+}: {
+  measuring: boolean;
+  list: Measurement[];
+  onRemove: (id: number) => void;
+  onClear: () => void;
+  onDone: () => void;
+}) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(
+        list.map((m, i) => measurementLine(m, i, fmtLength)).join("\n")
+      );
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setCopied(false);
+    }
+  };
+  const button =
+    "rounded border border-[var(--ks-rule)] bg-[var(--ks-paper)] px-2 py-0.5 text-[11px] font-medium hover:border-[var(--ks-accent)] focus-visible:outline-2 focus-visible:outline-[var(--ks-accent)]";
+  return (
+    <section
+      aria-label="Measurements"
+      className="absolute left-2.5 top-2.5 z-10 w-[min(280px,calc(100%-20px))] rounded-md border border-[var(--ks-rule)] bg-[var(--ks-paper)] p-2 text-[12px] text-[var(--ks-ink)] shadow-md"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <b className="text-[12px]">Measurements</b>
+        {measuring && (
+          <button type="button" className={button} onClick={onDone}>
+            Done
+          </button>
+        )}
+      </div>
+      {measuring && (
+        <p className="mt-1 text-[11px] text-muted-foreground">
+          Click two points. Corners and edges snap. Esc drops a half-placed
+          point.
+        </p>
+      )}
+      {list.length > 0 && (
+        <ol className="mt-1.5 max-h-48 space-y-1 overflow-auto">
+          {list.map((m, i) => {
+            const parts = measureParts(m.a.p, m.b.p);
+            const extra = componentsText(parts, fmtLength);
+            return (
+              <li key={m.id} className="flex items-start gap-2">
+                <span className="num w-4 shrink-0 text-muted-foreground">
+                  {i + 1}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <b className="num block">{fmtLength(parts.total)}</b>
+                  {extra && (
+                    <span className="num block text-[11px] text-muted-foreground">
+                      {extra}
+                    </span>
+                  )}
+                </span>
+                <button
+                  type="button"
+                  aria-label={`Remove measurement ${i + 1}`}
+                  className="px-1 text-muted-foreground hover:text-[var(--ks-ink)]"
+                  onClick={() => onRemove(m.id)}
+                >
+                  ×
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      {list.length > 0 && (
+        <div className="mt-2 flex gap-1.5">
+          <button type="button" className={button} onClick={copy}>
+            {copied ? "Copied" : "Copy"}
+          </button>
+          <button type="button" className={button} onClick={onClear}>
+            Clear all
+          </button>
+        </div>
+      )}
+    </section>
   );
 }
