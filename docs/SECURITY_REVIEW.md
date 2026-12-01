@@ -7,7 +7,7 @@ not yet commissioned; that is the owner's step. Hand this file to the reviewer a
 
 SteelBuild Pro, shared hosting: one deployment, one MySQL database per company, company chosen
 by hostname (`<company>.steelbuild-pro.com`). Node 22, Express, tRPC, React, MySQL 8, Cloudflare
-R2 for files, WorkOS for sign-in, Stripe for billing (test mode), Railway for hosting (two
+R2 for files, WorkOS for sign-in, Stripe for billing (live mode since 2026-11-30), Railway for hosting (two
 processes, no disk).
 
 **Test target:** `fmsteel-rehearsal.steelbuild-pro.com` (a restored copy of real data) and a
@@ -71,11 +71,62 @@ Done before paying for outside time, so the reviewer does not spend it on these.
 | P5  | Dependencies: `pnpm audit --prod`.                                                                                                                                                                                                         | n/a       | **Clean** on 2026-11-30: no known vulnerabilities. Re-run before the review starts.                                                                                                                                                                                       |
 | P6  | Attempt limits. Checked in code: sign-up and access-code entry are limited to 10 an hour per address and 120 an hour overall, counted across processes; each API token is limited per hour. Wrong API tokens were not limited per address. | ⚪ Low    | **Fixed:** an address is blocked for the rest of the hour after 30 wrong tokens (`server/api/badTokenLimit.ts`). Sign-in throttling is the identity provider's. **Check:** `PLATFORM_TRUST_PROXY=true` must be set on Railway, or every caller shares one address bucket. |
 | P7  | One 50 MB JSON body limit for signed-in sessions (uploads travel as JSON).                                                                                                                                                                 | ⚪ Low    | **Accepted** for now; revisit with direct-to-bucket uploads.                                                                                                                                                                                                              |
-| P8  | The restore-drill company (`fmsteel-drill`) holds a full copy of real data and had no delete command; it is suspended.                                                                                                                     | ⚪ Low    | **Tool built:** `node dist/control.js delete-company <company> [--confirm <company>]`. **Open:** run it for `fmsteel-drill` once the owner confirms.                                                                                                                      |
+| P8  | The restore-drill company (`fmsteel-drill`) holds a full copy of real data and had no delete command; it is suspended.                                                                                                                     | ⚪ Low    | **Tool built:** `node dist/control.js delete-company <company> [--confirm <company>]`. **Done:** `fmsteel-drill` deleted 2026-11-30.                                                                                                                                      |
 
 ## 7. Before the reviewer starts
 
-1. Create the second review company and the role accounts; record them outside the repository.
+1. Reactivate `fmsteel-rehearsal` for the review window (it is canceled) and create the second review company and the role accounts; record them outside the repository.
 2. Re-run `pnpm audit --prod` and the orphan check (`node dist/control.js orphans`).
 3. Confirm backups are current (`node dist/control.js backups`).
 4. Decide the date P1 moves to enforced, so the reviewer tests the enforced policy.
+
+## 8. Commissioning: shortlist and request for quote
+
+Budget guide (public pricing, 2026): a focused web-app and API test of this size runs about
+$5k to $15k; a full multi-tenant review with code access and retest, $15k to $30k. Fixed-price
+small-company packages exist at the low end.
+
+Shortlist (get three quotes; pick on tenant-isolation experience and retest included, not price):
+
+1. Blaze Information Security: published fixed-price web app package.
+2. Stingrai: hybrid automated plus manual testing, published starting price.
+3. SecureLayer7: fixed-price startup program.
+4. Software Secured: SaaS-focused, code-assisted testing.
+5. A local or referred firm with a named tester and CREST or OSCP credentials.
+
+Ask each for: named tester and credentials, sample report, retest included and its window,
+code-assisted (grey box) approach, insurance, earliest start, total fixed price.
+
+Request-for-quote email (paste-ready):
+
+> Subject: Quote request: web application security test, multi-tenant SaaS (grey box)
+>
+> Hello,
+>
+> We're requesting a fixed-price quote for a security test of SteelBuild Pro, a project
+> management web app for steel erection contractors.
+>
+> - Stack: Node 22, Express, tRPC, React, MySQL 8; hosted on Railway; files on Cloudflare R2;
+>   sign-in through WorkOS; billing through Stripe.
+> - Model: one deployment, one database per company, company chosen by subdomain.
+> - Size: about 90 tables, about 50 API routers, five user roles, an API token interface.
+> - Access given: repository read access, two test companies, one account per role in each,
+>   one API token.
+>
+> Priority questions: cross-company data access; privilege escalation between roles and jobs;
+> forging or changing locked payroll and billing records; file access and upload handling;
+> sign-in and session handling; Stripe webhook handling; injection (SQL, script, CSV, path);
+> prompt injection through the built-in assistant.
+>
+> Out of scope: denial of service, social engineering, the providers themselves, and our live
+> company. Testing stays at or below 10 requests per second.
+>
+> Please include: total fixed price, days of testing, named tester and credentials, a sample
+> report, whether a retest of fixed findings is included and within what window, and your
+> earliest start date. Critical findings must be reported the same day.
+>
+> We can send the full scope brief and rules of engagement on request.
+>
+> Thank you,
+> Nick Lortz
+> SteelBuild Pro
