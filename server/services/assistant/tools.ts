@@ -823,15 +823,15 @@ const MEMORY_TOOLS: ClaudeTool[] = [
   },
 ];
 
+/** The read-only lookups on their own, without the memory actions. The MCP endpoint (server/api/mcp.ts) offers a subset of these. */
+export const LOOKUP_TOOLS: ClaudeTool[] = LOOKUPS.map(t => ({
+  name: t.name,
+  description: t.description,
+  input_schema: obj(t.properties ?? {}, t.required ?? []),
+}));
+
 /** Lookups over live job data, file reading, a calculator, plus the three memory actions. Nothing here changes job records. */
-export const TOOLS: ClaudeTool[] = [
-  ...LOOKUPS.map(t => ({
-    name: t.name,
-    description: t.description,
-    input_schema: obj(t.properties ?? {}, t.required ?? []),
-  })),
-  ...MEMORY_TOOLS,
-];
+export const TOOLS: ClaudeTool[] = [...LOOKUP_TOOLS, ...MEMORY_TOOLS];
 
 export const WEB_SEARCH_LABEL = "Web search";
 export const TOOL_LABELS: Record<string, string> = {

@@ -33,9 +33,9 @@ type UserAccessType = Parameters<typeof hasJobModuleAccess>[0]["accessType"];
 export const PAGE_SIZE = 250;
 export const HOURLY_LIMIT = 600;
 
-type Authed = { user: User; tokenId: number };
+export type Authed = { user: User; tokenId: number };
 
-class ApiError extends Error {
+export class ApiError extends Error {
   constructor(
     public status: number,
     public code: string,
@@ -45,7 +45,10 @@ class ApiError extends Error {
   }
 }
 
-async function authenticate(req: Request, res: Response): Promise<Authed> {
+export async function authenticate(
+  req: Request,
+  res: Response
+): Promise<Authed> {
   const address = clientAddress(req);
   const blockedFor = badTokenBlock(address);
   if (blockedFor) {

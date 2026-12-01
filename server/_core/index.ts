@@ -9,6 +9,7 @@ import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 import { createApiV2Router } from "../api/v2";
+import { createMcpRouter } from "../api/mcp";
 import { startJobs } from "../jobs";
 import { registerDrawingFiles } from "../drawingFiles";
 import { registerModelImportFiles } from "../modelImportFiles";
@@ -120,7 +121,7 @@ async function startServer() {
   // (which are checked per procedure). Sign-in and public configuration always answer.
   if (sharedHosting())
     app.use("/api", (req, res, next) => {
-      if (/^\/(trpc|auth|oidc|oauth|platform|health)(\/|$)/.test(req.path))
+      if (/^\/(trpc|auth|oidc|oauth|platform|health|mcp)(\/|$)/.test(req.path))
         return next();
       const denied = httpAccessError({ method: req.method });
       if (denied) return void res.status(denied.status).json(denied);
@@ -189,6 +190,17 @@ async function startServer() {
       next();
     },
     createApiV2Router()
+  );
+  // MCP endpoint (bearer tokens, read-only lookups) for AI assistants such as Highlight or Claude.
+  app.use(
+    "/api/mcp",
+    (_req, res, next) => {
+      // Every MCP call travels as a POST but only reads, so a lapsed (read-only) company keeps it.
+      const denied = httpAccessError({ method: "GET", module: "integrations" });
+      if (denied) return void res.status(denied.status).json(denied);
+      next();
+    },
+    createMcpRouter()
   );
   // tRPC API
   app.use(
