@@ -40,40 +40,40 @@ const closestOnSegment = (
   return a.clone().addScaledVector(ab, t);
 };
 
+/** Crease angle above which a shared side of two triangles is a real edge (matches EDGE_ANGLE). */
+export const FEATURE_ANGLE = 35;
+
 /**
- * Edges of a hit triangle that are real edges of the steel. Steel faces are rectangles split into two
- * triangles; the split runs corner to corner and is the side opposite the triangle's right angle.
- * Snapping to it would put a point in the middle of a flange, so it is left out.
+ * Whether the side a-b of a triangle with the given normal is a real edge, given the normal of the
+ * triangle on the other side of it (null when there is none: an open boundary, which is an edge).
+ * A seam between two triangles of one flat or gently curved face is not: snapping there would move
+ * the point onto an invisible line in the middle of a flange or an imported face.
  */
-export function realEdges(
-  triangle: [THREE.Vector3, THREE.Vector3, THREE.Vector3]
-): [THREE.Vector3, THREE.Vector3][] {
-  const edges: [THREE.Vector3, THREE.Vector3][] = [];
-  for (let i = 0; i < 3; i++) {
-    const a = triangle[i],
-      b = triangle[(i + 1) % 3],
-      opposite = triangle[(i + 2) % 3];
-    const u = a.clone().sub(opposite),
-      v = b.clone().sub(opposite);
-    const cos =
-      u.dot(v) / Math.max(1e-12, Math.sqrt(u.lengthSq() * v.lengthSq()));
-    // Right angle opposite this side (within about 1.5 degrees): it is the split, not an edge.
-    if (Math.abs(cos) < 0.026) continue;
-    edges.push([a, b]);
-  }
-  return edges;
+export function isFeatureEdge(
+  normal: THREE.Vector3,
+  neighbour: THREE.Vector3 | null
+): boolean {
+  if (!neighbour) return true;
+  return (
+    Math.abs(normal.dot(neighbour)) <
+    Math.cos(THREE.MathUtils.degToRad(FEATURE_ANGLE))
+  );
 }
+
+/** Decides whether a side of the hit triangle is a real edge of the model. */
+export type EdgeTest = (a: THREE.Vector3, b: THREE.Vector3) => boolean;
 
 /**
  * The point to measure from, given the surface point under the cursor and the triangle it lies on.
- * A triangle corner within CORNER_SNAP_PX wins; else the nearest point on a real edge within
- * EDGE_SNAP_PX; else the surface point itself.
+ * A triangle corner within CORNER_SNAP_PX wins; else the nearest point on a side that `isEdge`
+ * accepts, within EDGE_SNAP_PX; else the surface point itself.
  */
 export function snapPoint(
   hit: THREE.Vector3,
   triangle: [THREE.Vector3, THREE.Vector3, THREE.Vector3] | null,
   cursor: THREE.Vector2,
-  toScreen: ToScreen
+  toScreen: ToScreen,
+  isEdge: EdgeTest
 ): { point: THREE.Vector3; snap: SnapKind } {
   if (!triangle) return { point: hit.clone(), snap: "surface" };
   let best: { point: THREE.Vector3; px: number } | null = null;
@@ -85,7 +85,10 @@ export function snapPoint(
       best = { point: corner.clone(), px };
   }
   if (best) return { point: best.point, snap: "corner" };
-  for (const [a, b] of realEdges(triangle)) {
+  for (let i = 0; i < 3; i++) {
+    const a = triangle[i],
+      b = triangle[(i + 1) % 3];
+    if (!isEdge(a, b)) continue;
     const onEdge = closestOnSegment(hit, a, b),
       screen = toScreen(onEdge);
     if (!screen) continue;

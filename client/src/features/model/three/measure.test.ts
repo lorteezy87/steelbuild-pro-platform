@@ -4,7 +4,7 @@ import {
   componentsText,
   measurementLine,
   measureParts,
-  realEdges,
+  isFeatureEdge,
   snapPoint,
 } from "./measure";
 
@@ -13,18 +13,20 @@ const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const plan = (p: THREE.Vector3) => new THREE.Vector2(p.x * 100, p.y * 100);
 const feet = (n: number) => `${n.toFixed(3)} ft`;
 
-describe("realEdges", () => {
-  it("drops the diagonal that splits a rectangular face", () => {
-    // Half of a 2 x 1 rectangle; the right angle is at the origin, so (2,0)-(0,1) is the split.
-    const edges = realEdges([v(0, 0, 0), v(2, 0, 0), v(0, 1, 0)]);
-    expect(edges).toHaveLength(2);
-    const diagonal = edges.find(
-      ([a, b]) => a.distanceTo(b) > 2.1 // sqrt(5)
-    );
-    expect(diagonal).toBeUndefined();
+describe("isFeatureEdge", () => {
+  const up = v(0, 0, 1);
+  it("treats an open side as an edge", () => {
+    expect(isFeatureEdge(up, null)).toBe(true);
   });
-  it("keeps all three sides of a triangle with no right angle", () => {
-    expect(realEdges([v(0, 0, 0), v(2, 0, 0), v(1, 1.5, 0)])).toHaveLength(3);
+  it("ignores a seam between two triangles of one flat face", () => {
+    expect(isFeatureEdge(up, v(0, 0, 1))).toBe(false);
+    // A gently curved face (a 30-degree fillet segment) is not a corner either.
+    expect(
+      isFeatureEdge(up, v(0, Math.sin(Math.PI / 6), Math.cos(Math.PI / 6)))
+    ).toBe(false);
+  });
+  it("keeps a real corner, such as a flange tip", () => {
+    expect(isFeatureEdge(up, v(1, 0, 0))).toBe(true);
   });
 });
 
@@ -34,12 +36,16 @@ describe("snapPoint", () => {
     v(2, 0, 0),
     v(0, 1, 0),
   ];
+  // The side from (2,0) to (0,1) is a seam inside the face; the other two are real edges.
+  const isEdge = (a: THREE.Vector3, b: THREE.Vector3) =>
+    !(a.x + b.x === 2 && a.y + b.y === 1);
   it("locks onto a corner within reach", () => {
     const result = snapPoint(
       v(0.05, 0.05, 0),
       face,
       new THREE.Vector2(5, 5),
-      plan
+      plan,
+      isEdge
     );
     expect(result.snap).toBe("corner");
     expect(result.point.toArray()).toEqual([0, 0, 0]);
@@ -50,17 +56,19 @@ describe("snapPoint", () => {
       v(1, 0.04, 0),
       face,
       new THREE.Vector2(100, 4),
-      plan
+      plan,
+      isEdge
     );
     expect(bottom.snap).toBe("edge");
     expect(bottom.point.y).toBeCloseTo(0);
     expect(bottom.point.x).toBeCloseTo(1);
-    // 3 px from the split (x/2 + y = 1): stays on the surface.
+    // 3 px from the seam (x/2 + y = 1): stays on the surface.
     const nearSplit = snapPoint(
       v(1, 0.47, 0),
       face,
       new THREE.Vector2(100, 47),
-      plan
+      plan,
+      isEdge
     );
     expect(nearSplit.snap).toBe("surface");
   });
@@ -69,7 +77,8 @@ describe("snapPoint", () => {
       v(0.6, 0.3, 0),
       face,
       new THREE.Vector2(60, 30),
-      plan
+      plan,
+      isEdge
     );
     expect(result).toMatchObject({ snap: "surface" });
     expect(result.point.toArray()).toEqual([0.6, 0.3, 0]);
@@ -79,7 +88,8 @@ describe("snapPoint", () => {
       v(0.05, 0.05, 0),
       face,
       new THREE.Vector2(5, 5),
-      () => null
+      () => null,
+      isEdge
     );
     expect(result.snap).toBe("surface");
   });

@@ -335,7 +335,8 @@ export class SteelViewer {
           hit.point,
           hit.triangle,
           new THREE.Vector2(clientX, clientY),
-          toScreen
+          toScreen,
+          hit.isEdge
         )
       : { point: hit.point, snap: "ground" as const };
     return {
