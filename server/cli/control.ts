@@ -43,6 +43,7 @@ import { dropCompanyDatabase } from "../provisioning";
 import { DeleteObjectsCommand } from "@aws-sdk/client-s3";
 import { findOrphans } from "../integrity/orphans";
 import { importBackup, isImportPlan } from "../migration/importBackup";
+import { restoreControl } from "../migration/restoreControl";
 import { signupSettings, sweepSignups } from "../platform/signup";
 import { listBackups, s3Client } from "../services/offsiteBackup";
 import {
@@ -66,6 +67,9 @@ import {
  *   node dist/control.js import-backup <company> --admin-email <address> [--admin-from <company>]
  *        [--name <display name>] [--plan <plan>] [--latest | --key <object key> | --file <path>] [--replace]
  *        move a self-hosted site in from its own off-site backup (see docs/MOVE_SELF_HOSTED.md)
+ *   node dist/control.js restore-control <schema> [--keep] [--key <object key> | --file <path>]
+ *        rebuild the registry from its newest backup into <schema> on the same MySQL server and prove it;
+ *        without --keep it is a drill and <schema> is dropped afterwards (see docs/SHARED_BACKUP.md)
  *   node dist/control.js secrets                            where each secret and the files come from (never the values)
  *   node dist/control.js files [company]                    where each company's files are: disk and bucket counts
  *   node dist/control.js files-to-bucket [company]          copy files from disk into object storage (safe to rerun)
@@ -80,7 +84,7 @@ import {
  *
  * It prints plan and status only. It never prints a database URL or any secret.
  */
-const usage = `Usage: node dist/control.js list | show <company> | plan <company> <${PLAN_KEYS.join("|")}> [seats] | suspend <company> | activate <company> | sweep | backup [company] | backups [company] | secrets | files [company] | files-to-bucket [company] | disk-check | orphans [company] | traffic [hours] | usage [company] | capacity [replicas] | billing-check | billing-unlink <company> | delete-company <company> [--confirm <company>] | import-backup <company> --admin-email <address> [options]`;
+const usage = `Usage: node dist/control.js list | show <company> | plan <company> <${PLAN_KEYS.join("|")}> [seats] | suspend <company> | activate <company> | sweep | backup [company] | backups [company] | secrets | files [company] | files-to-bucket [company] | disk-check | orphans [company] | traffic [hours] | usage [company] | capacity [replicas] | billing-check | billing-unlink <company> | delete-company <company> [--confirm <company>] | import-backup <company> --admin-email <address> [options] | restore-control <schema> [--keep] [--key <key> | --file <path>]`;
 
 async function main(args: string[]) {
   const [command, id, ...rest] = args;
@@ -644,6 +648,24 @@ async function main(args: string[]) {
         log: line => console.log(line),
       });
       console.log(JSON.stringify(report, null, 2));
+      return;
+    }
+    case "restore-control": {
+      if (!id) throw new Error(usage);
+      const opt = (name: string) => {
+        const i = rest.indexOf(`--${name}`);
+        return i >= 0 ? rest[i + 1] : undefined;
+      };
+      const file = opt("file");
+      const key = opt("key");
+      const report = await restoreControl({
+        schema: id,
+        keep: rest.includes("--keep"),
+        source: file ? { file } : key ? { key } : { latest: true },
+        log: line => console.log(line),
+      });
+      console.log(JSON.stringify(report, null, 2));
+      if (report.companiesNotOpened.length) process.exitCode = 1;
       return;
     }
     default:
