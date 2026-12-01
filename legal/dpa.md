@@ -1,6 +1,6 @@
 # Data Processing Agreement
 
-_Version 2026-11-30. Effective November 30, 2026._
+_Version 2026-12-01. Effective December 1, 2026._
 
 This Data Processing Agreement ("DPA") forms part of the agreement governing Customer's use of SteelBuild Pro (the "Agreement") between Nick Lortz, an individual doing business as SteelBuild Pro ("SteelBuild Pro" or "Processor"), and the customer organization accepting the Agreement ("Customer" or "Controller").
 
@@ -164,7 +164,7 @@ If Customer reasonably objects to a new Subprocessor on documented data-protecti
 
 SteelBuild Pro's market is the United States.
 
-The application, customer databases, and uploaded files are hosted in the United States (Railway, US West region). Other Subprocessors process information in the locations described in their own terms.
+The application and customer databases are hosted in the United States (Railway, US West region). Uploaded files and the encrypted backups are stored with Cloudflare R2 in its Western North America location. Other Subprocessors process information in the locations described in their own terms.
 
 If Customer Personal Data becomes subject to GDPR, UK GDPR, or another law requiring an international-transfer mechanism, the parties will execute any legally required additional terms, including applicable Standard Contractual Clauses where necessary.
 
@@ -308,10 +308,12 @@ Nick Lortz is responsible for identifying, investigating, containing, remediatin
 
 ## Schedule 3: Subprocessors
 
-| Subprocessor | Purpose                                                            | Location                |
-| ------------ | ------------------------------------------------------------------ | ----------------------- |
-| Railway      | Hosting of the application, customer databases, and uploaded files | United States (US West) |
-| WorkOS       | Sign-in and authentication: names, email addresses, sign-in events | Per WorkOS's terms      |
-| Stripe       | Subscription payments, billing, and invoicing                      | Per Stripe's terms      |
-| Anthropic    | The Assistant, when a user uses it                                 | Per Anthropic's terms   |
-| Microsoft    | Account and transactional email, when enabled                      | Per Microsoft's terms   |
+| Subprocessor | Purpose                                                                                                            | Location                   |
+| ------------ | ------------------------------------------------------------------------------------------------------------------ | -------------------------- |
+| Railway      | Hosting of the application and customer databases                                                                  | United States (US West)    |
+| Cloudflare   | Storage of uploaded files and encrypted daily backups (R2); domain name service                                    | Western North America (R2) |
+| Sentry       | Error reports: the error, company identifier and request identifier; no request contents, names or email addresses | Per Sentry's terms         |
+| WorkOS       | Sign-in and authentication: names, email addresses, sign-in events                                                 | Per WorkOS's terms         |
+| Stripe       | Subscription payments, billing, and invoicing                                                                      | Per Stripe's terms         |
+| Anthropic    | The Assistant, when a user uses it                                                                                 | Per Anthropic's terms      |
+| Microsoft    | Account and transactional email, when enabled                                                                      | Per Microsoft's terms      |
