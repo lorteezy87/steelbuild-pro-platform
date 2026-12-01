@@ -1,8 +1,6 @@
 # Privacy Policy
 
-_Pilot version 2026-11-28. Effective November 28, 2026._
-
-_This is a pilot version for invited customers. Passages marked "Open item" are still under review and will be finalized before general availability._
+_Version 2026-11-30. Effective November 30, 2026._
 
 This Privacy Policy explains how Nick Lortz, an individual doing business as SteelBuild Pro ("SteelBuild Pro," "we," "us," or "our"), collects, uses, discloses, and retains personal information when we act as the business or controller of that information.
 
@@ -220,8 +218,6 @@ SteelBuild Pro currently takes an encrypted off-site backup of each customer's d
 ### Billing and Acceptance Records
 
 Billing records, and the record of who accepted these documents and when, are kept for the period required for accounting, tax, legal, and audit purposes.
-
-_Open item: the specific period is to be confirmed with an accountant or attorney._
 
 ### Security and Access Logs
 

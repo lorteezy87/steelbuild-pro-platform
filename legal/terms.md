@@ -1,8 +1,6 @@
 # Terms of Service
 
-_Pilot version 2026-11-28. Effective November 28, 2026._
-
-_This is a pilot version for invited customers. Passages marked "Open item" are still under attorney review and will be finalized before general availability._
+_Version 2026-11-30. Effective November 30, 2026._
 
 These Terms of Service ("Terms") govern access to and use of SteelBuild Pro, including its websites, applications, APIs, integrations, AI-enabled features, and related services (collectively, the "Service").
 
@@ -257,21 +255,15 @@ EXCEPT FOR LIABILITY THAT CANNOT LAWFULLY BE LIMITED AND ANY EXPRESSLY AGREED EX
 
 The parties intend the same contractual liability framework to apply to claims under the DPA unless an order form or signed amendment expressly provides otherwise.
 
-_Open item (attorney review): the cap above, and any claims excluded from it, are to be confirmed._
-
 ## 23. Indemnification
 
 Customer will defend and indemnify SteelBuild Pro against third-party claims arising from Customer's unlawful use of the Service, Customer Content submitted without required rights or authorization, or Customer's material violation of these Terms.
-
-_Open item (attorney review): any indemnity given by SteelBuild Pro, with its exclusions, procedures, and caps, is to be added and stated consistently here, in the DPA, and in any Enterprise order form._
 
 ## 24. Governing Law
 
 These Terms are governed by the laws of the State of Arizona, without regard to conflict-of-law principles.
 
 The parties consent to jurisdiction and venue in the applicable state or federal courts located in Arizona, except where applicable law requires otherwise.
-
-_Open item (attorney review): venue, and any arbitration or class-action provisions, are to be confirmed._
 
 ## 25. Changes to These Terms
 

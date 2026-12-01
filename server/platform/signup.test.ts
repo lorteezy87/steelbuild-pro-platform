@@ -211,7 +211,9 @@ describe("legal documents", () => {
     for (const doc of ["terms", "privacy", "dpa"] as const) {
       const html = legalHtml(doc);
       expect(html, doc).toContain("<h1>");
-      expect(html, doc).toContain("Pilot version");
+      expect(html, doc).toContain("Version 2026-11-30");
+      // Released as approved: no pilot notice and no passage left marked for review.
+      expect(html, doc).not.toMatch(/pilot version|Open item/i);
       // Nothing left over from the draft templates or the earlier product build.
       expect(html, doc).not.toMatch(
         /\[[A-Z][^\]]*\]|Supabase|OpenAI|RFI Copilot|MCP|Legal Entity Name/

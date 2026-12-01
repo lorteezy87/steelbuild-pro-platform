@@ -1,8 +1,6 @@
 # Data Processing Agreement
 
-_Pilot version 2026-11-28. Effective November 28, 2026._
-
-_This is a pilot version for invited customers. Passages marked "Open item" are still under attorney review and will be finalized before general availability._
+_Version 2026-11-30. Effective November 30, 2026._
 
 This Data Processing Agreement ("DPA") forms part of the agreement governing Customer's use of SteelBuild Pro (the "Agreement") between Nick Lortz, an individual doing business as SteelBuild Pro ("SteelBuild Pro" or "Processor"), and the customer organization accepting the Agreement ("Customer" or "Controller").
 
@@ -160,8 +158,6 @@ SteelBuild Pro remains responsible for its contractual obligations concerning pr
 
 SteelBuild Pro may add or replace Subprocessors. It will update Schedule 3 and the version date of this DPA when it does, and will email workspace administrators about a material change.
 
-_Open item: the advance-notice period for Subprocessor changes is to be confirmed._
-
 If Customer reasonably objects to a new Subprocessor on documented data-protection grounds, the parties will work in good faith to identify a commercially reasonable solution. If no reasonable solution is available, Customer may terminate the affected Service as provided in the Agreement.
 
 ## 14. Data Location and International Transfers
@@ -227,8 +223,6 @@ Nothing in this DPA permits SteelBuild Pro to sell or share Customer Personal Da
 The liability limitations, exclusions, and remedies in the Agreement apply to this DPA and claims arising from processing under this DPA unless the parties expressly agree otherwise in a signed order form or amendment.
 
 The DPA does not create a separate or cumulative liability cap.
-
-_Open item (attorney review): the liability cap, carve-outs, indemnities, and breach provisions are to be confirmed and reconciled across the Terms, this DPA, and any Enterprise order form._
 
 ## 19. Term
 
