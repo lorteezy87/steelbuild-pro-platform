@@ -15,6 +15,7 @@ import {
   signInFailedPage,
 } from "./pages";
 import { platformHost, signupSettings } from "./signup";
+import { primaryHost } from "./primaryHost";
 
 /**
  * One address for everyone. A person signs in on the service's own hostname with the same provider
@@ -99,7 +100,7 @@ export async function findWorkspaces(identity: {
         found.push({
           id: c.id,
           name: c.name,
-          url: `https://${c.hosts[0]}/api/auth/login`,
+          url: `https://${primaryHost(c.hosts)}/api/auth/login`,
         });
     }
   };

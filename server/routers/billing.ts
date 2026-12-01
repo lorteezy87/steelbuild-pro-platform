@@ -30,10 +30,11 @@ import {
 } from "../control/store";
 import { requireTenant } from "../tenancy";
 import { reloadTenants } from "../tenantRegistry";
+import { primaryHost } from "../platform/primaryHost";
 
 /** The page the browser is on, taken from the company's own registered hostname, never from a header. */
 const billingUrl = (query: string) =>
-  `https://${requireTenant().hosts[0]}/admin/billing${query}`;
+  `https://${primaryHost(requireTenant().hosts)}/admin/billing${query}`;
 
 const billingFailure = (error: unknown): never => {
   if (error instanceof TRPCError) throw error;
