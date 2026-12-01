@@ -116,3 +116,16 @@ last 8 weeks (Monday to Sunday, UTC dates) with people who did something, daily 
 last week and stops at the first week with no active person or no daily report: it is the measure
 for the pilot exit criterion "weekly active use on real jobs". Paying status and revenue come from
 Stripe, not from this report.
+
+## Billing check and unlink
+
+```
+node dist/control.js billing-check
+node dist/control.js billing-unlink <company>
+```
+
+`billing-check` is read-only: the Stripe key's mode (from its prefix, never the key), each
+configured price looked up in Stripe and compared with the price on the front page, and each
+company's stored Stripe customer looked up with the current key. `billing-unlink` forgets a
+company's Stripe customer and subscription in the control database and changes nothing in Stripe;
+use it for records made in test mode. See `BILLING.md`, Going live.

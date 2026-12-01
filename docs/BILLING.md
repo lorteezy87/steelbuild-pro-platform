@@ -58,6 +58,46 @@ value stops the server at startup.
 
 Never paste these values into chat or commit them. Enter them in Railway → Variables.
 
+## Going live (test to live)
+
+State on 2026-11-30: the Stripe account can take charges and pay out; live mode already has the six
+prices, the webhook endpoint and the customer portal. The server is still on a test key with test
+price IDs.
+
+Live price IDs (not secrets):
+
+| Setting                          | Live price ID                    | Charges     |
+| -------------------------------- | -------------------------------- | ----------- |
+| `STRIPE_PRICE_PRO`               | `price_1UgeDTMJTUhyBwSXFCeqLTDs` | $79 a month |
+| `STRIPE_PRICE_PRO_ANNUAL`        | `price_1UgeDTMJTUhyBwSXuj2zkAlb` | $790 a year |
+| `STRIPE_PRICE_TEAM`              | `price_1UgeE9MJTUhyBwSXUFJpO8zD` | $59 a month |
+| `STRIPE_PRICE_TEAM_ANNUAL`       | `price_1UgeE9MJTUhyBwSXyG90YfDl` | $590 a year |
+| `STRIPE_PRICE_ENTERPRISE`        | `price_1UgeEfMJTUhyBwSXhIuCujb3` | $89 a month |
+| `STRIPE_PRICE_ENTERPRISE_ANNUAL` | `price_1UgeEeMJTUhyBwSXbWxgEEid` | $890 a year |
+
+The switch, in order. All eight settings change in one Railway deploy: a live key with test price
+IDs, or the reverse, breaks checkout.
+
+1. Stripe (live mode) → Developers → API keys → create a **restricted key**: write on Customers,
+   Checkout Sessions and Customer portal; read on Subscriptions and Prices. It starts `rk_live_`.
+2. Stripe (live mode) → Developers → Webhooks → the endpoint
+   `https://start.steelbuild-pro.com/api/billing/stripe/webhook` → reveal its signing secret.
+3. Railway → web → Variables: replace `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` with those two,
+   and the six `STRIPE_PRICE_*` with the table above. Deploy once.
+4. `node dist/control.js billing-check`. It reports the key's mode, checks every price against
+   Stripe and against the front page, and lists companies whose stored Stripe customer was made in
+   test mode.
+5. For each company it lists: `node dist/control.js billing-unlink <company>`. That forgets the test
+   customer and subscription; the plan, seats and status stay as they are, by hand, until the
+   company subscribes for real or is set to `internal`.
+6. Stripe → Settings → Billing → Customer portal: set the quantity minimums (Team 3, Enterprise 10)
+   and the Terms and Privacy links.
+7. One real purchase on a card you own, then cancel and refund it: Billing shows the plan Active
+   within a minute, and `billing_events` shows the events with no error.
+
+`billing-check` exits non-zero when anything is wrong, so it can be run after any change to the
+Stripe settings.
+
 ## What administrators see
 
 Administration → Billing & plan:

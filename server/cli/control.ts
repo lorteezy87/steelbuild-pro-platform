@@ -23,6 +23,10 @@ import {
 } from "../fileStore";
 import { deleteCompany } from "../control/deleteCompany";
 import { companyUsage } from "../control/usage";
+import { billingCheck } from "../billing/billingCheck";
+import { planCatalog, planPrices } from "../billing/plans";
+import { retrieveCustomer, retrievePrice } from "../billing/stripe";
+import { LIST_PRICES } from "../platform/landing";
 import { dropCompanyDatabase } from "../provisioning";
 import { DeleteObjectsCommand } from "@aws-sdk/client-s3";
 import { findOrphans } from "../integrity/orphans";
@@ -55,13 +59,15 @@ import {
  *   node dist/control.js files-to-bucket [company]          copy files from disk into object storage (safe to rerun)
  *   node dist/control.js disk-check                         what still lives only on this server's disk (read-only)
  *   node dist/control.js orphans [company]                  rows pointing at rows that no longer exist (read-only)
+ *   node dist/control.js billing-check                      Stripe mode, each price against Stripe and the front page, stored customers (read-only)
+ *   node dist/control.js billing-unlink <company>           forget a company's Stripe customer and subscription (plan and status stay as they are)
  *   node dist/control.js usage [company]                    people, jobs and weekly activity from each company's records (read-only)
  *   node dist/control.js delete-company <company> [--confirm <company>]
  *        permanently remove a suspended company's files, database and hostnames; reports only without --confirm
  *
  * It prints plan and status only. It never prints a database URL or any secret.
  */
-const usage = `Usage: node dist/control.js list | show <company> | plan <company> <${PLAN_KEYS.join("|")}> [seats] | suspend <company> | activate <company> | sweep | backup [company] | backups [company] | secrets | files [company] | files-to-bucket [company] | disk-check | orphans [company] | traffic [hours] | usage [company] | delete-company <company> [--confirm <company>] | import-backup <company> --admin-email <address> [options]`;
+const usage = `Usage: node dist/control.js list | show <company> | plan <company> <${PLAN_KEYS.join("|")}> [seats] | suspend <company> | activate <company> | sweep | backup [company] | backups [company] | secrets | files [company] | files-to-bucket [company] | disk-check | orphans [company] | traffic [hours] | usage [company] | billing-check | billing-unlink <company> | delete-company <company> [--confirm <company>] | import-backup <company> --admin-email <address> [options]`;
 
 async function main(args: string[]) {
   const [command, id, ...rest] = args;
@@ -393,6 +399,58 @@ async function main(args: string[]) {
       }
       console.table(summarizeTraffic(rows));
       return;
+    }
+    case "billing-check": {
+      // Read-only. Run before and after switching Stripe from test to live.
+      const [rows] = await controlPool().query<mysql.RowDataPacket[]>(
+        "SELECT id, plan, subscriptionStatus, stripeCustomerId FROM companies WHERE status <> 'deleted' ORDER BY id"
+      );
+      const catalog = planCatalog();
+      const result = await billingCheck({
+        key: process.env.STRIPE_SECRET_KEY,
+        webhookSecretSet: !!process.env.STRIPE_WEBHOOK_SECRET?.trim(),
+        configured: planPrices(),
+        listed: LIST_PRICES,
+        purchasable: PLAN_KEYS.filter(key => catalog[key].purchasable),
+        companies: rows.map(r => ({
+          id: String(r.id),
+          plan: String(r.plan),
+          subscriptionStatus: String(r.subscriptionStatus),
+          stripeCustomerId: r.stripeCustomerId ?? null,
+        })),
+        price: retrievePrice,
+        customer: retrieveCustomer,
+      });
+      const mark = { ok: "ok     ", problem: "PROBLEM", note: "note   " };
+      for (const line of result.lines)
+        console.log(`${mark[line.level]}  ${line.text}`);
+      console.log(
+        result.problems
+          ? `RESULT: ${result.problems} problem${result.problems === 1 ? "" : "s"}. Billing is in ${result.mode} mode.`
+          : `RESULT: no problems. Billing is in ${result.mode} mode.`
+      );
+      if (result.problems) process.exitCode = 1;
+      return;
+    }
+    case "billing-unlink": {
+      // For a company whose Stripe customer was made in the other mode (test before go-live).
+      const before = await company();
+      if (!before.stripeCustomerId && !before.stripeSubscriptionId) {
+        console.log(
+          `${id}: no Stripe customer or subscription is stored. Nothing changed.`
+        );
+        return;
+      }
+      await updateCompanyBilling(id, {
+        stripeCustomerId: null,
+        stripeSubscriptionId: null,
+        currentPeriodEnd: null,
+        cancelAtPeriodEnd: false,
+      });
+      console.log(
+        `${id}: Stripe customer and subscription forgotten. Plan (${before.plan}), seats and status (${before.subscriptionStatus}) are unchanged; set them with "plan" if needed. Nothing was changed in Stripe.`
+      );
+      return show();
     }
     case "usage": {
       // Read-only. The evidence behind "weekly active use on real jobs", company by company.

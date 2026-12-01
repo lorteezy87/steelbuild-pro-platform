@@ -167,6 +167,23 @@ export const createPortalSession = (input: {
 export const retrieveSubscription = (id: string) =>
   call<StripeSubscription>("GET", `/subscriptions/${encodeURIComponent(id)}`);
 
+export type StripePrice = {
+  id: string;
+  active: boolean;
+  livemode: boolean;
+  currency: string;
+  unit_amount: number | null;
+  recurring: { interval: string; interval_count: number } | null;
+};
+/** Read-only. Used by the operator's billing check, never on a request. */
+export const retrievePrice = (id: string) =>
+  call<StripePrice>("GET", `/prices/${encodeURIComponent(id)}`);
+export const retrieveCustomer = (id: string) =>
+  call<{ id: string; deleted?: boolean; livemode?: boolean }>(
+    "GET",
+    `/customers/${encodeURIComponent(id)}`
+  );
+
 export type StripeEvent = {
   id: string;
   type: string;
