@@ -9,6 +9,7 @@ import { ConfirmButton } from "@/components/ks/Controls";
 export default function Invitations() {
   const q = trpc.onboarding.invitations.list.useQuery();
   const jobs = trpc.projects.list.useQuery({});
+  const mail = trpc.prefs.emailStatus.useQuery();
   const utils = trpc.useUtils();
   const [email, setEmail] = useState("");
   const [roleKey, setRole] = useState<"foreman" | "reviewer">("foreman");
@@ -51,9 +52,11 @@ export default function Invitations() {
   return (
     <div className="space-y-5">
       <p className="text-sm text-muted-foreground">
-        Invite a foreman or reviewer to one job. Share the link yourself; no
-        email is sent. After they sign in, confirm their identity here before
-        granting access.
+        Invite a foreman or reviewer to one job.{" "}
+        {mail.data?.available
+          ? "The link is emailed to them and shown here to copy."
+          : "Share the link yourself; no email is sent."}{" "}
+        After they sign in, confirm their identity here before granting access.
       </p>
       <form
         className="grid items-end gap-3 sm:grid-cols-2"
