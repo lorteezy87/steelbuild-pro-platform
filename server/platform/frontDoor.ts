@@ -9,6 +9,7 @@ import {
   type OidcOverride,
 } from "../_core/oidc";
 import { listServedCompanies } from "../control/store";
+import { FEATURE_PAGES, renderFeaturePage } from "./featurePages";
 import { landingPage, landingPolicy } from "./landing";
 import {
   chooseWorkspacePage,
@@ -148,6 +149,32 @@ export function registerFrontDoor(
         })
       );
   });
+
+  // One page per part of the product, for the searches the front page cannot answer on its own.
+  for (const feature of FEATURE_PAGES)
+    router.get(feature.path, (req, res) => {
+      const signup = signupSettings();
+      res
+        .status(200)
+        .set({
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "no-cache",
+          "Content-Security-Policy": landingPolicy,
+          "X-Content-Type-Options": "nosniff",
+          "Referrer-Policy": "same-origin",
+          "X-Frame-Options": "DENY",
+        })
+        .send(
+          renderFeaturePage(feature, {
+            signupOpen: signup.ok,
+            needsCode: signup.ok && signup.settings.accessCode != null,
+            trialDays: signup.ok ? signup.settings.trialDays : 14,
+            contactEmail: contactEmail(),
+            origin: `https://${req.hostname}`,
+            canonicalOrigin: canonicalOrigin(),
+          })
+        );
+    });
 
   router.get("/signin", async (req, res) => {
     const settings = override(req);

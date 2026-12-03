@@ -1,3 +1,4 @@
+import { FEATURE_LINKS } from "./featureLinks";
 import { structuredData } from "./seo";
 import {
   DEFAULT_PLANS,
@@ -413,7 +414,7 @@ const BOLTS = `<span class="bolt tl"></span><span class="bolt tr"></span><span c
 const FONT = (family: string, weight: number, file: string) =>
   `@font-face{font-family:"${family}";font-weight:${weight};font-display:swap;src:url(/site/fonts/${file}.woff2) format("woff2")}`;
 
-const CSS = `
+export const LANDING_CSS = `
 ${FONT("Barlow", 400, "barlow-latin-400")}
 ${FONT("Barlow", 500, "barlow-latin-500")}
 ${FONT("Barlow", 600, "barlow-latin-600")}
@@ -634,7 +635,8 @@ body{font-size:1rem}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.plan .set{animation:none}}
 `;
 
-export function landingPage(options: LandingOptions) {
+/** How a visitor gets in, worded for whether signup is open. The feature pages end with the same words. */
+export function accessWording(options: LandingOptions) {
   const { trialDays, contactEmail } = options;
   const selfServe = options.signupOpen && !options.needsCode;
   const mail = `mailto:${e(contactEmail)}?subject=${encodeURIComponent("SteelBuild Pro access")}`;
@@ -648,6 +650,12 @@ export function landingPage(options: LandingOptions) {
     : options.signupOpen
       ? `We are bringing steel contractors on a few at a time. Already have an access code? <a href="/signup">Create your workspace</a>.`
       : `We are bringing steel contractors on a few at a time. Write to <a href="${mail}">${e(contactEmail)}</a>.`;
+  return { selfServe, mail, primary, fine };
+}
+
+export function landingPage(options: LandingOptions) {
+  const { trialDays, contactEmail } = options;
+  const { selfServe, mail, primary, fine } = accessWording(options);
   const trial = DEFAULT_PLANS.trial;
   const team = DEFAULT_PLANS.team;
   const exampleSeats = 3;
@@ -725,7 +733,7 @@ ${seo}
 <meta name="theme-color" content="#0B0E11">
 <link rel="icon" href="/site/icon.png">
 <link rel="preload" href="/site/fonts/barlow-condensed-latin-700.woff2" as="font" type="font/woff2" crossorigin>
-<style>${CSS}</style>
+<style>${LANDING_CSS}</style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -894,7 +902,7 @@ ${faqs.map(f => `<div><h3>${f.q}</h3><p>${f.a}</p></div>`).join("\n")}
 </div>
 </section>
 </main>
-<footer><div class="wrap"><span>© ${new Date().getFullYear()} SteelBuild Pro</span><nav aria-label="Legal"><a href="/legal/terms">Terms</a><a href="/legal/privacy">Privacy</a><a href="/legal/dpa">Data processing</a><a href="${mail}">${e(contactEmail)}</a></nav></div></footer>
+<footer><div class="wrap"><nav aria-label="More about the product">${FEATURE_LINKS.map(l => `<a href="${l.href}">${l.label}</a>`).join("")}</nav></div><div class="wrap"><span>© ${new Date().getFullYear()} SteelBuild Pro</span><nav aria-label="Legal"><a href="/legal/terms">Terms</a><a href="/legal/privacy">Privacy</a><a href="/legal/dpa">Data processing</a><a href="${mail}">${e(contactEmail)}</a></nav></div></footer>
 </body>
 </html>`;
 }

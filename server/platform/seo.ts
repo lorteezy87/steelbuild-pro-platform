@@ -1,4 +1,5 @@
 import type { Request, Response, Router } from "express";
+import { FEATURE_LINKS } from "./featureLinks";
 import { platformHosts } from "./frontDoor";
 
 /**
@@ -28,7 +29,10 @@ export const canonicalOrigin = (env: NodeJS.ProcessEnv = process.env) => {
 };
 
 /** Public pages worth indexing. Sign-in, signup and legal pages are left out on purpose. */
-export const PUBLIC_PATHS = ["/"] as const;
+export const publicPaths = (): string[] => [
+  "/",
+  ...FEATURE_LINKS.map(l => l.href),
+];
 
 export function robotsTxt(origin: string | null) {
   return [
@@ -47,7 +51,7 @@ export const PRIVATE_ROBOTS = "User-agent: *\nDisallow: /\n";
 
 export function sitemapXml(
   origin: string,
-  paths: readonly string[] = PUBLIC_PATHS
+  paths: readonly string[] = publicPaths()
 ) {
   const urls = paths
     .map(p => `<url><loc>${origin}${p === "/" ? "/" : p}</loc></url>`)
