@@ -6,6 +6,7 @@ import {
   SimpleSelect,
   UserSelect,
 } from "@/components/ks/Controls";
+import { CardTable } from "@/components/ks/CardTable";
 import { Panel } from "@/components/ks/Layout";
 import { fmtPct } from "@/lib/format";
 import { useRefData, type RouterOutputs } from "@/lib/ref";
@@ -36,11 +37,12 @@ function Remove({ onClick }: { onClick: () => void }) {
       type="button"
       size="icon"
       variant="ghost"
-      className="size-7"
+      className="size-7 max-md:w-full max-md:justify-start max-md:gap-2 max-md:px-0 max-md:text-[var(--ks-red-strong)]"
       onClick={onClick}
       aria-label="Remove line"
     >
       <X className="size-3.5" />
+      <span className="md:hidden">Remove</span>
     </Button>
   );
 }
@@ -105,7 +107,7 @@ export function ReportLines({
         }
       >
         <fieldset disabled={!editable} className="overflow-x-auto">
-          <table className="ks-table min-w-[660px]">
+          <CardTable className="md:min-w-[660px]">
             <thead>
               <tr>
                 <th>Person</th>
@@ -153,7 +155,7 @@ export function ReportLines({
                       step="0.25"
                       value={line.stHours}
                       onChange={v => setCrew(i, { stHours: v ?? 0 })}
-                      className="w-20"
+                      className="w-20 max-md:w-full"
                     />
                   </td>
                   <td>
@@ -162,7 +164,7 @@ export function ReportLines({
                       step="0.25"
                       value={line.otHours}
                       onChange={v => setCrew(i, { otHours: v ?? 0 })}
-                      className="w-20"
+                      className="w-20 max-md:w-full"
                     />
                   </td>
                   <td className="min-w-44">
@@ -192,7 +194,7 @@ export function ReportLines({
                 </tr>
               )}
             </tbody>
-          </table>
+          </CardTable>
         </fieldset>
       </Panel>
       <Panel
@@ -216,7 +218,7 @@ export function ReportLines({
         }
       >
         <fieldset disabled={!editable} className="overflow-x-auto">
-          <table className="ks-table">
+          <CardTable>
             <thead>
               <tr>
                 <th>Equipment</th>
@@ -277,7 +279,7 @@ export function ReportLines({
                 </tr>
               )}
             </tbody>
-          </table>
+          </CardTable>
         </fieldset>
         <p className="border-t border-[var(--ks-rule)] px-3 py-2 text-xs text-muted-foreground">
           Equipment cost is posted at approval. Equipment-to-task allocation is
@@ -305,7 +307,7 @@ export function ReportLines({
         }
       >
         <fieldset disabled={!editable} className="overflow-x-auto">
-          <table className="ks-table min-w-[660px]">
+          <CardTable className="md:min-w-[660px]">
             <thead>
               <tr>
                 <th>Sequence</th>
@@ -405,7 +407,7 @@ export function ReportLines({
                 </tr>
               )}
             </tbody>
-          </table>
+          </CardTable>
         </fieldset>
         <p className="border-t border-[var(--ks-rule)] px-3 py-2 text-xs text-muted-foreground">
           * Cumulative tonnage % (pieces when no planned tons), including this

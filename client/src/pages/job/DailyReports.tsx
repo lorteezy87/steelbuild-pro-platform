@@ -35,7 +35,7 @@ export default function DailyReports() {
     <>
       <div className="px-5 pt-3">
         <a className="text-sm underline" href="/field-offline">
-          Field offline · prepare drafts and photos for offline work
+          No signal on site? Set up offline reports
         </a>
       </div>
       <PageHeader

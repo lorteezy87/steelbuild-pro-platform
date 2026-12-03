@@ -75,7 +75,7 @@ export function ProductionCapture({
       if (offline) {
         await enqueueProductionCapture(input);
         toast.success(
-          "Capture saved in encrypted outbox. Sync from Field offline when connected."
+          "Saved on this device. Open Field offline and tap Send now when you have a connection."
         );
       } else {
         await capture.mutateAsync(input);

@@ -18,23 +18,28 @@ export default function FieldOffline() {
         <div>
           <h1 className="text-2xl font-semibold">Field offline</h1>
           <p>
-            Encrypted drafts, crew, production and photos. Foreground sync only;
-            approval stays online.
+            Write daily reports, crew hours and photos with no signal. They are
+            sent when you tap Send now with a connection. Approval is done
+            online.
           </p>
         </div>
         <a className="underline" href="/">
-          Online workspace / sign in
+          Back to the app / sign in
         </a>
       </header>
       <p role="status" className="rounded border p-3">
-        {fo.notice || "Prepare this device online before going to the field."}
+        {fo.notice ||
+          "Set this phone up while you have signal, before you go to the field."}
       </p>
       {!vault ? (
-        <Panel title="Unlock local field work" bodyClassName="p-4 space-y-3">
+        <Panel
+          title="Unlock work saved on this device"
+          bodyClassName="p-4 space-y-3"
+        >
           <p>
-            Use a private device and a unique local passphrase. Forgetting it
-            makes encrypted local data unrecoverable. No job data is shown until
-            unlocked.
+            Use your own phone or tablet and a passphrase only you know. Work
+            saved here is locked with it: if you forget it, unsent work on this
+            device cannot be opened. No job information shows until you unlock.
           </p>
           <Field label="Account ID">
             <Input
@@ -44,9 +49,9 @@ export default function FieldOffline() {
               inputMode="numeric"
             />
           </Field>
-          <Field label="Local passphrase">
+          <Field label="Device passphrase">
             <Input
-              aria-label="Local passphrase"
+              aria-label="Device passphrase"
               type="password"
               value={fo.passphrase}
               onChange={e => fo.setPassphrase(e.target.value)}
@@ -62,7 +67,7 @@ export default function FieldOffline() {
                     const user = await client.auth.me.query().catch(() => null);
                     if (user && user.id !== Number(fo.account))
                       throw new Error(
-                        "Sign out of the other account before unlocking this account's offline data."
+                        "Sign out of the other account first, then unlock this account's saved work."
                       );
                   }
                   const v = await unlockVault(
@@ -73,12 +78,12 @@ export default function FieldOffline() {
                   fo.setPassphrase("");
                   await fo.load(v);
                   fo.setNotice(
-                    "Vault unlocked locally. Server login is required before sync."
+                    "Unlocked. Sign in with a connection before you send."
                   );
                 })
               }
             >
-              Unlock offline vault
+              Unlock
             </Button>
             <Button
               variant="outline"
@@ -88,7 +93,7 @@ export default function FieldOffline() {
                   const user = await fo.verify();
                   if (Number(fo.account) !== user.id)
                     throw new Error(
-                      "Account ID must match the signed-in account."
+                      "The account ID must be the one you are signed in with."
                     );
                   const v = await enrollVault(user.id, fo.passphrase);
                   fo.setVault(v);
@@ -96,12 +101,12 @@ export default function FieldOffline() {
                   await fo.load(v);
                   await fo.prepareShell();
                   fo.setNotice(
-                    "Vault created. Load available jobs and cache the selected job."
+                    "Offline storage is set up. Load your jobs and save one to this device."
                   );
                 })
               }
             >
-              Create offline vault
+              Set up offline storage
             </Button>
           </div>
           <p className="text-xs">
@@ -115,14 +120,14 @@ export default function FieldOffline() {
           <div className="flex flex-wrap items-center gap-2">
             <span>Unlocked account {vault.userId}</span>
             <Button variant="outline" disabled={fo.busy} onClick={fo.lock}>
-              Lock vault
+              Lock
             </Button>
             <Button disabled={fo.busy} onClick={() => void fo.run(fo.sync)}>
-              Sync now
+              Send now
             </Button>
             <span className="text-xs">{fo.shell}</span>
           </div>
-          <Panel title="Selected job cache" bodyClassName="p-4 space-y-3">
+          <Panel title="Job saved on this device" bodyClassName="p-4 space-y-3">
             <div className="flex flex-wrap gap-2">
               <Button
                 variant="outline"
@@ -132,11 +137,11 @@ export default function FieldOffline() {
                     await fo.verify();
                     const p = await client.projects.list.query();
                     fo.setServerJobs(p.map(j => ({ id: j.id, name: j.name })));
-                    fo.setNotice("Choose one job to cache for offline work.");
+                    fo.setNotice("Choose the job to save on this device.");
                   })
                 }
               >
-                Load available jobs
+                Load my jobs
               </Button>
               <select
                 aria-label="Selected job"
@@ -163,13 +168,13 @@ export default function FieldOffline() {
                 disabled={fo.busy || !fo.jobId}
                 onClick={() => void fo.run(fo.cacheJob)}
               >
-                Cache job
+                Save job to this device
               </Button>
               <Button
                 disabled={fo.busy || !fo.jobs.some(j => j.id === fo.jobId)}
                 onClick={() => void fo.run(fo.newDraft)}
               >
-                New offline report
+                New report
               </Button>
             </div>
             {fo.jobs.find(j => j.id === fo.jobId) && (
@@ -190,16 +195,17 @@ export default function FieldOffline() {
                     disabled={fo.busy}
                     onClick={() => void fo.run(() => fo.cacheReport(r.id))}
                   >
-                    Cache report #{r.id} · {r.reportDate}
+                    Save report #{r.id} · {r.reportDate}
                   </Button>
                 ))}
             </div>
           </Panel>
-          <Panel title="Durable queue" bodyClassName="p-3 space-y-2">
+          <Panel title="Saved on this device" bodyClassName="p-3 space-y-2">
             <p className="text-xs">
-              Saved drafts wait for Queue for sync. Pending, syncing and failed
-              operations cannot be edited; retry uses the same operation ID.
-              Browser restart preserves saved work and photos.
+              Drafts stay here until you tap Ready to send. Once a report is
+              waiting, sending or failed it cannot be edited; Send now tries it
+              again without making a duplicate. Saved work and photos survive
+              closing the browser.
             </p>
             {fo.drafts.map(d => (
               <button
@@ -247,16 +253,16 @@ export default function FieldOffline() {
                   disabled={fo.busy || !fo.mutable}
                   onClick={() => void fo.run(() => fo.persist(false))}
                 >
-                  Save offline draft
+                  Save draft
                 </Button>
                 <Button
                   disabled={fo.busy || !fo.mutable}
                   onClick={() => void fo.run(() => fo.persist(true))}
                 >
-                  Queue for sync
+                  Ready to send
                 </Button>
                 <Button variant="outline" onClick={fo.download}>
-                  Export local recovery
+                  Download a copy
                 </Button>
                 {current.status === "conflict" && (
                   <Button
@@ -264,7 +270,7 @@ export default function FieldOffline() {
                     disabled={fo.busy}
                     onClick={() => void fo.run(fo.resolveConflict)}
                   >
-                    Resolve using local fields
+                    Use my version
                   </Button>
                 )}
                 {current.status === "failed" &&
@@ -275,7 +281,7 @@ export default function FieldOffline() {
                       disabled={fo.busy}
                       onClick={() => void fo.run(fo.reviseRejected)}
                     >
-                      Revise rejected input
+                      Fix and resend
                     </Button>
                   )}
               </div>
@@ -598,9 +604,9 @@ export default function FieldOffline() {
                 >
                   Add production
                 </Button>
-                <Field label="Offline photos">
+                <Field label="Photos">
                   <Input
-                    aria-label="Offline photos"
+                    aria-label="Photos"
                     type="file"
                     multiple
                     accept="image/jpeg,image/png,image/webp"
@@ -617,7 +623,7 @@ export default function FieldOffline() {
                         });
                         fo.setDirty(true);
                         fo.setNotice(
-                          "Photos added to form. Save offline draft or Queue for sync to persist them."
+                          "Photos added. Tap Save draft or Ready to send to keep them."
                         );
                       });
                     }}
@@ -658,11 +664,10 @@ export default function FieldOffline() {
         </>
       )}
       <p className="text-xs text-muted-foreground">
-        Save explicitly before closing. Browser storage quotas and eviction can
-        remove data; export important unsynced recovery. Photos are encrypted
-        locally and uploaded whole-file on retry (8 MiB limit), not in resumable
-        chunks. This workspace saves draft reports; submit and approval remain
-        online.
+        Tap Save draft before you close this page. A phone that runs low on
+        space can clear saved work, so download a copy of anything important
+        that has not been sent. Photos can be up to 8 MB each. Reports sent from
+        here arrive as drafts; submit and approve them in the app.
       </p>
     </main>
   );

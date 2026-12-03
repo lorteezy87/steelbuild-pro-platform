@@ -563,6 +563,17 @@
     .ks-touch textarea {
       min-height: 48px;
     }
+    /* A button that is only an icon is as wide as it is tall. */
+    .ks-touch button:has(> svg:only-child) {
+      min-width: 48px;
+    }
+    /* Menus and pick lists open outside the page (portals), so they are sized here, not through .ks-touch. */
+    [role="option"],
+    [role="menuitem"],
+    [role="menuitemcheckbox"],
+    [role="menuitemradio"] {
+      min-height: 44px;
+    }
     /* Tick boxes keep their own shape; the tap area grows around them instead of stretching the box. */
     .ks-touch button:is([role="checkbox"], [role="radio"]) {
       position: relative;

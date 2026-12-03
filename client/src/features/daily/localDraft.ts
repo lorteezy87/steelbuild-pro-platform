@@ -78,7 +78,7 @@ export function decodeDraft(raw: string, scope: DraftScope) {
 export function assertDraftBase(draft: { base: string }, currentBase: string) {
   if (draft.base !== currentBase)
     throw new Error(
-      "The server report changed since this local draft began. Download recovery and reconcile manually; local data has been kept."
+      "The report changed on the server after this copy was saved. Download the copy and re-enter what you need; it is still on this device."
     );
 }
 

@@ -1,5 +1,5 @@
 import { PRINT_TAB } from "@/lib/links";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { CommentsPanel } from "@/components/ks/Collab";
 import {
@@ -151,11 +151,30 @@ function ReportForm({
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [localNote, setLocalNote] = useState("");
+  // Only an earlier version of the app wrote these copies; most devices have none, and then nothing is shown.
+  const [hasSavedCopy, setHasSavedCopy] = useState(false);
+  const myId = ref?.me.id;
+  const savedReportId = report?.id ?? null;
+  useEffect(() => {
+    if (!myId) return;
+    try {
+      setHasSavedCopy(
+        window.localStorage.getItem(
+          draftKey({
+            origin: window.location.origin,
+            userId: myId,
+            projectId,
+            reportId: savedReportId,
+          })
+        ) !== null
+      );
+    } catch {
+      setHasSavedCopy(false);
+    }
+  }, [myId, projectId, savedReportId]);
   const localScope = () => {
     if (!ref?.me.id)
-      throw new Error(
-        "Wait for your account to load before using local recovery."
-      );
+      throw new Error("Wait for your account to load, then try again.");
     return {
       origin: window.location.origin,
       userId: ref.me.id,
@@ -170,13 +189,14 @@ function ReportForm({
       const key = draftKey(scope);
       if (action === "clear") {
         window.localStorage.removeItem(key);
-        setLocalNote(
-          "Local recovery copy cleared. Server report is unchanged."
-        );
+        setHasSavedCopy(false);
+        setLocalNote("Saved copy deleted from this device.");
       } else {
         const raw = window.localStorage.getItem(key);
         if (!raw)
-          throw new Error("No local draft saved for this account and report.");
+          throw new Error(
+            "There is no saved copy of this report on this device."
+          );
         decodeDraft(raw, scope);
         const url = URL.createObjectURL(
           new Blob([raw], { type: "application/json" })
@@ -187,7 +207,7 @@ function ReportForm({
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         setLocalNote(
-          "Recovery downloaded for manual reconciliation. No photos or automatic import."
+          "Saved copy downloaded. It is not added to the report automatically, and it holds no photos."
         );
       }
     } catch (error) {
@@ -256,42 +276,41 @@ function ReportForm({
   const status = report?.status ?? "draft";
   return (
     <div className="space-y-4">
-      <Panel
-        title="Offline field work and legacy recovery"
-        bodyClassName="p-3 space-y-2"
-      >
-        <p className="text-xs text-muted-foreground">
-          Use Field offline for encrypted report drafts, photos and a durable
-          sync queue. Earlier plaintext browser copies can only be downloaded or
-          cleared here; new copies are no longer written.
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" asChild>
-            <a href="/field-offline">Open Field offline</a>
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy || !ref?.me.id}
-            onClick={() => void localAction("download")}
-          >
-            Download legacy recovery
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy || !ref?.me.id}
-            onClick={() => void localAction("clear")}
-          >
-            Clear legacy local copy
-          </Button>
-        </div>
-        {localNote && (
-          <p role="status" className="text-xs">
-            {localNote}
+      {hasSavedCopy && (
+        <Panel
+          title="Older saved copy on this device"
+          bodyClassName="p-3 space-y-2"
+        >
+          <p className="text-xs text-muted-foreground">
+            This device still holds a copy of this report saved by an earlier
+            version of the app. Download it if you need anything from it, then
+            delete it. The report on the server is not affected.
           </p>
-        )}
-      </Panel>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => void localAction("download")}
+            >
+              Download saved copy
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => void localAction("clear")}
+            >
+              Delete saved copy
+            </Button>
+          </div>
+        </Panel>
+      )}
+      {localNote && (
+        <p role="status" className="text-xs">
+          {localNote}
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <Pill tone={reportTone(status)}>
           {status[0].toUpperCase() + status.slice(1)}

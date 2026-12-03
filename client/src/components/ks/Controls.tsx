@@ -75,7 +75,7 @@ export function RecordDrawer({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="flex w-full flex-col gap-0 border-l border-[var(--ks-rule)] bg-[var(--ks-paper)] p-0 shadow-[-12px_0_32px_rgba(16,24,40,0.10)] sm:max-w-none"
+        className="ks-touch flex w-full flex-col gap-0 border-l border-[var(--ks-rule)] bg-[var(--ks-paper)] p-0 shadow-[-12px_0_32px_rgba(16,24,40,0.10)] sm:max-w-none"
         style={{ maxWidth: `min(${width}px, 100vw)` }}
       >
         <SheetHeader className="gap-1 border-b border-[var(--ks-rule)] px-5 pb-3.5 pt-4 pr-12 text-left">

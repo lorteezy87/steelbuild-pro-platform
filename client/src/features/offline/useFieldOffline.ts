@@ -34,7 +34,7 @@ export function useFieldOffline({
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
-  const [shell, setShell] = useState("Offline shell not yet prepared");
+  const [shell, setShell] = useState("Not set up for offline yet");
   const job = jobs.find(j => j.id === (current?.payload.projectId ?? jobId));
   const mutable = current?.status === "saved" || current?.status === "synced";
   const api: FieldApi = {
@@ -77,7 +77,7 @@ export function useFieldOffline({
     setCurrent(null);
     setDirty(false);
     setPassphrase("");
-    setNotice("Vault locked. Encrypted unsynced work remains on this device.");
+    setNotice("Locked. Unsent work is still saved on this device.");
   };
   const verify = async () => {
     const user = await client.auth.me.query();
@@ -86,18 +86,18 @@ export function useFieldOffline({
     if (vault && user?.id !== vault.userId) {
       lock();
       throw new Error(
-        "Account session changed. Local vault locked; unsynced work is retained."
+        "You are signed in as someone else. This device is locked; unsent work is still saved."
       );
     }
     if (!user)
       throw new Error(
-        "Sign in online before caching or synchronizing. Local work is retained."
+        "Sign in with a connection first. Work saved on this device is kept."
       );
     return user;
   };
   useEffect(() => {
     if (navigator.serviceWorker?.controller)
-      setShell("Offline shell ready for reload");
+      setShell("Ready to open with no signal");
     void client.auth.me
       .query()
       .then(user => {
@@ -157,16 +157,16 @@ export function useFieldOffline({
   }, [dirty]);
   const prepareShell = async () => {
     if (!("serviceWorker" in navigator))
-      throw new Error("This browser does not support an offline shell.");
+      throw new Error("This browser cannot open the app with no signal.");
     await navigator.serviceWorker.register("/field-sw.js", { scope: "/" });
     const reg = await navigator.serviceWorker.ready;
     if (!reg.active)
-      throw new Error("Offline shell installation is not complete.");
-    setShell("Offline shell ready for reload");
+      throw new Error("Offline setup has not finished. Try again in a moment.");
+    setShell("Ready to open with no signal");
     await navigator.storage?.persist?.();
   };
   const cacheJob = async () => {
-    if (!vault || !jobId) throw new Error("Unlock a vault and choose a job.");
+    if (!vault || !jobId) throw new Error("Unlock first, then choose a job.");
     await verify();
     const [p, refs, taskData, reports] = await Promise.all([
       client.projects.get.query({ id: jobId }),
@@ -176,7 +176,7 @@ export function useFieldOffline({
     ]);
     if (!p.privileges.includes("dailyreport.create"))
       throw new Error(
-        "Daily report creation permission is required for this job."
+        "You do not have permission to create daily reports on this job."
       );
     const snapshot: JobSnapshot = {
       id: jobId,
@@ -200,14 +200,14 @@ export function useFieldOffline({
     await prepareShell();
     await load(vault);
     setNotice(
-      "Job cached in encrypted local storage. Offline editing is ready after the shell finishes installing."
+      "Job saved on this device. You can work with no signal once offline setup finishes."
     );
   };
   const selectDraft = (d: OfflineDraft) => {
     if (
       dirty &&
       !window.confirm(
-        "Discard unsaved edits in the form? Your last saved offline copy is retained."
+        "Throw away the changes you have not saved? Your last saved draft is kept."
       )
     )
       return;
@@ -216,11 +216,8 @@ export function useFieldOffline({
   };
   const newDraft = async () => {
     if (!vault || !jobs.some(j => j.id === jobId))
-      throw new Error("Cache and select a job first.");
-    if (dirty)
-      throw new Error(
-        "Save current offline edits before starting another report."
-      );
+      throw new Error("Save a job to this device and select it first.");
+    if (dirty) throw new Error("Save this report before starting another.");
     const d = await saveDraft(vault, {
       id: crypto.randomUUID(),
       operationId: crypto.randomUUID(),
@@ -249,7 +246,7 @@ export function useFieldOffline({
   const cacheReport = async (id: number) => {
     if (!vault) return;
     await verify();
-    if (dirty) throw new Error("Save current offline edits first.");
+    if (dirty) throw new Error("Save this report first.");
     const existing = drafts.find(
       d => d.reportId === id && d.status !== "synced"
     );
@@ -258,7 +255,7 @@ export function useFieldOffline({
       return;
     }
     const r = await client.daily.get.query({ id });
-    if (!r.canEdit) throw new Error("This report is no longer editable.");
+    if (!r.canEdit) throw new Error("This report can no longer be edited.");
     const p = r.report;
     const d = await saveDraft(vault, {
       id: crypto.randomUUID(),
@@ -304,7 +301,7 @@ export function useFieldOffline({
     setDirty(false);
     await load(vault);
     setNotice(
-      "Editable report cached. Linked model production stays on the server and is preserved separately."
+      "Report saved on this device. Quantities recorded from the model are kept separately and are not changed here."
     );
   };
   const update = (patch: Partial<OfflineDraft["payload"]>) => {
@@ -330,14 +327,13 @@ export function useFieldOffline({
     await load(vault);
     setNotice(
       queue
-        ? "Queued durably. Use Sync now while connected; queued data is frozen until acknowledged."
-        : "Offline draft saved on this device."
+        ? "Ready to send. Tap Send now when you have a connection. It cannot be edited until it has been sent."
+        : "Draft saved on this device."
     );
   };
   const sync = async () => {
     if (!vault) return;
-    if (dirty)
-      throw new Error("Save or queue current edits before synchronizing.");
+    if (dirty) throw new Error("Save this report before sending.");
     await verify();
     const execute = async () => {
       for (const d of await listRecords<OfflineDraft>(vault, "draft:")) {
@@ -356,7 +352,7 @@ export function useFieldOffline({
     else await execute();
     await load(vault);
     setNotice(
-      "Sync pass finished. Review each status; failed or conflicting work remains local."
+      "Sending finished. Check each report below: anything that failed or needs review is still on this device."
     );
   };
   const resolveConflict = async () => {
@@ -368,15 +364,17 @@ export function useFieldOffline({
       current.savedReceipt
     )
       throw new Error(
-        "This conflict needs manual review in the online report. Export local recovery before changing anything."
+        "This report was changed online in a way that needs a person to compare. Download a copy before changing anything, then fix it in the app."
       );
     await verify();
     const latest = await client.daily.get.query({ id: current.reportId });
     if (!latest.canEdit)
-      throw new Error("Server report is not editable. Local work is retained.");
+      throw new Error(
+        "The report in the app can no longer be edited. Your version is still on this device."
+      );
     if (
       !window.confirm(
-        "Create a new edit using your local fields over the current server report? Review the local/server comparison first. This does not submit or approve."
+        "Replace what is in the app with your version of this report? Check the side-by-side comparison first. This does not submit or approve it."
       )
     )
       return;
@@ -399,7 +397,7 @@ export function useFieldOffline({
     setDirty(false);
     await load(vault);
     setNotice(
-      "New edit based on current server revision. Review and Queue for sync when ready."
+      "Your version now starts from the latest report in the app. Review it, then tap Ready to send."
     );
   };
   const reviseRejected = async () => {
@@ -422,7 +420,7 @@ export function useFieldOffline({
     setDirty(false);
     await load(vault);
     setNotice(
-      "Rejected input is editable again. Correct it, then queue a new operation."
+      "You can edit this report again. Fix it, then tap Ready to send."
     );
   };
   const download = () => {
