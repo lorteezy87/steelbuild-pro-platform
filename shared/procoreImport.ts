@@ -12,7 +12,10 @@ export type ImportField =
   | "dueDate"
   | "ballInCourt"
   | "revision";
-export type ImportedRecord = Record<ImportField, string | null>;
+export type ImportedRecord = Record<ImportField, string | null> & {
+  /** Always false on a record that is kept: the server copies only rows marked not private. */
+  private: false;
+};
 
 const norm = (s: string) =>
   s
@@ -176,16 +179,19 @@ export function readLog(kind: ImportKind, table: string[][]): ImportPreview {
   const columns = { ...empty };
   for (const field of Object.keys(index) as ImportField[])
     if (index[field] >= 0) columns[field] = table[at][index[field]].trim();
-  // Procore's export carries a Private column when the project uses private items. Its heading is not a field
-  // we keep; it only decides which rows are left out.
+  // Fails closed, like the live connection: a row is copied only when its Private column says No. A log
+  // exported without that column cannot show which items are private, so nothing in it is copied.
   const privateAt = table[at].findIndex(h =>
     ["private", "is private", "private rfi", "private submittal"].includes(
       norm(h)
     )
   );
+  if (privateAt < 0)
+    return fail(
+      "This export has no Private column, so private items cannot be left out. In Procore, add the Private column to the log view, export again, and import that file."
+    );
   const isPrivate = (row: string[]) =>
-    privateAt >= 0 &&
-    /^(yes|y|true|1|x|private|✓|✔)$/i.test((row[privateAt] ?? "").trim());
+    !/^(no|n|false|0)$/i.test((row[privateAt] ?? "").trim());
   const cell = (row: string[], field: ImportField, max: number) => {
     const i = index![field];
     const v = i >= 0 ? (row[i] ?? "").replace(/\s+/g, " ").trim() : "";
@@ -221,6 +227,7 @@ export function readLog(kind: ImportKind, table: string[][]): ImportPreview {
       dueDate,
       ballInCourt: cell(row, "ballInCourt", MAX.ballInCourt),
       revision: cell(row, "revision", MAX.revision),
+      private: false,
     });
   }
   return {
@@ -233,7 +240,7 @@ export function readLog(kind: ImportKind, table: string[][]): ImportPreview {
     problem: records.length
       ? null
       : privateRows
-        ? "Every row in the file is marked private in Procore, so none are copied."
+        ? "No row in the file is marked Private: No, so none are copied."
         : "The file has headings but no rows under them.",
   };
 }

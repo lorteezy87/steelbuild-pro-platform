@@ -63,10 +63,14 @@ status). Not yet verified: RFI and submittal fields (the sandbox project had non
 Records are read with the Procore sign-in of the person who linked the job, then shown on the job. To keep
 that from widening who sees the general contractor's records:
 
-- Private RFIs and submittals (Procore's "private" flag) are never copied. An item marked private after it
-  was copied is removed on the next refresh, even when the list was too long to read in full.
-- An exported log's Private column is read in the browser: private rows are left out before upload, so they
-  never leave the PM's machine. A row that arrives marked private anyway is dropped by the server.
+- Private RFIs and submittals stay out. The rule fails closed: an RFI or submittal is copied only when
+  Procore says plainly that it is not private (`private: false`). Marked private, or sent without the flag,
+  it is left out. If Procore ever sends a list with no flag at all, nothing of it is copied and the refresh
+  says so. An item marked private after it was copied is removed on the next refresh, even when the list
+  was too long to read in full.
+- An exported log is read the same way, in the browser: a row is copied only when its Private column says
+  No. A log exported without the Private column is refused, with the steps to add it in Procore. Private
+  rows never leave the PM's machine, and the server drops any row not marked not private.
 - The Procore tab, its records, and refresh, link, unlink and import are for administrators and people with
   Full access. Field sign-ins (Team Member, Timesheet Only) and Logs Only sign-ins do not see the tab, and
   the server refuses their requests.

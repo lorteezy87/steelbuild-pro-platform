@@ -4,7 +4,8 @@ import { db } from "../../db";
 import { ProcoreError, procoreList } from "./client";
 import { procoreConfig } from "./config";
 import {
-  privateIds,
+  flagMissing,
+  withheldIds,
   PROCORE_KINDS,
   PROCORE_PATHS,
   toRecord,
@@ -69,7 +70,17 @@ export async function syncProject(projectId: number) {
         const records = rows
           .map(r => toRecord(kind, r))
           .filter((r): r is ProcoreRecord => !!r);
-        await store(projectId, kind, records, !truncated, privateIds(rows));
+        await store(
+          projectId,
+          kind,
+          records,
+          !truncated,
+          withheldIds(kind, rows)
+        );
+        if (flagMissing(kind, rows))
+          problems.push(
+            `${kind}: Procore did not say which are private, so none were copied`
+          );
         counts[kind] = records.length;
         if (truncated)
           problems.push(`${kind}: only the first ${records.length} were read`);
