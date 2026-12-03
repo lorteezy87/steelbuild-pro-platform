@@ -17,6 +17,8 @@ import {
 import { sequenceColor, type ColorBy } from "./types";
 import { keyAtFace, type FaceRange } from "./picking";
 import { ImportLayers } from "./importLayers";
+import { EdgeMaterial } from "./edgeMaterial";
+import { isFeatureEdge, type EdgeTest } from "./measure";
 import type { ImportLayer } from "../imports/types";
 
 type SteelBucket = {
@@ -98,6 +100,9 @@ export class SteelScene {
     depthTest: true,
   });
   private grid: THREE.LineSegments | null = null;
+  /** Crisp outlines on the steel (built in the worker with the meshes; see EDGE_ANGLE). */
+  private edges = new THREE.Group();
+  private edgeMaterial = new EdgeMaterial();
   private slab: THREE.Mesh | null = null;
   private colorBy: ColorBy = "steel";
   private raycaster = new THREE.Raycaster();
@@ -155,6 +160,7 @@ export class SteelScene {
     });
     this.scene.add(
       this.root,
+      this.edges,
       this.highlight,
       this.hoverGroup,
       this.imports.root,
@@ -181,6 +187,10 @@ export class SteelScene {
       envMapIntensity: 1,
       bumpMap: this.textures[0],
       bumpScale: 0.0015,
+      // Pushed back a hair so the edge lines on its corners win the depth test without flicker.
+      polygonOffset: true,
+      polygonOffsetFactor: 1,
+      polygonOffsetUnits: 1,
     });
   }
   private build(built: BuildResult) {
@@ -221,6 +231,17 @@ export class SteelScene {
         freezeTransform(mesh);
         this.root.add(mesh);
       }
+    }
+    for (const data of built.edges ?? []) {
+      const lines = new THREE.LineSegments(
+        new THREE.BufferGeometry()
+          .setAttribute("position", new THREE.BufferAttribute(data.position, 3))
+          .setAttribute("edgeScale", new THREE.BufferAttribute(data.scale, 1)),
+        this.edgeMaterial
+      );
+      lines.renderOrder = 1;
+      freezeTransform(lines);
+      this.edges.add(lines);
     }
     this.buildGround();
     this.fitLight();
@@ -321,6 +342,17 @@ export class SteelScene {
     camera.far = Math.max(camera.near + 10, -shadowBounds.min.z + 5);
     camera.updateProjectionMatrix();
   }
+  /** Show or hide the steel outlines. */
+  setEdges(on: boolean) {
+    this.edges.visible = on;
+  }
+  get edgesShown() {
+    return this.edges.visible;
+  }
+  /** Keeps the edge fade in screen pixels; call on resize. */
+  setViewport(heightPixels: number, fovDegrees: number) {
+    this.edgeMaterial.setViewport(heightPixels, fovDegrees);
+  }
   setColorBy(mode: ColorBy) {
     this.colorBy = mode;
     this.buckets.forEach(bucket => {
@@ -363,6 +395,9 @@ export class SteelScene {
     this.fill.color.set(dark ? 0xbdcee0 : 0xdceafa);
     this.fill.groundColor.set(dark ? 0x465360 : 0x71716a);
     this.renderer.toneMappingExposure = dark ? 1.12 : 1;
+    // Darker than the steel in both themes, softer in dark so the model does not look inked.
+    this.edgeMaterial.color.set(dark ? 0x0b0f14 : 0x1c232a);
+    this.edgeMaterial.setOpacity(dark ? 0.42 : 0.5);
     // Selection stays orange in both themes (not the theme's navy accent).
     const orange = new THREE.Color(SEL_COLOR[1]);
     this.selectionMaterial.color.copy(orange);
@@ -411,6 +446,67 @@ export class SteelScene {
     if (steel && (!ground || steel.distance <= ground.distance))
       return { distance: steel.distance, steel: true };
     return ground ? { distance: ground.distance, steel: false } : null;
+  }
+  /**
+   * The nearest solid surface under a screen point, for measuring: steel, bolts, footings, the shown
+   * part of an imported model, or the ground slab. Returns the world point and, for anything but the
+   * ground, the triangle it lies on (world space) with a test for which of its sides are real edges,
+   * so the caller can snap to corners and edges.
+   */
+  measureHit(
+    x: number,
+    y: number,
+    camera: THREE.Camera
+  ): {
+    point: THREE.Vector3;
+    triangle: [THREE.Vector3, THREE.Vector3, THREE.Vector3] | null;
+    isEdge: EdgeTest;
+  } | null {
+    if (!this.aim(x, y, camera)) return null;
+    const solids = this.root.children.filter(
+      (o): o is THREE.Mesh =>
+        o instanceof THREE.Mesh && o !== this.slab && o.visible
+    );
+    let hit: THREE.Intersection | undefined = this.raycaster
+      .intersectObjects(solids, false)
+      .find(h => h.face);
+    // Imported models: only what is shown. Hidden parts and filtered-out pieces stay in the batch
+    // with no colour, and must not catch the cursor.
+    const imported = this.imports.visibleHit(this.raycaster)?.hit;
+    if (imported?.face && (!hit || imported.distance < hit.distance))
+      hit = imported;
+    const ground = this.slab
+      ? this.raycaster.intersectObject(this.slab, false)[0]
+      : undefined;
+    if (hit && hit.face && (!ground || hit.distance <= ground.distance)) {
+      const mesh = hit.object as THREE.Mesh;
+      const position = mesh.geometry.getAttribute("position");
+      const corner = (i: number) =>
+        new THREE.Vector3()
+          .fromBufferAttribute(position, i)
+          .applyMatrix4(mesh.matrixWorld);
+      const triangle: [THREE.Vector3, THREE.Vector3, THREE.Vector3] = [
+        corner(hit.face.a),
+        corner(hit.face.b),
+        corner(hit.face.c),
+      ];
+      const normal = new THREE.Triangle(...triangle).getNormal(
+        new THREE.Vector3()
+      );
+      return {
+        point: hit.point.clone(),
+        triangle,
+        isEdge: (a, b) =>
+          isFeatureEdge(normal, neighbourNormal(mesh, triangle, a, b)),
+      };
+    }
+    if (ground) {
+      // The slab's top face, not its sides: a measurement starts on the ground, not inside it.
+      const point = ground.point.clone();
+      point.z = Math.min(point.z, this.groundTop);
+      return { point, triangle: null, isEdge: () => false };
+    }
+    return null;
   }
   pick(x: number, y: number, camera: THREE.Camera): string | null {
     if (!this.aim(x, y, camera)) return null;
@@ -467,6 +563,8 @@ export class SteelScene {
   dispose() {
     this.clearOverlay(this.highlight);
     this.clearOverlay(this.hoverGroup);
+    this.clearOverlay(this.edges);
+    this.edgeMaterial.dispose();
     this.imports.dispose();
     this.root.traverse(object => {
       if (
@@ -496,4 +594,59 @@ export class SteelScene {
     this.pickMeshes = [];
     this.buckets = [];
   }
+}
+
+/**
+ * Normal of the other triangle that shares the side a-b of `triangle` in this mesh (world space), or
+ * null when no triangle does. Uses the mesh's BVH when it has one; small static batches (bolts,
+ * footings) are scanned directly.
+ */
+function neighbourNormal(
+  mesh: THREE.Mesh,
+  triangle: [THREE.Vector3, THREE.Vector3, THREE.Vector3],
+  a: THREE.Vector3,
+  b: THREE.Vector3
+): THREE.Vector3 | null {
+  const inverse = mesh.matrixWorld.clone().invert();
+  const la = a.clone().applyMatrix4(inverse),
+    lb = b.clone().applyMatrix4(inverse);
+  const third = triangle
+    .find(p => p !== a && p !== b)!
+    .clone()
+    .applyMatrix4(inverse);
+  const near = (p: THREE.Vector3, q: THREE.Vector3) =>
+    p.distanceToSquared(q) < 1e-8;
+  let found: THREE.Vector3 | null = null;
+  const test = (t: THREE.Triangle) => {
+    const points = [t.a, t.b, t.c];
+    if (!points.some(p => near(p, la)) || !points.some(p => near(p, lb)))
+      return false;
+    // The hit triangle itself.
+    if (points.some(p => near(p, third))) return false;
+    found = t
+      .getNormal(new THREE.Vector3())
+      .transformDirection(mesh.matrixWorld);
+    return true;
+  };
+  const tree = mesh.geometry.boundsTree;
+  if (tree) {
+    const box = new THREE.Box3().setFromPoints([la, lb]).expandByScalar(1e-4);
+    tree.shapecast({
+      intersectsBounds: bounds => bounds.intersectsBox(box),
+      intersectsTriangle: t => test(t),
+    });
+    return found;
+  }
+  const position = mesh.geometry.getAttribute("position");
+  const index = mesh.geometry.getIndex();
+  const count = index ? index.count : position.count;
+  const t = new THREE.Triangle();
+  for (let i = 0; i + 2 < count; i += 3) {
+    const at = (k: number) => (index ? index.getX(i + k) : i + k);
+    t.a.fromBufferAttribute(position, at(0));
+    t.b.fromBufferAttribute(position, at(1));
+    t.c.fromBufferAttribute(position, at(2));
+    if (test(t)) break;
+  }
+  return found;
 }

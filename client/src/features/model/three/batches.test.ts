@@ -140,3 +140,56 @@ describe("transferable steel batches", () => {
     expect(built.bounds).toEqual({ min: [-5, -5, -1], max: [5, 5, 10] });
   });
 });
+
+describe("steel edge lines", () => {
+  it("outlines every member in model space and tags each line with the member's size", async () => {
+    const { buildBatches } = await import("./buildBatches");
+    const { MS } = await import("../space");
+    const beam = {
+      key: "b1",
+      rid: "r",
+      sid: 1,
+      sheet: "S1",
+      g: 0,
+      lvl: "Roof",
+      seq: "1",
+      mark: "B1",
+      size: "W24X55",
+      k: "beam",
+      pid: "1",
+      rev: 1,
+      pg: 1,
+      a: [0, 0, 20, 0],
+      len: 20,
+      st: "ok",
+      lb: null,
+      tone: "ok",
+      p0: [0, 0],
+      p1: [20, 0],
+      z: 20,
+      noElev: false,
+      shape: MS.shape({ k: "beam", size: "W24X55" }),
+    };
+    const result = buildBatches({ pieces: [beam], cols: [] } as never, {
+      accelerate: false,
+    });
+    expect(result.edges.length).toBe(1);
+    const { position, scale } = result.edges[0];
+    expect(position.length % 6).toBe(0);
+    expect(scale.length).toBe(position.length / 3);
+    // Every line lies within the beam's own box, from x 0 to 20 at the top of steel z = 20.
+    for (let i = 0; i < position.length; i += 3) {
+      expect(position[i]).toBeGreaterThanOrEqual(-1e-4);
+      expect(position[i]).toBeLessThanOrEqual(20 + 1e-4);
+      expect(position[i + 2]).toBeLessThanOrEqual(20 + 1e-4);
+    }
+    // Tagged with the larger of the section's depth and width, in feet (W24X55 is about 23.6 in deep).
+    expect(scale[0]).toBeGreaterThan(1.9);
+    expect(scale[0]).toBeLessThan(2.1);
+    // Long lines run the full length: the flange tips and web-to-flange corners.
+    let fullLength = 0;
+    for (let i = 0; i < position.length; i += 6)
+      if (Math.abs(position[i + 3] - position[i]) > 19.9) fullLength++;
+    expect(fullLength).toBeGreaterThanOrEqual(8);
+  });
+});

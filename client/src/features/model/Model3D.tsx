@@ -81,6 +81,8 @@ export function Model3D({
   );
   const [mode, setMode] = useState<"3d" | "plan">("3d");
   const [colorBy, setColorBy] = useState<ColorBy>("steel");
+  const [measuring, setMeasuring] = useState(false);
+  const [edges, setEdges] = useState(true);
   const [labels, setLabels] = useModelLabels();
   const fsRef = useRef<HTMLDivElement>(null);
   const fs = useFullscreen(fsRef);
@@ -326,9 +328,18 @@ export function Model3D({
           </select>
         </label>
         {view === "3d" && <MarksControl value={labels} onChange={setLabels} />}
+        {view === "3d" &&
+          !empty &&
+          chip(edges, "Edges", () => setEdges(on => !on))}
+        {view === "3d" &&
+          !empty &&
+          chip(measuring, "Measure", () => setMeasuring(on => !on))}
         <span className="ml-auto inline-flex flex-wrap gap-1.5">
           {chip(view === "3d", "3D", () => setMode("3d"), noGL)}
-          {chip(view === "plan", "Plan", () => setMode("plan"))}
+          {chip(view === "plan", "Plan", () => {
+            setMeasuring(false);
+            setMode("plan");
+          })}
           {view === "3d" && (
             <>
               {chip(false, "Fit", () => setCam({ v: "fit", n: Date.now() }))}
@@ -367,6 +378,10 @@ export function Model3D({
                   {
                     label: "Angled",
                     onClick: () => setCam({ v: "3d", n: Date.now() }),
+                  },
+                  {
+                    label: measuring ? "Measuring: on" : "Measure",
+                    onClick: () => setMeasuring(on => !on),
                   },
                   {
                     label: "Marks: " + MODEL_LABEL_NAMES[labels],
@@ -429,6 +444,9 @@ export function Model3D({
               selected={selected}
               colorBy={colorBy}
               labels={labels}
+              edges={edges}
+              measuring={measuring}
+              onMeasuringChange={setMeasuring}
               view={cam}
               onPick={pick}
               onNoGL={failGL}

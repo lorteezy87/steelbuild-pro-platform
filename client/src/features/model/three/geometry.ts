@@ -157,10 +157,43 @@ export function sectionProfile(
   return p;
 }
 
+/**
+ * Crease angle for drawn steel edges. Fillets are built from 30-degree segments (curveSegments 3 on a
+ * quarter turn), so 35 keeps a smooth fillet free of lines while every real corner of a flange, web,
+ * plate or tube end is drawn.
+ */
+export const EDGE_ANGLE = 35;
+
+/**
+ * Collects line geometry (position only, as LineSegments pairs) for the crisp edges drawn on steel.
+ * Each part is pushed already placed in model space.
+ */
+export type EdgeSink = THREE.BufferGeometry[];
+
+/**
+ * Tags edge lines with the size of the steel they outline (feet). The edge shader fades a line out
+ * once that size is only a few pixels on screen, so distant joists do not turn into black bars.
+ */
+export function sized(g: THREE.BufferGeometry, feet: number) {
+  g.setAttribute(
+    "edgeScale",
+    new THREE.BufferAttribute(
+      new Float32Array(g.getAttribute("position").count).fill(feet),
+      1
+    )
+  );
+  return g;
+}
+
 /** Templates are local to one scene and disposed with it, never global GPU resources. */
 export class MemberGeometry {
   private profiles = new Map<string, THREE.BufferGeometry>();
+  private profileEdgeCache = new Map<string, THREE.BufferGeometry>();
   private box = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
+  private boxEdges = new THREE.EdgesGeometry(
+    new THREE.BoxGeometry(1, 1, 1),
+    EDGE_ANGLE
+  );
   private rod = new THREE.CylinderGeometry(1, 1, 1, 7, 1, true).toNonIndexed();
   private washer = new THREE.CylinderGeometry(1, 1, 1, 7).toNonIndexed();
   private nut = new THREE.CylinderGeometry(1, 1, 1, 6).toNonIndexed();
@@ -183,6 +216,26 @@ export class MemberGeometry {
       this.profiles.set(key, g);
     }
     return g;
+  }
+  /** Feature edges of one extruded profile, one foot long, cached like the profile itself. */
+  private profileEdges(size: string, s: MemberShape) {
+    const key = `${sectionKind(size, s)}:${size}:${s.d}:${s.b}:${s.tf}:${s.tw}`;
+    let g = this.profileEdgeCache.get(key);
+    if (!g) {
+      g = new THREE.EdgesGeometry(this.profile(size, s), EDGE_ANGLE);
+      this.profileEdgeCache.set(key, g);
+    }
+    return g;
+  }
+  private blockEdges(
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    l: number
+  ) {
+    return this.boxEdges.clone().scale(w, h, l).translate(x, y, z);
   }
   private block(
     x: number,
@@ -219,7 +272,12 @@ export class MemberGeometry {
     result.clearGroups();
     return result;
   }
-  piece(q: MPiece): THREE.BufferGeometry | null {
+  /**
+   * Steel for one piece. When `edges` is given, the piece's crisp outline (flange and web corners,
+   * both ends) is pushed to it in model space. Joist web bars are left without outlines: a round bar
+   * drawn with facet lines reads as noise at any distance.
+   */
+  piece(q: MPiece, edges?: EdgeSink): THREE.BufferGeometry | null {
     const dx = q.p1[0] - q.p0[0],
       dy = q.p1[1] - q.p0[1];
     const dz = (q.endZ ?? q.z) - q.z,
@@ -235,11 +293,21 @@ export class MemberGeometry {
     const transform = new THREE.Matrix4()
       .makeBasis(across, up, axis)
       .setPosition(q.p0[0], q.p0[1], q.z);
-    if (q.shape.t !== "joist")
+    if (q.shape.t !== "joist") {
+      edges?.push(
+        sized(
+          this.profileEdges(q.size, q.shape)
+            .clone()
+            .scale(1, 1, length)
+            .applyMatrix4(transform),
+          Math.max(q.shape.d, q.shape.b) / 12
+        )
+      );
       return this.profile(q.size, q.shape)
         .clone()
         .scale(1, 1, length)
         .applyMatrix4(transform);
+    }
     const depth = Math.max(q.shape.d / 12, 0.5);
     const leg = Math.min(depth / 5, 2 / 12),
       wall = 0.1875 / 12,
@@ -252,6 +320,31 @@ export class MemberGeometry {
       tw: wall * 12,
     };
     const chord = this.profile("L2X2X3/16", chordShape);
+    if (edges) {
+      const outline = this.profileEdges("L2X2X3/16", chordShape);
+      for (const side of [-1, 1]) {
+        edges.push(
+          sized(
+            outline
+              .clone()
+              .translate(leg / 2, 0, 0)
+              .scale(side, 1, length)
+              .translate((side * gap) / 2, 0, 0)
+              .applyMatrix4(transform),
+            leg
+          ),
+          sized(
+            outline
+              .clone()
+              .translate(leg / 2, 0, 0)
+              .scale(side, -1, Math.max(0.1, length - 0.8))
+              .translate((side * gap) / 2, -depth, 0.4)
+              .applyMatrix4(transform),
+            leg
+          )
+        );
+      }
+    }
     const parts: THREE.BufferGeometry[] = [];
     for (const side of [-1, 1]) {
       parts.push(
@@ -314,7 +407,8 @@ export class MemberGeometry {
   }
   column(
     q: MCol,
-    foundation: boolean
+    foundation: boolean,
+    edges?: EdgeSink
   ): {
     steel: THREE.BufferGeometry;
     bolts: THREE.BufferGeometry | null;
@@ -334,6 +428,38 @@ export class MemberGeometry {
     const plateW = b + 0.55,
       plateD = d + 0.55,
       plateT = foundation ? 0.075 : 0.04;
+    edges?.push(
+      sized(
+        this.profileEdges(q.size, q.shape)
+          .clone()
+          .translate(0, d / 2, 0)
+          .scale(1, 1, height)
+          .translate(q.xy[0], q.xy[1], q.z0),
+        Math.max(d, b)
+      ),
+      sized(
+        this.blockEdges(
+          q.xy[0],
+          q.xy[1],
+          q.z0 + plateT / 2,
+          plateW,
+          plateD,
+          plateT
+        ),
+        Math.max(plateW, plateD)
+      ),
+      sized(
+        this.blockEdges(
+          q.xy[0],
+          q.xy[1],
+          q.z1 - 0.025,
+          b + 0.14,
+          d + 0.14,
+          0.05
+        ),
+        Math.max(b, d) + 0.14
+      )
+    );
     steel.push(
       this.block(q.xy[0], q.xy[1], q.z0 + plateT / 2, plateW, plateD, plateT)
     );
@@ -400,6 +526,9 @@ export class MemberGeometry {
   dispose() {
     this.profiles.forEach(g => g.dispose());
     this.profiles.clear();
+    this.profileEdgeCache.forEach(g => g.dispose());
+    this.profileEdgeCache.clear();
+    this.boxEdges.dispose();
     this.box.dispose();
     this.rod.dispose();
     this.washer.dispose();

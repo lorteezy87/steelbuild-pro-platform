@@ -399,27 +399,39 @@ export class ImportLayers {
   }
   /** Unlike opaque batches, filtered imported geometry may require the next hit in the same batch. */
   pick(raycaster: THREE.Raycaster): { key: string; distance: number } | null {
+    const nearest = this.visibleHit(raycaster);
+    return nearest
+      ? { key: nearest.key, distance: nearest.hit.distance }
+      : null;
+  }
+  /**
+   * The nearest hit on geometry that is actually shown: hidden layers, hidden parts and pieces
+   * filtered out of a layer are passed through. Used by picking and by measuring.
+   */
+  visibleHit(
+    raycaster: THREE.Raycaster
+  ): { key: string; hit: THREE.Intersection } | null {
     const original = raycaster.firstHitOnly;
     raycaster.firstHitOnly = true;
     try {
-      let nearest: { key: string; distance: number } | null = null;
+      let nearest: { key: string; hit: THREE.Intersection } | null = null;
       for (const first of raycaster.intersectObjects(this.meshes, false)) {
-        if (nearest && first.distance >= nearest.distance) break;
+        if (nearest && first.distance >= nearest.hit.distance) break;
         const scene = this.layerByMesh.get(first.object);
         if (!scene) continue;
         const key = scene.keyAtHit(first);
         if (key) {
-          nearest = { key, distance: first.distance };
+          nearest = { key, hit: first };
           break;
         }
         // Only this occluded/filtered batch needs all hits. Opaque drawing-model raycasting is untouched.
         raycaster.firstHitOnly = false;
         try {
           for (const hit of raycaster.intersectObject(first.object, false)) {
-            if (nearest && hit.distance >= nearest.distance) break;
+            if (nearest && hit.distance >= nearest.hit.distance) break;
             const deeperKey = scene.keyAtHit(hit);
             if (deeperKey) {
-              nearest = { key: deeperKey, distance: hit.distance };
+              nearest = { key: deeperKey, hit };
               break;
             }
           }
