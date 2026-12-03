@@ -67,6 +67,7 @@ describe.skipIf(!enabled)(
     /** What "Stripe" currently says about each subscription. */
     const subscriptions = new Map<string, StripeSubscription>();
     const stripeCalls: { method: string; path: string; body: string }[] = [];
+    let openCheckouts: string[] = [];
 
     const call = (
       host: string,
@@ -235,6 +236,20 @@ describe.skipIf(!enabled)(
             : json({ error: { message: "No such subscription" } }, 404);
         }
         if (url.pathname === "/v1/customers") return json({ id: "cus_new" });
+        // The checkout guard lists the customer's subscriptions and open checkout pages first.
+        if (url.pathname === "/v1/subscriptions" && init?.method === "GET")
+          return json({
+            data: [...subscriptions.values()].filter(
+              sub => sub.customer === url.searchParams.get("customer")
+            ),
+          });
+        if (url.pathname === "/v1/checkout/sessions" && init?.method === "GET")
+          return json({ data: openCheckouts.map(id => ({ id })) });
+        if (/^\/v1\/checkout\/sessions\/[^/]+\/expire$/.test(url.pathname)) {
+          const id = url.pathname.split("/")[4];
+          openCheckouts = openCheckouts.filter(open => open !== id);
+          return json({ id });
+        }
         if (url.pathname === "/v1/checkout/sessions")
           return json({ id: "cs_1", url: "https://checkout.stripe.test/cs_1" });
         if (url.pathname === "/v1/billing_portal/sessions")
@@ -852,6 +867,16 @@ describe.skipIf(!enabled)(
         true
       );
 
+      // Stripe, not the stored state, decides whether a subscription exists: while Stripe still
+      // has one charging, a second checkout is refused even though the company shows as lapsed.
+      await expect(
+        inCompany(id, () => api.billing.checkout({ plan: "team", seats: 4 }))
+      ).rejects.toThrow(/already has a subscription/);
+      subscriptions.set("sub_alpha", {
+        ...subscriptions.get("sub_alpha")!,
+        status: "canceled",
+      });
+
       // Checkout from the lapsed state, never for fewer seats than are in use.
       await expect(
         inCompany(id, () => api.billing.checkout({ plan: "pro" }))
@@ -865,7 +890,7 @@ describe.skipIf(!enabled)(
       );
       expect(checkout.url).toBe("https://checkout.stripe.test/cs_1");
       const session = stripeCalls.find(
-        c => c.path === "/v1/checkout/sessions"
+        c => c.path === "/v1/checkout/sessions" && c.method === "POST"
       )!;
       const sent = new URLSearchParams(session.body);
       expect(sent.get("line_items[0][price]")).toBe("price_team");
@@ -885,12 +910,20 @@ describe.skipIf(!enabled)(
       ).rejects.toThrow(/not available/);
       process.env.STRIPE_PRICE_TEAM_ANNUAL = "price_team_year";
       stripeCalls.length = 0;
+      // A checkout page left open in another tab is closed, so only the new one can be paid.
+      openCheckouts = ["cs_old"];
       await inCompany(id, () =>
         api.billing.checkout({ plan: "team", seats: 4, interval: "year" })
       );
+      expect(openCheckouts).toEqual([]);
+      expect(
+        stripeCalls.some(c => c.path === "/v1/checkout/sessions/cs_old/expire")
+      ).toBe(true);
       expect(
         new URLSearchParams(
-          stripeCalls.find(c => c.path === "/v1/checkout/sessions")!.body
+          stripeCalls.find(
+            c => c.path === "/v1/checkout/sessions" && c.method === "POST"
+          )!.body
         ).get("line_items[0][price]")
       ).toBe("price_team_year");
       const offered = await inCompany(id, () => api.billing.status());

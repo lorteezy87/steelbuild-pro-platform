@@ -16,6 +16,9 @@ import { startOffsiteBackups } from "../services/offsiteBackup";
 import { startSharedBackups } from "../services/sharedBackup";
 import { alertBackupFailure } from "../services/backupAlert";
 import { isLocal } from "../local";
+import { reportError } from "../_core/monitoring";
+import { sweepAllowed } from "../billing/entitlements";
+import { startBillingReconcile } from "../billing/reconcile";
 
 const FIVE_MIN = 5 * 60_000;
 let started = false;
@@ -53,15 +56,17 @@ async function tickTenant() {
       await ensureBootstrap();
       signal.throwIfAborted();
       // Independent sweeps: one failing must not block the others.
-      for (const [name, step] of [
-        ["workflow SLA", sweepSla],
-        ["webhook retries", retryDueDeliveries],
-        ["daily posting recovery", drainDailyPostingRecomputes],
-        ["report schedules", runReportSchedules],
-        ["notification digests", runNotificationDigests],
-        ["Procore refresh", sweepProcore],
+      if (!sweepAllowed("upkeep")) return;
+      for (const [name, step, needs] of [
+        ["workflow SLA", sweepSla, "upkeep"],
+        ["webhook retries", retryDueDeliveries, "integrations"],
+        ["daily posting recovery", drainDailyPostingRecomputes, "upkeep"],
+        ["report schedules", runReportSchedules, "outbound"],
+        ["notification digests", runNotificationDigests, "outbound"],
+        ["Procore refresh", sweepProcore, "integrations"],
       ] as const) {
         signal.throwIfAborted();
+        if (!sweepAllowed(needs)) continue;
         try {
           await step();
         } catch (e) {
@@ -69,6 +74,7 @@ async function tickTenant() {
             `[jobs] ${name} failed:`,
             e instanceof Error ? e.message : e
           );
+          reportError(e, { kind: "background", route: `jobs.${name}` });
         }
       }
       signal.throwIfAborted();
@@ -93,6 +99,7 @@ async function tickTenant() {
     });
   } catch (e) {
     console.warn("[jobs] sweep failed:", e instanceof Error ? e.message : e);
+    reportError(e, { kind: "background", route: "jobs.sweep" });
   } finally {
     running.delete(key);
   }
@@ -111,5 +118,8 @@ export function startJobs() {
   if (isLocal() && !sharedHosting())
     startOffsiteBackups({ onFailure: alertBackupFailure });
   // Shared hosting backs up every company and the registry when the same settings are present.
-  if (sharedHosting()) startSharedBackups();
+  if (sharedHosting()) {
+    startSharedBackups();
+    startBillingReconcile();
+  }
 }

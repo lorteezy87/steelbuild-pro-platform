@@ -20,6 +20,7 @@ import {
 } from "../../drizzle/schema";
 import type { TrpcContext } from "../_core/context";
 import { db } from "../db";
+import { seatHoldError } from "../billing/entitlements";
 import { appRouter } from "../routers";
 import { hashToken } from "../routers/integration";
 import { effectivePrivileges } from "../security/access";
@@ -84,6 +85,8 @@ export async function authenticate(
     .limit(1);
   if (!user || !user.isActive || user.accessType === "passive")
     throw new ApiError(403, "forbidden", "Token owner is not active");
+  const overSeats = await seatHoldError(user);
+  if (overSeats) throw new ApiError(403, "forbidden", overSeats);
 
   // Fixed one-hour window per token.
   const now = new Date();

@@ -22,7 +22,7 @@ export function assistantConfig(env: NodeJS.ProcessEnv = process.env) {
     /** Cached input is billed at a fraction of the input price: writes cost more, reads far less. */
     cacheWriteMultiplier: num(env.ASSISTANT_CACHE_WRITE_MULTIPLIER, 1.25),
     cacheReadMultiplier: num(env.ASSISTANT_CACHE_READ_MULTIPLIER, 0.1),
-    /** Who may use the assistant. First release: the owner only. */
+    /** Who may use the assistant on a single-company server. Ignored where company plans apply (see mayUseAssistant). */
     userIds: (env.ASSISTANT_USER_IDS ?? "1")
       .split(",")
       .map(s => Number(s.trim()))

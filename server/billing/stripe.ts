@@ -172,6 +172,39 @@ export const createCheckoutSession = (input: {
       : {}),
   });
 
+/** Every subscription the customer has, any state. Used to refuse a second one before checkout. */
+export const listSubscriptions = (customerId: string) =>
+  call<{ data: StripeSubscription[] }>("GET", "/subscriptions", {
+    customer: customerId,
+    status: "all",
+    limit: 100,
+  });
+
+/** Checkout pages started for the customer and not yet paid or expired. */
+export const listOpenCheckoutSessions = (customerId: string) =>
+  call<{ data: { id: string }[] }>("GET", "/checkout/sessions", {
+    customer: customerId,
+    status: "open",
+    limit: 100,
+  });
+
+/** Closes a checkout page so it can no longer be paid. */
+export const expireCheckoutSession = (id: string) =>
+  call<{ id: string }>(
+    "POST",
+    `/checkout/sessions/${encodeURIComponent(id)}/expire`
+  );
+
+/** Subscription states that still bill, or may yet bill, the customer. */
+export const LIVE_SUBSCRIPTION = new Set([
+  "active",
+  "trialing",
+  "past_due",
+  "unpaid",
+  "incomplete",
+  "paused",
+]);
+
 export const createPortalSession = (input: {
   customerId: string;
   returnUrl: string;

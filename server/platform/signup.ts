@@ -129,7 +129,9 @@ export function signupSettings(
       baseDomain,
       provisioningUrl: value("PROVISIONING_DATABASE_URL"),
       accessCode,
-      maxCompanies: whole("SIGNUP_MAX_COMPANIES", 100, 1, 500),
+      // Default sized to what one MySQL server holds at 5 connections per company per process
+      // (docs/SHARED_HOSTING.md capacity table). Raise it only after raising max_connections.
+      maxCompanies: whole("SIGNUP_MAX_COMPANIES", 12, 1, 500),
       trialDays: whole("TRIAL_DAYS", 14, 1, 90),
       dataDir: env.LOCAL_DATA_DIR || "/data",
       oidc: {

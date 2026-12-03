@@ -21,7 +21,7 @@ import {
 } from "../services/assistant/memory";
 
 const zId = z.number().int().positive();
-/** First release: only the accounts named in ASSISTANT_USER_IDS. */
+/** The company's plan on a multi-company server; ASSISTANT_USER_IDS on a single-company one. */
 const assistantProcedure = protectedProcedure.use(({ ctx, next }) => {
   if (!mayUseAssistant(assistantConfig(), ctx.user.id))
     throw new TRPCError({

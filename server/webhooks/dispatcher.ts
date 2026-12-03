@@ -6,6 +6,7 @@ import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { webhookDeliveries, webhooks } from "../../drizzle/schema";
 import { db } from "../db";
+import { sweepAllowed } from "../billing/entitlements";
 
 /**
  * Outbound webhooks.
@@ -37,6 +38,9 @@ export function verifySignature(
 }
 
 export async function enqueueEvent(event: string, data: unknown) {
+  // Webhooks are part of the Integrations module: a plan without it (or a lapsed company) sends none,
+  // even for hooks set up during a trial.
+  if (!sweepAllowed("integrations")) return;
   const d = await db();
   const hooks = await d
     .select()

@@ -1,3 +1,4 @@
+import { currentAccount, hasModule } from "../../billing/entitlements";
 import { eq, sql } from "drizzle-orm";
 import { assistantUsage } from "../../../drizzle/schema";
 import { db } from "../../db";
@@ -28,8 +29,16 @@ type Ctx = TrpcContext & { user: NonNullable<TrpcContext["user"]> };
 export type ChatTurn = { role: "user" | "assistant"; content: string };
 export type Source = { title: string; url: string };
 
-export const mayUseAssistant = (c: AssistantConfig, userId: number) =>
-  c.userIds.includes(userId);
+/**
+ * On a multi-company server the company's plan decides (the module and its monthly stop), so every
+ * signed-in person of a company whose plan includes the assistant may use it. ASSISTANT_USER_IDS
+ * names user IDs in one database, so it only applies to a single-company server.
+ */
+export const mayUseAssistant = (c: AssistantConfig, userId: number) => {
+  const account = currentAccount();
+  if (account) return hasModule(account, "assistant");
+  return c.userIds.includes(userId);
+};
 
 export async function monthSpend(month: string) {
   const [r] = await (

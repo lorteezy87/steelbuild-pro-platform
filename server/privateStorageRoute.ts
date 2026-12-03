@@ -1,3 +1,4 @@
+import { httpAccessError, seatHoldError } from "./billing/entitlements";
 import type { Request, Response } from "express";
 import { authFailureStatus } from "./_core/authFailure";
 import { and, eq, or } from "drizzle-orm";
@@ -29,6 +30,10 @@ export async function servePrivateStorage(req: Request, res: Response) {
     return void res.sendStatus(authFailureStatus(error));
   }
   if (!user.isActive || user.accessType === "passive")
+    return void res.sendStatus(403);
+  // Same plan rules as /api: a suspended company's files stay closed, and a person whose seat is
+  // beyond the paid seats (after a downgrade) waits like they do in the app.
+  if (httpAccessError({ method: "GET" }) || (await seatHoldError(user)))
     return void res.sendStatus(403);
   try {
     const key = (req.params as Record<string, string>)["0"];

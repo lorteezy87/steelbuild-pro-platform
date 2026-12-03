@@ -22,10 +22,16 @@ import {
   createCheckoutSession,
   createCustomer,
   createPortalSession,
+  expireCheckoutSession,
+  listOpenCheckoutSessions,
+  listSubscriptions,
+  LIVE_SUBSCRIPTION,
   stripeEnabled,
   StripeError,
 } from "../billing/stripe";
+import { withControlLock } from "../control/lock";
 import {
+  controlEnabled,
   getCompanyAccount,
   listTermsAcceptances,
   updateCompanyBilling,
@@ -193,15 +199,44 @@ export const billingRouter = router({
           });
           await reloadTenants().catch(() => undefined);
         }
-        const session = await createCheckoutSession({
-          companyId: account.id,
-          customerId,
-          priceId,
-          quantity,
-          successUrl: billingUrl("?checkout=success"),
-          cancelUrl: billingUrl("?checkout=cancelled"),
-          automaticTax: automaticTaxEnabled(),
-        });
+        const stripeCustomer = customerId;
+        // One checkout at a time across the server, so two clicks or two administrators cannot
+        // each open a page and both pay. Stripe, not the stored ID (written later by the webhook),
+        // is asked whether a subscription already exists.
+        const start = async () => {
+          const existing = await listSubscriptions(stripeCustomer);
+          if (existing.data.some(sub => LIVE_SUBSCRIPTION.has(sub.status)))
+            throw new TRPCError({
+              code: "CONFLICT",
+              message:
+                "This company already has a subscription, or one is being set up. Use Manage billing to change or cancel it.",
+            });
+          // An earlier page left open (another tab, another administrator) is closed so only this one can be paid.
+          const open = await listOpenCheckoutSessions(stripeCustomer);
+          for (const page of open.data) await expireCheckoutSession(page.id);
+          return createCheckoutSession({
+            companyId: account.id,
+            customerId: stripeCustomer,
+            priceId,
+            quantity,
+            successUrl: billingUrl("?checkout=success"),
+            cancelUrl: billingUrl("?checkout=cancelled"),
+            automaticTax: automaticTaxEnabled(),
+          });
+        };
+        const session = controlEnabled()
+          ? await withControlLock("billing-checkout", start, {
+              waitSeconds: 15,
+            }).then(attempt => {
+              if (!attempt.held)
+                throw new TRPCError({
+                  code: "CONFLICT",
+                  message:
+                    "Another checkout is starting. Try again in a few seconds.",
+                });
+              return attempt.value;
+            })
+          : await start();
         if (!session.url)
           throw new StripeError("No checkout page returned", 502);
         return { url: session.url };
