@@ -121,7 +121,7 @@ const url = process.env.POSTING_TEST_MYSQL;
     ).rejects.toThrow(/expired/);
     await expect(
       nick.finish({ code: "wrong-code-1", state: begun })
-    ).rejects.toThrow(/did not accept/);
+    ).rejects.toThrow(/expired or was already used/);
     // The failed attempt used the state up.
     await expect(
       nick.finish({ code: "good-code-1", state: begun })

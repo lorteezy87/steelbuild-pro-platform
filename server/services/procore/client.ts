@@ -40,14 +40,29 @@ async function tokenRequest(
     }),
     signal: AbortSignal.timeout(TIMEOUT),
   });
-  // Never include the response body in the error: it can echo the code or a token.
-  if (!res.ok)
+  if (!res.ok) {
+    // Only OAuth's short error name is read (invalid_client, invalid_grant). The rest of the body is never
+    // logged or shown: it can echo the code or a token.
+    const named = await res
+      .json()
+      .then(b => (b as { error?: unknown }).error)
+      .catch(() => null);
+    const reason =
+      typeof named === "string" && /^[a-z_]{1,40}$/.test(named) ? named : "";
+    console.warn(
+      `[procore] token request refused: ${res.status} ${reason || "unnamed"} (${body.grant_type})`
+    );
     throw new ProcoreError(
-      res.status === 400 || res.status === 401
-        ? "Procore did not accept the sign-in. Connect to Procore again."
-        : `Procore sign-in is not answering (${res.status}).`,
+      reason === "invalid_client"
+        ? "Procore does not recognize this server's client ID and secret. The Procore credentials on the server need correcting."
+        : reason === "invalid_grant"
+          ? "Procore's sign-in code was not accepted: it expired or was already used. Connect to Procore again."
+          : res.status === 400 || res.status === 401
+            ? "Procore did not accept the sign-in. Connect to Procore again."
+            : `Procore sign-in is not answering (${res.status}).`,
       res.status
     );
+  }
   const data = (await res.json()) as {
     access_token?: string;
     refresh_token?: string;
