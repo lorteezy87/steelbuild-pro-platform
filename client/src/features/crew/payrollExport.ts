@@ -33,10 +33,15 @@ export async function downloadPayrollWorkbook(
       };
       cell.border = { bottom: { style: "thin" } };
     });
-    for (const row of data.rows)
-      sheet.addRow(
+    for (const row of data.rows) {
+      const added = sheet.addRow(
         row.map(v => (typeof v === "string" ? spreadsheetText(v) : v))
       );
+      // Every number on these sheets is hours.
+      row.forEach((v, i) => {
+        if (typeof v === "number") added.getCell(i + 1).numFmt = "0.00";
+      });
+    }
     if (data.total) {
       const first = top + 1,
         last = top + data.rows.length;
@@ -49,16 +54,11 @@ export async function downloadPayrollWorkbook(
         })
       );
       total.font = { bold: true };
+      total.eachCell(cell => {
+        if (typeof cell.value === "object") cell.numFmt = "0.00";
+      });
       total.eachCell(cell => (cell.border = { top: { style: "thin" } }));
     }
-    data.header.forEach((label, i) => {
-      if (
-        /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) |Regular|Overtime|Other jobs|total|Total|Hours/.test(
-          label
-        )
-      )
-        sheet.getColumn(i + 1).numFmt = "0.00";
-    });
     if (data.name === "Payroll summary") {
       const at = sheet.rowCount + 3;
       sheet.getCell(at, 1).value = "Checked by:";

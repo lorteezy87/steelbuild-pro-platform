@@ -215,6 +215,12 @@ export const crewRouter = router({
           overtimeId: codes.overtime?.id ?? null,
           regularName: codes.regular?.name ?? null,
           overtimeName: codes.overtime?.name ?? null,
+          // Every code, so the payroll export gives each one its own column.
+          all: codes.all.map(c => ({
+            id: c.id,
+            name: c.name,
+            multiplier: c.multiplier,
+          })),
         },
         fingerprint: crewFingerprint(mine.filter(e => e.source === "crew")),
         timeLockedThrough: lockedThrough,
