@@ -340,6 +340,10 @@ export function JobFormDrawer({
               rows={2}
               onChange={e => set("siteAddress", e.target.value)}
             />
+            <p className="mt-1 text-[12px] text-muted-foreground">
+              Daily reports fill in the weather from this. A site with no street
+              number: add its map coordinates, for example 33.6123, -112.2345.
+            </p>
           </Field>
           <Field label="Scope / description" className="sm:col-span-2">
             <Textarea
