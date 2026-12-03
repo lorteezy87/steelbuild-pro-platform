@@ -2,12 +2,15 @@ import { ErrorState, Field, Kpi, Loading } from "@/components/ks/Layout";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { WeekPicker } from "@/features/time/shared";
-import { fmtDate, weekStart } from "@/lib/format";
+import { errMsg, fmtDate, weekStart } from "@/lib/format";
 import { useRefData } from "@/lib/ref";
 import { trpc } from "@/lib/trpc";
 import { buildRoster, totalsOf, type RosterDay } from "@shared/crewRoster";
+import { buildPayrollWorkbook } from "@shared/payrollWorkbook";
 import { Download } from "lucide-react";
 import { useMemo, useState } from "react";
+import { toast } from "sonner";
+import { downloadPayrollWorkbook } from "./payrollExport";
 import { dow, downloadCsv, monthDay } from "./shared";
 
 const ALL = "all";
@@ -47,6 +50,7 @@ export function CrewRoster() {
   const [text, setText] = useState("");
   const [role, setRole] = useState(ALL);
   const [everyone, setEveryone] = useState(true);
+  const [exporting, setExporting] = useState(false);
   const query = trpc.crew.week.useQuery(
     { weekStart: start },
     { enabled: !!ref, staleTime: 0 }
@@ -93,6 +97,29 @@ export function CrewRoster() {
     const job = data.projects.find(p => p.id === projectId);
     return job ? job.code || job.name : `Job ${projectId}`;
   };
+
+  async function exportPayroll() {
+    setExporting(true);
+    try {
+      await downloadPayrollWorkbook(
+        buildPayrollWorkbook({
+          company: ref?.org.name ?? "",
+          days: data!.days,
+          rows: shown,
+          entries: data!.entries,
+          jobs: data!.projects,
+          overtimeId: data!.codes.overtimeId,
+          preparedBy: ref?.me.name ?? "",
+          preparedOn: today,
+        }),
+        `crew-hours-payroll-${start}.xlsx`
+      );
+    } catch (error) {
+      toast.error(errMsg(error));
+    } finally {
+      setExporting(false);
+    }
+  }
 
   function exportCsv() {
     downloadCsv(`weekly-roster-${start}.csv`, [
@@ -164,16 +191,25 @@ export function CrewRoster() {
           />
           Show people with no hours
         </label>
-        <Button
-          variant="outline"
-          size="sm"
-          className="ml-auto"
-          disabled={!shown.length}
-          onClick={exportCsv}
-        >
-          <Download className="size-4" />
-          Export roster (CSV)
-        </Button>
+        <div className="ml-auto flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            disabled={!shown.some(r => r.total > 0) || exporting}
+            onClick={() => void exportPayroll()}
+          >
+            <Download className="size-4" />
+            {exporting ? "Preparing…" : "Payroll workbook (Excel)"}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!shown.length}
+            onClick={exportCsv}
+          >
+            <Download className="size-4" />
+            Roster (CSV)
+          </Button>
+        </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-4">
