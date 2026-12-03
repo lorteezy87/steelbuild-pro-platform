@@ -61,9 +61,13 @@ export function buildPayrollWorkbook(input: {
   // One column per time code with hours this week. An entry with no code is straight time.
   const codeById = new Map(input.codes.map(c => [c.id, c]));
   const NONE = "none";
+  // A code removed from the company since: its rate is unknown, so the hours are never paid as straight time.
+  const UNKNOWN = "unknown";
   const columnOf = (e: RosterEntry) =>
-    e.timeCodeId !== null && codeById.has(e.timeCodeId)
-      ? String(e.timeCodeId)
+    e.timeCodeId !== null
+      ? codeById.has(e.timeCodeId)
+        ? String(e.timeCodeId)
+        : UNKNOWN
       : input.regularId !== null
         ? String(input.regularId)
         : NONE;
@@ -72,8 +76,11 @@ export function buildPayrollWorkbook(input: {
       ? 0
       : key === String(input.overtimeId)
         ? 1
-        : 2;
+        : key === UNKNOWN
+          ? 3
+          : 2;
   const labelOf = (key: string) => {
+    if (key === UNKNOWN) return "Unknown code (check rate)";
     const code = key === NONE ? null : codeById.get(Number(key));
     if (!code) return "Regular";
     return code.multiplier !== 1

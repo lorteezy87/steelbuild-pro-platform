@@ -212,6 +212,27 @@ const url = process.env.POSTING_TEST_MYSQL;
     ).toEqual(["13"]);
     expect(job.records.filter(r => r.kind === "submittal")).toHaveLength(1);
     expect(job.link?.lastSyncError).toMatch(/submittal/);
+
+    // An item made private later is removed even when the list was too long to read in full.
+    await pool.query("UPDATE procore_links SET lastSyncAt = ?", [
+      new Date(Date.now() - 3_600_000),
+    ]);
+    rfis = [
+      { id: 92, number: "13", subject: "Stair stringer", private: true },
+      ...Array.from({ length: 99 }, (_, i) => ({
+        id: 2000 + i,
+        number: String(500 + i),
+        subject: `Filler ${i}`,
+      })),
+    ];
+    const partial = await nick.sync({ projectId: 1 });
+    expect(partial.problems.join()).toMatch(/rfi: only the first/);
+    const after = await nick.job({ projectId: 1 });
+    const numbers = after.records
+      .filter(r => r.kind === "rfi")
+      .map(r => r.number);
+    expect(numbers).not.toContain("13");
+    expect(numbers).toHaveLength(99);
   });
 
   it("never writes to Procore: every data call is a GET", () => {
@@ -238,9 +259,21 @@ const url = process.env.POSTING_TEST_MYSQL;
       await nick.importLog({
         projectId: 2,
         kind: "rfi",
-        records: [row("1", "A"), row("2", "B")],
+        records: [
+          row("1", "A"),
+          row("2", "B"),
+          // Left out in the browser; dropped here if one ever arrives marked.
+          { ...row("9", "Owner pricing"), private: true },
+        ],
       })
     ).toEqual({ imported: 2 });
+    await expect(
+      nick.importLog({
+        projectId: 2,
+        kind: "submittal",
+        records: [{ ...row("8", "P"), private: true }],
+      })
+    ).rejects.toThrow(/marked private/);
     await nick.importLog({
       projectId: 2,
       kind: "submittal",

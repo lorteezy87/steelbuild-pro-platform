@@ -50,6 +50,21 @@ const names = (v: unknown): string | null => {
 };
 const statusOf = (v: unknown) => nameOf(v) ?? text(obj(v)?.status, 64);
 
+/** Procore sends the flag as a boolean; a string or 1 is read the same, so a format change never lets one through. */
+const isPrivate = (r: Record<string, unknown>) =>
+  r.private === true || r.private === 1 || r.private === "true";
+
+/** Ids of the items in a list that Procore marks private. */
+export function privateIds(rows: unknown[]): string[] {
+  const ids: string[] = [];
+  for (const raw of rows) {
+    const r = obj(raw);
+    const id = text(r?.id, 32);
+    if (r && id && isPrivate(r)) ids.push(id);
+  }
+  return ids;
+}
+
 export function toRecord(
   kind: ProcoreKind,
   raw: unknown
@@ -59,7 +74,7 @@ export function toRecord(
   if (!r || !externalId) return null;
   // A private RFI or submittal is meant for the people Procore names on it. It is read with one person's
   // Procore sign-in but shown to the office staff of the whole job here, so it is never copied.
-  if (r.private === true) return null;
+  if (isPrivate(r)) return null;
   const base = {
     kind,
     externalId,
