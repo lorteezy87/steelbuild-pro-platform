@@ -1,3 +1,4 @@
+import { structuredData } from "./seo";
 import {
   DEFAULT_PLANS,
   FIELD_SEATS_PER_SEAT,
@@ -45,7 +46,12 @@ export type LandingOptions = {
   contactEmail: string;
   /** https://host of this page, so link previews can fetch the image. */
   origin?: string;
+  /** https://host search engines are told is the real address; defaults to `origin`. */
+  canonicalOrigin?: string | null;
 };
+
+const DESCRIPTION =
+  "Schedule, drawings, deliveries, lift plans, daily reports and pay applications on one job record. The look-ahead flags the open RFI, unreleased drawing or late load before it costs a crane day.";
 
 /** Fonts and images from this origin only; still no script, no frames, no outside requests. */
 export const landingPolicy =
@@ -649,17 +655,72 @@ export function landingPage(options: LandingOptions) {
     ? `<h3>Start the trial</h3><p>Name your company and sign in. ${trialDays} days, every module, ${trial.seats} seats, no card.</p>`
     : `<h3>Ask for access</h3><p>Write to us and we send you an access code. Then ${trialDays} days, every module, ${trial.seats} seats, no card.</p>`;
 
+  const faqs: { q: string; a: string }[] = [
+    {
+      q: `Is it for erectors or fabricators?`,
+      a: `Erectors. It is built around the erection job: sequences, loads, lift plans, daily reports and pay applications. It tracks the fabricator's release and delivery dates because they drive the field. It does not run a fabrication shop.`,
+    },
+    {
+      q: `Can I bring in the schedule I already have?`,
+      a: `Yes. Save it from Microsoft Project in XML format, or use a spreadsheet saved as CSV. Tasks, outline, durations, links, milestones and percent complete come across.`,
+    },
+    {
+      q: `Can I load a model?`,
+      a: `Yes. Load an IFC or GLB model, up to 150 MB, and work from it in the browser. The 3D model workspace is on the Team and Enterprise plans.`,
+    },
+    {
+      q: `Do I have to move every job at once?`,
+      a: `No. Start with one job. Seats are per person, not per job, so adding the next job costs nothing more. The crew on it sign in free.`,
+    },
+    {
+      q: `What happens when the trial ends?`,
+      a: `Pick a plan and keep working. If you do not, the workspace becomes read-only: your people can still sign in and read what is there.`,
+    },
+    {
+      q: `How do my people sign in?`,
+      a: `Everyone uses this address. After signing in, each person is taken to their own company's workspace. The administrator invites the rest of the team from inside the workspace, up to the number of seats on the plan (${team.minSeats} or more on Team), plus foremen and crew on field sign-ins.`,
+    },
+    {
+      q: `Who do I talk to?`,
+      a: `Write to <a href="${mail}">${e(contactEmail)}</a>. A person reads it.`,
+    },
+  ];
+  // What search engines read: the one address that counts, and the product described as data.
+  const site = options.canonicalOrigin ?? options.origin ?? "";
+  const plain = (html: string) =>
+    html
+      .replace(/<[^>]+>/g, "")
+      .replace(/&amp;/g, "&")
+      .replace(/&#39;|&apos;/g, "'")
+      .replace(/&quot;/g, '"');
+  const seo = site
+    ? `<link rel="canonical" href="${e(site)}/">
+<meta property="og:url" content="${e(site)}/">
+<script type="application/ld+json">${structuredData({
+        origin: site,
+        description: DESCRIPTION,
+        contactEmail,
+        faqs: faqs.map(f => ({ question: plain(f.q), answer: plain(f.a) })),
+      })}</script>`
+    : "";
+
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SteelBuild Pro: project management for steel erectors</title>
-<meta name="description" content="Schedule, drawings, deliveries, lift plans, daily reports and pay applications on one job record. The look-ahead flags the open RFI, unreleased drawing or late load before it costs a crane day.">
+<meta name="description" content="${DESCRIPTION}">
 <meta property="og:title" content="SteelBuild Pro: know what is holding up the iron">
 <meta property="og:description" content="Project management for steel erectors. One job record from the first drawing to the last pay application.">
 <meta property="og:type" content="website">
-<meta property="og:image" content="${e(options.origin ?? "")}/site/og.jpg">
+<meta property="og:site_name" content="SteelBuild Pro">
+<meta property="og:image" content="${e(site)}/site/og.jpg">
+<meta property="og:image:alt" content="SteelBuild Pro: project management for steel erectors">
+<meta name="twitter:title" content="SteelBuild Pro: know what is holding up the iron">
+<meta name="twitter:description" content="Project management for steel erectors. One job record from the first drawing to the last pay application.">
+<meta name="twitter:image" content="${e(site)}/site/og.jpg">
+${seo}
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0B0E11">
 <link rel="icon" href="/site/icon.png">
@@ -818,20 +879,14 @@ ${continuationSheet()}
 <div class="wrap qa-wrap">
 <div><p class="eye">Questions</p><h2 class="h" id="q-h">Straight answers.</h2></div>
 <div class="qa">
-<div><h3>Is it for erectors or fabricators?</h3><p>Erectors. It is built around the erection job: sequences, loads, lift plans, daily reports and pay applications. It tracks the fabricator's release and delivery dates because they drive the field. It does not run a fabrication shop.</p></div>
-<div><h3>Can I bring in the schedule I already have?</h3><p>Yes. Save it from Microsoft Project in XML format, or use a spreadsheet saved as CSV. Tasks, outline, durations, links, milestones and percent complete come across.</p></div>
-<div><h3>Can I load a model?</h3><p>Yes. Load an IFC or GLB model, up to 150 MB, and work from it in the browser. The 3D model workspace is on the Team and Enterprise plans.</p></div>
-<div><h3>Do I have to move every job at once?</h3><p>No. Start with one job. Seats are per person, not per job, so adding the next job costs nothing more. The crew on it sign in free.</p></div>
-<div><h3>What happens when the trial ends?</h3><p>Pick a plan and keep working. If you do not, the workspace becomes read-only: your people can still sign in and read what is there.</p></div>
-<div><h3>How do my people sign in?</h3><p>Everyone uses this address. After signing in, each person is taken to their own company's workspace. The administrator invites the rest of the team from inside the workspace, up to the number of seats on the plan (${team.minSeats} or more on Team), plus foremen and crew on field sign-ins.</p></div>
-<div><h3>Who do I talk to?</h3><p>Write to <a href="${mail}">${e(contactEmail)}</a>. A person reads it.</p></div>
+${faqs.map(f => `<div><h3>${f.q}</h3><p>${f.a}</p></div>`).join("\n")}
 </div>
 </div>
 </section>
 
 <section class="close plate" id="access" aria-labelledby="close-h">
 <div class="wrap">
-<img src="/site/badge.webp" width="480" height="317" alt="" loading="lazy">
+<img src="/site/badge.webp" width="480" height="317" alt="SteelBuild Pro" loading="lazy">
 <h2 class="h" id="close-h">Put your next job on it.</h2>
 <p class="lede">Set up a job, bring in the schedule and the drawing log, and see what the look-ahead tells you on Monday.</p>
 <div class="cta">${primary}<a class="btn line" href="/signin">Sign in</a></div>

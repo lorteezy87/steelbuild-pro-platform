@@ -4,6 +4,7 @@ import compression from "compression";
 import { createServer } from "http";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerOAuthRoutes } from "./oauth";
+import { PRIVATE_ROBOTS } from "../platform/seo";
 import { registerProcoreCallback } from "../services/procore/callback";
 import { publicPlatformScript } from "./publicConfig";
 import { appRouter } from "../routers";
@@ -117,6 +118,13 @@ async function startServer() {
   // Signup and the billing webhook answer on the platform's own hostname, ahead of company routing.
   registerPlatform(app);
   app.use(tenantMiddleware);
+  // A company's workspace is private: search engines are told to stay out of all of it.
+  app.get("/robots.txt", (_req, res) => {
+    res
+      .set("Cache-Control", "public, max-age=3600")
+      .type("text/plain")
+      .send(PRIVATE_ROBOTS);
+  });
   // One structured line per API request, and a request ID on every API response.
   app.use(requestLog());
   // Uploads, file downloads and the REST API follow the same plan rules as the app's own calls

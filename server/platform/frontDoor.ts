@@ -1,3 +1,4 @@
+import { canonicalOrigin, registerSeo } from "./seo";
 import type { Request, Response, Router } from "express";
 import mysql from "mysql2/promise";
 import {
@@ -123,6 +124,7 @@ export function registerFrontDoor(
 
   // The public front page. It is the same for every visitor, so it may be revalidated instead of
   // refetched, and it carries its own policy that adds same-origin fonts and images and nothing else.
+  registerSeo(router);
   router.get("/", (req, res) => {
     const signup = signupSettings();
     res
@@ -142,6 +144,7 @@ export function registerFrontDoor(
           trialDays: signup.ok ? signup.settings.trialDays : 14,
           contactEmail: contactEmail(),
           origin: `https://${req.hostname}`,
+          canonicalOrigin: canonicalOrigin(),
         })
       );
   });

@@ -14,7 +14,12 @@ const base = {
 describe("the public front page", () => {
   it("has no script and loads nothing from another origin", () => {
     const html = landingPage(base);
+    // No script runs. The one allowed <script> is a JSON-LD data block, present only with a site address.
     expect(html).not.toMatch(/<script|javascript:|\son[a-z]+=/i);
+    const listed = landingPage({ ...base, origin: "https://example.test" });
+    expect(listed.match(/<script/gi)).toHaveLength(1);
+    expect(listed).toContain('<script type="application/ld+json">');
+    expect(listed).not.toMatch(/javascript:|\son[a-z]+=/i);
     // every address in the markup is this origin, a fragment or the contact address
     for (const [, url] of html.matchAll(/(?:href|src)="([^"]+)"/g))
       expect(url).toMatch(/^(\/|#|mailto:)/);
