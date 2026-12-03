@@ -1,0 +1,16 @@
+{
+  "name": "SteelBuild Pro",
+  "short_name": "SteelBuild",
+  "description": "Project management for steel erectors: daily reports, crew hours, schedule and drawings.",
+  "start_url": "/my-work",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0e11",
+  "theme_color": "#0b0e11",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

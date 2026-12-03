@@ -141,6 +141,29 @@ export const notifications = mysqlTable(
   t => [index("nt_user").on(t.userId, t.isRead)]
 );
 
+/**
+ * A phone or browser that asked for push notifications. One row per device and user; the endpoint is the
+ * push service's own address for that device (Google, Apple, Mozilla or Microsoft), and the two keys encrypt
+ * each message so only that device can read it.
+ */
+export const pushSubscriptions = mysqlTable(
+  "push_subscriptions",
+  {
+    id: id(),
+    userId: int("userId").notNull(),
+    endpoint: varchar("endpoint", { length: 1000 }).notNull(),
+    /** SHA-256 of the endpoint: the endpoint itself is too long for a unique index. */
+    endpointHash: varchar("endpointHash", { length: 64 }).notNull(),
+    p256dh: varchar("p256dh", { length: 255 }).notNull(),
+    auth: varchar("auth", { length: 64 }).notNull(),
+    createdAt: createdAt(),
+  },
+  t => [
+    uniqueIndex("ps_endpoint").on(t.endpointHash),
+    index("ps_user").on(t.userId),
+  ]
+);
+
 export const activities = mysqlTable(
   "activities",
   {

@@ -17,10 +17,13 @@ import "@fontsource/ibm-plex-mono/latin-400.css";
 import "@fontsource/ibm-plex-mono/latin-500.css";
 import "./index.css";
 import { startMonitoring } from "./lib/monitoring";
+import { appWorker } from "./lib/push";
 import { installStaleBuildReload } from "./lib/staleBuild";
 
 installStaleBuildReload();
 startMonitoring();
+// Notifications and Field offline share one service worker; registering it downloads nothing extra.
+void appWorker();
 
 const queryClient = new QueryClient();
 

@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Panel } from "@/components/ks/Layout";
 import { useRefData } from "@/lib/ref";
 import { trpc } from "@/lib/trpc";
+import { DeviceAlerts } from "./DeviceAlerts";
 import { CalendarPreview } from "./CalendarPreview";
 import {
   displayWeekStart,
@@ -731,6 +732,7 @@ export function PreferenceControls({
       {appearance}
       {home}
       {formats}
+      {!company && <DeviceAlerts />}
       {notifications}
     </div>
   );

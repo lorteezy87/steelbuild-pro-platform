@@ -97,3 +97,11 @@ secret (`whsec_...`) into Railway as `RESEND_WEBHOOK_SECRET`. Without that varia
 
 To let an address receive email again:
 `DELETE FROM email_suppressions WHERE email = 'name@example.com';`
+
+## Push notifications (phones and browsers)
+
+Every in-app notification is also pushed to each device the person switched on under Settings > This device
+(`server/services/push.ts`). Nothing to configure on hosted companies: the signing key pair is made once and
+kept sealed in the control database (`platform_settings`). Self-hosted: set `VAPID_PUBLIC_KEY` and
+`VAPID_PRIVATE_KEY` (`npx web-push generate-vapid-keys`). iPhone and iPad deliver notifications only to the
+app added to the Home Screen. Only Google, Apple, Mozilla and Microsoft push hosts are ever called.

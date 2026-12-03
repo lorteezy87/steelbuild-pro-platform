@@ -31,6 +31,7 @@ import { tasksRouter } from "./routers/tasks";
 import { timeRouter } from "./routers/time";
 import { wfRouter } from "./routers/wf";
 import { prefsRouter } from "./routers/prefs";
+import { pushRouter } from "./routers/push";
 import { viewsRouter } from "./routers/views";
 import { companyRouter } from "./routers/company";
 import { lookaheadRouter } from "./routers/lookahead";
@@ -86,6 +87,7 @@ export const appRouter = router({
   integration: integrationRouter,
   dashboard: dashboardRouter,
   prefs: prefsRouter,
+  push: pushRouter,
   views: viewsRouter,
   company: companyRouter,
   lookahead: lookaheadRouter,

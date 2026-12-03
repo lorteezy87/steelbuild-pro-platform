@@ -162,6 +162,20 @@ export function useFieldOffline({
     const reg = await navigator.serviceWorker.ready;
     if (!reg.active)
       throw new Error("Offline setup has not finished. Try again in a moment.");
+    // Ask the worker to keep the app's files on this device, and wait until it has them.
+    const saved = await new Promise<boolean>(resolve => {
+      const channel = new MessageChannel();
+      const timer = setTimeout(() => resolve(false), 120_000);
+      channel.port1.onmessage = event => {
+        clearTimeout(timer);
+        resolve(!!event.data?.ok);
+      };
+      reg.active!.postMessage({ type: "prepare-offline" }, [channel.port2]);
+    });
+    if (!saved)
+      throw new Error(
+        "Could not save the app for offline use. Check your connection and try again."
+      );
     setShell("Ready to open with no signal");
     await navigator.storage?.persist?.();
   };

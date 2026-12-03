@@ -86,6 +86,7 @@ export const RELATIONS: Relation[] = [
     "notifications.userId",
     "offline_operation_receipts.userId",
     "projects.managerId",
+    "push_subscriptions.userId",
     "report_schedule_receipts.userId",
     "report_schedules.ownerId",
     "report_snapshots.userId",

@@ -132,6 +132,11 @@ const STATEMENTS = [
     userAgent VARCHAR(400) NULL,
     KEY terms_company (companyId)
   )`,
+  `CREATE TABLE IF NOT EXISTS platform_settings (
+    name VARCHAR(64) NOT NULL PRIMARY KEY,
+    sealedValue TEXT NOT NULL,
+    createdAt DATETIME NOT NULL
+  )`,
   `CREATE TABLE IF NOT EXISTS email_suppressions (
     email VARCHAR(320) NOT NULL PRIMARY KEY,
     reason VARCHAR(32) NOT NULL,

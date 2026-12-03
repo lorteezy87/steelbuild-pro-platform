@@ -20,6 +20,7 @@ import { EntryState, sum } from "@/features/time/shared";
 import { addDays, fmtDate, fmtHours, fmtPct, weekStart } from "@/lib/format";
 import { useRefData, type RouterOutputs } from "@/lib/ref";
 import { trpc } from "@/lib/trpc";
+import { DeviceAlertsPrompt } from "@/features/settings/DeviceAlerts";
 import { ArrowUpRight } from "lucide-react";
 import { useState } from "react";
 import { Link } from "wouter";
@@ -82,6 +83,7 @@ export default function MyWork() {
       />
       {refError && <ErrorState error={refError} />}
       <div className="space-y-4 p-6">
+        <DeviceAlertsPrompt />
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <Kpi
             label="Overdue tasks"

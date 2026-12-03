@@ -15,6 +15,7 @@ import {
 import { db } from "../db";
 import { enqueueEvent } from "../webhooks/dispatcher";
 import { queueNotificationEmail, type Actor } from "./notificationEmail";
+import { queuePush } from "./push";
 
 type EvCtx = {
   user: { id: number; name: string | null; email?: string | null };
@@ -97,6 +98,7 @@ export async function notifyUsers(
       );
   });
   queueNotificationEmail(keep, n, kind, actor);
+  queuePush(keep, n);
   return keep;
 }
 
