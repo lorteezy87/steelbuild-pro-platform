@@ -6,6 +6,7 @@ import {
   robotsTxt,
   sitemapXml,
   structuredData,
+  wwwRedirect,
 } from "./seo";
 
 const env = {
@@ -33,6 +34,29 @@ describe("what search engines are told", () => {
       expect(robots).toContain(`Disallow: ${path}`);
     expect(robots).toContain("Sitemap: https://steelbuild-pro.com/sitemap.xml");
     expect(PRIVATE_ROBOTS).toBe("User-agent: *\nDisallow: /\n");
+  });
+
+  it("moves www pages to the bare domain and leaves everything else alone", () => {
+    const go = (host: string, method: string, url: string) =>
+      wwwRedirect(host, method, url, env);
+    expect(go("www.steelbuild-pro.com", "GET", "/")).toBe(
+      "https://steelbuild-pro.com/"
+    );
+    expect(go("WWW.steelbuild-pro.com", "HEAD", "/legal/terms?x=1")).toBe(
+      "https://steelbuild-pro.com/legal/terms?x=1"
+    );
+    // Not the canonical host itself, the sign-in host, a company, or someone else's www.
+    for (const host of [
+      "steelbuild-pro.com",
+      "start.steelbuild-pro.com",
+      "fmsteel.steelbuild-pro.com",
+      "www.evil.example",
+    ])
+      expect(go(host, "GET", "/")).toBeNull();
+    // Never the API, a form post, or a path that could point off-site.
+    expect(go("www.steelbuild-pro.com", "GET", "/api/health")).toBeNull();
+    expect(go("www.steelbuild-pro.com", "POST", "/signup")).toBeNull();
+    expect(go("www.steelbuild-pro.com", "GET", "//evil.example")).toBeNull();
   });
 
   it("lists the front page in the sitemap", () => {

@@ -118,7 +118,36 @@ export function structuredData(input: {
   }).replace(/</g, "\\u003c");
 }
 
+/**
+ * Where a request for the www address should be sent instead, or null to serve it as it is. Only the "www."
+ * form of the canonical host is moved, only for pages (never the API, so webhooks and sign-in callbacks are
+ * untouched), and only to this service's own canonical address.
+ */
+export function wwwRedirect(
+  host: string,
+  method: string,
+  url: string,
+  env: NodeJS.ProcessEnv = process.env
+): string | null {
+  const canonical = canonicalHost(env);
+  if (!canonical || host.toLowerCase() !== `www.${canonical}`) return null;
+  if (method !== "GET" && method !== "HEAD") return null;
+  if (!url.startsWith("/") || url.startsWith("//") || url.startsWith("/api/"))
+    return null;
+  return `https://${canonical}${url}`;
+}
+
 export function registerSeo(router: Router) {
+  // A canonical tag is a hint and search engines may ignore it; a permanent redirect is not.
+  router.use((req, res, next) => {
+    const target = wwwRedirect(
+      (req.headers.host ?? "").replace(/:\d+$/, ""),
+      req.method,
+      req.originalUrl
+    );
+    if (!target) return next();
+    res.set("Cache-Control", "public, max-age=3600").redirect(301, target);
+  });
   router.get("/robots.txt", (_req: Request, res: Response) => {
     res
       .set("Cache-Control", "public, max-age=3600")

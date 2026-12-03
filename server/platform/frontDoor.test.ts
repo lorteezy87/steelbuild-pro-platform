@@ -91,7 +91,13 @@ describe("the front door", () => {
       "example.test",
       "www.example.test",
     ]);
-    for (const host of platformHosts()) {
+    // The www address is still the service, but its pages move to the bare domain for good, so search
+    // engines keep one address.
+    const www = await get("www.example.test", "/");
+    expect(www.status).toBe(301);
+    expect(www.location).toBe("https://example.test/");
+    expect((await get("www.example.test", "/api/health")).status).toBe(200);
+    for (const host of platformHosts().filter(h => !h.startsWith("www."))) {
       const page = await get(host, "/");
       expect(page.status).toBe(200);
       expect(page.text).toContain('href="/signin"');
