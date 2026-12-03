@@ -135,4 +135,5 @@ export const ROUTER_MODULES: Record<string, ModuleKey> = {
   modelImports: "model",
   assistant: "assistant",
   integration: "integrations",
+  procore: "integrations",
 };

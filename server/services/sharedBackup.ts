@@ -5,6 +5,7 @@ import path from "node:path";
 import { withControlLock } from "../control/lock";
 import { controlEnabled, listServedCompanies } from "../control/store";
 import { diskless } from "../diskless";
+import { reportError } from "../_core/monitoring";
 import {
   backupConfig,
   listBackups,
@@ -275,7 +276,14 @@ export function startSharedBackups() {
       const results = await checkOnce(active);
       for (const r of results) {
         if (r.uploaded) console.log(`[backup] ${r.id}: uploaded ${r.uploaded}`);
-        if (r.error) console.warn(`[backup] ${r.id}: FAILED: ${r.error}`);
+        if (r.error) {
+          console.warn(`[backup] ${r.id}: FAILED: ${r.error}`);
+          reportError(new Error(`Backup failed for ${r.id}: ${r.error}`), {
+            kind: "background",
+            route: "backup.company",
+            company: r.id,
+          });
+        }
       }
       state.results = results;
     } catch (error) {
@@ -291,6 +299,7 @@ export function startSharedBackups() {
         },
       ];
       console.warn(`[backup] FAILED: ${state.results[0].error}`);
+      reportError(error, { kind: "background", route: "backup.all" });
     } finally {
       state.checkedAt = Date.now();
       inFlight = false;

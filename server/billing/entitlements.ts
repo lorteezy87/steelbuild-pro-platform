@@ -5,6 +5,7 @@ import {
   FIELD_SEATS_PER_SEAT,
   MODULE_LABELS,
   ROUTER_MODULES,
+  seatKindOf,
   type ModuleKey,
   type SeatKind,
 } from "../../shared/plans";
@@ -196,6 +197,89 @@ export async function assertSeatAvailable(
         ? `All ${limit} field sign-in${limit === 1 ? "" : "s"} on the ${plan} plan are in use. Add an office seat under Administration → Billing, or deactivate someone first.`
         : `All ${limit} sign-in seat${limit === 1 ? "" : "s"} on the ${plan} plan are in use. Add seats under Administration → Billing, deactivate someone first, or give this person Team Member or Timesheet Only access, which does not use a paid seat.`,
   });
+}
+
+const SEAT_CACHE_MS = 30_000;
+const seatHolders = new Map<string, { at: number; allowed: Set<number> }>();
+/** Test hook and after-change hook: forget cached seat holders. */
+export function forgetSeatHolders() {
+  seatHolders.clear();
+}
+
+/**
+ * The people of one allowance who keep their seat when a company has more seat holders than its
+ * plan pays for (after a downgrade or a seat reduction in the billing portal). Administrators come
+ * first, then everyone else in the order they were added, up to the limit.
+ */
+async function allowedSeatHolders(
+  tenantId: string,
+  kind: SeatKind,
+  limit: number,
+  reader?: Reader
+): Promise<Set<number>> {
+  const key = `${tenantId}:${kind}:${limit}`;
+  const cached = seatHolders.get(key);
+  if (cached && Date.now() - cached.at < SEAT_CACHE_MS) return cached.allowed;
+  const d = reader ?? (await db());
+  const rows = await d
+    .select({ id: users.id, role: users.role })
+    .from(users)
+    .where(
+      and(
+        eq(users.isActive, true),
+        ne(users.accessType, "passive"),
+        kindFilter(kind)
+      )
+    );
+  rows.sort(
+    (a, b) =>
+      Number(b.role === "admin") - Number(a.role === "admin") || a.id - b.id
+  );
+  const allowed = new Set(rows.slice(0, limit).map(r => r.id));
+  seatHolders.set(key, { at: Date.now(), allowed });
+  return allowed;
+}
+
+export const OVER_SEATS =
+  "Your company has more people signed up than its plan includes, so your sign-in is paused. An administrator can add seats under Administration → Billing, or deactivate someone.";
+
+/**
+ * Refuses a person whose seat is beyond what the plan pays for. Administrators are never refused,
+ * so someone can always add seats or deactivate people. Returns the message, or null when allowed.
+ */
+export async function seatHoldError(
+  person: { id: number; isActive: boolean; accessType: string; role: string },
+  account: CompanyAccount | null = currentAccount(),
+  reader?: Reader
+): Promise<string | null> {
+  if (!account) return null;
+  const kind = seatKindOf(person);
+  if (!kind || person.role === "admin") return null;
+  const limit = kind === "field" ? fieldSeatLimit(account) : seatLimit(account);
+  if (limit === null) return null;
+  const allowed = await allowedSeatHolders(account.id, kind, limit, reader);
+  return allowed.has(person.id) ? null : OVER_SEATS;
+}
+
+/**
+ * What a company's plan lets the background sweeps do. A suspended company gets nothing; a lapsed
+ * (read-only) one gets only internal upkeep, with no email, webhook or Procore traffic leaving on
+ * its behalf; webhooks and Procore need the Integrations module on the plan.
+ */
+export type SweepNeeds = "upkeep" | "outbound" | "integrations";
+export function sweepAllowed(needs: SweepNeeds): boolean {
+  let account;
+  try {
+    account = currentAccount();
+  } catch {
+    return false; // The company's account could not be confirmed: fail closed.
+  }
+  if (!account) return true; // No plans on this server.
+  const access = accessFor(account);
+  if (access === "blocked") return false;
+  if (needs === "upkeep") return true;
+  if (access !== "full") return false;
+  return needs === "outbound" || hasModule(account, "integrations");
 }
 
 /** Company-wide assistant spend stop for the month, or null to use the server-wide setting. */

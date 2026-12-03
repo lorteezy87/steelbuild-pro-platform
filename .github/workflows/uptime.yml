@@ -28,6 +28,11 @@ jobs:
             if body=$(curl -fsS --max-time 20 "$UPTIME_URL"); then
               if echo "$body" | grep -q '"status":"ok"'; then
                 echo "Ready: $body"
+                # Ready but backups failing, overdue or switched off is still an alarm: data is at risk.
+                if echo "$body" | grep -Eq '"backup":"(failed|stale|off)"'; then
+                  echo "::error::Off-site backup is not healthy: $body"
+                  exit 1
+                fi
                 exit 0
               fi
               echo "Attempt $attempt: answered but not ready: $body"

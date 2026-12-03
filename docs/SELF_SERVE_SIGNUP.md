@@ -32,7 +32,7 @@ answers on its own hostname.
 | `SMTP_URL`, `MAIL_FROM`                               | One of these two rows | Email, used to confirm the address (see `EMAIL.md`).                                                                                                                                                                                                               |
 | `SIGNUP_ACCESS_CODE`                                  | One of these two rows | At least 12 characters. Required on the form when set. Use it for an invitation-only pilot.                                                                                                                                                                        |
 | `TRIAL_DAYS`                                          | No                    | Default 14 (1 to 90).                                                                                                                                                                                                                                              |
-| `SIGNUP_MAX_COMPANIES`                                | No                    | Default 100. Signup pauses at this many companies.                                                                                                                                                                                                                 |
+| `SIGNUP_MAX_COMPANIES`                                | No                    | Default 12 (what one MySQL server holds at default pool sizes). Signup pauses at this many companies.                                                                                                                                                              |
 | `PLATFORM_TRUST_PROXY`                                | No                    | `true` behind Railway or another proxy, so the visitor's address is recorded instead of the proxy's.                                                                                                                                                               |
 
 Signup also needs `SHARED_HOSTING=true` and the control database (`CONTROL_PLANE.md`). If anything
@@ -114,7 +114,7 @@ drops the code field, a confirmation link is emailed instead, and the front page
    first.
 2. Email works: send yourself an invitation from the Getting started page and open it. Signup refuses
    to start with neither email nor a code, and the log says so.
-3. `SIGNUP_MAX_COMPANIES` is a number you can support (default 100). Start at 10.
+3. `SIGNUP_MAX_COMPANIES` is a number you can support (default 12). Start at 10.
 4. `PLATFORM_TRUST_PROXY=true` is set, or every visitor shares one attempt limit.
 5. Backups are current (`node dist/control.js backups`) and `node dist/control.js capacity` is not
    "over".

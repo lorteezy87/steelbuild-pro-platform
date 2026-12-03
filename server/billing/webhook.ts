@@ -10,7 +10,9 @@ import {
 } from "../control/store";
 import { reloadTenants } from "../tenantRegistry";
 import { planForPrice } from "./plans";
+import { reportError } from "../_core/monitoring";
 import {
+  LIVE_SUBSCRIPTION,
   retrieveSubscription,
   stripeConfig,
   StripeError,
@@ -101,7 +103,7 @@ export function billingFromSubscription(
 const ENDED = new Set(["canceled", "incomplete_expired"]);
 
 export async function applyStripeEvent(event: StripeEvent): Promise<{
-  outcome: "applied" | "ignored";
+  outcome: "applied" | "ignored" | "duplicate";
   companyId: string | null;
 }> {
   if (!HANDLED.has(event.type)) return { outcome: "ignored", companyId: null };
@@ -125,6 +127,24 @@ export async function applyStripeEvent(event: StripeEvent): Promise<{
     ENDED.has(subscription.status)
   )
     return { outcome: "ignored", companyId: company.id };
+  // A second subscription for a company that already has a live one (two checkouts paid before
+  // the first webhook arrived) must not silently replace it: the first would keep charging with
+  // nothing in the app pointing at it. Keep the stored one and raise an alert for the operator
+  // to refund and cancel the extra one.
+  if (
+    company.stripeSubscriptionId &&
+    company.stripeSubscriptionId !== subscription.id &&
+    !ENDED.has(company.subscriptionStatus) &&
+    LIVE_SUBSCRIPTION.has(subscription.status)
+  ) {
+    const kept = await retrieveSubscription(company.stripeSubscriptionId).catch(
+      () => null
+    );
+    if (kept && LIVE_SUBSCRIPTION.has(kept.status)) {
+      reportDuplicateSubscription(company.id, kept.id, subscription.id);
+      return { outcome: "duplicate", companyId: company.id };
+    }
+  }
   const change = billingFromSubscription(subscription);
   if (!change.plan)
     console.warn(
@@ -137,6 +157,29 @@ export async function applyStripeEvent(event: StripeEvent): Promise<{
   await updateCompanyBilling(company.id, change);
   await reloadTenants().catch(() => undefined);
   return { outcome: "applied", companyId: company.id };
+}
+
+/** Operator alert: a company is paying for two subscriptions. Carries IDs only, no amounts or card data. */
+export function reportDuplicateSubscription(
+  companyId: string,
+  keptId: string,
+  extraId: string
+) {
+  console.error(
+    JSON.stringify({
+      event: "billing_duplicate_subscription",
+      tenantId: companyId,
+      kept: keptId,
+      extra: extraId,
+      action: "Refund and cancel the extra subscription in Stripe",
+    })
+  );
+  reportError(
+    new Error(
+      `Duplicate Stripe subscription for ${companyId}: kept ${keptId}, extra ${extraId}`
+    ),
+    { kind: "background", route: "billing.webhook", company: companyId }
+  );
 }
 
 export async function handleStripeWebhook(req: Request, res: Response) {

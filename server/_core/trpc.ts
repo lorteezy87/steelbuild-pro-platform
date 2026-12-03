@@ -3,7 +3,11 @@ import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
 import type { TrpcContext } from "./context";
 import { ensureBootstrap } from "../bootstrap";
-import { assertAllowed, currentAccount } from "../billing/entitlements";
+import {
+  assertAllowed,
+  currentAccount,
+  seatHoldError,
+} from "../billing/entitlements";
 
 const t = initTRPC.context<TrpcContext>().create({
   transformer: superjson,
@@ -29,7 +33,15 @@ const requireUser = t.middleware(async opts => {
   }
 
   // Plan and subscription limits, decided here so no screen can bypass them.
-  assertAllowed(currentAccount(), { path: opts.path, type: opts.type });
+  const account = currentAccount();
+  assertAllowed(account, { path: opts.path, type: opts.type });
+  // More seat holders than the plan pays for (after a downgrade): the newest non-admins wait.
+  // Sign-out and billing still answer so the person can leave or an admin can fix it.
+  if (!/^(auth|billing)\./.test(opts.path)) {
+    const overSeats = await seatHoldError(ctx.user, account);
+    if (overSeats)
+      throw new TRPCError({ code: "FORBIDDEN", message: overSeats });
+  }
 
   return next({
     ctx: {
