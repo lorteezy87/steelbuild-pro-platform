@@ -363,7 +363,7 @@ export const procoreRouter = router({
               ballInCourt: importText(255),
               revision: importText(64),
               // The browser leaves private rows out before upload, so they never leave the PM's machine.
-              // A row that still arrives marked private is dropped here too.
+              // Here too, only a row marked not private is copied: missing or true, it is dropped.
               private: z.boolean().optional(),
             })
           )
@@ -385,10 +385,10 @@ export const procoreRouter = router({
           "This job reads from Procore directly. Unlink it before importing a log."
         );
       const rows = input.records
-        .filter(r => r.private !== true)
+        .filter(r => r.private === false)
         .map(({ private: _private, ...r }) => r);
       if (!rows.length)
-        bad("Every row is marked private in Procore, so none are copied.");
+        bad("No row is marked not private in Procore, so none are copied.");
       const syncedAt = new Date();
       await d.transaction(async tx => {
         await tx

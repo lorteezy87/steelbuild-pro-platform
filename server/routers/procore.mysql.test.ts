@@ -79,7 +79,14 @@ const url = process.env.POSTING_TEST_MYSQL;
       if (u.pathname.endsWith("/rfis")) return json(rfis);
       if (u.pathname.endsWith("/submittals"))
         return submittalsStatus === 200
-          ? json([{ id: 5, title: "Anchor rods", status: { name: "Open" } }])
+          ? json([
+              {
+                id: 5,
+                title: "Anchor rods",
+                status: { name: "Open" },
+                private: false,
+              },
+            ])
           : json({}, submittalsStatus);
       if (u.pathname.endsWith("/drawing_revisions"))
         return json([
@@ -155,10 +162,19 @@ const url = process.env.POSTING_TEST_MYSQL;
         subject: "Embed elevation",
         status: "open",
         due_date: "2026-12-10",
+        private: false,
       },
-      { id: 92, number: "13", subject: "Stair stringer", status: "closed" },
+      {
+        id: 92,
+        number: "13",
+        subject: "Stair stringer",
+        status: "closed",
+        private: false,
+      },
       // Private to the people Procore names on it: never copied.
       { id: 93, number: "14", subject: "Owner pricing", private: true },
+      // No flag: Procore did not say it is shared, so it stays out too.
+      { id: 94, number: "15", subject: "Unflagged" },
     ];
     await expect(
       nick.link({ projectId: 1, companyId: 100, procoreProjectId: 999 })
@@ -200,7 +216,13 @@ const url = process.env.POSTING_TEST_MYSQL;
       new Date(Date.now() - 3_600_000),
     ]);
     rfis = [
-      { id: 92, number: "13", subject: "Stair stringer", status: "closed" },
+      {
+        id: 92,
+        number: "13",
+        subject: "Stair stringer",
+        status: "closed",
+        private: false,
+      },
     ];
     submittalsStatus = 403;
     const result = await nick.sync({ projectId: 1 });
@@ -223,6 +245,7 @@ const url = process.env.POSTING_TEST_MYSQL;
         id: 2000 + i,
         number: String(500 + i),
         subject: `Filler ${i}`,
+        private: false,
       })),
     ];
     const partial = await nick.sync({ projectId: 1 });
@@ -250,6 +273,7 @@ const url = process.env.POSTING_TEST_MYSQL;
       dueDate: "2026-12-10",
       ballInCourt: "  Jane   Architect ",
       revision: null,
+      private: false,
     });
     // The linked job reads from Procore itself.
     await expect(
@@ -262,8 +286,9 @@ const url = process.env.POSTING_TEST_MYSQL;
         records: [
           row("1", "A"),
           row("2", "B"),
-          // Left out in the browser; dropped here if one ever arrives marked.
+          // Left out in the browser; dropped here if one ever arrives marked or unmarked.
           { ...row("9", "Owner pricing"), private: true },
+          { ...row("10", "Unmarked"), private: undefined },
         ],
       })
     ).toEqual({ imported: 2 });
@@ -273,7 +298,7 @@ const url = process.env.POSTING_TEST_MYSQL;
         kind: "submittal",
         records: [{ ...row("8", "P"), private: true }],
       })
-    ).rejects.toThrow(/marked private/);
+    ).rejects.toThrow(/none are copied/);
     await nick.importLog({
       projectId: 2,
       kind: "submittal",

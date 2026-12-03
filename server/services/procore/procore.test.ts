@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import { procoreCallbackTarget } from "./callback";
 import { authorizeUrl } from "./client";
 import { procoreConfig } from "./config";
-import { procoreRecordUrl, privateIds, toRecord } from "./records";
+import {
+  flagMissing,
+  procoreRecordUrl,
+  toRecord,
+  withheldIds,
+} from "./records";
 
 const NONCE = "n".repeat(43);
 const env = {
@@ -109,17 +114,35 @@ describe("reading Procore records", () => {
     expect(toRecord("submittal", { id: 5, title: "X", private: 1 })).toBeNull();
   });
 
-  it("names the items to remove when Procore marks them private later", () => {
+  it("copies an RFI or submittal only when Procore says it is not private", () => {
+    // No flag at all, or a form not recognized: left out.
     expect(
-      privateIds([
+      toRecord("rfi", { id: 6, number: "7", subject: "No flag" })
+    ).toBeNull();
+    expect(
+      toRecord("submittal", { id: 7, title: "Odd", private: "no" })
+    ).toBeNull();
+    // Drawings have no private flag and are copied as before.
+    expect(
+      toRecord("drawing", { id: 8, number: "S-1", title: "Plan" })
+    ).not.toBeNull();
+    expect(
+      withheldIds("rfi", [
         { id: 1, private: false },
         { id: 2, private: true },
         { id: 3 },
         { id: 4, private: "true" },
         { private: true },
       ])
-    ).toEqual(["2", "4"]);
+    ).toEqual(["2", "3", "4"]);
+    expect(withheldIds("drawing", [{ id: 1 }])).toEqual([]);
+    expect(flagMissing("submittal", [{ id: 1 }, { id: 2 }])).toBe(true);
+    expect(
+      flagMissing("submittal", [{ id: 1, private: false }, { id: 2 }])
+    ).toBe(false);
+    expect(flagMissing("drawing", [{ id: 1 }])).toBe(false);
   });
+
   it("keeps the few fields shown, whatever shape Procore sends", () => {
     expect(
       toRecord("rfi", {
@@ -131,6 +154,7 @@ describe("reading Procore records", () => {
         ball_in_court: { id: 4, name: "Jane Architect" },
         updated_at: "2026-12-01T10:00:00Z",
         questions: [{ body: "long text that is not kept" }],
+        private: false,
       })
     ).toMatchObject({
       externalId: "91",
@@ -148,6 +172,7 @@ describe("reading Procore records", () => {
         status: { id: 1, name: "Open" },
         ball_in_court: [{ name: "A" }, { name: "B" }, { name: "A" }],
         revision: 1,
+        private: false,
       })
     ).toMatchObject({
       number: "05 12 00-3",

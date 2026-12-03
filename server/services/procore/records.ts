@@ -50,19 +50,36 @@ const names = (v: unknown): string | null => {
 };
 const statusOf = (v: unknown) => nameOf(v) ?? text(obj(v)?.status, 64);
 
-/** Procore sends the flag as a boolean; a string or 1 is read the same, so a format change never lets one through. */
-const isPrivate = (r: Record<string, unknown>) =>
-  r.private === true || r.private === 1 || r.private === "true";
+/**
+ * Fails closed: an RFI or submittal is copied only when Procore says plainly that it is not private
+ * (`private: false`). Marked private, or with the flag missing or in a form not recognized, it stays out.
+ * Drawings carry no such flag.
+ */
+const KINDS_WITH_PRIVATE: ProcoreKind[] = ["rfi", "submittal"];
+export const isShared = (kind: ProcoreKind, r: Record<string, unknown>) =>
+  !KINDS_WITH_PRIVATE.includes(kind) ||
+  r.private === false ||
+  r.private === 0 ||
+  r.private === "false";
 
-/** Ids of the items in a list that Procore marks private. */
-export function privateIds(rows: unknown[]): string[] {
+/** Ids of the items in a list that are not plainly shared: removed here even after a partial read. */
+export function withheldIds(kind: ProcoreKind, rows: unknown[]): string[] {
   const ids: string[] = [];
   for (const raw of rows) {
     const r = obj(raw);
     const id = text(r?.id, 32);
-    if (r && id && isPrivate(r)) ids.push(id);
+    if (r && id && !isShared(kind, r)) ids.push(id);
   }
   return ids;
+}
+
+/** True when Procore sent this kind without its private flag at all: nothing of it is copied. */
+export function flagMissing(kind: ProcoreKind, rows: unknown[]): boolean {
+  return (
+    KINDS_WITH_PRIVATE.includes(kind) &&
+    rows.length > 0 &&
+    rows.every(raw => !obj(raw) || !("private" in obj(raw)!))
+  );
 }
 
 export function toRecord(
@@ -74,7 +91,7 @@ export function toRecord(
   if (!r || !externalId) return null;
   // A private RFI or submittal is meant for the people Procore names on it. It is read with one person's
   // Procore sign-in but shown to the office staff of the whole job here, so it is never copied.
-  if (isPrivate(r)) return null;
+  if (!isShared(kind, r)) return null;
   const base = {
     kind,
     externalId,

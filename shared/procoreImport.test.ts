@@ -35,6 +35,7 @@ describe("reading a Procore log export", () => {
         "Ball In Court",
         "Due Date",
         "Cost Impact",
+        "Private",
       ],
       [
         "12",
@@ -43,9 +44,10 @@ describe("reading a Procore log export", () => {
         "Jane Architect",
         "12/10/2026",
         "TBD",
+        "No",
       ],
-      ["13", "Stair stringer  bearing", "Closed", "", "soon", ""],
-      ["", "", "", "", "", ""],
+      ["13", "Stair stringer  bearing", "Closed", "", "soon", "", "No"],
+      ["", "", "", "", "", "", ""],
     ]);
     expect(preview.problem).toBeNull();
     expect(preview.columns).toMatchObject({
@@ -62,6 +64,7 @@ describe("reading a Procore log export", () => {
         dueDate: "2026-12-10",
         ballInCourt: "Jane Architect",
         revision: null,
+        private: false,
       },
       {
         number: "13",
@@ -70,6 +73,7 @@ describe("reading a Procore log export", () => {
         dueDate: null,
         ballInCourt: null,
         revision: null,
+        private: false,
       },
     ]);
     expect(preview.skipped).toBe(1);
@@ -87,6 +91,7 @@ describe("reading a Procore log export", () => {
         "Ball In Court",
         "Due Date",
         "Final Due Date",
+        "Private",
       ],
       [
         "05 12 00",
@@ -97,6 +102,7 @@ describe("reading a Procore log export", () => {
         "EOR",
         "11/01/2026",
         "11/20/2026",
+        "No",
       ],
     ]);
     expect(preview.records[0]).toMatchObject({
@@ -116,21 +122,30 @@ describe("reading a Procore log export", () => {
     ).toMatch(/does not look like an RFI log/);
   });
 
-  it("leaves out rows marked private in Procore", () => {
+  it("copies only rows marked Private: No, and nothing from a log without the column", () => {
     const preview = readLog("rfi", [
       ["#", "Subject", "Status", "Private"],
       ["101", "Embed plate at grid C/4", "Open", "No"],
       ["102", "Owner budget question", "Open", "Yes"],
+      // Blank or unrecognized: not plainly shared, so left out.
       ["103", "Stair stringer clearance", "Closed", ""],
       ["104", "Legal hold on change order", "Open", "TRUE"],
+      ["105", "Column base plate", "Open", "maybe"],
+      ["106", "Moment connection at L3", "Open", "false"],
     ]);
-    expect(preview.records.map(r => r.number)).toEqual(["101", "103"]);
-    expect(preview.privateRows).toBe(2);
+    expect(preview.records.map(r => r.number)).toEqual(["101", "106"]);
+    expect(preview.privateRows).toBe(4);
     expect(
       readLog("submittal", [
         ["#", "Title", "Private"],
         ["05 12 00-1", "Shop drawings", "Yes"],
       ]).problem
-    ).toMatch(/marked private/);
+    ).toMatch(/none are copied/);
+    const noColumn = readLog("rfi", [
+      ["#", "Subject", "Status"],
+      ["101", "Embed plate at grid C/4", "Open"],
+    ]);
+    expect(noColumn.records).toEqual([]);
+    expect(noColumn.problem).toMatch(/no Private column/);
   });
 });
