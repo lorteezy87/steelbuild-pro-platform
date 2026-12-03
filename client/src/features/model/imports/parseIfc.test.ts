@@ -133,6 +133,49 @@ describe("real IFC4 parser proof", () => {
       imports.dispose();
     }
   });
+  it("leaves out a piece whose geometry is empty or damaged and still opens the rest of the model", () => {
+    // Exports from detailing software routinely carry a piece that tessellates to nothing. One such piece
+    // must not fail a whole model: here the first geometry comes back with no triangles.
+    const whole = parseIfc(api, bytes, 44, vi.fn());
+    let calls = 0;
+    const oneEmpty = new Proxy(api, {
+      get(target, prop, receiver) {
+        if (prop === "GetIndexArray")
+          return (...args: [number, number]) =>
+            calls++ === 0 ? new Uint32Array(0) : target.GetIndexArray(...args);
+        const value = Reflect.get(target, prop, receiver);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    const parsed = parseIfc(oneEmpty, bytes, 44, vi.fn());
+    expect(parsed.skippedGeometry).toBe(1);
+    expect(whole.skippedGeometry).toBe(0);
+    expect(parsed.batches.length).toBeGreaterThan(0);
+    const triangles = (b: typeof parsed) =>
+      b.batches.reduce((n, x) => n + x.position.length / 9, 0);
+    expect(triangles(parsed)).toBeLessThan(triangles(whole));
+    // Every element is still indexed, so the piece is listed even though it cannot be drawn.
+    expect(parsed.elements).toHaveLength(whole.elements.length);
+
+    // A geometry whose index count is not whole triangles, or that points past its vertices, is also left out.
+    for (const broken of [
+      new Uint32Array([0, 1]),
+      new Uint32Array([0, 1, 9_999_999]),
+    ]) {
+      let n = 0;
+      const api2 = new Proxy(api, {
+        get(target, prop, receiver) {
+          if (prop === "GetIndexArray")
+            return (...args: [number, number]) =>
+              n++ === 0 ? broken : target.GetIndexArray(...args);
+          const value = Reflect.get(target, prop, receiver);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+      expect(parseIfc(api2, bytes, 44, vi.fn()).skippedGeometry).toBe(1);
+    }
+  });
+
   it("rejects wrong formats and unsupported schemas before opening WASM models", () => {
     expect(() =>
       parseIfc(api, new TextEncoder().encode("not an IFC"), 1, () => {})

@@ -68,6 +68,7 @@ export function parseIfc(
       p = new THREE.Vector3(),
       n = new THREE.Vector3();
     let lastPercent = -1;
+    let skippedGeometry = 0;
     api.StreamAllMeshes(
       model,
       (mesh, i, total) => {
@@ -90,21 +91,38 @@ export function parseIfc(
               geometry.GetIndexData(),
               geometry.GetIndexDataSize()
             );
+            // A piece that tessellates to nothing, or whose triangles are damaged, is left out and counted.
+            // Real exports carry a few of these; one of them must not fail the whole model.
+            if (!indices.length || indices.length % 3) {
+              skippedGeometry++;
+              continue;
+            }
             const positions = new Float32Array(indices.length * 3),
               normals = new Float32Array(indices.length * 3);
             matrix.fromArray(placed.flatTransformation);
             normalMatrix.getNormalMatrix(matrix);
-            for (let k = 0; k < indices.length; k++) {
+            let sound = true;
+            for (let k = 0; k < indices.length && sound; k++) {
               const v = indices[k] * 6;
-              if (v + 5 >= vertices.length)
-                throw new Error("Damaged IFC mesh indices");
+              if (v + 5 >= vertices.length) {
+                sound = false;
+                break;
+              }
               p.set(vertices[v], vertices[v + 1], vertices[v + 2])
                 .applyMatrix4(matrix)
                 .toArray(positions, k * 3);
+              sound =
+                Number.isFinite(p.x) &&
+                Number.isFinite(p.y) &&
+                Number.isFinite(p.z);
               n.set(vertices[v + 3], vertices[v + 4], vertices[v + 5])
                 .applyMatrix3(normalMatrix)
                 .normalize()
                 .toArray(normals, k * 3);
+            }
+            if (!sound) {
+              skippedGeometry++;
+              continue;
             }
             builder.add(key, positions, normals, [
               placed.color.x,
@@ -174,6 +192,7 @@ export function parseIfc(
       elements,
       nodes,
       pieceBounds: builder.pieceBounds(),
+      skippedGeometry,
       meta: {
         schema: api.GetModelSchema(model),
         application,

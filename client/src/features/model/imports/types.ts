@@ -17,6 +17,8 @@ export type ParsedImport = {
   nodes: Record<string, string>;
   pieceBounds: [string, Bounds][];
   meta: ImportMeta;
+  /** IFC only: pieces left out of the picture because their geometry was empty or damaged. */
+  skippedGeometry?: number;
   /** GLB only: original UVs, vertex colours, texture maps and PBR materials. Never transferred by IFC workers. */
   display?: Object3D;
 };

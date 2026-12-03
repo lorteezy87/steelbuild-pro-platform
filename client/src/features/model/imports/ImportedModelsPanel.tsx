@@ -132,6 +132,13 @@ export function ImportedModelsPanel({
     }
     if (alive.current && !controller.signal.aborted) api.accept(row, parsed);
     else if (parsed.display) disposeImportDisplay(parsed.display);
+    // Said plainly, because a model that looks complete and is missing pieces is worse than one that says so.
+    const left = parsed.skippedGeometry ?? 0;
+    if (left && alive.current)
+      toast.warning(
+        `${left} piece${left === 1 ? " has" : "s have"} no usable 3D shape in this file and ${left === 1 ? "is" : "are"} not drawn. The rest of the model opened. Compare against the drawings before relying on the picture.`,
+        { duration: 15000 }
+      );
   };
   const upload = async () => {
     if (!file || !allowed) return;
