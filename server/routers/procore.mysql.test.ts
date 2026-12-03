@@ -209,6 +209,54 @@ const url = process.env.POSTING_TEST_MYSQL;
     expect(data.every(c => c.auth === "Bearer at-1")).toBe(true);
   });
 
+  it("imports an exported log on a job without a live link, and replaces it on the next import", async () => {
+    const row = (number: string, title: string) => ({
+      number,
+      title,
+      status: "Open",
+      dueDate: "2026-12-10",
+      ballInCourt: "  Jane   Architect ",
+      revision: null,
+    });
+    // The linked job reads from Procore itself.
+    await expect(
+      nick.importLog({ projectId: 1, kind: "rfi", records: [row("1", "A")] })
+    ).rejects.toThrow(/Unlink it/);
+    expect(
+      await nick.importLog({
+        projectId: 2,
+        kind: "rfi",
+        records: [row("1", "A"), row("2", "B")],
+      })
+    ).toEqual({ imported: 2 });
+    await nick.importLog({
+      projectId: 2,
+      kind: "submittal",
+      records: [row("7", "S")],
+    });
+    await nick.importLog({
+      projectId: 2,
+      kind: "rfi",
+      records: [row("3", "C")],
+    });
+    const job = await nick.job({ projectId: 2 });
+    expect(job.link).toBeNull();
+    expect(job.records.map(r => `${r.kind}:${r.number}`).sort()).toEqual([
+      "rfi:3",
+      "submittal:7",
+    ]);
+    expect(job.records[0]).toMatchObject({
+      ballInCourt: "Jane Architect",
+      url: null,
+    });
+    expect(job.imported?.rfi).toBeInstanceOf(Date);
+    await nick.clearImport({ projectId: 2, kind: "rfi" });
+    expect((await nick.job({ projectId: 2 })).records.map(r => r.kind)).toEqual(
+      ["submittal"]
+    );
+    await nick.clearImport({ projectId: 2, kind: "submittal" });
+  });
+
   it("disconnect revokes the sign-in and removes everything copied through it", async () => {
     expect(await nick.disconnect()).toEqual({ unlinkedJobs: 1 });
     expect(calls.some(c => c.url === "/oauth/revoke")).toBe(true);

@@ -29,8 +29,15 @@ import {
   saveTokens,
 } from "../services/procore/tokens";
 import { currentTenant, sharedHosting } from "../tenancy";
+import { MAX_IMPORT_ROWS } from "@shared/procoreImport";
 import { bad, zId } from "./_util";
 
+const importText = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .nullable()
+    .transform(v => v?.replace(/\s+/g, " ").trim() || null);
 const STATE_MINUTES = 10;
 const hash = (v: string) => createHash("sha256").update(v).digest("hex");
 
@@ -219,7 +226,6 @@ export const procoreRouter = router({
         .leftJoin(users, eq(users.id, procoreLinks.linkedByUserId))
         .where(eq(procoreLinks.projectId, input.projectId))
         .limit(1);
-      if (!link) return { available: !!c, link: null, records: [] };
       const rows = await d
         .select()
         .from(procoreRecords)
@@ -227,7 +233,18 @@ export const procoreRouter = router({
         .orderBy(asc(procoreRecords.kind), asc(procoreRecords.number));
       return {
         available: !!c,
-        link: { ...link, mine: link.linkedByUserId === ctx.user.id },
+        link: link
+          ? { ...link, mine: link.linkedByUserId === ctx.user.id }
+          : null,
+        // Without a live link the records came from an imported log: when each kind was last imported.
+        imported: link
+          ? null
+          : Object.fromEntries(
+              (["rfi", "submittal"] as const).map(kind => [
+                kind,
+                rows.find(r => r.kind === kind)?.syncedAt ?? null,
+              ])
+            ),
         records: rows.map(r => ({
           id: r.id,
           kind: r.kind,
@@ -240,7 +257,8 @@ export const procoreRouter = router({
           discipline: r.discipline,
           updatedAt: r.externalUpdatedAt,
           url:
-            c && PROCORE_KINDS.includes(r.kind as never)
+            // Imported rows carry no Procore id, so there is nothing to link to.
+            c && link && PROCORE_KINDS.includes(r.kind as never)
               ? procoreRecordUrl(
                   c.appBase,
                   link.procoreProjectId,
@@ -298,6 +316,96 @@ export const procoreRouter = router({
         .values({ projectId: input.projectId, ...values })
         .onDuplicateKeyUpdate({ set: values });
       return syncProject(input.projectId);
+    }),
+
+  /**
+   * Replace a job's RFI or submittal list with a log exported from Procore, for jobs where the general
+   * contractor has not installed the live connection. The whole list for that kind is replaced, so the newest
+   * export is always what shows.
+   */
+  importLog: protectedProcedure
+    .input(
+      z.object({
+        projectId: zId,
+        kind: z.enum(["rfi", "submittal"]),
+        records: z
+          .array(
+            z.object({
+              number: importText(64),
+              title: importText(500),
+              status: importText(64),
+              dueDate: z
+                .string()
+                .regex(/^\d{4}-\d{2}-\d{2}$/)
+                .nullable(),
+              ballInCourt: importText(255),
+              revision: importText(64),
+            })
+          )
+          .min(1)
+          .max(MAX_IMPORT_ROWS),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      await requireJobModule(ctx, input.projectId, "project.edit");
+      const d = await db();
+      const [linked] = await d
+        .select({ id: procoreLinks.id })
+        .from(procoreLinks)
+        .where(eq(procoreLinks.projectId, input.projectId))
+        .limit(1);
+      if (linked)
+        bad(
+          "This job reads from Procore directly. Unlink it before importing a log."
+        );
+      const syncedAt = new Date();
+      await d.transaction(async tx => {
+        await tx
+          .delete(procoreRecords)
+          .where(
+            and(
+              eq(procoreRecords.projectId, input.projectId),
+              eq(procoreRecords.kind, input.kind)
+            )
+          );
+        for (let i = 0; i < input.records.length; i += 200)
+          await tx.insert(procoreRecords).values(
+            input.records.slice(i, i + 200).map((r, n) => ({
+              ...r,
+              projectId: input.projectId,
+              kind: input.kind,
+              // Not a Procore id: the position in the file, which is all an export gives.
+              externalId: `i${i + n + 1}`,
+              discipline: null,
+              externalUpdatedAt: null,
+              syncedAt,
+            }))
+          );
+      });
+      return { imported: input.records.length };
+    }),
+
+  /** Remove an imported log from a job. */
+  clearImport: protectedProcedure
+    .input(z.object({ projectId: zId, kind: z.enum(["rfi", "submittal"]) }))
+    .mutation(async ({ ctx, input }) => {
+      await requireJobModule(ctx, input.projectId, "project.edit");
+      const d = await db();
+      const [linked] = await d
+        .select({ id: procoreLinks.id })
+        .from(procoreLinks)
+        .where(eq(procoreLinks.projectId, input.projectId))
+        .limit(1);
+      if (linked) bad("This job reads from Procore directly.");
+      await d
+        .delete(procoreRecords)
+        .where(
+          and(
+            eq(procoreRecords.projectId, input.projectId),
+            eq(procoreRecords.kind, input.kind)
+          )
+        );
+      return { ok: true };
     }),
 
   unlink: protectedProcedure

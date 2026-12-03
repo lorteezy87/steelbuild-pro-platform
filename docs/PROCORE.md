@@ -37,7 +37,23 @@ that job. Refresh runs on the button (once a minute at most) and every four hour
 **Removal:** unlinking a job, deleting a job, or a person disconnecting removes the copied records. Disconnect
 also asks Procore to revoke the sign-in.
 
-## Not verified against Procore yet
+## The general contractor has to install the app
 
-Field names in `records.ts` and the record links in `procoreRecordUrl` follow Procore's published API and have
-not been checked against a live sandbox project. Check them on the first sandbox connection.
+Confirmed in the sandbox on 2026-12-03: Procore answers 403 for a company's projects until that company's
+administrator installs the app (Company Admin > App Management). A subcontractor's own sign-in is not enough.
+The redirect address Procore must have on file is `https://<PLATFORM_HOST>/api/integrations/procore/callback`;
+on the hosted service PLATFORM_HOST is `start.steelbuild-pro.com`.
+
+## Import (no approval needed)
+
+A job that is not linked can import an RFI or submittal log exported from Procore as CSV or Excel
+(`shared/procoreImport.ts`). The file is read in the browser and only the mapped rows are sent. Headings are
+matched by meaning and shown before saving. Each import replaces that kind for the job. Imported rows have no
+link back to Procore. The heading lists were written from Procore's documented columns, not from a real
+export: check them against the first real file.
+
+## Verified against the Procore sandbox
+
+Sign-in, company and project lists, linking, and drawing revisions (number, title, discipline, revision,
+status). Not yet verified: RFI and submittal fields (the sandbox project had none) and the record links in
+`procoreRecordUrl`.
