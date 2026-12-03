@@ -124,6 +124,8 @@ export type ImportPreview = {
   skipped: number;
   /** Due dates that were present but could not be read. */
   unreadDates: number;
+  /** Rows marked private in Procore, left out: the job's field crew and other trades must not see them. */
+  privateRows: number;
   truncated: boolean;
   problem: string | null;
 };
@@ -138,6 +140,7 @@ export function readLog(kind: ImportKind, table: string[][]): ImportPreview {
     columns: empty,
     skipped: 0,
     unreadDates: 0,
+    privateRows: 0,
     truncated: false,
     problem,
   });
@@ -173,6 +176,16 @@ export function readLog(kind: ImportKind, table: string[][]): ImportPreview {
   const columns = { ...empty };
   for (const field of Object.keys(index) as ImportField[])
     if (index[field] >= 0) columns[field] = table[at][index[field]].trim();
+  // Procore's export carries a Private column when the project uses private items. Its heading is not a field
+  // we keep; it only decides which rows are left out.
+  const privateAt = table[at].findIndex(h =>
+    ["private", "is private", "private rfi", "private submittal"].includes(
+      norm(h)
+    )
+  );
+  const isPrivate = (row: string[]) =>
+    privateAt >= 0 &&
+    /^(yes|y|true|1|x|private|✓|✔)$/i.test((row[privateAt] ?? "").trim());
   const cell = (row: string[], field: ImportField, max: number) => {
     const i = index![field];
     const v = i >= 0 ? (row[i] ?? "").replace(/\s+/g, " ").trim() : "";
@@ -181,12 +194,17 @@ export function readLog(kind: ImportKind, table: string[][]): ImportPreview {
   const records: ImportedRecord[] = [];
   let skipped = 0,
     unreadDates = 0,
+    privateRows = 0,
     truncated = false;
   for (const row of table.slice(at + 1)) {
     const number = cell(row, "number", MAX.number),
       title = cell(row, "title", MAX.title);
     if (!number && !title) {
       skipped++;
+      continue;
+    }
+    if (isPrivate(row)) {
+      privateRows++;
       continue;
     }
     if (records.length >= MAX_IMPORT_ROWS) {
@@ -210,9 +228,12 @@ export function readLog(kind: ImportKind, table: string[][]): ImportPreview {
     columns,
     skipped,
     unreadDates,
+    privateRows,
     truncated,
     problem: records.length
       ? null
-      : "The file has headings but no rows under them.",
+      : privateRows
+        ? "Every row in the file is marked private in Procore, so none are copied."
+        : "The file has headings but no rows under them.",
   };
 }
