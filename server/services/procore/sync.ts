@@ -12,6 +12,9 @@ import {
 } from "./records";
 import { accessTokenFor } from "./tokens";
 
+/** A refusal written for the person who pressed Refresh, safe to show as it is. */
+export class SyncRefused extends Error {}
+
 const message = (error: unknown) =>
   (error instanceof Error ? error.message : String(error)).slice(0, 200);
 
@@ -21,17 +24,18 @@ const message = (error: unknown) =>
  */
 export async function syncProject(projectId: number) {
   const config = procoreConfig();
-  if (!config) throw new Error("Procore is not set up on this server.");
+  if (!config) throw new SyncRefused("Procore is not set up on this server.");
   const d = await db();
   const [link] = await d
     .select()
     .from(procoreLinks)
     .where(eq(procoreLinks.projectId, projectId))
     .limit(1);
-  if (!link) throw new Error("This job is not linked to a Procore project.");
+  if (!link)
+    throw new SyncRefused("This job is not linked to a Procore project.");
   // Two people pressing the button, or the button and the schedule, must not hammer Procore.
   if (link.lastSyncAt && Date.now() - link.lastSyncAt.getTime() < 60_000)
-    throw new Error(
+    throw new SyncRefused(
       "This job was refreshed from Procore less than a minute ago."
     );
   const counts: Partial<Record<ProcoreKind, number>> = {};

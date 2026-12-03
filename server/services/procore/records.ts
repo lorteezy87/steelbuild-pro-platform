@@ -57,6 +57,9 @@ export function toRecord(
   const r = obj(raw);
   const externalId = text(r?.id, 32);
   if (!r || !externalId) return null;
+  // A private RFI or submittal is meant for the people Procore names on it. It is read with one person's
+  // Procore sign-in but shown to the office staff of the whole job here, so it is never copied.
+  if (r.private === true) return null;
   const base = {
     kind,
     externalId,

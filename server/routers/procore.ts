@@ -22,7 +22,11 @@ import {
 } from "../services/procore/client";
 import { procoreConfig } from "../services/procore/config";
 import { PROCORE_KINDS, procoreRecordUrl } from "../services/procore/records";
-import { forgetProjects, syncProject } from "../services/procore/sync";
+import {
+  forgetProjects,
+  SyncRefused,
+  syncProject,
+} from "../services/procore/sync";
 import {
   accessTokenFor,
   readTokens,
@@ -31,6 +35,22 @@ import {
 import { currentTenant, sharedHosting } from "../tenancy";
 import { MAX_IMPORT_ROWS } from "@shared/procoreImport";
 import { bad, zId } from "./_util";
+import { seatKindOf } from "@shared/plans";
+import { TRPCError } from "@trpc/server";
+import type { User } from "../../drizzle/schema";
+
+/**
+ * Procore records stay with office staff. They are copied with the Procore access of the person who linked
+ * the job, so showing them to every field sign-in on the job would widen who sees the GC's RFIs and
+ * submittals well past what Procore allows.
+ */
+function officeOnly(user: User) {
+  if (seatKindOf(user) !== "office")
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Procore records are available to office staff on the job.",
+    });
+}
 
 const importText = (max: number) =>
   z
@@ -210,6 +230,7 @@ export const procoreRouter = router({
     .input(z.object({ projectId: zId }))
     .query(async ({ ctx, input }) => {
       await requireJobModule(ctx, input.projectId, "project.view");
+      officeOnly(ctx.user);
       const c = procoreConfig();
       const d = await db();
       const [link] = await d
@@ -275,6 +296,7 @@ export const procoreRouter = router({
     .input(z.object({ projectId: zId, companyId: zId, procoreProjectId: zId }))
     .mutation(async ({ ctx, input }) => {
       await requireJobModule(ctx, input.projectId, "project.edit");
+      officeOnly(ctx.user);
       const c = config();
       let company: { id: number; name: string } | undefined,
         project: { id: number; name: string } | undefined;
@@ -348,6 +370,7 @@ export const procoreRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       await requireJobModule(ctx, input.projectId, "project.edit");
+      officeOnly(ctx.user);
       const d = await db();
       const [linked] = await d
         .select({ id: procoreLinks.id })
@@ -390,6 +413,7 @@ export const procoreRouter = router({
     .input(z.object({ projectId: zId, kind: z.enum(["rfi", "submittal"]) }))
     .mutation(async ({ ctx, input }) => {
       await requireJobModule(ctx, input.projectId, "project.edit");
+      officeOnly(ctx.user);
       const d = await db();
       const [linked] = await d
         .select({ id: procoreLinks.id })
@@ -412,6 +436,7 @@ export const procoreRouter = router({
     .input(z.object({ projectId: zId }))
     .mutation(async ({ ctx, input }) => {
       await requireJobModule(ctx, input.projectId, "project.edit");
+      officeOnly(ctx.user);
       await forgetProjects([input.projectId]);
       return { ok: true };
     }),
@@ -420,10 +445,19 @@ export const procoreRouter = router({
     .input(z.object({ projectId: zId }))
     .mutation(async ({ ctx, input }) => {
       await requireJobModule(ctx, input.projectId, "project.view");
+      officeOnly(ctx.user);
       try {
         return await syncProject(input.projectId);
       } catch (error) {
-        return bad(error instanceof Error ? error.message : "Sync failed.");
+        // syncProject's own refusals are written for people; anything else is logged, not shown.
+        if (error instanceof SyncRefused) return bad(error.message);
+        console.error(
+          "[procore] refresh failed:",
+          (error as Error)?.name ?? "error"
+        );
+        return bad(
+          "The Procore refresh did not finish. Try again in a few minutes."
+        );
       }
     }),
 });

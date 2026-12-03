@@ -57,3 +57,13 @@ export: check them against the first real file.
 Sign-in, company and project lists, linking, and drawing revisions (number, title, discipline, revision,
 status). Not yet verified: RFI and submittal fields (the sandbox project had none) and the record links in
 `procoreRecordUrl`.
+
+## Who sees the copied records
+
+Records are read with the Procore sign-in of the person who linked the job, then shown on the job. To keep
+that from widening who sees the general contractor's records:
+
+- Private RFIs and submittals (Procore's "private" flag) are never copied.
+- The Procore tab, its records, and refresh, link, unlink and import are for office staff only:
+  administrators and people with Full or Logs Only access. Field sign-ins (Team Member, Timesheet Only)
+  do not see the tab, and the server refuses their requests.

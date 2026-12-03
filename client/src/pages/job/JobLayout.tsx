@@ -30,6 +30,7 @@ type Tab = {
   component: LazyExoticComponent<ComponentType>;
   priv?: string;
   fin?: boolean;
+  office?: boolean;
 };
 
 const TABS: Tab[] = [
@@ -92,6 +93,8 @@ const TABS: Tab[] = [
     key: "procore",
     label: "Procore",
     component: lazy(() => import("./Procore")),
+    // Office staff only: the records are copied with one person's Procore access (server/routers/procore.ts).
+    office: true,
   },
   {
     key: "documents",
@@ -185,7 +188,8 @@ export default function JobLayout({
     t =>
       (moduleAccess || t.key === "logs") &&
       (!t.fin || (canFinancials && onPlan("financials"))) &&
-      (t.key !== "model" || onPlan("model"))
+      (t.key !== "model" || onPlan("model")) &&
+      (!t.office || isAdmin || ref.me.accessType === "full")
   );
   const active = tabs.find(t => t.key === tabKey) ?? tabs[0];
   const Active = active.component;
