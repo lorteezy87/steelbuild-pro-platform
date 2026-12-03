@@ -12,6 +12,7 @@ import {
 } from "drizzle-orm/mysql-core";
 import { id, createdAt, updatedAt, day } from "./columns";
 import { tasks } from "./jobs";
+import type { ReviewFinding, ReviewedSheet } from "../../shared/drawingReview";
 
 /* ------------------------------------------------------------------ */
 /* Reports & dashboards                                                */
@@ -357,6 +358,32 @@ export const drawingSetIssues = mysqlTable(
   t => [uniqueIndex("dsi_set_number").on(t.setId, t.number)]
 );
 export type DrawingSetIssue = typeof drawingSetIssues.$inferSelect;
+
+/**
+ * Drawing reviews by the assistant (F16, migration 0036): which sheets were read and what was found. Findings are
+ * kept as one JSON list (see shared/drawingReview.ts); a finding turned into an RFI draft records the log item's id.
+ */
+export const drawingReviews = mysqlTable(
+  "drawing_reviews",
+  {
+    id: id(),
+    projectId: int("projectId").notNull(),
+    userId: int("userId").notNull(),
+    title: varchar("title", { length: 255 }).notNull(),
+    /** unknown | approval | fabrication | erection | contract */
+    stage: varchar("stage", { length: 16 }).default("unknown").notNull(),
+    focus: varchar("focus", { length: 1000 }),
+    sheets: json("sheets").$type<ReviewedSheet[]>().notNull(),
+    findings: json("findings").$type<ReviewFinding[]>().notNull(),
+    summary: text("summary"),
+    model: varchar("model", { length: 64 }),
+    costUsd: double("costUsd").default(0).notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  t => [index("drw_review_project").on(t.projectId, t.createdAt)]
+);
+export type DrawingReview = typeof drawingReviews.$inferSelect;
 
 /** The three title-block boxes (sheet no., title, revision) per job, as fractions of the page. */
 export type TbRect = { x: number; y: number; w: number; h: number };

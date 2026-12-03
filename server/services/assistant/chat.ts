@@ -50,6 +50,23 @@ export async function monthSpend(month: string) {
   return Math.round(Number(r?.usd ?? 0) * 100) / 100;
 }
 
+/** Today, the month and its spend so far; throws when this month's stop is reached. */
+export async function assertBudget(c: AssistantConfig) {
+  const today = await orgToday();
+  const month = today.slice(0, 7);
+  const spent = await monthSpend(month);
+  // A server-wide setting of 0 means "no app-side stop"; a plan allowance of 0 means none.
+  if (
+    (c.budgetFromPlan || c.monthlyBudgetUsd > 0) &&
+    spent >= c.monthlyBudgetUsd
+  )
+    throw new AssistantError(
+      "budget",
+      `This month's assistant budget ($${c.monthlyBudgetUsd.toFixed(0)}) is used up (about $${spent.toFixed(2)}). It resets on the 1st${c.budgetFromPlan ? "; a higher plan raises it" : ", or raise ASSISTANT_MONTHLY_BUDGET_USD"}.`
+    );
+  return { today, month, spent };
+}
+
 /**
  * The fixed part of the system prompt: who the assistant is and the rules. Identical on every request, so it is
  * cached. Anything that changes per person, per day or per job goes in buildContext instead.
@@ -66,7 +83,7 @@ export function buildInstructions(a: { webSearch: boolean }) {
       a.webSearch
         ? "   - About the world right now, or anything you are unsure of (weather at a site, current code editions, product data, suppliers, phone numbers, news, prices): use web_search, then cite the sources."
         : "   - About the world right now (weather, current prices, news): you have no web access here; say so and give what you know with its limits.",
-      "2. Read documents: read_drawing reads the text on a drawing sheet's PDF and read_document reads job documents (contract, specs, letters, spreadsheets). Use `search` to find a piece mark, clause or term. You read text only: you cannot see linework, and a scanned sheet has no text.",
+      "2. Read documents: read_drawing reads the text on a drawing sheet's PDF and read_document reads job documents (contract, specs, letters, spreadsheets). Use `search` to find a piece mark, clause or term. You read text only: you cannot see linework, and a scanned sheet has no text. For a full conflict check of a set of sheets (which also looks at the linework), the user runs Drawings → Assistant review; drawing_reviews reads its saved findings and which were drafted as RFIs.",
       "3. Analyze: compare jobs, find what is slipping, reconcile numbers, build look-aheads, spot conflicts between drawings, deliveries, crew and equipment. Make as many lookups as the question needs. Use calculate for any arithmetic you report.",
       "4. Draft paste-ready documents from the job's real data: RFIs, delay and change order notices, change order requests, backcharge letters, daily and weekly reports, meeting agendas and minutes, look-ahead narratives, emails to the GC, fabricator, detailer or crew, pay application cover notes, toolbox talks. Put the draft in a fenced block so it can be copied whole. Fill in job number, names, dates, sheet numbers and quantities from lookups; where a fact is missing write [BRACKETED PLACEHOLDER] instead of inventing it.",
       "5. Keep notes in memory (remember, resolve_watch, forget) when asked.",
@@ -192,18 +209,7 @@ export async function runChat(
       "forbidden",
       "The assistant is not turned on for your account."
     );
-  const today = await orgToday();
-  const month = today.slice(0, 7);
-  const spent = await monthSpend(month);
-  // A server-wide setting of 0 means "no app-side stop"; a plan allowance of 0 means none.
-  if (
-    (c.budgetFromPlan || c.monthlyBudgetUsd > 0) &&
-    spent >= c.monthlyBudgetUsd
-  )
-    throw new AssistantError(
-      "budget",
-      `This month's assistant budget ($${c.monthlyBudgetUsd.toFixed(0)}) is used up (about $${spent.toFixed(2)}). It resets on the 1st${c.budgetFromPlan ? "; a higher plan raises it" : ", or raise ASSISTANT_MONTHLY_BUDGET_USD"}.`
-    );
+  const { today, month, spent } = await assertBudget(c);
 
   const timezone =
     (

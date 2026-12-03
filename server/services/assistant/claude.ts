@@ -29,11 +29,30 @@ export type ServerBlock = {
   [key: string]: unknown;
 };
 export type ResponseBlock = TextBlock | ToolUseBlock | ServerBlock;
+/** A PDF or page image sent for the model to look at (drawing review). */
+export type FileBlock =
+  | {
+      type: "document";
+      source: { type: "base64"; media_type: "application/pdf"; data: string };
+      title?: string;
+      cache_control?: { type: "ephemeral" };
+    }
+  | {
+      type: "image";
+      source: {
+        type: "base64";
+        media_type: "image/jpeg" | "image/png" | "image/webp";
+        data: string;
+      };
+      cache_control?: { type: "ephemeral" };
+    };
 export type ClaudeMessage = {
   role: "user" | "assistant";
   content:
     | string
-    | Array<TextBlock | ToolUseBlock | ToolResultBlock | ServerBlock>;
+    | Array<
+        TextBlock | ToolUseBlock | ToolResultBlock | ServerBlock | FileBlock
+      >;
 };
 export type ClaudeTool = {
   name: string;
@@ -81,6 +100,11 @@ export async function callClaude(
     system: string | SystemBlock[];
     messages: ClaudeMessage[];
     tools?: Array<ClaudeTool | ServerTool>;
+    /** Force one tool (structured answers). */
+    tool_choice?: { type: "tool"; name: string } | { type: "auto" };
+    /** Overrides for long single calls (drawing review). */
+    maxTokens?: number;
+    timeoutMs?: number;
   },
   fetchImpl: typeof fetch = fetch
 ): Promise<ClaudeResponse> {
@@ -99,13 +123,14 @@ export async function callClaude(
       },
       body: JSON.stringify({
         model: c.model,
-        max_tokens: c.maxOutputTokens,
+        max_tokens: body.maxTokens ?? c.maxOutputTokens,
         cache_control: { type: "ephemeral" },
         system: body.system,
         messages: body.messages,
         tools: body.tools,
+        ...(body.tool_choice ? { tool_choice: body.tool_choice } : {}),
       }),
-      signal: AbortSignal.timeout(120_000),
+      signal: AbortSignal.timeout(body.timeoutMs ?? 120_000),
     });
   let res = await send();
   if (res.status === 529 || res.status >= 500) {

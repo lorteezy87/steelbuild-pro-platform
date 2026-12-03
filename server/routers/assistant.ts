@@ -13,6 +13,15 @@ import {
   withCompanyBudget,
 } from "../services/assistant/config";
 import {
+  deleteReview,
+  draftRfis,
+  getReview,
+  listReviews,
+  runDrawingReview,
+  setFindingStatus,
+} from "../services/assistant/drawingReview";
+import { MAX_REVIEW_SHEETS, REVIEW_STAGES } from "@shared/drawingReview";
+import {
   forget,
   forgetAllMine,
   listVisible,
@@ -87,6 +96,49 @@ export const assistantRouter = router({
         });
       return runChat(ctx, input).catch(asTrpc);
     }),
+
+  /** Drawing review (F16): read sheets, flag conflicts, draft RFIs into the log in Draft for the PM to review. */
+  review: router({
+    start: assistantProcedure
+      .input(
+        z.object({
+          projectId: zId,
+          sheetIds: z.array(zId).min(1).max(MAX_REVIEW_SHEETS),
+          stage: z
+            .enum(Object.keys(REVIEW_STAGES) as [keyof typeof REVIEW_STAGES])
+            .default("unknown"),
+          focus: z.string().max(1000).nullable().optional(),
+          visual: z.boolean().default(true),
+        })
+      )
+      .mutation(({ ctx, input }) => runDrawingReview(ctx, input).catch(asTrpc)),
+    list: assistantProcedure
+      .input(z.object({ projectId: zId }))
+      .query(({ ctx, input }) => listReviews(ctx, input.projectId)),
+    get: assistantProcedure
+      .input(z.object({ id: zId }))
+      .query(({ ctx, input }) => getReview(ctx, input.id)),
+    setFinding: assistantProcedure
+      .input(
+        z.object({
+          reviewId: zId,
+          findingId: zId,
+          status: z.enum(["open", "dismissed"]),
+        })
+      )
+      .mutation(({ ctx, input }) => setFindingStatus(ctx, input)),
+    draftRfis: assistantProcedure
+      .input(
+        z.object({
+          reviewId: zId,
+          findingIds: z.array(zId).min(1).max(40),
+        })
+      )
+      .mutation(({ ctx, input }) => draftRfis(ctx, input)),
+    remove: assistantProcedure
+      .input(z.object({ id: zId }))
+      .mutation(({ ctx, input }) => deleteReview(ctx, input.id)),
+  }),
 
   memory: router({
     list: assistantProcedure

@@ -244,7 +244,7 @@ const missingFile: FileText = {
 };
 
 /** The file's bytes from wherever this deployment keeps files, or the reason it cannot be read. */
-async function storedBytes(fileKey: string): Promise<Buffer | FileText> {
+export async function storedBytes(fileKey: string): Promise<Buffer | FileText> {
   // Shared hosting: the company's private files, on disk or in object storage.
   if (sharedHosting()) {
     const stored = await privateStorageBytes(fileKey, MAX_FILE_BYTES);
