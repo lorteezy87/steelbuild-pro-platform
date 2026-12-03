@@ -1,9 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import mysql, { type Pool } from "mysql2/promise";
 import { drizzle } from "drizzle-orm/mysql2";
-import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
+import { readFileSync, readdirSync } from "node:fs";
 
 const state = vi.hoisted(() => ({ d: null as any }));
 vi.mock("../db", () => ({ db: async () => state.d }));
@@ -46,10 +44,8 @@ const url = process.env.POSTING_TEST_MYSQL;
       PROCORE_BASE_URL: "https://sandbox.procore.com",
       PROCORE_REDIRECT_URI:
         "https://steelbuild-pro.com/api/integrations/procore/callback",
-      CONTROL_SECRET_KEY_FILE: path.join(
-        mkdtempSync(path.join(tmpdir(), "pc-")),
-        "key"
-      ),
+      // A key from configuration: the test must not depend on a writable data directory.
+      CONTROL_SECRET_KEY: "test-only-control-key-0123456789abcdef",
     });
     delete process.env.SHARED_HOSTING;
     setProcoreFetch(async (input, init) => {
@@ -107,6 +103,7 @@ const url = process.env.POSTING_TEST_MYSQL;
   }, 60_000);
   afterAll(async () => {
     setProcoreFetch(null);
+    delete process.env.CONTROL_SECRET_KEY;
     await pool?.end();
     if (admin) {
       await admin.query(`DROP DATABASE ${name}`);
