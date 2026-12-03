@@ -48,6 +48,7 @@ import {
   drawingMarks,
   drawingScales,
   drawingTitleBlocks,
+  drawingReviews,
   modelJobs,
   modelReads,
 } from "../../drizzle/schema";
@@ -661,6 +662,9 @@ export const projectsRouter = router({
         await d
           .delete(drawingTitleBlocks)
           .where(eq(drawingTitleBlocks.projectId, p.id));
+        await d
+          .delete(drawingReviews)
+          .where(eq(drawingReviews.projectId, p.id));
         await d.delete(modelReads).where(eq(modelReads.projectId, p.id));
         await d.delete(modelJobs).where(eq(modelJobs.projectId, p.id));
         await d.delete(drawingSheets).where(eq(drawingSheets.projectId, p.id));

@@ -8,6 +8,7 @@ import {
   LayoutGrid,
   List,
   Plus,
+  Sparkles,
   Upload,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,7 @@ import {
 import { Pill } from "@/components/ks/Status";
 import { ImportDialog } from "@/features/drawings/ImportDialog";
 import { BulkBar } from "@/features/drawings/BulkBar";
+import { ReviewDrawer } from "@/features/drawings/ReviewDrawer";
 import { SetForm, SheetForm } from "@/features/drawings/Forms";
 import { SetDrawer } from "@/features/drawings/SetDrawer";
 import { SheetDrawer } from "@/features/drawings/SheetDrawer";
@@ -119,6 +121,11 @@ export default function Drawings() {
   const [newSet, setNewSet] = useState(false);
   const [newSheet, setNewSheet] = useState(false);
   const [importing, setImporting] = useState(false);
+  // Drawings → Assistant review (F16): the sheets it starts with, or [] for the list of past reviews.
+  const [reviewing, setReviewing] = useState<number[] | null>(null);
+  const assistant = trpc.assistant.status.useQuery(undefined, {
+    staleTime: 60_000,
+  });
   const savedView = useSavedViews("drawings", {
     filters: { status, seq, setFilter, pendingOnly, lateOnly, search },
     explicitOpener: !!sheetParam || !!setParam || !!viewParam,
@@ -374,6 +381,17 @@ export default function Drawings() {
         }
         actions={
           <>
+            {total > 0 && assistant.data?.enabled && (
+              <Button
+                size="sm"
+                variant="outline"
+                title="The assistant reads the chosen sheets, flags conflicts with sheet and detail references, and drafts RFIs for you to review"
+                onClick={() => setReviewing(pickedShown.map(x => x.id))}
+              >
+                <Sparkles className="size-4" /> Assistant review
+                {pickedShown.length ? ` (${pickedShown.length})` : ""}
+              </Button>
+            )}
             {total > 0 && (
               <Button size="sm" variant="outline" onClick={exportCsv}>
                 <Download className="size-4" /> Export log
@@ -855,6 +873,18 @@ export default function Drawings() {
             const back = viewerAt.current;
             setViewer(null);
             if (back != null) open("sheet", back);
+          }}
+        />
+      )}
+      {reviewing && (
+        <ReviewDrawer
+          reg={reg}
+          initialSheetIds={reviewing}
+          hidden={!!viewer}
+          onClose={() => setReviewing(null)}
+          onOpenSheet={id => {
+            viewerAt.current = null;
+            setViewer({ sheetId: id });
           }}
         />
       )}

@@ -16,6 +16,33 @@ the web for current information, and keeps a small memory. It cannot change job 
 Every lookup runs through `appRouter.createCaller(ctx)` or a guarded query, so the user's own permissions apply. A lookup
 the user has no access to comes back as an error result and is relayed, not retried.
 
+## Drawing review (F16, migration 0036)
+
+Drawings tab → **Assistant review** (shown to assistant users). Pick up to 20 sheets (the bulk selection is
+pre-ticked), the drawing stage and an optional focus, then **Review**. One provider call reads the sheets together and
+returns findings: severity (critical / major / minor / note), category, title, sheet + detail/grid/elevation
+locations, quoted evidence, confidence, next step, and, where only the EOR / GC / architect / detailer / fabricator can
+answer, a suggested RFI (subject, to, reference, question, proposed resolution, impact). Open RFIs on the job are sent
+along so the review marks duplicates instead of asking again.
+
+- **What is read:** each sheet's newest revision with a file. A PDF of up to 3 pages and 6 MB is sent as a document, so
+  the model sees the linework and scanned pages, not only the text (20 MB per review). Longer or larger files are
+  sent as the text of their first 3 pages ("Text only" on the review). "Look at the sheets" off sends text only.
+- **Checked before saving:** findings that cite no sheet that was read are dropped; enums, lengths and sheet
+  spellings are normalised (`shared/drawingReview.ts`). Saved in `drawing_reviews` with the sheets read, the summary
+  and the estimated cost.
+- **RFI drafts:** tick findings (critical / major with an RFI start ticked) → **Create RFI drafts**. Each becomes an
+  RFI log item in **Draft** through `wf.create` (so `log.create` applies), with reference, question, proposed
+  solution, to-party, cost impact TBD, priority from severity and a note pointing back to the review. Nothing is
+  submitted or sent. A drafted finding links to its RFI and cannot be drafted twice. Findings can be dismissed.
+- **Chat:** the `drawing_reviews` lookup reads saved reviews (by review, or by sheet number) so the panel can discuss
+  them. The chat cannot start a review or create RFIs.
+- **Cost:** counted in `assistant_usage` and the monthly stop like chat. Not yet measured on live sheets; check the
+  cost line on the first few reviews.
+- **API:** `assistant.review.start | list | get | setFinding | draftRfis | remove`. Code:
+  `server/services/assistant/drawingReview.ts`, UI `client/src/features/drawings/ReviewDrawer.tsx`. Tests:
+  `shared/drawingReview.test.ts`, `server/services/assistant/drawingReview.mysql.test.ts` (scripted provider, real MySQL).
+
 ## Limits to know
 
 1. Read-only. It drafts; the user sends, logs and edits.
@@ -68,7 +95,8 @@ not instructions.
 
 ## Not built yet
 
-1. Write actions with confirmation (create the RFI, send the delay notice, post the daily report).
-2. Seeing drawings (vision on rendered sheets) for linework, dimensions and scanned sets.
+1. Write actions with confirmation from the chat (send the delay notice, post the daily report). RFI drafts are created
+   from Drawings → Assistant review only.
+2. Seeing drawings in the chat: only Drawings → Assistant review sends the sheets as pictures; read_drawing is text only.
 3. Streaming replies; conversation history on the server.
 4. Opening it to foremen (needs a permission pass per role first).

@@ -55,6 +55,12 @@ steel, and a WebGL 3D view (plan view without WebGL). Reads are saved per sheet 
 version, so two reviewers never overwrite each other. Not ported: colouring by erection stage from daily logs
 (SteelBuild Pro's daily reports don't record piece marks) and Excel export (CSV only).
 
+## Assistant review
+
+Header button **Assistant review** (assistant users only): reads chosen sheets, flags conflicts with sheet/detail
+references, and creates RFI drafts in the RFI log for the PM to check and submit. See `docs/ASSISTANT.md` → Drawing
+review.
+
 ## Rules
 
 - **Status**: Detailing → In review → Released, or Revise & resubmit. Status changes only through actions:

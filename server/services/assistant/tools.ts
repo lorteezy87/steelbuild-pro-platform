@@ -9,6 +9,7 @@ import {
 import { db } from "../../db";
 import type { TrpcContext } from "../../_core/context";
 import { requireJobModule } from "../../security/guard";
+import { matchesSheet } from "@shared/drawingReview";
 import { calculate } from "./calc";
 import type { ClaudeTool, ServerTool } from "./claude";
 import type { AssistantConfig } from "./config";
@@ -630,6 +631,42 @@ const LOOKUPS: Lookup[] = [
           `${s.sheetNumber ?? ""} ${s.title ?? ""}`.toLowerCase().includes(q)
       );
       return { sheetCount: sheets.length, sheets };
+    },
+  },
+  {
+    name: "drawing_reviews",
+    label: "Drawing reviews",
+    description:
+      "Saved drawing reviews on the job (run from Drawings → Assistant review): which sheets were read, findings with sheet/detail references, severity, suggested RFIs and which were drafted into the RFI log. Without reviewId: the list of reviews. With reviewId: that review's findings. With sheetNumber: findings about that sheet across reviews. You cannot start a review or create RFIs; tell the user to use Drawings → Assistant review.",
+    properties: {
+      ...job,
+      reviewId: { type: "integer" },
+      sheetNumber: { type: "string" },
+    },
+    run: async ({ api, input, pid }) => {
+      if (input.reviewId != null)
+        return api.assistant.review.get({
+          id: int(input.reviewId, "reviewId"),
+        });
+      const reviews = await api.assistant.review.list({ projectId: pid() });
+      const sheet = str(input.sheetNumber, 64);
+      if (sheet)
+        return reviews.flatMap(r =>
+          r.findings
+            .filter(f => matchesSheet(f, sheet))
+            .map(f => ({ reviewId: r.id, reviewedAt: r.createdAt, ...f }))
+        );
+      return reviews.map(r => ({
+        id: r.id,
+        title: r.title,
+        createdAt: r.createdAt,
+        by: r.userName,
+        summary: r.summary,
+        sheets: r.sheets.map(
+          x => `${x.sheetNumber} R${x.revision ?? "?"} (${x.mode})`
+        ),
+        counts: r.counts,
+      }));
     },
   },
   {
