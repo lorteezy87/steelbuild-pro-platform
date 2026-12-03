@@ -55,6 +55,7 @@ import {
   sec,
 } from "../security/guard";
 import { emit, logActivity, notify } from "../services/events";
+import { siteWeather, SiteWeatherError } from "../services/siteWeather";
 import { bad, getProjectOr404, round2, zDay, zId, zText } from "./_util";
 import { assertTimeUnlocked } from "./time";
 
@@ -145,6 +146,19 @@ export const dailyReportsRouter = router({
     }),
 
   /** Submitted reports awaiting approval on jobs where the user holds dailyreport.approve. */
+  /** Current weather at the job's site address, to fill a new report (see siteWeather.ts). */
+  siteWeather: protectedProcedure
+    .input(z.object({ projectId: zId }))
+    .mutation(async ({ ctx, input }) => {
+      await requireJobModule(ctx, input.projectId, "dailyreport.create");
+      const job = await getProjectOr404(input.projectId);
+      try {
+        return await siteWeather(job.siteAddress);
+      } catch (error) {
+        if (error instanceof SiteWeatherError) bad(error.message);
+        bad("The weather service did not answer. Try again in a minute.");
+      }
+    }),
   pending: protectedProcedure.query(async ({ ctx }) => {
     const d = await db();
     const s = await sec(ctx);

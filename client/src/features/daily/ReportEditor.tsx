@@ -1,5 +1,6 @@
 import { PRINT_TAB } from "@/lib/links";
 import { useEffect, useState } from "react";
+import { CloudSun } from "lucide-react";
 import { toast } from "sonner";
 import { CommentsPanel } from "@/components/ks/Collab";
 import {
@@ -216,6 +217,32 @@ function ReportForm({
       setBusy(false);
     }
   };
+  const siteWeather = trpc.daily.siteWeather.useMutation();
+  const [weatherNote, setWeatherNote] = useState("");
+  const fillWeather = async (quiet: boolean) => {
+    try {
+      const now = await siteWeather.mutateAsync({ projectId });
+      // Never overwrite what the foreman already typed unless they asked for it.
+      setHead(h => ({
+        ...h,
+        weather: quiet && h.weather ? h.weather : now.weather,
+        temperature: quiet && h.temperature ? h.temperature : now.temperature,
+      }));
+      setWeatherNote(
+        `From weather station ${now.station}. Edit if the site differs.`
+      );
+    } catch (error) {
+      if (quiet) setWeatherNote("");
+      else setWeatherNote(errMsg(error));
+    }
+  };
+  // A new report for today starts with the current weather at the site.
+  const isNewToday = !data && canCreate && head.reportDate === today;
+  useEffect(() => {
+    if (isNewToday && navigator.onLine) void fillWeather(true);
+    // Once, when the form opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const save = trpc.daily.save.useMutation();
   const submit = trpc.daily.submit.useMutation();
   const approve = trpc.daily.approve.useMutation();
@@ -479,6 +506,27 @@ function ReportForm({
             placeholder="85°F"
           />
         </Field>
+        {editable && head.reportDate === today && (
+          <div className="flex flex-wrap items-center gap-2 sm:col-span-4">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={siteWeather.isPending}
+              onClick={() => void fillWeather(false)}
+            >
+              <CloudSun className="size-3.5" />
+              {siteWeather.isPending
+                ? "Getting weather…"
+                : "Fill weather from the site"}
+            </Button>
+            {weatherNote && (
+              <span role="status" className="text-xs text-muted-foreground">
+                {weatherNote}
+              </span>
+            )}
+          </div>
+        )}
       </fieldset>
       {taskQuery.error && <ErrorState error={taskQuery.error} />}
       <ReportLines
