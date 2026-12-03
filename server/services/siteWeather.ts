@@ -49,25 +49,38 @@ type Place = { lat: number; lon: number; stations: string };
 /**
  * Map coordinates written into the site address, for job sites with no street number: "33.6123, -112.2345",
  * "33.6123 N 112.2345 W", or a map link such as ".../@33.6123,-112.2345,17z". Four or more decimal places
- * are required, so a street or suite number is never mistaken for a position. United States and territories
- * only, since the weather service covers no more.
+ * are required, so a street or suite number is never mistaken for a position. The 50 states, Puerto Rico and
+ * the US Virgin Islands are west longitude; Guam and the Northern Mariana Islands need an "E"
+ * ("13.4443 N 144.7937 E"). Anywhere else is refused, since the weather service covers no more.
  */
 export function coordinatesIn(
   address: string
 ): { lat: number; lon: number } | null {
+  // Whitespace runs are collapsed and the text capped first: the pattern then runs in linear time on any
+  // address, however it was padded (a 2,000-character site address once stalled the server here).
+  const text = address.slice(0, 2000).replace(/\s+/g, " ");
   const match =
-    /(-?\d{1,2}\.\d{4,})\s*°?\s*([NS])?\s*[,\s]\s*(-?\d{1,3}\.\d{4,})\s*°?\s*([EW])?/i.exec(
-      address
+    /(-?\d{1,2}\.\d{4,}) ?°? ?([NS])? ?[, ] ?(-?\d{1,3}\.\d{4,}) ?°? ?([EW])?/i.exec(
+      text
     );
   if (!match) return null;
   let lat = Number(match[1]),
     lon = Number(match[3]);
-  if (match[2]?.toUpperCase() === "S") lat = -Math.abs(lat);
-  if (match[4]?.toUpperCase() === "W") lon = -Math.abs(lon);
-  // Written without a sign or a W, a US longitude is still west.
-  if (lon > 0 && !match[4]) lon = -lon;
-  const inUs = lat >= 13 && lat <= 72 && lon >= -180 && lon <= -64;
-  return inUs
+  const ns = match[2]?.toUpperCase(),
+    ew = match[4]?.toUpperCase();
+  if (ns === "S") lat = -Math.abs(lat);
+  if (ew === "W") lon = -Math.abs(lon);
+  if (ew === "E") lon = Math.abs(lon);
+  // Written without a sign or a letter, a US longitude is west.
+  if (lon > 0 && !ew) lon = -lon;
+  const inBox = (s: number, n: number, w: number, e: number) =>
+    lat >= s && lat <= n && lon >= w && lon <= e;
+  const covered =
+    inBox(24, 72, -180, -66) || // the lower 48 and Alaska
+    inBox(18, 23, -161, -154) || // Hawaii
+    inBox(17, 19, -68, -64) || // Puerto Rico and the Virgin Islands
+    inBox(13, 21, 144, 147); // Guam and the Northern Marianas
+  return covered
     ? { lat: Number(lat.toFixed(4)), lon: Number(lon.toFixed(4)) }
     : null;
 }

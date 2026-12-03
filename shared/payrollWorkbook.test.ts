@@ -232,4 +232,60 @@ describe("payroll workbook", () => {
     const totals = [summary, byJob, detail].map(s => s.total?.at(-1));
     expect(new Set(totals).size).toBe(1);
   });
+
+  it("never pays hours on a removed code as straight time", () => {
+    const withGone = [
+      ...entries,
+      {
+        userId: 2,
+        projectId: 10,
+        timeCodeId: 99,
+        entryDate: "2026-12-03",
+        hours: 2,
+      },
+    ];
+    const rows = buildRoster({
+      days,
+      workers,
+      entries: withGone,
+      elsewhere: [],
+      overtimeId: 2,
+    }).rows;
+    const [summary] = buildPayrollWorkbook({
+      company: "FM Steel",
+      days,
+      rows,
+      entries: withGone,
+      jobs: [{ id: 10, code: "26-006", name: "CAMI" }],
+      codes,
+      regularId: 1,
+      overtimeId: 2,
+      preparedBy: "Nick",
+      preparedOn: "2026-12-02",
+    });
+    expect(summary.header.at(-3)).toBe("Unknown code (check rate)");
+    const plain = buildPayrollWorkbook({
+      company: "FM Steel",
+      days,
+      rows: buildRoster({
+        days,
+        workers,
+        entries,
+        elsewhere: [],
+        overtimeId: 2,
+      }).rows,
+      entries,
+      jobs: [{ id: 10, code: "26-006", name: "CAMI" }],
+      codes,
+      regularId: 1,
+      overtimeId: 2,
+      preparedBy: "Nick",
+      preparedOn: "2026-12-02",
+    })[0];
+    // The two hours sit in their own column, not added to anyone's Regular.
+    const regularAt = summary.header.indexOf("Regular");
+    expect(summary.rows.map(r => r[regularAt])).toEqual(
+      plain.rows.map(r => r[plain.header.indexOf("Regular")])
+    );
+  });
 });

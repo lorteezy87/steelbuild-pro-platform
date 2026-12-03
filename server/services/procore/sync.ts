@@ -1,9 +1,10 @@
 import { and, eq, inArray, isNull, lt, notInArray, or, sql } from "drizzle-orm";
 import { procoreLinks, procoreRecords } from "../../../drizzle/schema";
 import { db } from "../../db";
-import { procoreList } from "./client";
+import { ProcoreError, procoreList } from "./client";
 import { procoreConfig } from "./config";
 import {
+  privateIds,
   PROCORE_KINDS,
   PROCORE_PATHS,
   toRecord,
@@ -15,8 +16,22 @@ import { accessTokenFor } from "./tokens";
 /** A refusal written for the person who pressed Refresh, safe to show as it is. */
 export class SyncRefused extends Error {}
 
-const message = (error: unknown) =>
-  (error instanceof Error ? error.message : String(error)).slice(0, 200);
+/**
+ * What the office sees when part of a refresh fails. Procore's own refusals (expired sign-in, no access) are
+ * written for people and shown as they are; anything else (a database or code fault) is logged here and
+ * replaced with a plain line, so internal detail never reaches the job's Procore page.
+ */
+const message = (error: unknown) => {
+  if (error instanceof ProcoreError || error instanceof SyncRefused)
+    return error.message.slice(0, 200);
+  console.error(
+    "[procore] refresh step failed:",
+    error instanceof Error
+      ? `${error.name}: ${error.message}`.slice(0, 300)
+      : "unknown"
+  );
+  return "Not read this time; try again in a few minutes.";
+};
 
 /**
  * Refresh one job's copy of its Procore RFIs, submittals and drawings. Each kind stands alone: a tool the
@@ -54,7 +69,7 @@ export async function syncProject(projectId: number) {
         const records = rows
           .map(r => toRecord(kind, r))
           .filter((r): r is ProcoreRecord => !!r);
-        await store(projectId, kind, records, !truncated);
+        await store(projectId, kind, records, !truncated, privateIds(rows));
         counts[kind] = records.length;
         if (truncated)
           problems.push(`${kind}: only the first ${records.length} were read`);
@@ -81,7 +96,9 @@ async function store(
   projectId: number,
   kind: ProcoreKind,
   records: ProcoreRecord[],
-  complete: boolean
+  complete: boolean,
+  /** Items Procore now marks private. Copies kept from before are removed even on a partial read. */
+  hidden: string[] = []
 ) {
   const d = await db();
   const syncedAt = new Date();
@@ -108,6 +125,16 @@ async function store(
         ),
       });
   }
+  if (hidden.length)
+    await d
+      .delete(procoreRecords)
+      .where(
+        and(
+          eq(procoreRecords.projectId, projectId),
+          eq(procoreRecords.kind, kind),
+          inArray(procoreRecords.externalId, hidden)
+        )
+      );
   // Gone from Procore means gone here, but only when the whole list was read.
   if (!complete) return;
   const keep = records.map(r => r.externalId);

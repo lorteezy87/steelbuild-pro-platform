@@ -204,4 +204,26 @@ describe("site weather for the daily report", () => {
       weather: "Clear",
     });
   });
+
+  it("reads Guam and the Northern Marianas only with an E", () => {
+    expect(coordinatesIn("13.4443 N 144.7937 E")).toEqual({
+      lat: 13.4443,
+      lon: 144.7937,
+    });
+    // Without the E it would be read as west, in open ocean: refused rather than guessed.
+    expect(coordinatesIn("13.4443, 144.7937")).toBeNull();
+  });
+
+  it("stays fast on a padded address", () => {
+    const padded = "33.6123" + " ".repeat(2000) + "x" + "\t".repeat(2000);
+    const started = performance.now();
+    expect(coordinatesIn(padded)).toBeNull();
+    expect(coordinatesIn("33.6123" + " ".repeat(1500) + ", -112.2345")).toEqual(
+      {
+        lat: 33.6123,
+        lon: -112.2345,
+      }
+    );
+    expect(performance.now() - started).toBeLessThan(50);
+  });
 });

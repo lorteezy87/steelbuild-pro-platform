@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { procoreCallbackTarget } from "./callback";
 import { authorizeUrl } from "./client";
 import { procoreConfig } from "./config";
-import { procoreRecordUrl, toRecord } from "./records";
+import { procoreRecordUrl, privateIds, toRecord } from "./records";
 
 const NONCE = "n".repeat(43);
 const env = {
@@ -104,6 +104,21 @@ describe("reading Procore records", () => {
     expect(
       toRecord("rfi", { id: 3, number: "4", subject: "Shared", private: false })
     ).toMatchObject({ externalId: "3" });
+    // A format change on Procore's side must not let one through.
+    expect(toRecord("rfi", { id: 4, number: "5", private: "true" })).toBeNull();
+    expect(toRecord("submittal", { id: 5, title: "X", private: 1 })).toBeNull();
+  });
+
+  it("names the items to remove when Procore marks them private later", () => {
+    expect(
+      privateIds([
+        { id: 1, private: false },
+        { id: 2, private: true },
+        { id: 3 },
+        { id: 4, private: "true" },
+        { private: true },
+      ])
+    ).toEqual(["2", "4"]);
   });
   it("keeps the few fields shown, whatever shape Procore sends", () => {
     expect(
