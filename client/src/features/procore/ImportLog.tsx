@@ -132,6 +132,9 @@ export function ImportLog({
                 {preview.skipped
                   ? ` ${preview.skipped} blank row${preview.skipped === 1 ? "" : "s"} skipped.`
                   : ""}
+                {preview.privateRows
+                  ? ` ${preview.privateRows} private row${preview.privateRows === 1 ? "" : "s"} left out.`
+                  : ""}
                 {preview.unreadDates
                   ? ` ${preview.unreadDates} due date${preview.unreadDates === 1 ? "" : "s"} could not be read and will be blank.`
                   : ""}

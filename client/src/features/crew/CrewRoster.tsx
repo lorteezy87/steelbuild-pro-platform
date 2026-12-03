@@ -108,6 +108,8 @@ export function CrewRoster() {
           rows: shown,
           entries: data!.entries,
           jobs: data!.projects,
+          codes: data!.codes.all,
+          regularId: data!.codes.regularId,
           overtimeId: data!.codes.overtimeId,
           preparedBy: ref?.me.name ?? "",
           preparedOn: today,

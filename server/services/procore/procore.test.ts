@@ -89,6 +89,22 @@ describe("sign-in return address", () => {
 });
 
 describe("reading Procore records", () => {
+  it("never copies a private RFI or submittal", () => {
+    expect(
+      toRecord("rfi", {
+        id: 1,
+        number: "3",
+        subject: "Owner change",
+        private: true,
+      })
+    ).toBeNull();
+    expect(
+      toRecord("submittal", { id: 2, title: "Pricing", private: true })
+    ).toBeNull();
+    expect(
+      toRecord("rfi", { id: 3, number: "4", subject: "Shared", private: false })
+    ).toMatchObject({ externalId: "3" });
+  });
   it("keeps the few fields shown, whatever shape Procore sends", () => {
     expect(
       toRecord("rfi", {

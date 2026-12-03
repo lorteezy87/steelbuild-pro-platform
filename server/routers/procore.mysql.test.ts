@@ -19,13 +19,13 @@ const url = process.env.POSTING_TEST_MYSQL;
   const calls: { method: string; url: string; auth: string | null }[] = [];
   let rfis: unknown[] = [];
   let submittalsStatus = 200;
-  const as = (id: number) =>
+  const as = (id: number, accessType = "full") =>
     procoreRouter.createCaller({
       user: {
         id,
         name: `U${id}`,
         isActive: true,
-        accessType: "full",
+        accessType,
         role: "user",
       },
     } as any);
@@ -157,6 +157,8 @@ const url = process.env.POSTING_TEST_MYSQL;
         due_date: "2026-12-10",
       },
       { id: 92, number: "13", subject: "Stair stringer", status: "closed" },
+      // Private to the people Procore names on it: never copied.
+      { id: 93, number: "14", subject: "Owner pricing", private: true },
     ];
     await expect(
       nick.link({ projectId: 1, companyId: 100, procoreProjectId: 999 })
@@ -177,6 +179,16 @@ const url = process.env.POSTING_TEST_MYSQL;
     ).toEqual(["drawing:S-301", "rfi:12", "rfi:13", "submittal:Anchor rods"]);
     expect(job.records.find(r => r.number === "12")?.url).toBe(
       "https://sandbox.procore.com/555/project/rfi/show/91"
+    );
+
+    // A field sign-in on the same job does not see the copied records, and cannot refresh or unlink.
+    const foreman = as(9, "team_member");
+    await expect(foreman.job({ projectId: 1 })).rejects.toThrow(/office staff/);
+    await expect(foreman.sync({ projectId: 1 })).rejects.toThrow(
+      /office staff/
+    );
+    await expect(foreman.unlink({ projectId: 1 })).rejects.toThrow(
+      /office staff/
     );
   });
 

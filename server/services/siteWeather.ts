@@ -4,6 +4,8 @@
  * Weather Service gives the latest observation from the nearest station.
  *
  * Only those two hosts are ever called. The address is the only job detail sent, and only to the geocoder.
+ * A site with no street number can carry its map coordinates in the address instead; then the geocoder is
+ * skipped and nothing about the job leaves for it.
  */
 export type SiteWeather = {
   weather: string;
@@ -43,6 +45,32 @@ async function getJson(url: string): Promise<unknown> {
 }
 
 type Place = { lat: number; lon: number; stations: string };
+
+/**
+ * Map coordinates written into the site address, for job sites with no street number: "33.6123, -112.2345",
+ * "33.6123 N 112.2345 W", or a map link such as ".../@33.6123,-112.2345,17z". Four or more decimal places
+ * are required, so a street or suite number is never mistaken for a position. United States and territories
+ * only, since the weather service covers no more.
+ */
+export function coordinatesIn(
+  address: string
+): { lat: number; lon: number } | null {
+  const match =
+    /(-?\d{1,2}\.\d{4,})\s*°?\s*([NS])?\s*[,\s]\s*(-?\d{1,3}\.\d{4,})\s*°?\s*([EW])?/i.exec(
+      address
+    );
+  if (!match) return null;
+  let lat = Number(match[1]),
+    lon = Number(match[3]);
+  if (match[2]?.toUpperCase() === "S") lat = -Math.abs(lat);
+  if (match[4]?.toUpperCase() === "W") lon = -Math.abs(lon);
+  // Written without a sign or a W, a US longitude is still west.
+  if (lon > 0 && !match[4]) lon = -lon;
+  const inUs = lat >= 13 && lat <= 72 && lon >= -180 && lon <= -64;
+  return inUs
+    ? { lat: Number(lat.toFixed(4)), lon: Number(lon.toFixed(4)) }
+    : null;
+}
 /** Address to station list, kept in memory: a site does not move, and both lookups are slow. */
 const places = new Map<string, Place>();
 const MAX_PLACES = 500;
@@ -51,18 +79,8 @@ async function place(address: string): Promise<Place> {
   const key = address.trim().toLowerCase().replace(/\s+/g, " ");
   const known = places.get(key);
   if (known) return known;
-  const found = (await getJson(
-    `${GEOCODER}/geocoder/locations/onelineaddress?benchmark=Public_AR_Current&format=json&address=${encodeURIComponent(key.slice(0, 300))}`
-  )) as {
-    result?: {
-      addressMatches?: { coordinates?: { x?: number; y?: number } }[];
-    };
-  };
-  const at = found.result?.addressMatches?.[0]?.coordinates;
-  if (typeof at?.x !== "number" || typeof at?.y !== "number")
-    throw new SiteWeatherError(
-      "Could not find the site address. Check the street, city and state on the job."
-    );
+  const pinned = coordinatesIn(address);
+  const at = pinned ? { x: pinned.lon, y: pinned.lat } : await geocode(key);
   const lat = Number(at.y.toFixed(4)),
     lon = Number(at.x.toFixed(4));
   const point = (await getJson(`${NWS}/points/${lat},${lon}`)) as {
@@ -76,6 +94,31 @@ async function place(address: string): Promise<Place> {
   if (places.size >= MAX_PLACES) places.delete(places.keys().next().value!);
   places.set(key, result);
   return result;
+}
+
+/** Street address to position. Needs a street number; many job sites have none (see coordinatesIn). */
+async function geocode(key: string): Promise<{ x: number; y: number }> {
+  const found = (await getJson(
+    `${GEOCODER}/geocoder/locations/onelineaddress?benchmark=Public_AR_Current&format=json&address=${encodeURIComponent(key.slice(0, 300))}`
+  )) as {
+    result?: {
+      addressMatches?: { coordinates?: { x?: number; y?: number } }[];
+    };
+  };
+  const at = found.result?.addressMatches?.[0]?.coordinates;
+  if (typeof at?.x !== "number" || typeof at?.y !== "number")
+    throw new SiteWeatherError(
+      "Could not find the site address. Add the street number and ZIP, or the site's map coordinates (for example 33.6123, -112.2345), to the job's site address."
+    );
+  return { x: at.x, y: at.y };
+}
+
+/** Older than this, a station's latest reading is skipped for the next station's. */
+const MAX_AGE_MS = 2 * 60 * 60_000;
+let now = () => Date.now();
+/** Test hook: fix the clock; pass null to restore it. */
+export function setWeatherClock(clock: (() => number) | null) {
+  now = clock ?? (() => Date.now());
 }
 
 const mph = (kmh: unknown) =>
@@ -118,8 +161,8 @@ export async function siteWeather(
   const list = (await getJson(at.stations)) as {
     features?: { properties?: { stationIdentifier?: string } }[];
   };
-  // The nearest station sometimes has no fresh reading; the next ones are close enough for a daily report.
-  for (const feature of (list.features ?? []).slice(0, 3)) {
+  // The nearest station sometimes has no fresh reading; the next few are close enough for a daily report.
+  for (const feature of (list.features ?? []).slice(0, 5)) {
     const id = feature.properties?.stationIdentifier;
     if (!id || !/^[A-Z0-9]{3,8}$/.test(id)) continue;
     try {
@@ -132,6 +175,9 @@ export async function siteWeather(
       };
       const text = describeObservation(latest.properties ?? {});
       if (!text.weather && !text.temperature) continue;
+      // A small station can go quiet for hours; its last reading is not today's weather on site.
+      const taken = Date.parse(latest.properties?.timestamp ?? "");
+      if (!Number.isFinite(taken) || now() - taken > MAX_AGE_MS) continue;
       return {
         ...text,
         station: id,

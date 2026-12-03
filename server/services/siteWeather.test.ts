@@ -1,11 +1,18 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  coordinatesIn,
   describeObservation,
+  setWeatherClock,
   setWeatherFetch,
   siteWeather,
 } from "./siteWeather";
 
-afterEach(() => setWeatherFetch(null));
+// Every fixture reading is from 2026-12-02 about 23:45 UTC; the clock stands an hour later.
+beforeEach(() => setWeatherClock(() => Date.parse("2026-12-03T00:45:00Z")));
+afterEach(() => {
+  setWeatherFetch(null);
+  setWeatherClock(null);
+});
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status });
@@ -96,7 +103,11 @@ describe("site weather for the daily report", () => {
       "/stations/KPHX/observations/latest": () => json({}, 404),
       "/stations/KLUF/observations/latest": () =>
         json({
-          properties: { textDescription: "Cloudy", temperature: { value: 10 } },
+          properties: {
+            timestamp: "2026-12-03T00:10:00+00:00",
+            textDescription: "Cloudy",
+            temperature: { value: 10 },
+          },
         }),
     });
     expect(await siteWeather("1 Main St, Glendale AZ")).toMatchObject({
@@ -124,5 +135,73 @@ describe("site weather for the daily report", () => {
       "No weather station"
     );
     expect(calls.some(u => u.includes("evil.example"))).toBe(false);
+  });
+
+  it("uses map coordinates in the address for a site with no street number", async () => {
+    const calls = service({
+      census: () => json({ result: { addressMatches: [] } }),
+    });
+    const result = await siteWeather(
+      "W. Mesquite Ridge Rd, Glendale, AZ (33.6123, -112.2345)"
+    );
+    expect(result).toMatchObject({ station: "KPHX" });
+    // No geocoder call: the position was in the address.
+    expect(calls.some(u => u.includes("census"))).toBe(false);
+    expect(calls.some(u => u.includes("/points/33.6123,-112.2345"))).toBe(true);
+  });
+
+  it("reads coordinates the ways people paste them, and nothing else", () => {
+    expect(coordinatesIn("33.6123, -112.2345")).toEqual({
+      lat: 33.6123,
+      lon: -112.2345,
+    });
+    expect(coordinatesIn("33.6123 N 112.2345 W")).toEqual({
+      lat: 33.6123,
+      lon: -112.2345,
+    });
+    expect(coordinatesIn("33.6123° N, 112.2345° W")).toEqual({
+      lat: 33.6123,
+      lon: -112.2345,
+    });
+    expect(
+      coordinatesIn("https://www.google.com/maps/@33.61234,-112.23456,17z")
+    ).toEqual({ lat: 33.6123, lon: -112.2346 });
+    // Unsigned US longitude is west.
+    expect(coordinatesIn("33.6123, 112.2345")).toEqual({
+      lat: 33.6123,
+      lon: -112.2345,
+    });
+    // Street, suite and ZIP numbers are not positions.
+    expect(
+      coordinatesIn("475 N 5th St, Suite 12.5, Phoenix AZ 85004")
+    ).toBeNull();
+    expect(coordinatesIn("1.5 miles past 12.25 mile marker")).toBeNull();
+    // Outside the area the weather service covers.
+    expect(coordinatesIn("51.5074, -0.1278")).toBeNull();
+  });
+
+  it("skips a station whose latest reading is hours old", async () => {
+    service({
+      "/stations/KPHX/observations/latest": () =>
+        json({
+          properties: {
+            timestamp: "2026-12-02T18:00:00+00:00",
+            textDescription: "Sunny",
+            temperature: { value: 30 },
+          },
+        }),
+      "/stations/KLUF/observations/latest": () =>
+        json({
+          properties: {
+            timestamp: "2026-12-03T00:30:00+00:00",
+            textDescription: "Clear",
+            temperature: { value: 20 },
+          },
+        }),
+    });
+    expect(await siteWeather("1 Main St, Glendale AZ")).toMatchObject({
+      station: "KLUF",
+      weather: "Clear",
+    });
   });
 });

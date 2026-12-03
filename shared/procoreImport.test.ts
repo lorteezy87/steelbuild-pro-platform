@@ -115,4 +115,22 @@ describe("reading a Procore log export", () => {
       ]).problem
     ).toMatch(/does not look like an RFI log/);
   });
+
+  it("leaves out rows marked private in Procore", () => {
+    const preview = readLog("rfi", [
+      ["#", "Subject", "Status", "Private"],
+      ["101", "Embed plate at grid C/4", "Open", "No"],
+      ["102", "Owner budget question", "Open", "Yes"],
+      ["103", "Stair stringer clearance", "Closed", ""],
+      ["104", "Legal hold on change order", "Open", "TRUE"],
+    ]);
+    expect(preview.records.map(r => r.number)).toEqual(["101", "103"]);
+    expect(preview.privateRows).toBe(2);
+    expect(
+      readLog("submittal", [
+        ["#", "Title", "Private"],
+        ["05 12 00-1", "Shop drawings", "Yes"],
+      ]).problem
+    ).toMatch(/marked private/);
+  });
 });

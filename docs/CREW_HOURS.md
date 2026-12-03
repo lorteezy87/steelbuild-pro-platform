@@ -13,7 +13,10 @@ A manager enters the week's hours for the crew, by job.
 - **Export week (CSV)** is the sheet to send out for verification before payroll.
 - Weekly roster (`/crew/roster`): everyone in the People register, the hours each had on each day
   across all jobs and all sources, regular, overtime and week total, and which jobs. Read-only;
-  filter by name or job role, hide people with no hours, export CSV. Hours on jobs the viewer does
+  filter by name or job role, hide people with no hours, export CSV. **Payroll workbook (Excel)**
+  gives three sheets (summary, by job, detail) with a column for every time code used that week:
+  standby, T&M extra work, travel, yard time and premium codes such as double time are never folded
+  into Regular. A premium code's column shows its multiplier, for example "Overtime (1.5x)". Hours on jobs the viewer does
   not manage count in the totals as "other jobs" without the job named. Built from `crew.week` by
   `shared/crewRoster.ts`.
 - There is no Save button. The hours screen and the look-ahead save by themselves about a second

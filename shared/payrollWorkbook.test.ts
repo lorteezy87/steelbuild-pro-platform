@@ -51,6 +51,13 @@ const entries = [
     hours: 7.5,
   },
 ];
+const codes = [
+  { id: 1, name: "Regular", multiplier: 1 },
+  { id: 2, name: "Overtime", multiplier: 1.5 },
+  { id: 3, name: "Standby / Delay", multiplier: 1 },
+  { id: 4, name: "Double Time", multiplier: 2 },
+  { id: 5, name: "Travel", multiplier: 1 },
+];
 const roster = buildRoster({
   days,
   workers,
@@ -67,6 +74,8 @@ const book = buildPayrollWorkbook({
     { id: 10, code: "26-006", name: "CAMI" },
     { id: 11, code: "25-014", name: "Madison" },
   ],
+  codes,
+  regularId: 1,
   overtimeId: 2,
   preparedBy: "Nick",
   preparedOn: "2026-12-02",
@@ -81,6 +90,12 @@ describe("payroll workbook", () => {
     ]);
     const elliot = summary.rows[1];
     expect(elliot.slice(2, 4)).toEqual([10, 8]);
+    expect(summary.header.slice(-4)).toEqual([
+      "Regular",
+      "Overtime (1.5x)",
+      "Other jobs",
+      "Week total",
+    ]);
     expect(elliot.slice(-4)).toEqual([16, 2, 0, 18]);
     expect(summary.total?.at(-1)).toBe(25.5);
   });
@@ -112,13 +127,109 @@ describe("payroll workbook", () => {
       "Foreman",
       "26-006",
       "CAMI",
-      "Overtime",
+      "Overtime (1.5x)",
       2,
     ]);
   });
 
   it("makes the three sheets agree on the total", () => {
     const totals = book.map(s => s.total?.at(-1));
+    expect(new Set(totals).size).toBe(1);
+  });
+
+  it("gives standby, travel, double time and every other code its own column", () => {
+    const mixed = [
+      ...entries,
+      {
+        userId: 2,
+        projectId: 10,
+        timeCodeId: 3,
+        entryDate: "2026-12-01",
+        hours: 3,
+      },
+      {
+        userId: 2,
+        projectId: 10,
+        timeCodeId: 4,
+        entryDate: "2026-12-05",
+        hours: 4,
+      },
+      {
+        userId: 2,
+        projectId: 11,
+        timeCodeId: 5,
+        entryDate: "2026-12-02",
+        hours: 1.5,
+      },
+      // An entry with no code is straight time.
+      {
+        userId: 2,
+        projectId: 11,
+        timeCodeId: null,
+        entryDate: "2026-12-02",
+        hours: 2,
+      },
+    ];
+    const rows = buildRoster({
+      days,
+      workers,
+      entries: mixed,
+      elsewhere: [],
+      overtimeId: 2,
+    }).rows;
+    const [summary, byJob, detail] = buildPayrollWorkbook({
+      company: "FM Steel",
+      days,
+      rows,
+      entries: mixed,
+      jobs: [
+        { id: 10, code: "26-006", name: "CAMI" },
+        { id: 11, code: "25-014", name: "Madison" },
+      ],
+      codes,
+      regularId: 1,
+      overtimeId: 2,
+      preparedBy: "Nick",
+      preparedOn: "2026-12-02",
+    });
+    // Regular first, overtime next, then the rest by name, premium codes marked with their multiplier.
+    expect(summary.header.slice(9)).toEqual([
+      "Regular",
+      "Overtime (1.5x)",
+      "Double Time (2x)",
+      "Standby / Delay",
+      "Travel",
+      "Other jobs",
+      "Week total",
+    ]);
+    const daniel = summary.rows.find(r => r[0] === "Daniel Bautista")!;
+    expect(daniel.slice(9)).toEqual([9.5, 0, 4, 3, 1.5, 0, 18]);
+    // Nothing premium is counted as straight time on any sheet.
+    expect(byJob.rows).toContainEqual([
+      "Daniel Bautista",
+      "Journeyman Ironworker",
+      "26-006",
+      "CAMI",
+      7.5,
+      0,
+      4,
+      3,
+      0,
+      14.5,
+    ]);
+    expect(detail.rows).toContainEqual([
+      "2026-12-05",
+      "Daniel Bautista",
+      "Journeyman Ironworker",
+      "26-006",
+      "CAMI",
+      "Double Time (2x)",
+      4,
+    ]);
+    // Code columns and the week total still add up to the same hours.
+    const codeColumns = daniel.slice(9, 14) as number[];
+    expect(codeColumns.reduce((n, h) => n + h, 0)).toBe(daniel.at(-1));
+    const totals = [summary, byJob, detail].map(s => s.total?.at(-1));
     expect(new Set(totals).size).toBe(1);
   });
 });
