@@ -4,6 +4,7 @@ import compression from "compression";
 import { createServer } from "http";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerOAuthRoutes } from "./oauth";
+import { registerProcoreCallback } from "../services/procore/callback";
 import { publicPlatformScript } from "./publicConfig";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
@@ -178,6 +179,8 @@ async function startServer() {
       .send(publicPlatformScript());
   });
   if (!isLocal()) registerOAuthRoutes(app);
+  // Procore sign-in return on a single-company server; a shared server answers on the service's own address.
+  if (!sharedHosting()) registerProcoreCallback(app);
   // Drawing files (PDF / page image) streamed same-origin for the sheet viewer
   registerDrawingFiles(app);
   registerModelImportFiles(app);

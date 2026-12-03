@@ -1,3 +1,4 @@
+import { sweepProcore } from "../services/procore/sync";
 import { memoryMaintenance } from "../services/assistant/memory";
 import { configuredTenants, runWithTenant, sharedHosting } from "../tenancy";
 import { tenantStateKey } from "../tenantState";
@@ -58,6 +59,7 @@ async function tickTenant() {
         ["daily posting recovery", drainDailyPostingRecomputes],
         ["report schedules", runReportSchedules],
         ["notification digests", runNotificationDigests],
+        ["Procore refresh", sweepProcore],
       ] as const) {
         signal.throwIfAborted();
         try {

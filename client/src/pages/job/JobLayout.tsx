@@ -89,6 +89,11 @@ const TABS: Tab[] = [
     fin: true,
   },
   {
+    key: "procore",
+    label: "Procore",
+    component: lazy(() => import("./Procore")),
+  },
+  {
     key: "documents",
     label: "Documents",
     component: lazy(() => import("./Documents")),
@@ -140,6 +145,10 @@ export default function JobLayout({
     isLoading: refLoading,
     error: refError,
   } = useRefData();
+  // The Procore tab shows only where Procore is set up on the server.
+  const procoreOn = !!trpc.procore.status.useQuery(undefined, {
+    staleTime: 5 * 60_000,
+  }).data?.available;
   const utils = trpc.useUtils();
   const onPlan = usePlanModules();
   const { prefs, update, saving } = usePrefs();
@@ -180,7 +189,8 @@ export default function JobLayout({
     t =>
       (moduleAccess || t.key === "logs") &&
       (!t.fin || (canFinancials && onPlan("financials"))) &&
-      (t.key !== "model" || onPlan("model"))
+      (t.key !== "model" || onPlan("model")) &&
+      (t.key !== "procore" || procoreOn)
   );
   const active = tabs.find(t => t.key === tabKey) ?? tabs[0];
   const Active = active.component;

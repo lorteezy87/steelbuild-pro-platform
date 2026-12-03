@@ -53,6 +53,7 @@ import {
 } from "../../drizzle/schema";
 import { protectedProcedure, router } from "../_core/trpc";
 import { db } from "../db";
+import { forgetProjects } from "../services/procore/sync";
 import { effectivePrivileges } from "../security/access";
 import {
   hasJobModuleAccess,
@@ -583,6 +584,7 @@ export const projectsRouter = router({
         }
         await d.delete(dailyReports).where(eq(dailyReports.projectId, p.id));
         await d.delete(deliveries).where(eq(deliveries.projectId, p.id));
+        await forgetProjects([p.id]);
         await d.delete(baselines).where(eq(baselines.projectId, p.id));
         await d
           .delete(projectSnapshots)

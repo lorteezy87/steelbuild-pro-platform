@@ -1,0 +1,43 @@
+# Procore (read-only)
+
+Each person connects their own Procore sign-in. A job is linked to one Procore project, and its RFIs,
+submittals and current drawing set are copied onto the job's **Procore** tab. Nothing is written to Procore:
+`server/services/procore/client.ts` makes GET requests only, and a test asserts it.
+
+## Settings (server environment, not per company)
+
+| Variable                | Value                                                                               |
+| ----------------------- | ----------------------------------------------------------------------------------- |
+| `PROCORE_CLIENT_ID`     | From the Procore app's Credentials, for the environment in use                      |
+| `PROCORE_CLIENT_SECRET` | Same place. Paste it into the host's variables; never into chat, code or a ticket   |
+| `PROCORE_BASE_URL`      | `https://sandbox.procore.com` for testing, `https://api.procore.com` for production |
+| `PROCORE_REDIRECT_URI`  | Optional. Defaults to `https://<PLATFORM_HOST>/api/integrations/procore/callback`   |
+
+Without the first two the feature is off: no Settings panel and no job tab. Any other base URL is refused.
+The redirect URI must be added to the Procore app's Credentials exactly as above.
+
+## How sign-in works
+
+1. `procore.begin` stores a hashed one-time state for the signed-in person and returns Procore's sign-in address.
+2. Procore returns the browser to the callback on the service's own address. That address stores nothing; it
+   passes the browser to `https://<company>.<TENANT_BASE_DOMAIN>/procore/connect`. The company comes from the
+   state and must be a plain company name, so the callback cannot send anyone to another site.
+3. `procore.finish` checks the state belongs to the same signed-in person, is under ten minutes old and has not
+   been used, exchanges the code, and stores the tokens sealed (AES-256-GCM, the server's control key).
+
+## What is stored
+
+`procore_connections` (sealed tokens per person), `procore_links` (job to Procore project), `procore_records`
+(number, title, status, due date, ball in court, revision, discipline, updated time). Question and answer text,
+attachments and drawing files are not copied; the tab links to the record in Procore.
+
+Records are read through the sign-in of the person who linked the job and are shown to everyone who can view
+that job. Refresh runs on the button (once a minute at most) and every four hours.
+
+**Removal:** unlinking a job, deleting a job, or a person disconnecting removes the copied records. Disconnect
+also asks Procore to revoke the sign-in.
+
+## Not verified against Procore yet
+
+Field names in `records.ts` and the record links in `procoreRecordUrl` follow Procore's published API and have
+not been checked against a live sandbox project. Check them on the first sandbox connection.

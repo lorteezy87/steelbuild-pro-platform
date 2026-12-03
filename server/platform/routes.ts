@@ -4,6 +4,7 @@ import path from "node:path";
 import express, { type Express, type Request, type Response } from "express";
 import { registerStripeWebhook } from "../billing/webhook";
 import { registerResendWebhook } from "../services/emailSuppression";
+import { registerProcoreCallback } from "../services/procore/callback";
 import { controlEnabled, countAttempt } from "../control/store";
 import { configuredTenants, sharedHosting } from "../tenancy";
 import { platformHosts, registerFrontDoor } from "./frontDoor";
@@ -158,6 +159,7 @@ export function createPlatformRouter() {
   router.get("/api/health", (_req, res) => void res.json({ status: "ok" }));
   if (controlEnabled()) registerStripeWebhook(router as unknown as Express);
   if (controlEnabled()) registerResendWebhook(router as unknown as Express);
+  registerProcoreCallback(router as unknown as Express);
   registerFrontDoor(router, html);
   const site = siteDirectory();
   if (site)

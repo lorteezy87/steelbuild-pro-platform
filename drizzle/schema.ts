@@ -7,3 +7,4 @@ export * from "./schema/jobs";
 export * from "./schema/time";
 export * from "./schema/documents";
 export * from "./schema/platform";
+export * from "./schema/procore";

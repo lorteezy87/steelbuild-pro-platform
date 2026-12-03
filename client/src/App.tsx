@@ -46,6 +46,7 @@ const DashboardTemplates = lazy(() => import("./pages/DashboardTemplates"));
 const ReportTemplates = lazy(() => import("./pages/ReportTemplates"));
 const ReportSnapshot = lazy(() => import("./pages/ReportSnapshot"));
 const Print = lazy(() => import("./pages/Print"));
+const ProcoreConnect = lazy(() => import("./pages/ProcoreConnect"));
 
 function Routes() {
   return (
@@ -55,6 +56,7 @@ function Routes() {
         <Route path="/getting-started" component={GettingStarted} />
         <Route path="/my-work" component={MyWork} />
         <Route path="/notes" component={NotesPage} />
+        <Route path="/procore/connect" component={ProcoreConnect} />
         <Route path="/jobs" component={Jobs} />
         <Route path="/jobs/:id">{p => <JobLayout params={p} />}</Route>
         <Route path="/jobs/:id/:tab">{p => <JobLayout params={p} />}</Route>
