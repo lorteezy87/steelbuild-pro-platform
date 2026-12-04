@@ -42,9 +42,12 @@ import {
   callClaude,
   isText,
   isToolUse,
+  type ClaudeMessage,
+  type ClaudeResponse,
   type ClaudeTool,
   type FileBlock,
   type TextBlock,
+  type ToolUseBlock,
 } from "./claude";
 import {
   assistantConfig,
@@ -469,48 +472,70 @@ export async function runDrawingReview(
       .filter(Boolean)
       .join("\n\n"),
   };
-  const res = await callClaude(
-    c,
+  // The model must answer through report_findings. Forcing it with tool_choice is rejected by some models
+  // ("tool_choice: type tool and any are not supported for this model"), so ask in the prompt and, if the first reply
+  // is text only, ask once more in a follow-up turn. Every call is metered.
+  const messages: ClaudeMessage[] = [
     {
-      system: [{ type: "text", text: reviewInstructions(input.stage) }],
-      messages: [
+      role: "user",
+      content: [
+        intro,
+        ...readable.flatMap(p => p.blocks),
         {
-          role: "user",
-          content: [
-            intro,
-            ...readable.flatMap(p => p.blocks),
-            {
-              type: "text",
-              text: "Now call report_findings once with the whole review.",
-            },
-          ],
+          type: "text",
+          text: "Now call report_findings once with the whole review.",
         },
       ],
-      tools: [REVIEW_TOOL],
-      tool_choice: { type: "tool", name: REVIEW_TOOL.name },
-      maxTokens: OUTPUT_TOKENS,
-      timeoutMs: TIMEOUT_MS,
     },
-    deps.fetchImpl
-  );
-  const costUsd = estimateUsageCostUsd(c, res.usage);
-  await d.insert(assistantUsage).values({
-    userId: ctx.user.id,
-    month,
-    model: c.model,
-    inputTokens: totalInputTokens(res.usage),
-    outputTokens: res.usage.output_tokens,
-    costUsd,
-  });
-  const call = res.content
-    .filter(isToolUse)
-    .find(b => b.name === REVIEW_TOOL.name);
-  if (!call || res.stop_reason === "max_tokens")
+  ];
+  let costUsd = 0;
+  let res: ClaudeResponse | null = null;
+  let call: ToolUseBlock | undefined;
+  for (let attempt = 0; attempt < 2 && !call; attempt++) {
+    res = await callClaude(
+      c,
+      {
+        system: [{ type: "text", text: reviewInstructions(input.stage) }],
+        messages,
+        tools: [REVIEW_TOOL],
+        maxTokens: OUTPUT_TOKENS,
+        timeoutMs: TIMEOUT_MS,
+      },
+      deps.fetchImpl
+    );
+    const cost = estimateUsageCostUsd(c, res.usage);
+    costUsd += cost;
+    await d.insert(assistantUsage).values({
+      userId: ctx.user.id,
+      month,
+      model: c.model,
+      inputTokens: totalInputTokens(res.usage),
+      outputTokens: res.usage.output_tokens,
+      costUsd: cost,
+    });
+    if (res.stop_reason === "max_tokens") break;
+    call = res.content.filter(isToolUse).find(b => b.name === REVIEW_TOOL.name);
+    if (!call && attempt === 0) {
+      const said = res.content.filter(isText);
+      messages.push(
+        {
+          role: "assistant",
+          content: said.length ? said : [{ type: "text", text: "(no reply)" }],
+        },
+        {
+          role: "user",
+          content:
+            "Call the report_findings tool now with the whole review. Do not answer in text.",
+        }
+      );
+    }
+  }
+  if (!call || !res || res.stop_reason === "max_tokens")
     throw new AssistantError(
       "provider",
-      res.stop_reason === "max_tokens"
+      res?.stop_reason === "max_tokens"
         ? "The review was too long to finish. Review fewer sheets at a time."
-        : `The review came back without findings. ${res.content
+        : `The review came back without findings. ${(res?.content ?? [])
             .filter(isText)
             .map(b => b.text)
             .join(" ")

@@ -20,7 +20,9 @@ the user has no access to comes back as an error result and is relayed, not retr
 
 Drawings tab → **Assistant review** (shown to assistant users). Pick up to 20 sheets (the bulk selection is
 pre-ticked), the drawing stage and an optional focus, then **Review**. One provider call reads the sheets together and
-returns findings: severity (critical / major / minor / note), category, title, sheet + detail/grid/elevation
+returns findings through the `report_findings` tool. The tool is not forced (`claude-sonnet-5-5` answers 400 to
+`tool_choice` "tool"/"any"): the prompt asks for it, and a text-only reply gets one follow-up turn asking again; both
+calls are metered. Findings carry: severity (critical / major / minor / note), category, title, sheet + detail/grid/elevation
 locations, quoted evidence, confidence, next step, and, where only the EOR / GC / architect / detailer / fabricator can
 answer, a suggested RFI (subject, to, reference, question, proposed resolution, impact). Open RFIs on the job are sent
 along so the review marks duplicates instead of asking again.

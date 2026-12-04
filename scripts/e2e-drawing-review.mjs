@@ -79,8 +79,23 @@ const ai = createServer((req, res) => {
   let body = "";
   req.on("data", c => (body += c));
   req.on("end", () => {
-    sent.push(JSON.parse(body));
+    const parsed = JSON.parse(body);
+    sent.push(parsed);
     res.setHeader("content-type", "application/json");
+    // The live model refuses a forced tool call; answer the same way so a regression shows here.
+    if (["tool", "any"].includes(parsed.tool_choice?.type)) {
+      res.statusCode = 400;
+      return res.end(
+        JSON.stringify({
+          type: "error",
+          error: {
+            type: "invalid_request_error",
+            message:
+              'tool_choice: type "tool" and "any" are not supported for this model.',
+          },
+        })
+      );
+    }
     res.end(
       JSON.stringify({
         content: [
@@ -231,7 +246,7 @@ try {
   await shot("2-findings");
   assert.equal(sent.length, 1);
   const req = sent[0];
-  assert.deepEqual(req.tool_choice, { type: "tool", name: "report_findings" });
+  assert.equal(req.tool_choice, undefined, "no forced tool call");
   const docs = req.messages[0].content
     .filter(b => b.type === "document")
     .map(b => b.title);
@@ -240,7 +255,7 @@ try {
     ["E3203", "E3209"],
     "both one-page sheets are sent as pictures"
   );
-  ok("the review sent both sheets as PDFs and forced the findings tool");
+  ok("the review sent both sheets as PDFs without forcing a tool call");
   await page.getByText("Sheet + text").first().waitFor();
   await page.getByText("Critical").first().waitFor();
   ok("findings show with severity, sheet links and how each sheet was read");
