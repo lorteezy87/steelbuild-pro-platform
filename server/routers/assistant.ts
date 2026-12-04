@@ -17,7 +17,7 @@ import {
   draftRfis,
   getReview,
   listReviews,
-  runDrawingReview,
+  startDrawingReview,
   setFindingStatus,
 } from "../services/assistant/drawingReview";
 import { MAX_REVIEW_SHEETS, REVIEW_STAGES } from "@shared/drawingReview";
@@ -111,7 +111,12 @@ export const assistantRouter = router({
           visual: z.boolean().default(true),
         })
       )
-      .mutation(({ ctx, input }) => runDrawingReview(ctx, input).catch(asTrpc)),
+      // Answers as soon as the review is saved as running; the screen polls review.get until it is done or failed.
+      .mutation(async ({ ctx, input }) => {
+        const { id, done } = await startDrawingReview(ctx, input).catch(asTrpc);
+        done.catch(() => {}); // the failure is saved on the review
+        return getReview(ctx, id);
+      }),
     list: assistantProcedure
       .input(z.object({ projectId: zId }))
       .query(({ ctx, input }) => listReviews(ctx, input.projectId)),

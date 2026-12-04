@@ -78,7 +78,9 @@ const findings = [
 const ai = createServer((req, res) => {
   let body = "";
   req.on("data", c => (body += c));
-  req.on("end", () => {
+  req.on("end", async () => {
+    // A slow answer, so the review is seen running in the background while the page checks on it.
+    await new Promise(r => setTimeout(r, 6000));
     const parsed = JSON.parse(body);
     sent.push(parsed);
     res.setHeader("content-type", "application/json");
@@ -239,6 +241,9 @@ try {
   ok("Assistant review opens with the two selected sheets ticked");
 
   await page.getByRole("button", { name: "Review 2 sheets" }).click();
+  await page.getByText(/Reviewing 2 sheets/).waitFor({ timeout: 5000 });
+  await shot("2a-running");
+  ok("Review answers at once and shows the review running in the background");
   await page
     .getByText("Stair 2 landing L3")
     .first()

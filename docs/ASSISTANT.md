@@ -27,6 +27,11 @@ locations, quoted evidence, confidence, next step, and, where only the EOR / GC 
 answer, a suggested RFI (subject, to, reference, question, proposed resolution, impact). Open RFIs on the job are sent
 along so the review marks duplicates instead of asking again.
 
+- **Runs in the background (migration 0037):** **Review** saves the review as `running` and answers at once; the
+  provider call runs on the server and the drawer polls `review.get` every 4 s until `done` or `failed` (the error is
+  saved on the row). A review takes minutes on a full set, and Railway's edge closes a request that sends nothing for
+  about a minute, so the review is never held on one web request. One running review per person; a `running` row
+  untouched for 20 minutes (restart or deploy mid-review) shows as failed. Provider call timeout 10 minutes.
 - **What is read:** each sheet's newest revision with a file. A PDF of up to 3 pages and 6 MB is sent as a document, so
   the model sees the linework and scanned pages, not only the text (20 MB per review). Longer or larger files are
   sent as the text of their first 3 pages ("Text only" on the review). "Look at the sheets" off sends text only.

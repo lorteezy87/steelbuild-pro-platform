@@ -2,7 +2,7 @@
  * Drawings → Assistant review (F16). Pick sheets, run a review, read the findings with their sheet / detail
  * references, and turn chosen findings into RFI drafts in the RFI log (state Draft, never submitted).
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import { toast } from "sonner";
 import { ExternalLink, Sparkles } from "lucide-react";
@@ -175,7 +175,7 @@ function NewReview({
       void utils.assistant.review.list.invalidate({ projectId: reg.projectId });
       void utils.assistant.status.invalidate();
       toast.success(
-        `Review done: ${r.counts.total} finding${r.counts.total === 1 ? "" : "s"}, ${r.counts.rfis} with a suggested RFI.`
+        "Review started. It usually takes 1 to 4 minutes; you can close this and come back."
       );
       onDone(r.id);
     },
@@ -320,7 +320,7 @@ function NewReview({
         >
           <Sparkles className="size-4" />
           {start.isPending
-            ? "Reviewing… (1 to 3 minutes)"
+            ? "Starting…"
             : `Review ${picked.size} sheet${picked.size === 1 ? "" : "s"}`}
         </Button>
         <span className="text-[12px] text-muted-foreground">
@@ -366,6 +366,8 @@ function ReviewList({
         >
           <span className="num font-medium">#{r.id}</span>
           <span className="min-w-0 flex-1 truncate">{r.title}</span>
+          {r.status === "running" && <Pill tone="blue">Reviewing…</Pill>}
+          {r.status === "failed" && <Pill tone="red">Failed</Pill>}
           {r.counts.critical > 0 && (
             <Pill tone="red">{r.counts.critical} critical</Pill>
           )}
@@ -397,7 +399,30 @@ function ReviewView({
   onDeleted: () => void;
 }) {
   const utils = trpc.useUtils();
-  const q = trpc.assistant.review.get.useQuery({ id: reviewId });
+  // The review runs on the server after Review is pressed; check every few seconds until it is done or failed.
+  const q = trpc.assistant.review.get.useQuery(
+    { id: reviewId },
+    {
+      refetchInterval: query =>
+        query.state.data?.status === "running" ? 4000 : false,
+    }
+  );
+  const wasRunning = useRef(false);
+  const status = q.data?.status;
+  useEffect(() => {
+    if (status === "running") wasRunning.current = true;
+    else if (wasRunning.current && status) {
+      wasRunning.current = false;
+      void utils.assistant.review.list.invalidate({ projectId: reg.projectId });
+      void utils.assistant.status.invalidate();
+      const d = q.data!;
+      if (status === "done")
+        toast.success(
+          `Review done: ${d.counts.total} finding${d.counts.total === 1 ? "" : "s"}, ${d.counts.rfis} with a suggested RFI.`
+        );
+      else toast.error(d.error ?? "The review failed.", { duration: 9000 });
+    }
+  }, [status]); // eslint-disable-line react-hooks/exhaustive-deps
   const [chosen, setChosen] = useState<Set<number> | null>(null);
   const [showDismissed, setShowDismissed] = useState(false);
   const refresh = (r?: Review) => {
@@ -435,6 +460,40 @@ function ReviewView({
   if (q.isLoading) return <Loading />;
   if (!q.data) return <EmptyState title="Review not found." />;
   const r = q.data;
+  if (r.status !== "done")
+    return (
+      <div className="space-y-3 text-[13px]">
+        <div className="text-[15px] font-semibold">
+          #{r.id} · {r.title}
+        </div>
+        <div className="text-[12px] text-muted-foreground">
+          {fmtDateTime(r.createdAt)} · {r.userName ?? "—"} ·{" "}
+          {REVIEW_STAGES[r.stage] ?? r.stage}
+        </div>
+        {r.status === "running" ? (
+          <p className="border border-[var(--ks-rule)] bg-[var(--ks-paper-2)] px-3 py-2">
+            <Sparkles className="mr-1 inline size-4" />
+            Reviewing {r.sheets.length} sheet{r.sheets.length === 1 ? "" : "s"}…
+            This usually takes 1 to 4 minutes. You can close this panel; the
+            review keeps going and shows under Past reviews.
+          </p>
+        ) : (
+          <p className="border border-red-300 bg-red-50 px-3 py-2 text-red-900 dark:bg-red-950 dark:text-red-100">
+            {r.error ?? "The review failed."}
+          </p>
+        )}
+        {r.status === "failed" && (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={remove.isPending}
+            onClick={() => remove.mutate({ id: r.id })}
+          >
+            Delete this review
+          </Button>
+        )}
+      </div>
+    );
   // Suggested RFIs on critical and major findings start ticked; nothing is created until the button is pressed.
   const selected =
     chosen ??

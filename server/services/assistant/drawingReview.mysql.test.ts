@@ -35,7 +35,12 @@ vi.mock("./files", async importOriginal => ({
 import { installApp } from "../../bootstrap";
 import { APP_PRESETS } from "../../bootstrap/presets";
 import { assistantConfig } from "./config";
-import { draftRfis, runDrawingReview, setFindingStatus } from "./drawingReview";
+import {
+  draftRfis,
+  runDrawingReview,
+  setFindingStatus,
+  startDrawingReview,
+} from "./drawingReview";
 import { appRouter } from "../../routers";
 
 async function pdf(pages: string[][]) {
@@ -397,6 +402,63 @@ const url = process.env.POSTING_TEST_MYSQL;
       /without findings\. I cannot read these sheets/
     );
     expect(state.sent).toHaveLength(2);
+  });
+
+  it("answers at once with a running review, refuses a second one meanwhile, and saves the findings when the AI answers", async () => {
+    let release!: () => void;
+    const held = new Promise<void>(r => (release = r));
+    const slowFetch = (async (u: unknown, init: any) => {
+      await held;
+      return fetchImpl(u as any, init);
+    }) as unknown as typeof fetch;
+    state.answers.push(toolAnswer([finding()]));
+    const input = {
+      projectId: 1,
+      sheetIds: [11],
+      stage: "fabrication" as const,
+      visual: true,
+    };
+    const { id, done } = await startDrawingReview(nick, input, {
+      fetchImpl: slowFetch,
+      config,
+    });
+    const api = appRouter.createCaller(nick);
+    const running = await api.assistant.review.get({ id });
+    expect(running).toMatchObject({ status: "running", findings: [] });
+    expect(running.sheets.map(s => s.sheetNumber)).toEqual(["S-201"]);
+    expect(
+      (await api.assistant.review.list({ projectId: 1 })).find(r => r.id === id)
+        ?.status
+    ).toBe("running");
+    await expect(
+      startDrawingReview(nick, input, { fetchImpl, config })
+    ).rejects.toThrow(/already have a review running/);
+
+    release();
+    await done;
+    const finished = await api.assistant.review.get({ id });
+    expect(finished.status).toBe("done");
+    expect(finished.error).toBeNull();
+    expect(finished.findings).toHaveLength(1);
+    expect(finished.sheets[0].mode).toBe("visual");
+  });
+
+  it("marks the review failed with a readable message when the AI provider times out", async () => {
+    const timeoutFetch = (async () => {
+      throw new DOMException(
+        "The operation was aborted due to timeout",
+        "TimeoutError"
+      );
+    }) as unknown as typeof fetch;
+    const { id, done } = await startDrawingReview(
+      nick,
+      { projectId: 1, sheetIds: [12], stage: "unknown", visual: true },
+      { fetchImpl: timeoutFetch, config }
+    );
+    await expect(done).rejects.toThrow(/took too long/);
+    const r = await appRouter.createCaller(nick).assistant.review.get({ id });
+    expect(r.status).toBe("failed");
+    expect(r.error).toMatch(/took too long to answer\. Try fewer sheets/);
   });
 
   it("deleting a review keeps the RFIs it drafted", async () => {

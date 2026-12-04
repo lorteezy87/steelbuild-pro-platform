@@ -10,7 +10,7 @@
  * log's own procedure, so the user's log.create right applies and the PM reviews and submits them.
  */
 import { TRPCError } from "@trpc/server";
-import { desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import {
   assistantUsage,
   drawingRevisions,
@@ -66,7 +66,8 @@ const VISUAL_MAX_FILE_BYTES = 6 * 1024 * 1024;
 const VISUAL_MAX_TOTAL_BYTES = 20 * 1024 * 1024;
 const TEXT_PAGES = "1-3";
 const OUTPUT_TOKENS = 16_000;
-const TIMEOUT_MS = 300_000;
+/** Per provider call. The review runs after the web request has answered, so this is not bound by the edge timeout. */
+const TIMEOUT_MS = 600_000;
 
 export const REVIEW_TOOL: ClaudeTool = {
   name: "report_findings",
@@ -377,17 +378,31 @@ async function openRfis(ctx: Ctx, projectId: number) {
   }
 }
 
-export async function runDrawingReview(
+type ReviewInput = {
+  projectId: number;
+  sheetIds: number[];
+  stage: ReviewStage;
+  focus?: string | null;
+  visual: boolean;
+};
+type ReviewDeps = { fetchImpl?: typeof fetch; config?: AssistantConfig };
+
+/** A running review whose row has not moved for this long was cut off (server restart or deploy). */
+const STALE_MS = 20 * 60_000;
+const isStale = (updatedAt: Date | string) =>
+  Date.now() - new Date(updatedAt).getTime() > STALE_MS;
+const isTimeout = (e: unknown) =>
+  e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
+
+/**
+ * Checks the request, saves a "running" review and starts the work. Returns the id at once; `done` settles when the
+ * review is saved (or rejects after marking it failed).
+ */
+export async function startDrawingReview(
   ctx: Ctx,
-  input: {
-    projectId: number;
-    sheetIds: number[];
-    stage: ReviewStage;
-    focus?: string | null;
-    visual: boolean;
-  },
-  deps: { fetchImpl?: typeof fetch; config?: AssistantConfig } = {}
-) {
+  input: ReviewInput,
+  deps: ReviewDeps = {}
+): Promise<{ id: number; done: Promise<void> }> {
   const c = withCompanyBudget(deps.config ?? assistantConfig());
   if (!mayUseAssistant(c, ctx.user.id))
     throw new AssistantError(
@@ -427,129 +442,25 @@ export async function runDrawingReview(
     .where(inArray(drawingRevisions.sheetId, ids))
     .orderBy(desc(drawingRevisions.number));
 
-  const prepared: Prepared[] = [];
-  let visualLeft = VISUAL_MAX_TOTAL_BYTES;
-  for (const sheet of chosen) {
-    // The newest revision that has a drawing: what the viewer opens and what the assistant's read_drawing reads.
-    const rev = revs.find(
-      r => r.sheetId === sheet.id && (r.fileKey || r.previewKey)
-    );
-    const p = await prepareSheet(sheet, rev, input.visual, visualLeft);
-    visualLeft -= p.bytes;
-    prepared.push(p);
-  }
-  const readable = prepared.filter(p => p.blocks.length);
-  if (!readable.length)
+  // One review at a time per person: a second click while one runs would double the spend.
+  const [busy] = await d
+    .select({ id: drawingReviews.id, updatedAt: drawingReviews.updatedAt })
+    .from(drawingReviews)
+    .where(
+      and(
+        eq(drawingReviews.userId, ctx.user.id),
+        eq(drawingReviews.status, "running")
+      )
+    )
+    .orderBy(desc(drawingReviews.id))
+    .limit(1);
+  if (busy && !isStale(busy.updatedAt))
     throw new TRPCError({
-      code: "PRECONDITION_FAILED",
-      message: `None of the chosen sheets could be read: ${prepared
-        .map(p => `${p.sheet.sheetNumber} (${p.sheet.note})`)
-        .join("; ")
-        .slice(0, 400)}`,
+      code: "CONFLICT",
+      message:
+        "You already have a review running. Wait for it to finish, then start the next one.",
     });
-
-  const rfis = await openRfis(ctx, input.projectId);
   const focus = input.focus?.trim().slice(0, 1000) || null;
-  const intro: TextBlock = {
-    type: "text",
-    text: [
-      `Review these ${readable.length} sheet(s).`,
-      focus ? `The PM asks you to focus on: ${focus}` : "",
-      `Drawing register for this job (${register.length} sheets; callouts to sheets not on this list may be missing or by another discipline):\n${register
-        .map(s => `${s.sheetNumber}${s.title ? ` ${s.title}` : ""}`)
-        .join("\n")
-        .slice(0, 6000)}`,
-      rfis.length
-        ? `Open RFIs on this job:\n${rfis.map(r => `${r.label}: ${r.title}${r.reference ? ` [${r.reference}]` : ""}`).join("\n")}`
-        : "Open RFIs on this job: none listed.",
-      prepared.some(p => !p.blocks.length)
-        ? `Not readable and not sent: ${prepared
-            .filter(p => !p.blocks.length)
-            .map(p => p.sheet.sheetNumber)
-            .join(", ")}.`
-        : "",
-    ]
-      .filter(Boolean)
-      .join("\n\n"),
-  };
-  // The model must answer through report_findings. Forcing it with tool_choice is rejected by some models
-  // ("tool_choice: type tool and any are not supported for this model"), so ask in the prompt and, if the first reply
-  // is text only, ask once more in a follow-up turn. Every call is metered.
-  const messages: ClaudeMessage[] = [
-    {
-      role: "user",
-      content: [
-        intro,
-        ...readable.flatMap(p => p.blocks),
-        {
-          type: "text",
-          text: "Now call report_findings once with the whole review.",
-        },
-      ],
-    },
-  ];
-  let costUsd = 0;
-  let res: ClaudeResponse | null = null;
-  let call: ToolUseBlock | undefined;
-  for (let attempt = 0; attempt < 2 && !call; attempt++) {
-    res = await callClaude(
-      c,
-      {
-        system: [{ type: "text", text: reviewInstructions(input.stage) }],
-        messages,
-        tools: [REVIEW_TOOL],
-        maxTokens: OUTPUT_TOKENS,
-        timeoutMs: TIMEOUT_MS,
-      },
-      deps.fetchImpl
-    );
-    const cost = estimateUsageCostUsd(c, res.usage);
-    costUsd += cost;
-    await d.insert(assistantUsage).values({
-      userId: ctx.user.id,
-      month,
-      model: c.model,
-      inputTokens: totalInputTokens(res.usage),
-      outputTokens: res.usage.output_tokens,
-      costUsd: cost,
-    });
-    if (res.stop_reason === "max_tokens") break;
-    call = res.content.filter(isToolUse).find(b => b.name === REVIEW_TOOL.name);
-    if (!call && attempt === 0) {
-      const said = res.content.filter(isText);
-      messages.push(
-        {
-          role: "assistant",
-          content: said.length ? said : [{ type: "text", text: "(no reply)" }],
-        },
-        {
-          role: "user",
-          content:
-            "Call the report_findings tool now with the whole review. Do not answer in text.",
-        }
-      );
-    }
-  }
-  if (!call || !res || res.stop_reason === "max_tokens")
-    throw new AssistantError(
-      "provider",
-      res?.stop_reason === "max_tokens"
-        ? "The review was too long to finish. Review fewer sheets at a time."
-        : `The review came back without findings. ${(res?.content ?? [])
-            .filter(isText)
-            .map(b => b.text)
-            .join(" ")
-            .slice(0, 200)}`
-    );
-  const findings = normalizeFindings(
-    (call.input as { findings?: unknown }).findings,
-    readable.map(p => p.sheet.sheetNumber)
-  );
-  const summary =
-    String((call.input as { summary?: unknown }).summary ?? "").slice(
-      0,
-      4000
-    ) || null;
   const title =
     `${chosen.length === 1 ? chosen[0].sheetNumber : `${chosen[0].sheetNumber} – ${chosen[chosen.length - 1].sheetNumber} (${chosen.length} sheets)`}`.slice(
       0,
@@ -563,13 +474,197 @@ export async function runDrawingReview(
       title,
       stage: input.stage,
       focus,
-      sheets: prepared.map(p => p.sheet),
-      findings,
-      summary,
+      status: "running",
+      sheets: chosen.map(s => ({
+        sheetId: s.id,
+        sheetNumber: s.sheetNumber,
+        title: s.title ?? null,
+        revision: null,
+        mode: "skipped" as const,
+        note: "Waiting to be read",
+      })),
+      findings: [],
       model: c.model,
-      costUsd,
     })
     .$returningId();
+
+  // The provider call takes minutes on a full set, longer than a web request may stay open (Railway's edge closes a
+  // request that sends nothing for about a minute). So the work runs here, after the request has answered with the
+  // review id, and the screen polls the row until it is done or failed. Replicas stay at 1, so the work is not lost
+  // to another instance; a restart mid-review leaves a running row that isStale() reports as stopped.
+  const done = (async () => {
+    try {
+      await reviewWork();
+    } catch (e) {
+      const message =
+        e instanceof AssistantError || e instanceof TRPCError
+          ? e.message
+          : isTimeout(e)
+            ? "The AI provider took too long to answer. Try fewer sheets at a time."
+            : "The review failed. Try again; if it keeps failing, review fewer sheets at a time.";
+      if (!(e instanceof AssistantError || e instanceof TRPCError))
+        console.error("[drawing-review] failed", id, e);
+      await d
+        .update(drawingReviews)
+        .set({ status: "failed", error: message.slice(0, 1000) })
+        .where(eq(drawingReviews.id, id))
+        .catch(() => {});
+      throw e instanceof AssistantError || e instanceof TRPCError
+        ? e
+        : new AssistantError("provider", message);
+    }
+  })();
+  return { id, done };
+
+  async function reviewWork() {
+    const prepared: Prepared[] = [];
+    let visualLeft = VISUAL_MAX_TOTAL_BYTES;
+    for (const sheet of chosen) {
+      // The newest revision that has a drawing: what the viewer opens and what the assistant's read_drawing reads.
+      const rev = revs.find(
+        r => r.sheetId === sheet.id && (r.fileKey || r.previewKey)
+      );
+      const p = await prepareSheet(sheet, rev, input.visual, visualLeft);
+      visualLeft -= p.bytes;
+      prepared.push(p);
+    }
+    const readable = prepared.filter(p => p.blocks.length);
+    if (!readable.length)
+      throw new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message: `None of the chosen sheets could be read: ${prepared
+          .map(p => `${p.sheet.sheetNumber} (${p.sheet.note})`)
+          .join("; ")
+          .slice(0, 400)}`,
+      });
+
+    const rfis = await openRfis(ctx, input.projectId);
+    const intro: TextBlock = {
+      type: "text",
+      text: [
+        `Review these ${readable.length} sheet(s).`,
+        focus ? `The PM asks you to focus on: ${focus}` : "",
+        `Drawing register for this job (${register.length} sheets; callouts to sheets not on this list may be missing or by another discipline):\n${register
+          .map(s => `${s.sheetNumber}${s.title ? ` ${s.title}` : ""}`)
+          .join("\n")
+          .slice(0, 6000)}`,
+        rfis.length
+          ? `Open RFIs on this job:\n${rfis.map(r => `${r.label}: ${r.title}${r.reference ? ` [${r.reference}]` : ""}`).join("\n")}`
+          : "Open RFIs on this job: none listed.",
+        prepared.some(p => !p.blocks.length)
+          ? `Not readable and not sent: ${prepared
+              .filter(p => !p.blocks.length)
+              .map(p => p.sheet.sheetNumber)
+              .join(", ")}.`
+          : "",
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
+    };
+    // The model must answer through report_findings. Forcing it with tool_choice is rejected by some models
+    // ("tool_choice: type tool and any are not supported for this model"), so ask in the prompt and, if the first reply
+    // is text only, ask once more in a follow-up turn. Every call is metered.
+    const messages: ClaudeMessage[] = [
+      {
+        role: "user",
+        content: [
+          intro,
+          ...readable.flatMap(p => p.blocks),
+          {
+            type: "text",
+            text: "Now call report_findings once with the whole review.",
+          },
+        ],
+      },
+    ];
+    let costUsd = 0;
+    let res: ClaudeResponse | null = null;
+    let call: ToolUseBlock | undefined;
+    for (let attempt = 0; attempt < 2 && !call; attempt++) {
+      res = await callClaude(
+        c,
+        {
+          system: [{ type: "text", text: reviewInstructions(input.stage) }],
+          messages,
+          tools: [REVIEW_TOOL],
+          maxTokens: OUTPUT_TOKENS,
+          timeoutMs: TIMEOUT_MS,
+        },
+        deps.fetchImpl
+      );
+      const cost = estimateUsageCostUsd(c, res.usage);
+      costUsd += cost;
+      await d.insert(assistantUsage).values({
+        userId: ctx.user.id,
+        month,
+        model: c.model,
+        inputTokens: totalInputTokens(res.usage),
+        outputTokens: res.usage.output_tokens,
+        costUsd: cost,
+      });
+      if (res.stop_reason === "max_tokens") break;
+      call = res.content
+        .filter(isToolUse)
+        .find(b => b.name === REVIEW_TOOL.name);
+      if (!call && attempt === 0) {
+        const said = res.content.filter(isText);
+        messages.push(
+          {
+            role: "assistant",
+            content: said.length
+              ? said
+              : [{ type: "text", text: "(no reply)" }],
+          },
+          {
+            role: "user",
+            content:
+              "Call the report_findings tool now with the whole review. Do not answer in text.",
+          }
+        );
+      }
+    }
+    if (!call || !res || res.stop_reason === "max_tokens")
+      throw new AssistantError(
+        "provider",
+        res?.stop_reason === "max_tokens"
+          ? "The review was too long to finish. Review fewer sheets at a time."
+          : `The review came back without findings. ${(res?.content ?? [])
+              .filter(isText)
+              .map(b => b.text)
+              .join(" ")
+              .slice(0, 200)}`
+      );
+    const findings = normalizeFindings(
+      (call.input as { findings?: unknown }).findings,
+      readable.map(p => p.sheet.sheetNumber)
+    );
+    const summary =
+      String((call.input as { summary?: unknown }).summary ?? "").slice(
+        0,
+        4000
+      ) || null;
+    await d
+      .update(drawingReviews)
+      .set({
+        status: "done",
+        error: null,
+        sheets: prepared.map(p => p.sheet),
+        findings,
+        summary,
+        costUsd,
+      })
+      .where(eq(drawingReviews.id, id));
+  }
+}
+
+/** Runs a review to the end (tests, scripts). The web route uses startDrawingReview and returns at once. */
+export async function runDrawingReview(
+  ctx: Ctx,
+  input: ReviewInput,
+  deps: ReviewDeps = {}
+) {
+  const { id, done } = await startDrawingReview(ctx, input, deps);
+  await done;
   return getReview(ctx, id);
 }
 
@@ -595,6 +690,13 @@ const shape = (row: DrawingReview, userName: string | null) => {
     stage: row.stage as ReviewStage,
     focus: row.focus,
     summary: row.summary,
+    status: (row.status === "running" && isStale(row.updatedAt)
+      ? "failed"
+      : row.status) as "running" | "done" | "failed",
+    error:
+      row.status === "running" && isStale(row.updatedAt)
+        ? "The review was cut off (the server restarted). Start it again."
+        : row.error,
     sheets: row.sheets as ReviewedSheet[],
     findings,
     costUsd: Math.round(row.costUsd * 100) / 100,

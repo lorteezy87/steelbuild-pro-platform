@@ -376,6 +376,9 @@ export const drawingReviews = mysqlTable(
     sheets: json("sheets").$type<ReviewedSheet[]>().notNull(),
     findings: json("findings").$type<ReviewFinding[]>().notNull(),
     summary: text("summary"),
+    /** running | done | failed: the review runs after the request that started it has answered. */
+    status: varchar("status", { length: 16 }).default("done").notNull(),
+    error: varchar("error", { length: 1000 }),
     model: varchar("model", { length: 64 }),
     costUsd: double("costUsd").default(0).notNull(),
     createdAt: createdAt(),
