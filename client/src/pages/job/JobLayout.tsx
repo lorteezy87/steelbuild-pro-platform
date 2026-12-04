@@ -508,9 +508,9 @@ function Cell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col justify-center">
+    <div className="flex flex-col justify-start">
       <div className="label-caps">{label}</div>
-      <div className="mt-1 truncate text-[14px] font-medium text-[var(--ks-ink)]">
+      <div className="mt-1 text-[14px] font-medium leading-snug text-[var(--ks-ink)] [overflow-wrap:anywhere]">
         {children}
       </div>
     </div>
