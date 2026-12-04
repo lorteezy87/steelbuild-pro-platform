@@ -196,12 +196,14 @@ describe.skipIf(!enabled)(
       );
       expect(overflow[0].count).toBe(16);
       release();
-      for (
-        let i = 0;
-        i < 200 && (queue.state().active || queue.state().waiting);
-        i++
+      // Wait for the queue to empty, not for a fixed time: 104 deliveries each make several database calls,
+      // and on a busy CI runner that took longer than the 2 seconds this used to allow.
+      const deadline = Date.now() + 45_000;
+      while (
+        (queue.state().active || queue.state().waiting) &&
+        Date.now() < deadline
       )
-        await new Promise(r => setTimeout(r, 10));
+        await new Promise(r => setTimeout(r, 20));
       expect(queue.state()).toEqual({ active: 0, waiting: 0 });
       await retryDueDeliveries();
       const [remaining] = await pool.query<any[]>(
@@ -209,6 +211,6 @@ describe.skipIf(!enabled)(
       );
       expect(remaining[0].count).toBe(0);
       expect(mocks.post).toHaveBeenCalledTimes(120);
-    });
+    }, 90_000);
   }
 );
