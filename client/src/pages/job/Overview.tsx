@@ -146,7 +146,7 @@ export default function Overview() {
       </div>
       {canFinancials && earned && (
         <Panel title="Earned value analysis / EVA" bodyClassName="p-3">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 2xl:grid-cols-8">
             <Kpi label="PV / Planned value" value={fmtMoney(earned.pv)} />
             <Kpi label="EV / Earned value" value={fmtMoney(earned.ev)} />
             <Kpi label="AC / Actual cost" value={fmtMoney(earned.ac)} />
@@ -178,7 +178,8 @@ export default function Overview() {
         </Panel>
       )}
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)]">
-        <div className="space-y-4">
+        {/* min-w-0: without it this column is as wide as its widest table and the page scrolls sideways on a phone. */}
+        <div className="min-w-0 space-y-4">
           <Panel
             title="Erection sequences"
             actions={

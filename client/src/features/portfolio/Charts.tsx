@@ -104,6 +104,15 @@ export function TonsChart({ data }: { data: Portfolio["tons"] }) {
 export function RfiChart({ data }: { data: Portfolio["rfiAging"] }) {
   const colors = useThemeTokens(CHART_TOKENS);
   const [, navigate] = useLocation();
+  // Empty axes read as a broken chart. Say there is nothing open.
+  if (!data.some(d => d.count > 0))
+    return (
+      <EmptyState
+        title="No open RFIs"
+        body="Open RFIs show here by how long they have been waiting."
+        className="py-10"
+      />
+    );
   return (
     <div className="h-56 p-3" role="img" aria-label="Open RFIs by age">
       <ResponsiveContainer width="100%" height="100%">

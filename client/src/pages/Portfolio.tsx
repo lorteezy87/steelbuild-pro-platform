@@ -228,7 +228,7 @@ export default function Portfolio() {
                             className="cursor-pointer"
                             onClick={() => navigate(`/jobs/${j.id}`)}
                           >
-                            <td>
+                            <td className="min-w-52">
                               <Link
                                 href={`/jobs/${j.id}`}
                                 className="font-semibold hover:underline"

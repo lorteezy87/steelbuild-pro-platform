@@ -124,13 +124,25 @@ export function Kpi({
             : null;
   return (
     <div
-      className={cn("ks-panel min-w-0 px-3.5 py-3 sm:px-5 sm:py-4", className)}
+      className={cn(
+        "ks-panel @container min-w-0 px-3.5 py-3 sm:px-5 sm:py-4",
+        className
+      )}
     >
       <div className="flex items-center gap-2 text-[12.5px] font-medium text-[var(--ks-muted)] sm:text-[13px]">
         {dot && <span className={cn("size-2 shrink-0 rounded-full", dot)} />}
         <span className="min-w-0">{label}</span>
       </div>
-      <div className="num mt-1.5 break-words text-[22px] font-semibold leading-tight tracking-[-0.02em] text-[var(--ks-ink)] sm:mt-2 sm:text-[28px] sm:leading-none">
+      {/* A figure is never split across lines ("$3,88 / 7"): it shrinks with a narrow tile instead. */}
+      <div
+        className={cn(
+          "num mt-1.5 font-semibold leading-tight tracking-[-0.02em] text-[var(--ks-ink)] sm:mt-2 sm:leading-none",
+          typeof value === "string" || typeof value === "number"
+            ? "whitespace-nowrap"
+            : "break-words"
+        )}
+        style={{ fontSize: "clamp(17px, 15cqi, 28px)" }}
+      >
         {value}
       </div>
       {sub && (

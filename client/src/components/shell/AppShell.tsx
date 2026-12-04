@@ -507,10 +507,14 @@ function GlobalSearch() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex h-9 w-full max-w-[420px] items-center gap-2 rounded-lg border border-[var(--ks-rule)] bg-[var(--ks-surface)] px-3 text-[13.5px] text-[var(--ks-muted)] transition-colors hover:border-input hover:bg-[var(--ks-paper)]"
+        aria-label="Search jobs, sequences, tasks"
+        className="flex h-9 w-full max-w-[420px] items-center gap-2 rounded-lg border border-[var(--ks-rule)] bg-[var(--ks-surface)] px-3 text-[13.5px] text-[var(--ks-muted)] transition-colors hover:border-input hover:bg-[var(--ks-paper)] max-sm:size-11 max-sm:shrink-0 max-sm:justify-center max-sm:border-transparent max-sm:bg-transparent max-sm:px-0"
       >
-        <Search className="size-4 text-[var(--ks-muted)]" />
-        <span className="truncate">Search jobs, sequences, tasks…</span>
+        <Search className="size-4 text-[var(--ks-muted)] max-sm:size-5 max-sm:text-[var(--ks-ink-2)]" />
+        {/* On a phone the field has room for "Sear…" only: show the icon alone. */}
+        <span className="truncate max-sm:hidden">
+          Search jobs, sequences, tasks…
+        </span>
         <kbd className="ml-auto hidden rounded border border-[var(--ks-rule)] bg-[var(--ks-paper)] px-1.5 text-[10.5px] font-medium text-[var(--ks-muted)] sm:block">
           Ctrl K
         </kbd>
