@@ -18,6 +18,12 @@ the user has no access to comes back as an error result and is relayed, not retr
 
 ## Drawing review (F16, migration 0036)
 
+**Runs in the background (migration 0037).** `review.start` records the review as `running` and answers at once;
+the model call finishes afterwards and sets `done` or `failed` (with the reason in `error`). The screen checks
+every few seconds. It was one long request before, and Railway's proxy closes a request that sends nothing for
+5 minutes, which a multi-sheet review regularly exceeds. The provider call is allowed 10 minutes. A review still
+`running` 25 minutes after it started was cut off by a restart or deploy and is shown as failed.
+
 Drawings tab → **Assistant review** (shown to assistant users). Pick up to 20 sheets (the bulk selection is
 pre-ticked), the drawing stage and an optional focus, then **Review**. One provider call reads the sheets together and
 returns findings through the `report_findings` tool. The tool is not forced (`claude-sonnet-5-5` answers 400 to

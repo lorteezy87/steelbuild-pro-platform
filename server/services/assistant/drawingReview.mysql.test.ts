@@ -35,7 +35,14 @@ vi.mock("./files", async importOriginal => ({
 import { installApp } from "../../bootstrap";
 import { APP_PRESETS } from "../../bootstrap/presets";
 import { assistantConfig } from "./config";
-import { draftRfis, runDrawingReview, setFindingStatus } from "./drawingReview";
+import {
+  draftRfis,
+  flushDrawingReviews,
+  getReview,
+  REVIEW_STALE_MS,
+  runDrawingReview,
+  setFindingStatus,
+} from "./drawingReview";
 import { appRouter } from "../../routers";
 
 async function pdf(pages: string[][]) {
@@ -397,6 +404,55 @@ const url = process.env.POSTING_TEST_MYSQL;
       /without findings\. I cannot read these sheets/
     );
     expect(state.sent).toHaveLength(2);
+  });
+
+  it("answers at once with the review running, finishes it afterwards, and keeps a failure where the person can read it", async () => {
+    // The live screen starts a review this way: the model call takes minutes, longer than a proxy will wait.
+    let release!: () => void;
+    const held = new Promise<void>(r => (release = r));
+    const slow = (async (u: unknown, init: any) => {
+      await held;
+      return fetchImpl(u as never, init);
+    }) as unknown as typeof fetch;
+    state.answers.push(toolAnswer([finding()]));
+    const started = await runDrawingReview(
+      nick,
+      { projectId: 1, sheetIds: [11, 12], stage: "fabrication", visual: true },
+      { fetchImpl: slow, config, wait: false }
+    );
+    expect(started).toMatchObject({ status: "running", findings: [] });
+    expect((await getReview(nick, started.id)).status).toBe("running");
+    release();
+    await flushDrawingReviews();
+    const done = await getReview(nick, started.id);
+    expect(done.status).toBe("done");
+    expect(done.findings).toHaveLength(1);
+    expect(done.costUsd).toBeGreaterThan(0);
+
+    // The provider never answers in time: the review is marked failed with words, not left running.
+    const timesOut = (async () => {
+      throw new DOMException("The operation timed out.", "TimeoutError");
+    }) as unknown as typeof fetch;
+    const second = await runDrawingReview(
+      nick,
+      { projectId: 1, sheetIds: [11, 12], stage: "fabrication", visual: true },
+      { fetchImpl: timesOut, config, wait: false }
+    );
+    await flushDrawingReviews();
+    const failed = await getReview(nick, second.id);
+    expect(failed.status).toBe("failed");
+    expect(failed.error).toMatch(/longer than 10 minutes/);
+    expect(failed.findings).toEqual([]);
+
+    // Left "running" by a restart: shown as interrupted once no review could still be going.
+    await pool.query(
+      "UPDATE drawing_reviews SET status = 'running', error = NULL, createdAt = ? WHERE id = ?",
+      [new Date(Date.now() - REVIEW_STALE_MS - 60_000), second.id]
+    );
+    expect(await getReview(nick, second.id)).toMatchObject({
+      status: "failed",
+      error: expect.stringMatching(/interrupted/),
+    });
   });
 
   it("deleting a review keeps the RFIs it drafted", async () => {

@@ -111,7 +111,10 @@ export const assistantRouter = router({
           visual: z.boolean().default(true),
         })
       )
-      .mutation(({ ctx, input }) => runDrawingReview(ctx, input).catch(asTrpc)),
+      .mutation(({ ctx, input }) =>
+        // Answers at once with the review marked running; the screen watches it finish.
+        runDrawingReview(ctx, input, { wait: false }).catch(asTrpc)
+      ),
     list: assistantProcedure
       .input(z.object({ projectId: zId }))
       .query(({ ctx, input }) => listReviews(ctx, input.projectId)),

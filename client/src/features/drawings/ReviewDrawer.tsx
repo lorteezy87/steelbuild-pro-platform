@@ -2,7 +2,7 @@
  * Drawings → Assistant review (F16). Pick sheets, run a review, read the findings with their sheet / detail
  * references, and turn chosen findings into RFI drafts in the RFI log (state Draft, never submitted).
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import { toast } from "sonner";
 import { ExternalLink, Sparkles } from "lucide-react";
@@ -67,7 +67,12 @@ export function ReviewDrawer({
   });
   const list = trpc.assistant.review.list.useQuery(
     { projectId: reg.projectId },
-    { enabled: !!status.data?.enabled }
+    {
+      enabled: !!status.data?.enabled,
+      // A review finishes on the server after it is started: keep looking while one is running.
+      refetchInterval: q =>
+        q.state.data?.some(r => r.status === "running") ? 5000 : false,
+    }
   );
   const [view, setView] = useState<"new" | "list" | number>(
     initialSheetIds.length ? "new" : "list"
@@ -175,7 +180,7 @@ function NewReview({
       void utils.assistant.review.list.invalidate({ projectId: reg.projectId });
       void utils.assistant.status.invalidate();
       toast.success(
-        `Review done: ${r.counts.total} finding${r.counts.total === 1 ? "" : "s"}, ${r.counts.rfis} with a suggested RFI.`
+        "Review started. It takes a few minutes; you can keep working and come back to it."
       );
       onDone(r.id);
     },
@@ -366,13 +371,17 @@ function ReviewList({
         >
           <span className="num font-medium">#{r.id}</span>
           <span className="min-w-0 flex-1 truncate">{r.title}</span>
+          {r.status === "running" && <Pill tone="blue">Reviewing…</Pill>}
+          {r.status === "failed" && <Pill tone="red">Did not finish</Pill>}
           {r.counts.critical > 0 && (
             <Pill tone="red">{r.counts.critical} critical</Pill>
           )}
           {r.counts.major > 0 && (
             <Pill tone="orange">{r.counts.major} major</Pill>
           )}
-          <Pill tone="gray">{r.counts.total} findings</Pill>
+          {r.status === "done" && (
+            <Pill tone="gray">{r.counts.total} findings</Pill>
+          )}
           {r.counts.drafted > 0 && (
             <Pill tone="blue">{r.counts.drafted} RFIs drafted</Pill>
           )}
@@ -397,7 +406,27 @@ function ReviewView({
   onDeleted: () => void;
 }) {
   const utils = trpc.useUtils();
-  const q = trpc.assistant.review.get.useQuery({ id: reviewId });
+  const q = trpc.assistant.review.get.useQuery(
+    { id: reviewId },
+    {
+      refetchInterval: x => (x.state.data?.status === "running" ? 4000 : false),
+    }
+  );
+  // Tell the person once when a review they were watching finishes, and refresh the list and the spend.
+  const watched = useRef(false);
+  const state = q.data?.status;
+  useEffect(() => {
+    if (state === "running") watched.current = true;
+    else if (state && watched.current) {
+      watched.current = false;
+      void utils.assistant.review.list.invalidate({
+        projectId: reg.projectId,
+      });
+      void utils.assistant.status.invalidate();
+      if (state === "done") toast.success("Drawing review finished.");
+      else toast.error("The drawing review did not finish.");
+    }
+  }, [state, utils, reg.projectId]);
   const [chosen, setChosen] = useState<Set<number> | null>(null);
   const [showDismissed, setShowDismissed] = useState(false);
   const refresh = (r?: Review) => {
@@ -435,6 +464,33 @@ function ReviewView({
   if (q.isLoading) return <Loading />;
   if (!q.data) return <EmptyState title="Review not found." />;
   const r = q.data;
+  if (r.status !== "done")
+    return (
+      <EmptyState
+        title={
+          r.status === "running"
+            ? `Reviewing ${r.title}…`
+            : `Review #${r.id} did not finish`
+        }
+        body={
+          r.status === "running"
+            ? "Reading the sheets and checking them against each other. This usually takes 2 to 6 minutes. You can close this panel and keep working; the review is saved here when it is done."
+            : (r.error ?? "The review stopped before it finished.")
+        }
+        action={
+          r.status === "failed" ? (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={remove.isPending}
+              onClick={() => remove.mutate({ id: r.id })}
+            >
+              Remove
+            </Button>
+          ) : undefined
+        }
+      />
+    );
   // Suggested RFIs on critical and major findings start ticked; nothing is created until the button is pressed.
   const selected =
     chosen ??

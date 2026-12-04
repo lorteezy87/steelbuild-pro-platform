@@ -378,6 +378,10 @@ export const drawingReviews = mysqlTable(
     summary: text("summary"),
     model: varchar("model", { length: 64 }),
     costUsd: double("costUsd").default(0).notNull(),
+    /** running | done | failed. A review runs after the request that started it has answered. */
+    status: varchar("status", { length: 12 }).default("done").notNull(),
+    /** Why a failed review failed, in words for the person who started it. */
+    error: varchar("error", { length: 500 }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

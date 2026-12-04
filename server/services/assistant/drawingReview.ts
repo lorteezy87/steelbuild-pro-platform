@@ -66,7 +66,10 @@ const VISUAL_MAX_FILE_BYTES = 6 * 1024 * 1024;
 const VISUAL_MAX_TOTAL_BYTES = 20 * 1024 * 1024;
 const TEXT_PAGES = "1-3";
 const OUTPUT_TOKENS = 16_000;
-const TIMEOUT_MS = 300_000;
+// The review runs after the request has answered, so no proxy is waiting on it; the limit is the provider's.
+const TIMEOUT_MS = 600_000;
+/** A review still marked running after this long was cut off (a restart or deploy) and is shown as failed. */
+export const REVIEW_STALE_MS = 25 * 60_000;
 
 export const REVIEW_TOOL: ClaudeTool = {
   name: "report_findings",
@@ -386,7 +389,15 @@ export async function runDrawingReview(
     focus?: string | null;
     visual: boolean;
   },
-  deps: { fetchImpl?: typeof fetch; config?: AssistantConfig } = {}
+  deps: {
+    fetchImpl?: typeof fetch;
+    config?: AssistantConfig;
+    /**
+     * False: answer as soon as the review is recorded as running and finish it afterwards. The model call takes
+     * minutes, and a request held open that long with nothing sent is closed by the host's proxy.
+     */
+    wait?: boolean;
+  } = {}
 ) {
   const c = withCompanyBudget(deps.config ?? assistantConfig());
   if (!mayUseAssistant(c, ctx.user.id))
@@ -421,140 +432,13 @@ export async function runDrawingReview(
   chosen.sort((a, b) =>
     a.sheetNumber.localeCompare(b.sheetNumber, undefined, { numeric: true })
   );
-  const revs = await d
-    .select()
-    .from(drawingRevisions)
-    .where(inArray(drawingRevisions.sheetId, ids))
-    .orderBy(desc(drawingRevisions.number));
-
-  const prepared: Prepared[] = [];
-  let visualLeft = VISUAL_MAX_TOTAL_BYTES;
-  for (const sheet of chosen) {
-    // The newest revision that has a drawing: what the viewer opens and what the assistant's read_drawing reads.
-    const rev = revs.find(
-      r => r.sheetId === sheet.id && (r.fileKey || r.previewKey)
-    );
-    const p = await prepareSheet(sheet, rev, input.visual, visualLeft);
-    visualLeft -= p.bytes;
-    prepared.push(p);
-  }
-  const readable = prepared.filter(p => p.blocks.length);
-  if (!readable.length)
-    throw new TRPCError({
-      code: "PRECONDITION_FAILED",
-      message: `None of the chosen sheets could be read: ${prepared
-        .map(p => `${p.sheet.sheetNumber} (${p.sheet.note})`)
-        .join("; ")
-        .slice(0, 400)}`,
-    });
-
-  const rfis = await openRfis(ctx, input.projectId);
-  const focus = input.focus?.trim().slice(0, 1000) || null;
-  const intro: TextBlock = {
-    type: "text",
-    text: [
-      `Review these ${readable.length} sheet(s).`,
-      focus ? `The PM asks you to focus on: ${focus}` : "",
-      `Drawing register for this job (${register.length} sheets; callouts to sheets not on this list may be missing or by another discipline):\n${register
-        .map(s => `${s.sheetNumber}${s.title ? ` ${s.title}` : ""}`)
-        .join("\n")
-        .slice(0, 6000)}`,
-      rfis.length
-        ? `Open RFIs on this job:\n${rfis.map(r => `${r.label}: ${r.title}${r.reference ? ` [${r.reference}]` : ""}`).join("\n")}`
-        : "Open RFIs on this job: none listed.",
-      prepared.some(p => !p.blocks.length)
-        ? `Not readable and not sent: ${prepared
-            .filter(p => !p.blocks.length)
-            .map(p => p.sheet.sheetNumber)
-            .join(", ")}.`
-        : "",
-    ]
-      .filter(Boolean)
-      .join("\n\n"),
-  };
-  // The model must answer through report_findings. Forcing it with tool_choice is rejected by some models
-  // ("tool_choice: type tool and any are not supported for this model"), so ask in the prompt and, if the first reply
-  // is text only, ask once more in a follow-up turn. Every call is metered.
-  const messages: ClaudeMessage[] = [
-    {
-      role: "user",
-      content: [
-        intro,
-        ...readable.flatMap(p => p.blocks),
-        {
-          type: "text",
-          text: "Now call report_findings once with the whole review.",
-        },
-      ],
-    },
-  ];
-  let costUsd = 0;
-  let res: ClaudeResponse | null = null;
-  let call: ToolUseBlock | undefined;
-  for (let attempt = 0; attempt < 2 && !call; attempt++) {
-    res = await callClaude(
-      c,
-      {
-        system: [{ type: "text", text: reviewInstructions(input.stage) }],
-        messages,
-        tools: [REVIEW_TOOL],
-        maxTokens: OUTPUT_TOKENS,
-        timeoutMs: TIMEOUT_MS,
-      },
-      deps.fetchImpl
-    );
-    const cost = estimateUsageCostUsd(c, res.usage);
-    costUsd += cost;
-    await d.insert(assistantUsage).values({
-      userId: ctx.user.id,
-      month,
-      model: c.model,
-      inputTokens: totalInputTokens(res.usage),
-      outputTokens: res.usage.output_tokens,
-      costUsd: cost,
-    });
-    if (res.stop_reason === "max_tokens") break;
-    call = res.content.filter(isToolUse).find(b => b.name === REVIEW_TOOL.name);
-    if (!call && attempt === 0) {
-      const said = res.content.filter(isText);
-      messages.push(
-        {
-          role: "assistant",
-          content: said.length ? said : [{ type: "text", text: "(no reply)" }],
-        },
-        {
-          role: "user",
-          content:
-            "Call the report_findings tool now with the whole review. Do not answer in text.",
-        }
-      );
-    }
-  }
-  if (!call || !res || res.stop_reason === "max_tokens")
-    throw new AssistantError(
-      "provider",
-      res?.stop_reason === "max_tokens"
-        ? "The review was too long to finish. Review fewer sheets at a time."
-        : `The review came back without findings. ${(res?.content ?? [])
-            .filter(isText)
-            .map(b => b.text)
-            .join(" ")
-            .slice(0, 200)}`
-    );
-  const findings = normalizeFindings(
-    (call.input as { findings?: unknown }).findings,
-    readable.map(p => p.sheet.sheetNumber)
-  );
-  const summary =
-    String((call.input as { summary?: unknown }).summary ?? "").slice(
-      0,
-      4000
-    ) || null;
   const title =
     `${chosen.length === 1 ? chosen[0].sheetNumber : `${chosen[0].sheetNumber} – ${chosen[chosen.length - 1].sheetNumber} (${chosen.length} sheets)`}`.slice(
       0,
       255
     );
+  const focus = input.focus?.trim().slice(0, 1000) || null;
+  // Recorded as running before the slow part, so the screen has something to watch and a failure is kept.
   const [{ id }] = await d
     .insert(drawingReviews)
     .values({
@@ -563,14 +447,200 @@ export async function runDrawingReview(
       title,
       stage: input.stage,
       focus,
-      sheets: prepared.map(p => p.sheet),
-      findings,
-      summary,
+      sheets: [],
+      findings: [],
       model: c.model,
-      costUsd,
+      status: "running",
+      // Stamped by this server's clock, the same one that later decides whether the review was cut off.
+      createdAt: new Date(),
     })
     .$returningId();
+
+  const work = async () => {
+    const revs = await d
+      .select()
+      .from(drawingRevisions)
+      .where(inArray(drawingRevisions.sheetId, ids))
+      .orderBy(desc(drawingRevisions.number));
+
+    const prepared: Prepared[] = [];
+    let visualLeft = VISUAL_MAX_TOTAL_BYTES;
+    for (const sheet of chosen) {
+      // The newest revision that has a drawing: what the viewer opens and what the assistant's read_drawing reads.
+      const rev = revs.find(
+        r => r.sheetId === sheet.id && (r.fileKey || r.previewKey)
+      );
+      const p = await prepareSheet(sheet, rev, input.visual, visualLeft);
+      visualLeft -= p.bytes;
+      prepared.push(p);
+    }
+    const readable = prepared.filter(p => p.blocks.length);
+    if (!readable.length)
+      throw new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message: `None of the chosen sheets could be read: ${prepared
+          .map(p => `${p.sheet.sheetNumber} (${p.sheet.note})`)
+          .join("; ")
+          .slice(0, 400)}`,
+      });
+
+    const rfis = await openRfis(ctx, input.projectId);
+    const intro: TextBlock = {
+      type: "text",
+      text: [
+        `Review these ${readable.length} sheet(s).`,
+        focus ? `The PM asks you to focus on: ${focus}` : "",
+        `Drawing register for this job (${register.length} sheets; callouts to sheets not on this list may be missing or by another discipline):\n${register
+          .map(s => `${s.sheetNumber}${s.title ? ` ${s.title}` : ""}`)
+          .join("\n")
+          .slice(0, 6000)}`,
+        rfis.length
+          ? `Open RFIs on this job:\n${rfis.map(r => `${r.label}: ${r.title}${r.reference ? ` [${r.reference}]` : ""}`).join("\n")}`
+          : "Open RFIs on this job: none listed.",
+        prepared.some(p => !p.blocks.length)
+          ? `Not readable and not sent: ${prepared
+              .filter(p => !p.blocks.length)
+              .map(p => p.sheet.sheetNumber)
+              .join(", ")}.`
+          : "",
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
+    };
+    // The model must answer through report_findings. Forcing it with tool_choice is rejected by some models
+    // ("tool_choice: type tool and any are not supported for this model"), so ask in the prompt and, if the first reply
+    // is text only, ask once more in a follow-up turn. Every call is metered.
+    const messages: ClaudeMessage[] = [
+      {
+        role: "user",
+        content: [
+          intro,
+          ...readable.flatMap(p => p.blocks),
+          {
+            type: "text",
+            text: "Now call report_findings once with the whole review.",
+          },
+        ],
+      },
+    ];
+    let costUsd = 0;
+    let res: ClaudeResponse | null = null;
+    let call: ToolUseBlock | undefined;
+    for (let attempt = 0; attempt < 2 && !call; attempt++) {
+      res = await callClaude(
+        c,
+        {
+          system: [{ type: "text", text: reviewInstructions(input.stage) }],
+          messages,
+          tools: [REVIEW_TOOL],
+          maxTokens: OUTPUT_TOKENS,
+          timeoutMs: TIMEOUT_MS,
+        },
+        deps.fetchImpl
+      );
+      const cost = estimateUsageCostUsd(c, res.usage);
+      costUsd += cost;
+      await d.insert(assistantUsage).values({
+        userId: ctx.user.id,
+        month,
+        model: c.model,
+        inputTokens: totalInputTokens(res.usage),
+        outputTokens: res.usage.output_tokens,
+        costUsd: cost,
+      });
+      if (res.stop_reason === "max_tokens") break;
+      call = res.content
+        .filter(isToolUse)
+        .find(b => b.name === REVIEW_TOOL.name);
+      if (!call && attempt === 0) {
+        const said = res.content.filter(isText);
+        messages.push(
+          {
+            role: "assistant",
+            content: said.length
+              ? said
+              : [{ type: "text", text: "(no reply)" }],
+          },
+          {
+            role: "user",
+            content:
+              "Call the report_findings tool now with the whole review. Do not answer in text.",
+          }
+        );
+      }
+    }
+    if (!call || !res || res.stop_reason === "max_tokens")
+      throw new AssistantError(
+        "provider",
+        res?.stop_reason === "max_tokens"
+          ? "The review was too long to finish. Review fewer sheets at a time."
+          : `The review came back without findings. ${(res?.content ?? [])
+              .filter(isText)
+              .map(b => b.text)
+              .join(" ")
+              .slice(0, 200)}`
+      );
+    const findings = normalizeFindings(
+      (call.input as { findings?: unknown }).findings,
+      readable.map(p => p.sheet.sheetNumber)
+    );
+    const summary =
+      String((call.input as { summary?: unknown }).summary ?? "").slice(
+        0,
+        4000
+      ) || null;
+    await d
+      .update(drawingReviews)
+      .set({
+        sheets: prepared.map(p => p.sheet),
+        findings,
+        summary,
+        costUsd,
+        status: "done",
+        error: null,
+      })
+      .where(eq(drawingReviews.id, id));
+  };
+
+  const finished = work().catch(async error => {
+    await d
+      .update(drawingReviews)
+      .set({ status: "failed", error: failureText(error) })
+      .where(eq(drawingReviews.id, id))
+      .catch(() => undefined);
+    throw error;
+  });
+  if (deps.wait === false) {
+    // Finishes after this request has answered; the company context carries over. The outcome is on the row.
+    const job: Promise<unknown> = finished
+      .catch(error =>
+        console.warn(
+          `[assistant] drawing review ${id} failed:`,
+          (error as Error)?.name ?? "error"
+        )
+      )
+      .finally(() => running.delete(job));
+    running.add(job);
+  } else await finished;
   return getReview(ctx, id);
+}
+
+const running = new Set<Promise<unknown>>();
+/** Tests and graceful shutdown: wait for reviews still being finished. */
+export async function flushDrawingReviews() {
+  while (running.size) await Promise.all([...running]);
+}
+
+/** Why a review failed, in words for the person who started it. Nothing from the provider's raw reply. */
+function failureText(error: unknown) {
+  const e = error as { name?: string; message?: string };
+  const text =
+    error instanceof AssistantError || error instanceof TRPCError
+      ? (e.message ?? "")
+      : e?.name === "TimeoutError" || e?.name === "AbortError"
+        ? "The review took longer than 10 minutes and was stopped. Review fewer sheets at a time, or turn off reading the sheets as pictures."
+        : "The review stopped unexpectedly. Run it again; if it keeps failing, review fewer sheets at a time.";
+  return text.slice(0, 500);
 }
 
 async function loadReview(ctx: Ctx, reviewId: number) {
@@ -588,7 +658,15 @@ async function loadReview(ctx: Ctx, reviewId: number) {
 
 const shape = (row: DrawingReview, userName: string | null) => {
   const findings = (row.findings ?? []) as ReviewFinding[];
+  // Still "running" long after any review could be: the server restarted under it.
+  const cutOff =
+    row.status === "running" &&
+    Date.now() - row.createdAt.getTime() > REVIEW_STALE_MS;
   return {
+    status: (cutOff ? "failed" : row.status) as "running" | "done" | "failed",
+    error: cutOff
+      ? "This review was interrupted before it finished, most likely by a server update. Run it again."
+      : row.error,
     id: row.id,
     projectId: row.projectId,
     title: row.title,
