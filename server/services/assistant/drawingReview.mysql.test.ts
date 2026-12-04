@@ -88,7 +88,21 @@ const toolAnswer = (findings: unknown[], extra: object = {}) => ({
   ...extra,
 });
 const fetchImpl = (async (_u: unknown, init: any) => {
-  state.sent.push(JSON.parse(init.body));
+  const body = JSON.parse(init.body);
+  state.sent.push(body);
+  // Same refusal the live model (claude-sonnet-5-5) gives to a forced tool call.
+  if (["tool", "any"].includes(body.tool_choice?.type))
+    return new Response(
+      JSON.stringify({
+        type: "error",
+        error: {
+          type: "invalid_request_error",
+          message:
+            'tool_choice: type "tool" and "any" are not supported for this model.',
+        },
+      }),
+      { status: 400 }
+    );
   return new Response(JSON.stringify(state.answers.shift()), { status: 200 });
 }) as unknown as typeof fetch;
 const config = assistantConfig({
@@ -182,7 +196,7 @@ const url = process.env.POSTING_TEST_MYSQL;
     state.answers.length = 0;
   });
 
-  it("sends a short sheet as a picture and a long one as text, forces the findings tool, and saves checked findings", async () => {
+  it("sends a short sheet as a picture and a long one as text, does not force a tool (the model refuses it), and saves checked findings", async () => {
     state.answers.push(
       toolAnswer([
         finding(),
@@ -197,7 +211,8 @@ const url = process.env.POSTING_TEST_MYSQL;
     );
     const r = await review([12, 11]);
     const body = state.sent[0];
-    expect(body.tool_choice).toEqual({ type: "tool", name: "report_findings" });
+    expect(body.tool_choice).toBeUndefined();
+    expect(body.tools.map((t: any) => t.name)).toEqual(["report_findings"]);
     expect(body.max_tokens).toBe(16_000);
     const content = body.messages[0].content;
     const doc = content.find((b: any) => b.type === "document");
@@ -338,6 +353,50 @@ const url = process.env.POSTING_TEST_MYSQL;
     await expect(review([11])).rejects.toThrow(/budget/);
     expect(state.sent).toHaveLength(0);
     await pool.query("DELETE FROM assistant_usage WHERE costUsd = 60");
+  });
+
+  it("asks once more when the model answers in text instead of calling report_findings, and meters both calls", async () => {
+    await pool.query("DELETE FROM assistant_usage");
+    state.answers.push(
+      {
+        content: [{ type: "text", text: "Here is my review of the sheets…" }],
+        stop_reason: "end_turn",
+        usage: { input_tokens: 20_000, output_tokens: 300 },
+        model: "claude-sonnet-5-5",
+      },
+      toolAnswer([finding()])
+    );
+    const r = await review([12]);
+    expect(state.sent).toHaveLength(2);
+    const second = state.sent[1];
+    expect(second.tool_choice).toBeUndefined();
+    expect(second.messages.map((m: any) => m.role)).toEqual([
+      "user",
+      "assistant",
+      "user",
+    ]);
+    expect(second.messages[1].content[0].text).toContain("my review");
+    expect(second.messages[2].content).toMatch(/report_findings/);
+    expect(r.findings.map(f => f.severity)).toEqual(["major"]);
+    const [[usage]] = (await pool.query(
+      "SELECT COUNT(*) n, SUM(costUsd) c FROM assistant_usage"
+    )) as any;
+    expect(usage.n).toBe(2);
+    expect(Number(usage.c)).toBeCloseTo(r.costUsd, 1);
+  });
+
+  it("gives up after the second text-only answer with a readable error", async () => {
+    const text = (t: string) => ({
+      content: [{ type: "text", text: t }],
+      stop_reason: "end_turn",
+      usage: { input_tokens: 100, output_tokens: 10 },
+      model: "claude-sonnet-5-5",
+    });
+    state.answers.push(text("first"), text("I cannot read these sheets."));
+    await expect(review([12])).rejects.toThrow(
+      /without findings\. I cannot read these sheets/
+    );
+    expect(state.sent).toHaveLength(2);
   });
 
   it("deleting a review keeps the RFIs it drafted", async () => {
