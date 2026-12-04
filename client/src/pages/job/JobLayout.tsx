@@ -9,7 +9,23 @@ import { usePrefs } from "@/lib/prefs";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { PROJECT_STATES } from "@shared/domain";
-import { ChevronLeft, LayoutGrid, Pin, PinOff, RefreshCw } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  ChevronDown,
+  ChevronLeft,
+  LayoutGrid,
+  Pin,
+  PinOff,
+  RefreshCw,
+} from "lucide-react";
 import { ScrollTabs } from "@/components/ks/ScrollTabs";
 import { useIsMobile } from "@/hooks/useMobile";
 import {
@@ -114,6 +130,28 @@ const TABS: Tab[] = [
   },
 ];
 
+/**
+ * On a computer the sections used every day stay in the row and the rest sit in a labelled "More" menu, so no
+ * section is cut off at the edge with nothing to say it exists. A phone keeps the scrolling row and its picker.
+ */
+const EVERYDAY = new Set([
+  "overview",
+  "schedule",
+  "lookahead",
+  "tasks",
+  "deliveries",
+  "daily",
+  "drawings",
+  "logs",
+  "financials",
+]);
+const MORE_GROUPS: { label: string; keys: string[] }[] = [
+  { label: "Plan", keys: ["readiness", "board", "baselines"] },
+  { label: "Field", keys: ["lifts", "model", "notes"] },
+  { label: "Records", keys: ["documents", "procore", "activity"] },
+  { label: "Job", keys: ["team"] },
+];
+
 const stateTone = (s: string) =>
   s === "active"
     ? "green"
@@ -193,6 +231,20 @@ export default function JobLayout({
   );
   const active = tabs.find(t => t.key === tabKey) ?? tabs[0];
   const Active = active.component;
+  // A section opened from "More" joins the row while it is open, so the row always shows where you are.
+  const rowTabs = phone
+    ? tabs
+    : tabs.filter(t => EVERYDAY.has(t.key) || t.key === active.key);
+  const moreGroups = phone
+    ? []
+    : MORE_GROUPS.map(g => ({
+        label: g.label,
+        tabs: g.keys
+          .map(k => tabs.find(t => t.key === k))
+          .filter((t): t is Tab => !!t),
+      })).filter(g => g.tabs.length);
+  const tabHref = (key: string) =>
+    key === "overview" ? `/jobs/${id}` : `/jobs/${id}/${key}`;
   const late =
     p.deadline && p.projectedFinish && p.projectedFinish > p.deadline;
   const privs = q.data.privileges as string[];
@@ -281,8 +333,9 @@ export default function JobLayout({
               </span>
             )}
           </div>
-          {/* Job facts. On a phone they show on the Overview tab only, so every other tab starts with its own content. */}
-          {phone && tabKey !== "overview" ? (
+          {/* Job facts. The full block shows on Overview only; every other tab gets one line, so its own work
+              (a schedule, a drawing log) starts higher on the screen. */}
+          {tabKey !== "overview" ? (
             <div className="mb-2 mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-[var(--ks-muted)]">
               <ScheduleHealth value={p.scheduleHealth} />
               <span
@@ -294,15 +347,16 @@ export default function JobLayout({
                     ? `Due ${fmtDate(p.deadline)}`
                     : ""}
               </span>
+              <span className="max-md:hidden">PM {userName(p.managerId)}</span>
+              {gc && (
+                <span className="max-md:hidden">
+                  GC {companyName(gc.companyId)}
+                </span>
+              )}
             </div>
           ) : (
-            <div
-              className="title-block mb-4 mt-4 overflow-x-auto"
-              style={{
-                gridTemplateColumns:
-                  "minmax(104px,0.8fr) repeat(7, minmax(124px,1fr))",
-              }}
-            >
+            // Wraps to rows instead of scrolling sideways or cutting names short ("McCarthy Con…").
+            <div className="title-block mb-4 mt-4 grid-cols-2 gap-px overflow-hidden bg-[var(--ks-rule-soft)] sm:grid-cols-4 min-[1800px]:grid-cols-8 [&>*]:border-r-0 [&>*]:bg-[var(--ks-paper)]">
               <Cell label="Job no.">
                 <span className="num">{p.code}</span>
               </Cell>
@@ -347,6 +401,41 @@ export default function JobLayout({
           <ScrollTabs
             activeKey={active.key}
             className="-mb-px"
+            trail={
+              moreGroups.length > 0 && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      className="flex shrink-0 items-center gap-1 whitespace-nowrap border-b-2 border-transparent px-3 py-2.5 text-[13.5px] font-medium text-[var(--ks-muted)] transition-colors hover:text-[var(--ks-ink)] data-[state=open]:text-[var(--ks-ink)]"
+                    >
+                      More <ChevronDown className="size-3.5" aria-hidden />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-52">
+                    {moreGroups.map((g, i) => (
+                      <DropdownMenuGroup key={g.label}>
+                        {i > 0 && <DropdownMenuSeparator />}
+                        <DropdownMenuLabel className="text-[11.5px] text-[var(--ks-muted)]">
+                          {g.label}
+                        </DropdownMenuLabel>
+                        {g.tabs.map(t => (
+                          <DropdownMenuItem
+                            key={t.key}
+                            onSelect={() => navigate(tabHref(t.key))}
+                            className={cn(
+                              active.key === t.key && "font-semibold"
+                            )}
+                          >
+                            {t.label}
+                          </DropdownMenuItem>
+                        ))}
+                      </DropdownMenuGroup>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )
+            }
             lead={
               /* Every section in one native picker: the fastest way to a tab that is off screen. */
               <label
@@ -379,13 +468,11 @@ export default function JobLayout({
               </label>
             }
           >
-            {tabs.map(t => (
+            {rowTabs.map(t => (
               <Link
                 key={t.key}
                 data-active={active.key === t.key}
-                href={
-                  t.key === "overview" ? `/jobs/${id}` : `/jobs/${id}/${t.key}`
-                }
+                href={tabHref(t.key)}
                 className={cn(
                   "flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2.5 text-[13.5px] font-medium transition-colors",
                   active.key === t.key

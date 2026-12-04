@@ -10,11 +10,14 @@ export function ScrollTabs({
   children,
   className,
   lead,
+  trail,
 }: {
   activeKey: string;
   children: ReactNode;
   className?: string;
   lead?: ReactNode;
+  /** Stays put at the end of the row, outside the part that scrolls. */
+  trail?: ReactNode;
 }) {
   const row = useRef<HTMLDivElement>(null);
   const [edge, setEdge] = useState({ left: false, right: false });
@@ -70,6 +73,7 @@ export function ScrollTabs({
           )}
         />
       </div>
+      {trail}
     </div>
   );
 }

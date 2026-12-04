@@ -596,7 +596,7 @@ export default function Schedule() {
             why?.short && whyTask ? `${whyTask.name}: ${why.short}` : undefined
           }
           className={cn(
-            "mb-2 line-clamp-2 h-[46px] overflow-hidden rounded-md border px-3 py-1.5 text-[12.5px] leading-[16px]",
+            "mb-2 line-clamp-1 h-[30px] overflow-hidden rounded-md border px-3 py-1.5 text-[12.5px] leading-[16px]",
             why?.level === "late"
               ? "border-[var(--ks-red-strong)]/40 bg-[var(--ks-red-strong)]/5"
               : "border-[var(--ks-rule)] bg-[var(--ks-rule-soft)]"
@@ -616,9 +616,8 @@ export default function Schedule() {
             </>
           ) : (
             <span className="text-muted-foreground">
-              Click a task to see why it is scheduled where it is: the
-              predecessor, readiness gate or constraint that sets its start.
-              Hover this line for the full text when it is long.
+              Click a task to see what sets its start: a predecessor, a
+              readiness gate or a constraint.
             </span>
           )}
         </p>
