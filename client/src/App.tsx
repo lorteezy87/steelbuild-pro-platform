@@ -1,3 +1,4 @@
+import { Hints } from "@/components/ks/Hints";
 import { ConfirmHost } from "@/components/ks/confirmAction";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Loading } from "@/components/ks/Layout";
@@ -153,6 +154,7 @@ function App() {
         <TooltipProvider delayDuration={250}>
           <Toaster position="bottom-right" />
           <ConfirmHost />
+          <Hints />
           {location === "/join" ? (
             <Suspense fallback={<Loading />}>
               <Join />

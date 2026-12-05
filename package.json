@@ -78,7 +78,6 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@builder.io/vite-plugin-jsx-loc": "^0.1.1",
     "@eslint/js": "^9.39.5",
     "@sentry/vite-plugin": "11.21.0",
     "@tailwindcss/vite": "^4.1.3",

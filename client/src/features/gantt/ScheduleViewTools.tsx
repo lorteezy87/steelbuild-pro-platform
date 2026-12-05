@@ -97,7 +97,7 @@ export function ScheduleViewTools(p: {
         <ToggleTool
           pressed={p.showBaseline}
           disabled={!p.baselineActive}
-          title={
+          data-hint={
             p.baselineActive
               ? "Compare against the active baseline"
               : "Save and activate a baseline in the Baselines tab"
@@ -108,21 +108,21 @@ export function ScheduleViewTools(p: {
         </ToggleTool>
         <ToggleTool
           pressed={p.showLinks}
-          title="Dependency lines between bars"
+          data-hint="Dependency lines between bars"
           onClick={p.onLinks}
         >
           <GitBranch className="size-3.5 rotate-90" /> Links
         </ToggleTool>
         <ToggleTool
           pressed={p.showLabels}
-          title="Task names beside the bars"
+          data-hint="Task names beside the bars"
           onClick={p.onLabels}
         >
           <Tag className="size-3.5" /> Labels
         </ToggleTool>
         <ToggleTool
           pressed={p.inspector}
-          title={
+          data-hint={
             p.wide
               ? "Keep task details beside the timeline"
               : "Task details open beside the timeline on a wider screen"

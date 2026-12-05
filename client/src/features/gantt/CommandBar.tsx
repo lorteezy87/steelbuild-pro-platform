@@ -204,7 +204,7 @@ function Stat({
   return onClick ? (
     <button
       type="button"
-      title={title}
+      data-hint={title}
       aria-pressed={active}
       onClick={onClick}
       className={cn(
@@ -216,7 +216,7 @@ function Stat({
       {body}
     </button>
   ) : (
-    <div className={cell} title={title}>
+    <div className={cell} data-hint={title}>
       {body}
     </div>
   );

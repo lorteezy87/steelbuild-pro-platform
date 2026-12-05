@@ -780,6 +780,11 @@ html[data-quiet-hours="true"] [data-notification-badge] {
   .ks-pref-check {
     min-height: 48px;
   }
+  /* The whole 48px row is the tap area; the box itself is drawn large enough to see under a thumb. */
+  .ks-pref-check input {
+    width: 24px;
+    height: 24px;
+  }
   html[data-density="compact"] .ks-touch .ks-panel-head {
     min-height: 48px;
   }

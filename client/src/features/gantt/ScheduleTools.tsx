@@ -156,7 +156,7 @@ export function PredCell({
   const shown = `${label}${current.external ? `${label ? ", " : ""}+${current.external} other job` : ""}`;
   if (!editable)
     return (
-      <span className="num block truncate px-1 text-[12px]" title={shown}>
+      <span className="num block truncate px-1 text-[12px]" data-hint={shown}>
         {shown}
       </span>
     );
@@ -207,7 +207,7 @@ export function PredCell({
           type="button"
           tabIndex={-1}
           aria-label={`Predecessors of ${task.name}: ${shown || "none"}. Click to edit.`}
-          title={shown || "No predecessors. Click to add."}
+          data-hint={shown || "No predecessors. Click to add."}
           className="num block h-10 w-full truncate px-1 text-left text-[12px] hover:bg-[var(--ks-surface)]"
           onClick={event => event.stopPropagation()}
         >
