@@ -125,6 +125,13 @@ jobs:
         env:
           POSTING_TEST_MYSQL: mysql://root@127.0.0.1:33079
           E2E_BROWSER_CHANNEL: chrome
+
+      # Microsoft is a stand-in on the runner: proves what this app asks for, stores and never does.
+      - name: Microsoft 365 link, end to end (browser)
+        run: node scripts/e2e-microsoft.mjs e2e-evidence
+        env:
+          POSTING_TEST_MYSQL: mysql://root@127.0.0.1:33079
+          E2E_BROWSER_CHANNEL: chrome
       # Real browser over HTTPS, shared-hosting mode: signup -> workspace and trial -> sign-in ->
       # checkout -> signed payment notice -> paid plan. Stripe and the sign-in provider are stand-ins
       # on the runner (see the script's header for exactly what that does and does not prove).

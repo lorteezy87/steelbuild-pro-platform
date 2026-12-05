@@ -1,3 +1,4 @@
+import { registerConnectCallbacks } from "../services/connect/callback";
 import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -160,6 +161,7 @@ export function createPlatformRouter() {
   if (controlEnabled()) registerStripeWebhook(router as unknown as Express);
   if (controlEnabled()) registerResendWebhook(router as unknown as Express);
   registerProcoreCallback(router as unknown as Express);
+  registerConnectCallbacks(router as unknown as Express);
   registerFrontDoor(router, html);
   const site = siteDirectory();
   if (site)

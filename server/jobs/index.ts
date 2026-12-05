@@ -1,3 +1,4 @@
+import { sweepCalendars } from "../services/microsoft/calendar";
 import { sweepProcore } from "../services/procore/sync";
 import { memoryMaintenance } from "../services/assistant/memory";
 import { configuredTenants, runWithTenant, sharedHosting } from "../tenancy";
@@ -64,6 +65,7 @@ async function tickTenant() {
         ["report schedules", runReportSchedules, "outbound"],
         ["notification digests", runNotificationDigests, "outbound"],
         ["Procore refresh", sweepProcore, "integrations"],
+        ["calendar refresh", sweepCalendars, "integrations"],
       ] as const) {
         signal.throwIfAborted();
         if (!sweepAllowed(needs)) continue;

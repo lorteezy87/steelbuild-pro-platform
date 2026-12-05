@@ -1,3 +1,4 @@
+import { AddFromMicrosoft } from "@/features/documents/MicrosoftPickers";
 import { FILE_TAB } from "@/lib/links";
 import { CardTable } from "@/components/ks/CardTable";
 import { useEffect, useState } from "react";
@@ -306,6 +307,12 @@ export default function Documents() {
                 <FolderPlus className="size-3.5" />
                 New folder
               </Button>
+              <AddFromMicrosoft
+                projectId={projectId}
+                folderId={current}
+                where={folderLabel(fs.folders, current)}
+                onFiled={() => void invalidate()}
+              />
               <Button size="sm" onClick={openNew}>
                 <Upload className="size-3.5" />
                 Upload document

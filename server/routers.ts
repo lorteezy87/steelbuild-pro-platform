@@ -1,3 +1,5 @@
+import { connectRouter } from "./routers/connect";
+import { microsoftRouter } from "./routers/microsoft";
 import { documentFoldersRouter } from "./routers/documentFolders";
 import { onboardingRouter } from "./routers/onboarding";
 import { productionRouter } from "./routers/production";
@@ -86,6 +88,8 @@ export const appRouter = router({
   customFields: customFieldsRouter,
   reports: reportsRouter,
   collab: collabRouter,
+  connect: connectRouter,
+  microsoft: microsoftRouter,
   docFolders: documentFoldersRouter,
   integration: integrationRouter,
   dashboard: dashboardRouter,

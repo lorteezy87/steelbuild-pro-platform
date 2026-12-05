@@ -18,6 +18,8 @@ import {
   dailyReportProgress,
   dailyReports,
   deliveries,
+  calendarEvents,
+  calendarSubscriptions,
   documentFolders,
   documents,
   documentVersions,
@@ -67,6 +69,7 @@ import {
   visibleProjects,
 } from "../security/guard";
 import { getCalendar, orgToday } from "../services/calendars";
+import { removeJobCalendarForAll } from "../services/microsoft/calendar";
 import { earnedValue } from "../engine/projection";
 import {
   getDefs,
@@ -531,6 +534,8 @@ export const projectsRouter = router({
       const p = await getProjectOr404(input.id);
       if (input.confirm !== (p.code ?? p.name))
         bad("Type the job number to confirm deletion");
+      // Outside the transaction: this calls Microsoft, and must not hold the job's row locked meanwhile.
+      await removeJobCalendarForAll(p.id);
       await (
         await db()
       ).transaction(async d => {
@@ -644,6 +649,13 @@ export const projectsRouter = router({
         await d
           .delete(documentFolders)
           .where(eq(documentFolders.projectId, p.id));
+        // Whatever calendar records are left (a sign-in that had lapsed) are forgotten.
+        await d
+          .delete(calendarEvents)
+          .where(eq(calendarEvents.projectId, p.id));
+        await d
+          .delete(calendarSubscriptions)
+          .where(eq(calendarSubscriptions.projectId, p.id));
         const dsheets = await d
           .select({ id: drawingSheets.id })
           .from(drawingSheets)

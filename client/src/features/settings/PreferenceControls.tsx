@@ -5,6 +5,7 @@ import { Panel } from "@/components/ks/Layout";
 import { useRefData } from "@/lib/ref";
 import { trpc } from "@/lib/trpc";
 import { ProcoreConnection } from "@/features/procore/ProcoreConnection";
+import { Connections } from "@/features/connect/Connections";
 import { DeviceAlerts } from "./DeviceAlerts";
 import { CalendarPreview } from "./CalendarPreview";
 import {
@@ -735,6 +736,7 @@ export function PreferenceControls({
       {formats}
       {!company && <DeviceAlerts />}
       {!company && <ProcoreConnection />}
+      {!company && <Connections />}
       {notifications}
     </div>
   );

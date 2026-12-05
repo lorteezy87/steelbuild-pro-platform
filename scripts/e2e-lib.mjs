@@ -46,7 +46,8 @@ export async function startLocalApp(name, { env = {}, viewport } = {}) {
       LOCAL_DATA_DIR: path.join(work, "data"),
       PORT: String(port),
       NODE_ENV: "production",
-      ...env,
+      // A check may need the address the app is on (for a sign-in to come back to).
+      ...(typeof env === "function" ? env(origin) : env),
     },
     stdio: ["ignore", "ignore", "inherit"],
   });

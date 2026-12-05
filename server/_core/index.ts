@@ -1,3 +1,4 @@
+import { registerConnectCallbacks } from "../services/connect/callback";
 import "dotenv/config";
 import express from "express";
 import compression from "compression";
@@ -188,7 +189,10 @@ async function startServer() {
   });
   if (!isLocal()) registerOAuthRoutes(app);
   // Procore sign-in return on a single-company server; a shared server answers on the service's own address.
-  if (!sharedHosting()) registerProcoreCallback(app);
+  if (!sharedHosting()) {
+    registerProcoreCallback(app);
+    registerConnectCallbacks(app);
+  }
   // Drawing files (PDF / page image) streamed same-origin for the sheet viewer
   registerDrawingFiles(app);
   registerModelImportFiles(app);
