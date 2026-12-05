@@ -61,4 +61,4 @@ per-procedure privilege check scoped to the job in the request → that company'
 | One MySQL server holds every company's database    | Tens of companies      | Larger instance, then spread companies across servers; the registry already stores a connection per company |
 | Migrations run company by company at start         | Around 50 companies    | Run them as a separate job before the roll                                                                  |
 | Uploads travel through the app as JSON (50 MB cap) | Large model files      | Direct-to-bucket uploads                                                                                    |
-| 86 table links without a database foreign key      | Any data-quality audit | Add in groups, as done for the first 65                                                                     |
+| 66 table links without a database foreign key      | Any data-quality audit | Add in groups, as done for the first 103                                                                    |
