@@ -19,6 +19,8 @@ import {
 } from "../../drizzle/schema";
 import { adminProcedure, protectedProcedure, router } from "../_core/trpc";
 import { db } from "../db";
+import { withDatabaseTransaction } from "../transactionContext";
+import { assertItemAsSeen, logItemStamp } from "../services/decisionStamp";
 import { effectivePrivileges } from "../security/access";
 import {
   hasJobModuleAccess,
@@ -224,6 +226,7 @@ export const wfRouter = router({
           ...item,
           label: itemLabel(app, item),
           costImpact: fin ? item.costImpact : null,
+          stamp: logItemStamp(item, values, defs),
         },
         customFields: maskFinancial(defs, values, fin),
         events,
@@ -293,6 +296,8 @@ export const wfRouter = router({
         .object({
           id: zId,
           customFields: z.record(z.string(), z.unknown()).optional(),
+          /** The item as it was opened: an edit on top of someone else's change is refused. */
+          stamp: z.string().min(1).max(64),
         })
         .extend(
           Object.fromEntries(
@@ -309,24 +314,44 @@ export const wfRouter = router({
       const app = await getApp(item.appId);
       await assertItemAccess(ctx, app, item.projectId, "log.edit");
       await validateItemLinks(item.projectId, input);
-      const { id, customFields, ...rest } = input;
+      const { id, customFields, stamp, ...rest } = input;
       const set: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(rest))
         if (v !== undefined) set[k] = v;
-      const d = await db();
-      if (Object.keys(set).length)
-        await d.update(wfItems).set(set).where(eq(wfItems.id, id));
-      if (customFields) {
-        await saveValues({
-          entityType: `app:${app.key}`,
-          entityId: id,
-          values: customFields,
-          base: { ...item, ...set },
-          canFinancial: await finFor(ctx, item.projectId),
-          today: await orgToday(),
-        });
-      }
-      await refreshItem(id);
+      const entityType = `app:${app.key}`;
+      const canFinancial = await finFor(ctx, item.projectId);
+      const nextStamp = await withDatabaseTransaction(async () => {
+        const d = await db();
+        const [locked] = await d
+          .select()
+          .from(wfItems)
+          .where(eq(wfItems.id, id))
+          .limit(1)
+          .for("update");
+        const defs = await getDefs(entityType);
+        const valuesNow = async () =>
+          (await getValues(entityType, [id])).get(id) ?? {};
+        assertItemAsSeen(logItemStamp(locked, await valuesNow(), defs), stamp);
+        if (Object.keys(set).length)
+          await d.update(wfItems).set(set).where(eq(wfItems.id, id));
+        if (customFields) {
+          await saveValues({
+            entityType,
+            entityId: id,
+            values: customFields,
+            base: { ...locked, ...set },
+            canFinancial,
+            today: await orgToday(),
+          });
+        }
+        await refreshItem(id);
+        const [after] = await d
+          .select()
+          .from(wfItems)
+          .where(eq(wfItems.id, id))
+          .limit(1);
+        return logItemStamp(after, await valuesNow(), defs);
+      });
       if (set.assigneeId && set.assigneeId !== item.assigneeId) {
         await follow("logItem", id, set.assigneeId as number);
         await notify(
@@ -353,7 +378,7 @@ export const wfRouter = router({
         app: app.key,
         label: itemLabel(app, item),
       });
-      return { ok: true };
+      return { ok: true, stamp: nextStamp };
     }),
 
   transition: protectedProcedure
@@ -362,6 +387,8 @@ export const wfRouter = router({
         id: zId,
         transitionId: zId,
         comment: z.string().max(5000).nullable().optional(),
+        /** The item as it was opened: a state change on top of someone else's edit is refused. */
+        stamp: z.string().min(1).max(64),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -389,6 +416,7 @@ export const wfRouter = router({
       return transitionItem(ctx, item.id, {
         transitionId: input.transitionId,
         comment: input.comment ?? null,
+        seenStamp: input.stamp,
       });
     }),
 

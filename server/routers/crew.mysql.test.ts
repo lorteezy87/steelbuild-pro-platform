@@ -39,6 +39,7 @@ vi.mock("../services/recompute", () => ({
 }));
 import { crewRouter } from "./crew";
 import { timeRouter } from "./time";
+import { expensesRouter } from "./expenses";
 
 const url = process.env.POSTING_TEST_MYSQL;
 const WEEK = "2026-11-30";
@@ -614,5 +615,102 @@ function manager(
         hoursAfter: 5,
       },
     ]);
+  });
+
+  it("refuses approving a timesheet entry that changed after the approval list loaded", async () => {
+    await pool.query(
+      `INSERT INTO time_entries(id,userId,projectId,entryDate,hours,state,source,timeCodeId)
+       VALUES(900,11,1,?,8,'submitted','timesheet',1)`,
+      [DAYS[0]]
+    );
+    const approver = timeRouter.createCaller({
+      user: {
+        id: 7,
+        name: "Pat Manager",
+        isActive: true,
+        accessType: "full",
+        role: "user",
+      },
+    } as any);
+    const listed = await approver.approvals({ state: "submitted" });
+    const shown = listed.find(e => e.id === 900)!;
+    expect(shown.stamp).toBeTruthy();
+    // Returned, corrected to 10 hours and resubmitted while the approver still had the old list open.
+    await pool.query("UPDATE time_entries SET hours = 10 WHERE id = 900");
+    await expect(
+      approver.decide({
+        ids: [900],
+        action: "approve",
+        seen: [{ id: 900, stamp: shown.stamp }],
+      })
+    ).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: expect.stringMatching(/changed after the list loaded/),
+    });
+    expect(
+      (await rows("SELECT state FROM time_entries WHERE id=900"))[0].state
+    ).toBe("submitted");
+    const fresh = (await approver.approvals({ state: "submitted" })).find(
+      e => e.id === 900
+    )!;
+    expect(fresh.stamp).not.toBe(shown.stamp);
+    await expect(
+      approver.decide({
+        ids: [900],
+        action: "approve",
+        seen: [{ id: 900, stamp: fresh.stamp }],
+      })
+    ).resolves.toMatchObject({ approved: 1 });
+    // An entry not in what the approver was shown is never decided.
+    await pool.query(
+      `INSERT INTO time_entries(id,userId,projectId,entryDate,hours,state,source,timeCodeId)
+       VALUES(901,11,1,?,4,'submitted','timesheet',1)`,
+      [DAYS[1]]
+    );
+    await expect(
+      approver.decide({ ids: [901], action: "approve", seen: [] })
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+  });
+
+  it("refuses approving an expense that changed after the approval list loaded", async () => {
+    state.security.roles.get(50)!.privileges.set("expense.approve", "grant");
+    await pool.query("DELETE FROM expenses");
+    await pool.query(
+      `INSERT INTO expenses(id,projectId,userId,expenseDate,description,amount,state)
+       VALUES(700,1,11,?,'Fuel',120,'submitted')`,
+      [DAYS[0]]
+    );
+    const approver = expensesRouter.createCaller({
+      user: {
+        id: 7,
+        name: "Pat Manager",
+        isActive: true,
+        accessType: "full",
+        role: "user",
+      },
+    } as any);
+    const shown = (await approver.approvals()).find(r => r.e.id === 700)!;
+    await pool.query("UPDATE expenses SET amount = 1200 WHERE id = 700");
+    await expect(
+      approver.decide({
+        ids: [700],
+        action: "approve",
+        seen: [{ id: 700, stamp: shown.stamp }],
+      })
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(
+      approver.decide({ ids: [700], action: "approve" })
+    ).rejects.toThrow(/Reload the list/);
+    expect(
+      (await rows("SELECT state FROM expenses WHERE id=700"))[0].state
+    ).toBe("submitted");
+    const fresh = (await approver.approvals()).find(r => r.e.id === 700)!;
+    await expect(
+      approver.decide({
+        ids: [700],
+        action: "approve",
+        seen: [{ id: 700, stamp: fresh.stamp }],
+      })
+    ).resolves.toEqual({ count: 1 });
   });
 });

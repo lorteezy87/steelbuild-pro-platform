@@ -10,7 +10,14 @@ import {
 } from "@/components/ks/Layout";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { errMsg, fmtDate, fmtHours, fmtMoney, weekStart } from "@/lib/format";
+import {
+  errMsg,
+  fmtDate,
+  fmtHours,
+  fmtMoney,
+  isConflict,
+  weekStart,
+} from "@/lib/format";
 import { useRefData, type RouterOutputs } from "@/lib/ref";
 import { trpc } from "@/lib/trpc";
 import { Check, ExternalLink, Receipt, X } from "lucide-react";
@@ -155,7 +162,14 @@ function TimeQueue({ approved }: { approved: boolean }) {
       let awaiting = 0;
       if (kind === "invoice") await invoice.mutateAsync({ ids });
       else {
-        const result = await decide.mutateAsync({ ids, action: kind, reason });
+        const result = await decide.mutateAsync({
+          ids,
+          action: kind,
+          reason,
+          seen: rows
+            .filter(row => ids.includes(row.id))
+            .map(row => ({ id: row.id, stamp: row.stamp })),
+        });
         awaiting = result.awaiting;
       }
       toast.success(
@@ -172,6 +186,11 @@ function TimeQueue({ approved }: { approved: boolean }) {
       await invalidate();
     } catch (error) {
       toast.error(errMsg(error));
+      if (isConflict(error)) {
+        setSelection([]);
+        setRejecting(false);
+        await invalidate();
+      }
     } finally {
       setBusy(false);
     }
@@ -411,7 +430,17 @@ function ExpenseQueue({ approved }: { approved: boolean }) {
   ) {
     if (!ids.length) return;
     try {
-      await mutation.mutateAsync({ ids, action, reason });
+      await mutation.mutateAsync({
+        ids,
+        action,
+        reason,
+        seen:
+          action === "invoice"
+            ? undefined
+            : rows
+                .filter(row => ids.includes(row.e.id))
+                .map(row => ({ id: row.e.id, stamp: row.stamp })),
+      });
       toast.success(
         action === "invoice"
           ? "Expenses marked invoiced."
@@ -424,6 +453,11 @@ function ExpenseQueue({ approved }: { approved: boolean }) {
       await invalidate();
     } catch (error) {
       toast.error(errMsg(error));
+      if (isConflict(error)) {
+        setSelection([]);
+        setRejecting(false);
+        await invalidate();
+      }
     }
   }
   return (
@@ -577,10 +611,14 @@ export function DailyApprovalQueue() {
     RouterOutputs["daily"]["pending"][number] | null
   >(null);
   const busy = approve.isPending || reject.isPending;
-  async function decide(id: number, reason?: string) {
+  async function decide(
+    row: RouterOutputs["daily"]["pending"][number],
+    reason?: string
+  ) {
+    const seen = { id: row.id, expectedRevision: row.revision };
     try {
-      if (reason) await reject.mutateAsync({ id, reason });
-      else await approve.mutateAsync({ id });
+      if (reason) await reject.mutateAsync({ ...seen, reason });
+      else await approve.mutateAsync(seen);
       toast.success(
         reason
           ? "Daily report returned for correction."
@@ -590,6 +628,11 @@ export function DailyApprovalQueue() {
       await invalidate();
     } catch (error) {
       toast.error(errMsg(error));
+      // Changed since this list loaded: show the current revision before anyone decides again.
+      if (isConflict(error)) {
+        setRejecting(null);
+        await invalidate();
+      }
     }
   }
   return (
@@ -660,7 +703,7 @@ export function DailyApprovalQueue() {
                         confirmLabel="Approve and post"
                         variant="default"
                         disabled={busy}
-                        onConfirm={() => decide(row.id)}
+                        onConfirm={() => decide(row)}
                       >
                         Approve
                       </ConfirmButton>
@@ -680,7 +723,7 @@ export function DailyApprovalQueue() {
           busy={busy}
           maxLength={1000}
           onClose={() => setRejecting(null)}
-          onReject={reason => decide(rejecting.id, reason)}
+          onReject={reason => decide(rejecting, reason)}
         />
       )}
     </Panel>

@@ -14,7 +14,14 @@ import { Pill } from "@/components/ks/Status";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { errMsg, fmtDate, fmtDateTime, fmtHours, fmtTons } from "@/lib/format";
+import {
+  errMsg,
+  fmtDate,
+  fmtDateTime,
+  fmtHours,
+  fmtTons,
+  isConflict,
+} from "@/lib/format";
 import { useRefData, type RouterOutputs } from "@/lib/ref";
 import { trpc } from "@/lib/trpc";
 import { ReportAttachments } from "./ReportAttachments";
@@ -213,6 +220,9 @@ function ReportForm({
       }
     } catch (error) {
       toast.error(errMsg(error));
+      // Someone else changed the report. Show the current one, unless this screen holds unsaved edits:
+      // those stay on screen so nothing typed is lost.
+      if (isConflict(error) && !editable) await refresh();
     } finally {
       setBusy(false);
     }
@@ -274,6 +284,9 @@ function ReportForm({
       if (close) onClose();
     } catch (error) {
       toast.error(errMsg(error));
+      // Someone else changed the report. Show the current one, unless this screen holds unsaved edits:
+      // those stay on screen so nothing typed is lost.
+      if (isConflict(error) && !editable) await refresh();
     } finally {
       setBusy(false);
     }
@@ -297,7 +310,11 @@ function ReportForm({
       equipment,
       progress,
     });
-    if (andSubmit) await submit.mutateAsync({ id: result.id });
+    if (andSubmit)
+      await submit.mutateAsync({
+        id: result.id,
+        expectedRevision: result.revision,
+      });
     onSaved(result.id);
   };
   const status = report?.status ?? "draft";
@@ -392,7 +409,11 @@ function ReportForm({
               disabled={busy}
               onConfirm={() =>
                 void perform(
-                  () => approve.mutateAsync({ id: report!.id }),
+                  () =>
+                    approve.mutateAsync({
+                      id: report!.id,
+                      expectedRevision: report!.revision,
+                    }),
                   "Report approved. Hours and progress posted."
                 )
               }
@@ -407,7 +428,11 @@ function ReportForm({
               disabled={busy}
               onConfirm={() =>
                 void perform(
-                  () => reopen.mutateAsync({ id: report!.id }),
+                  () =>
+                    reopen.mutateAsync({
+                      id: report!.id,
+                      expectedRevision: report!.revision,
+                    }),
                   "Report reopened. Posted hours and progress reversed."
                 )
               }
@@ -422,7 +447,11 @@ function ReportForm({
               disabled={busy}
               onConfirm={() =>
                 void perform(
-                  () => remove.mutateAsync({ id: report.id }),
+                  () =>
+                    remove.mutateAsync({
+                      id: report.id,
+                      expectedRevision: report.revision,
+                    }),
                   "Report deleted.",
                   true
                 )
@@ -462,7 +491,11 @@ function ReportForm({
             onClick={() =>
               void perform(
                 () =>
-                  reject.mutateAsync({ id: report!.id, reason: reason.trim() }),
+                  reject.mutateAsync({
+                    id: report!.id,
+                    reason: reason.trim(),
+                    expectedRevision: report!.revision,
+                  }),
                 "Report returned to foreman."
               )
             }

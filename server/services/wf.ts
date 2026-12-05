@@ -18,7 +18,8 @@ import { withDatabaseTransaction } from "../transactionContext";
 import { tenantStateKey } from "../tenantState";
 import { enqueueEvent } from "../webhooks/dispatcher";
 import { orgToday } from "./calendars";
-import { getValues, saveValues } from "./customFields";
+import { getDefs, getValues, saveValues } from "./customFields";
+import { assertItemAsSeen, logItemStamp } from "./decisionStamp";
 import { emit, follow, logActivity, notify, notifyFollowers } from "./events";
 
 type Ctx = { user: { id: number; name: string | null }; quiet?: boolean };
@@ -364,6 +365,8 @@ export async function transitionItem(
     toStateId?: number;
     comment?: string | null;
     auto?: boolean;
+    /** The item as the person saw it; a state change on anything changed since is refused. */
+    seenStamp?: string;
   }
 ) {
   return withDatabaseTransaction(async () => {
@@ -377,6 +380,15 @@ export async function transitionItem(
     if (!item)
       throw new TRPCError({ code: "NOT_FOUND", message: "Item not found" });
     const app = await getApp(item.appId);
+    if (opts.seenStamp !== undefined)
+      assertItemAsSeen(
+        logItemStamp(
+          item,
+          (await getValues(`app:${app.key}`, [item.id])).get(item.id) ?? {},
+          await getDefs(`app:${app.key}`)
+        ),
+        opts.seenStamp
+      );
     const { states, transitions } = await getAppStructure(app.id);
     let toStateId: number | undefined;
     if (opts.transitionId) {
