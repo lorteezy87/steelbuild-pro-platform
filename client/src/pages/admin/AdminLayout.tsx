@@ -189,7 +189,7 @@ export default function AdminLayout({
             {sections.map((s, i) => (
               <div key={s.key}>
                 {(i === 0 || sections[i - 1].group !== s.group) && (
-                  <div className="label-caps mb-1 mt-4 hidden px-3 first:mt-0 md:block">
+                  <div className="mb-1 mt-4 hidden px-3 text-xs font-semibold uppercase tracking-[0.08em] text-[var(--ks-muted)] first:mt-0 md:block">
                     {s.group}
                   </div>
                 )}
