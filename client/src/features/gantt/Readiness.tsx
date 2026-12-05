@@ -63,7 +63,7 @@ export function ReadinessChips({
     <button
       type="button"
       tabIndex={-1}
-      title={label}
+      data-hint={label}
       aria-label={label}
       className="flex h-10 w-full items-center gap-[3px] px-1"
       onClick={event => {
@@ -90,7 +90,7 @@ export function BlockedBadge() {
   return (
     <span
       className="ml-1 inline-flex shrink-0 items-center gap-0.5 rounded-sm bg-[var(--ks-red-strong)] px-1 py-px text-xs font-semibold uppercase tracking-wide text-white"
-      title="An open readiness gate is holding this task, or it starts within ten work days with a gate still open."
+      data-hint="An open readiness gate is holding this task, or it starts within ten work days with a gate still open."
     >
       <ShieldAlert className="size-2.5" aria-hidden />
       Blocked
@@ -356,7 +356,7 @@ export function ReadinessDialog({
                               ? TONE.pending
                               : TONE.risk
                         )}
-                        title={kind.label}
+                        data-hint={kind.label}
                       >
                         {kind.short}
                       </span>

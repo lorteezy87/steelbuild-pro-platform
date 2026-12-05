@@ -168,7 +168,7 @@ function RowQuickActions({
               key={item.action}
               type="button"
               tabIndex={-1}
-              title={item.label}
+              data-hint={item.label}
               aria-label={`${item.label}: ${task.name}`}
               disabled={!available(item.action, task)}
               className={cn(
@@ -190,7 +190,7 @@ function RowQuickActions({
         type="button"
         tabIndex={-1}
         className="flex h-10 w-8 shrink-0 items-center justify-center text-muted-foreground hover:text-[var(--ks-accent-ink)] [@media(pointer:coarse)]:w-10"
-        title="Open task details"
+        data-hint="Open task details"
         aria-label={`Open ${task.name} details`}
         onClick={event => {
           event.stopPropagation();
@@ -355,7 +355,7 @@ export function WbsGrid({
                             role="button"
                             tabIndex={-1}
                             aria-label={`Drag ${task.name}`}
-                            title="Drag to reorder, or drop onto a sequence"
+                            data-hint="Drag to reorder, or drop onto a sequence"
                             className="ks-grip flex h-10 w-10 items-center justify-center"
                           >
                             <GripVertical className="size-4" />
@@ -363,7 +363,8 @@ export function WbsGrid({
                         )}
                       </td>
                       <td role="gridcell" aria-readonly className="!p-0">
-                        <label className="flex h-10 w-10 items-center justify-center">
+                        {/* On a phone the tap area is 44px square, centred on the box, whatever the row height. */}
+                        <label className="relative flex h-10 w-10 items-center justify-center max-md:after:absolute max-md:after:left-1/2 max-md:after:top-1/2 max-md:after:size-[44px] max-md:after:-translate-x-1/2 max-md:after:-translate-y-1/2 max-md:after:content-['']">
                           <input
                             type="checkbox"
                             aria-label={`Select ${task.name}`}
@@ -421,7 +422,7 @@ export function WbsGrid({
                               )}
                               <span
                                 className="min-w-0 flex-1 truncate"
-                                title={task.name}
+                                data-hint={task.name}
                               >
                                 {task.name}
                               </span>
@@ -456,7 +457,7 @@ export function WbsGrid({
                           value = isTbd(task) ? (
                             <span
                               className="text-muted-foreground"
-                              title="Dates not known yet. Type a date in Start to schedule it."
+                              data-hint="Dates not known yet. Type a date in Start to schedule it."
                             >
                               TBD
                             </span>

@@ -140,7 +140,7 @@ export function LinkEditor({
       <GitBranch className="size-3.5 shrink-0 text-[var(--ks-accent-ink)]" />
       <span
         className="min-w-0 flex-1 truncate"
-        title={`${taskNames.get(selectedLink.predecessorId)} → ${taskNames.get(selectedLink.successorId)}`}
+        data-hint={`${taskNames.get(selectedLink.predecessorId)} → ${taskNames.get(selectedLink.successorId)}`}
       >
         {taskNames.get(selectedLink.predecessorId)} →{" "}
         {taskNames.get(selectedLink.successorId)}

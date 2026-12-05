@@ -55,7 +55,7 @@ const url = process.env.POSTING_TEST_MYSQL;
     "pay_apps",
     "sequence_releases",
     "daily_report_progress",
-    // Covered by foreign keys since migration 0039.
+    // Covered by foreign keys since migration 0040.
     "documents",
     "drawing_sets",
     "drawing_sheets",
@@ -157,7 +157,7 @@ const url = process.env.POSTING_TEST_MYSQL;
         "INSERT INTO expenses(projectId,userId,expenseDate,amount) VALUES(?,1,'2026-11-10',25)",
         [job]
       );
-      // Rows under the job that 0039 puts behind foreign keys.
+      // Rows under the job that 0040 puts behind foreign keys.
       await pool.query(
         "INSERT INTO documents(projectId,name) VALUES(?,'Contract')",
         [job]
@@ -287,12 +287,12 @@ const url = process.env.POSTING_TEST_MYSQL;
           .filter(x => x.trim()))
           await c.query(statement);
       };
-      const at = files.findIndex(f => f.startsWith("0039_"));
+      const at = files.findIndex(f => f.startsWith("0040_"));
       for (const file of files.slice(0, at)) await run(file);
       await c.query(
         "INSERT INTO projects(id,code,name,state) VALUES(1,'J1','Kept','active')"
       );
-      // Left behind by a job (id 7) deleted before 0039.
+      // Left behind by a job (id 7) deleted before 0040.
       await c.query(
         "INSERT INTO lift_plans(projectId,name,data) VALUES(7,'Orphan','{}'),(1,'Kept','{}')"
       );

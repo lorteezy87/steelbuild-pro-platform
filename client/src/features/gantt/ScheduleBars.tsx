@@ -56,7 +56,7 @@ export function AddTools({
           size="sm"
           className={cn(TOOL_HEIGHT, "rounded-r-none")}
           disabled={busy || !!editor.state.draft}
-          title={
+          data-hint={
             targetTask
               ? `Add a task below ${targetTask.name} (Insert)`
               : "Add a task at the end"

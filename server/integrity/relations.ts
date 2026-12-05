@@ -38,6 +38,8 @@ export const RELATIONS: Relation[] = [
     "deliveries.projectId",
     "documents.projectId",
     "document_folders.projectId",
+    "calendar_subscriptions.projectId",
+    "calendar_events.projectId",
     "drawing_marks.projectId",
     "drawing_reviews.projectId",
     "drawing_set_issues.projectId",
@@ -71,6 +73,10 @@ export const RELATIONS: Relation[] = [
     "wf_items.projectId"
   ),
   ...to("users")(
+    "oauth_connections.userId",
+    "oauth_states.userId",
+    "calendar_subscriptions.userId",
+    "calendar_events.userId",
     "crew_roster.userId",
     "crew_roster.createdBy",
     "manpower_needs.updatedBy",
@@ -259,6 +265,10 @@ export const RELATIONS: Relation[] = [
  * on one list or the other (relations.test.ts fails otherwise).
  */
 export const NOT_CHECKED: Record<string, string> = {
+  "calendar_events.sourceId":
+    "target table depends on sourceType (a delivery or a milestone task)",
+  "calendar_events.externalId":
+    "an id in the person's outside calendar, not a row here",
   "time_entry_history.entryId":
     "kept after the row it names is removed (audit record with names copied in)",
   "time_entry_history.actorId":

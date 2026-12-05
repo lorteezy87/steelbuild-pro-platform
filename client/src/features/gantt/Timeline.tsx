@@ -139,7 +139,7 @@ export function TimelineRuler({
         >
           <div
             className="num truncate text-xs leading-tight text-[var(--ks-ink-2)]"
-            title={
+            data-hint={
               zoom === "week"
                 ? `Week of ${fmtDate(segment.day, { year: true })}`
                 : fmtDate(segment.day, { year: true })
@@ -170,7 +170,7 @@ export function TimelineRuler({
         <div
           className="absolute bottom-0 z-10 h-4 border-l-2 border-[var(--ks-accent)]"
           style={{ left: todayX }}
-          title={`Today: ${today}`}
+          data-hint={`Today: ${today}`}
         >
           {/* Hangs to the right of the line, so it is whole even when today is the first day shown. */}
           <span className="absolute -top-3.5 left-0 rounded-sm rounded-bl-none bg-[var(--ks-accent)] px-1 text-xs font-medium leading-4 text-white">
@@ -526,7 +526,7 @@ export function Timeline(props: TimelineProps) {
                   top: ROW_HEIGHT - 8,
                   height: 5,
                 }}
-                title={`Baseline: ${fmtDate(baseline?.startDate)} — ${fmtDate(baseline?.finishDate)}`}
+                data-hint={`Baseline: ${fmtDate(baseline?.startDate)} — ${fmtDate(baseline?.finishDate)}`}
               />
             )}
             {!bar ? (
@@ -567,7 +567,7 @@ export function Timeline(props: TimelineProps) {
                           ? "0 0 0 1.5px var(--ks-paper), 0 0 0 3.5px var(--ks-accent)"
                           : undefined,
                 }}
-                title={`${task.name}\n${fmtDate(start)} — ${fmtDate(finish)} · ${Math.round(pct)}%\n${summary ? (props.editable ? "Summary: drag to shift every task under it by work days." : "Summary: dates roll up from detail tasks.") : task.schedulingMode === "manual" ? "Manual: drag shifts start and finish." : "Automatic: drag sets Start No Earlier Than; dependencies still apply."}${task.constraintViolated ? "\nSchedule constraint violated." : ""}`}
+                data-hint={`${task.name}\n${fmtDate(start)} — ${fmtDate(finish)} · ${Math.round(pct)}%\n${summary ? (props.editable ? "Summary: drag to shift every task under it by work days." : "Summary: dates roll up from detail tasks.") : task.schedulingMode === "manual" ? "Manual: drag shifts start and finish." : "Automatic: drag sets Start No Earlier Than; dependencies still apply."}${task.constraintViolated ? "\nSchedule constraint violated." : ""}`}
                 onClick={() => props.onOpen(task.id)}
                 onKeyDown={event => {
                   if (event.key === "Enter" || event.key === " ") {
@@ -685,7 +685,7 @@ export function Timeline(props: TimelineProps) {
                       role="button"
                       tabIndex={0}
                       aria-label={`Set percent complete for ${task.name}. Drag to change, or Enter to open task progress.`}
-                      title={`Drag progress: ${Math.round(pct)}%`}
+                      data-hint={`Drag progress: ${Math.round(pct)}%`}
                       className="absolute z-30 flex h-11 w-11 -translate-x-1/2 items-end justify-center pb-1 opacity-70 hover:opacity-100 focus:opacity-100 focus-visible:outline-2 focus-visible:outline-[var(--ks-accent)]"
                       style={{ left: `${pct}%`, top: -10, touchAction: "none" }}
                       onClick={event => event.stopPropagation()}
@@ -711,7 +711,7 @@ export function Timeline(props: TimelineProps) {
                         role="button"
                         tabIndex={0}
                         aria-label={`Resize ${task.name}; use task drawer for keyboard date edits`}
-                        title="Drag to resize duration"
+                        data-hint="Drag to resize duration"
                         className="absolute inset-y-0 right-0 w-[7px] cursor-ew-resize border-x border-[var(--ks-graphite)]/40 bg-[var(--ks-graphite)]/20 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
                         onClick={event => event.stopPropagation()}
                         onKeyDown={event => {
@@ -730,7 +730,7 @@ export function Timeline(props: TimelineProps) {
                       role="button"
                       tabIndex={0}
                       aria-label={`Link ${task.name} to a successor; use task drawer for keyboard dependency edits`}
-                      title="Drag onto another detail bar to create Finish → Start"
+                      data-hint="Drag onto another detail bar to create Finish → Start"
                       className="absolute -right-3 top-1.5 size-[8px] cursor-crosshair rounded-full border border-[var(--ks-accent)] bg-[var(--ks-paper)] opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
                       onClick={event => event.stopPropagation()}
                       onKeyDown={event => {

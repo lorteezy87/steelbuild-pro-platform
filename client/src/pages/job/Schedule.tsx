@@ -593,7 +593,7 @@ export default function Schedule() {
         <p
           role="status"
           aria-label="Why this task is scheduled here"
-          title={
+          data-hint={
             why?.short && whyTask ? `${whyTask.name}: ${why.short}` : undefined
           }
           className={cn(

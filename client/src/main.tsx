@@ -1,3 +1,5 @@
+// First, before the router loads: see leaveGuard.ts for why the order matters.
+import "./lib/leaveGuard";
 import "./lib/zodConfig";
 import { trpc } from "@/lib/trpc";
 import { COOKIE_NAME, UNAUTHED_ERR_MSG } from "@shared/const";

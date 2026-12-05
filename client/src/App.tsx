@@ -1,3 +1,4 @@
+import { Hints } from "@/components/ks/Hints";
 import { ConfirmHost } from "@/components/ks/confirmAction";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Loading } from "@/components/ks/Layout";
@@ -48,6 +49,7 @@ const ReportTemplates = lazy(() => import("./pages/ReportTemplates"));
 const ReportSnapshot = lazy(() => import("./pages/ReportSnapshot"));
 const Print = lazy(() => import("./pages/Print"));
 const ProcoreConnect = lazy(() => import("./pages/ProcoreConnect"));
+const Connect = lazy(() => import("./pages/Connect"));
 
 function Routes() {
   return (
@@ -58,6 +60,7 @@ function Routes() {
         <Route path="/my-work" component={MyWork} />
         <Route path="/notes" component={NotesPage} />
         <Route path="/procore/connect" component={ProcoreConnect} />
+        <Route path="/connect/:provider">{p => <Connect params={p} />}</Route>
         <Route path="/jobs" component={Jobs} />
         <Route path="/jobs/:id">{p => <JobLayout params={p} />}</Route>
         <Route path="/jobs/:id/:tab">{p => <JobLayout params={p} />}</Route>
@@ -153,6 +156,7 @@ function App() {
         <TooltipProvider delayDuration={250}>
           <Toaster position="bottom-right" />
           <ConfirmHost />
+          <Hints />
           {location === "/join" ? (
             <Suspense fallback={<Loading />}>
               <Join />

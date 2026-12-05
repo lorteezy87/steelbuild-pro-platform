@@ -136,4 +136,6 @@ export const ROUTER_MODULES: Record<string, ModuleKey> = {
   assistant: "assistant",
   integration: "integrations",
   procore: "integrations",
+  connect: "integrations",
+  microsoft: "integrations",
 };

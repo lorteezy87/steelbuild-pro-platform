@@ -184,7 +184,7 @@ export function KeyboardShortcuts() {
           size="sm"
           variant="outline"
           aria-label="Keyboard shortcuts"
-          title="Keyboard shortcuts"
+          data-hint="Keyboard shortcuts"
           className="h-8 w-8 px-0 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
         >
           <Keyboard className="size-4" />

@@ -111,10 +111,24 @@ jobs:
         env:
           POSTING_TEST_MYSQL: mysql://root@127.0.0.1:33079
           E2E_BROWSER_CHANNEL: chrome
+      # Real browser: hints on hover and keyboard focus, the unsaved lift-plan prompt on Back and on
+      # links, and 44px tick-box tap areas on a phone.
+      - name: Hints, unsaved-work prompt and phone taps (browser)
+        run: node scripts/e2e-guards.mjs e2e-evidence
+        env:
+          POSTING_TEST_MYSQL: mysql://root@127.0.0.1:33079
+          E2E_BROWSER_CHANNEL: chrome
       # Real browser: folders and subfolders for a job's documents; upload into one, move, rename,
       # search across folders, and remove a folder without losing what is in it.
       - name: Document folders end to end (browser)
         run: node scripts/e2e-documents.mjs e2e-evidence
+        env:
+          POSTING_TEST_MYSQL: mysql://root@127.0.0.1:33079
+          E2E_BROWSER_CHANNEL: chrome
+
+      # Microsoft is a stand-in on the runner: proves what this app asks for, stores and never does.
+      - name: Microsoft 365 link, end to end (browser)
+        run: node scripts/e2e-microsoft.mjs e2e-evidence
         env:
           POSTING_TEST_MYSQL: mysql://root@127.0.0.1:33079
           E2E_BROWSER_CHANNEL: chrome

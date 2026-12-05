@@ -31,6 +31,8 @@ DELETE FROM `tenant_invitations` WHERE `tenant_invitations`.`projectId` IS NOT N
 DELETE FROM `procore_links` WHERE `procore_links`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `procore_links`.`projectId`);--> statement-breakpoint
 DELETE FROM `procore_records` WHERE `procore_records`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `procore_records`.`projectId`);--> statement-breakpoint
 UPDATE `assistant_memories` SET `projectId` = NULL WHERE `assistant_memories`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `assistant_memories`.`projectId`);--> statement-breakpoint
+DELETE FROM `calendar_events` WHERE `calendar_events`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `calendar_events`.`projectId`);--> statement-breakpoint
+DELETE FROM `calendar_subscriptions` WHERE `calendar_subscriptions`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `calendar_subscriptions`.`projectId`);--> statement-breakpoint
 ALTER TABLE `project_companies` ADD CONSTRAINT `project_companies_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE `project_snapshots` ADD CONSTRAINT `project_snapshots_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE `wf_items` ADD CONSTRAINT `wf_items_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
@@ -59,4 +61,6 @@ ALTER TABLE `task_gates` ADD CONSTRAINT `task_gates_projectId_projects_id_fk` FO
 ALTER TABLE `tenant_invitations` ADD CONSTRAINT `tenant_invitations_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE `user_notes` ADD CONSTRAINT `user_notes_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE `procore_links` ADD CONSTRAINT `procore_links_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE `procore_records` ADD CONSTRAINT `procore_records_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;
+ALTER TABLE `procore_records` ADD CONSTRAINT `procore_records_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `calendar_events` ADD CONSTRAINT `calendar_events_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `calendar_subscriptions` ADD CONSTRAINT `calendar_subscriptions_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;

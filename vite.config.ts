@@ -1,5 +1,4 @@
 import "dotenv/config";
-import { jsxLocPlugin } from "@builder.io/vite-plugin-jsx-loc";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
@@ -30,9 +29,6 @@ function vitePluginPublicPlatformConfig(): Plugin {
     },
   };
 }
-
-// The Windows local edition (LOCAL_MODE=true) runs without Manus Preview tooling.
-const localMode = process.env.LOCAL_MODE === "true";
 
 /**
  * Browser source maps for Sentry. Only when all three settings are present at build time (Railway passes
@@ -65,7 +61,6 @@ const plugins = [
   vitePluginPublicPlatformConfig(),
   react(),
   tailwindcss(),
-  ...(localMode ? [] : [jsxLocPlugin()]),
   ...(sentryUpload ? [sentryUpload] : []),
 ];
 
