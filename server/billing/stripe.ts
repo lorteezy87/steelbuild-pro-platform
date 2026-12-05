@@ -26,6 +26,34 @@ export function stripeConfig(
   };
 }
 export const stripeEnabled = () => stripeConfig() !== null;
+
+const STRIPE_API = "https://api.stripe.com/v1";
+/**
+ * Where Stripe's API is. Always Stripe itself, with one exception for the end-to-end check of
+ * signup and billing (scripts/e2e-signup-billing.mjs), which runs a stand-in on the same machine:
+ * STRIPE_API_BASE is honoured only when the key is a test-mode key AND the address is this
+ * machine's loopback. A live key, or any other address, is ignored, so this setting can never send
+ * a real customer's billing anywhere but Stripe.
+ */
+export function stripeApiBase(env: NodeJS.ProcessEnv = process.env): string {
+  const base = env.STRIPE_API_BASE?.trim();
+  if (!base) return STRIPE_API;
+  const key = env.STRIPE_SECRET_KEY?.trim() ?? "";
+  if (!/^(sk|rk)_test_/.test(key)) return STRIPE_API;
+  try {
+    const url = new URL(base);
+    if (
+      url.protocol === "http:" &&
+      ["127.0.0.1", "localhost"].includes(url.hostname) &&
+      !url.username &&
+      !url.password
+    )
+      return base.replace(/\/+$/, "");
+  } catch {
+    /* not an address: ignored */
+  }
+  return STRIPE_API;
+}
 /** Whether checkout asks Stripe Tax to add sales tax. */
 export const automaticTaxEnabled = (env: NodeJS.ProcessEnv = process.env) =>
   env.STRIPE_AUTOMATIC_TAX?.trim().toLowerCase() === "true";
@@ -75,7 +103,7 @@ async function call<T>(
   if (!config) throw new StripeError("Billing is not configured", 503);
   const body = params ? encodeForm(params) : "";
   const response = await fetchImpl(
-    `https://api.stripe.com/v1${path}${method === "GET" && body ? `?${body}` : ""}`,
+    `${stripeApiBase()}${path}${method === "GET" && body ? `?${body}` : ""}`,
     {
       method,
       headers: {

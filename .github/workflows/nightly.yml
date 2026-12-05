@@ -1,0 +1,49 @@
+name: Nightly live check
+
+# Once a night, looks at the deployed system the way a visitor who has not signed in would: the front
+# door, the rehearsal workspace, sign-in hand-off, backups, and the app loading in a real browser.
+# Read-only: it signs in as nobody, submits no form and creates nothing (scripts/nightly-live.mjs).
+# A failed run emails the repository owner (GitHub notification settings: Actions, "Send
+# notifications for failed workflows only"). Run it by hand from the Actions tab at any time.
+# The addresses come from the repository variables NIGHTLY_SITE and NIGHTLY_WORKSPACE when set.
+on:
+  schedule:
+    # 09:17 UTC = 2:17 a.m. in Arizona, before anyone is on site.
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-live
+  cancel-in-progress: true
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Check the deployed site and rehearsal workspace
+        run: node scripts/nightly-live.mjs nightly-evidence
+        env:
+          NIGHTLY_SITE: ${{ vars.NIGHTLY_SITE || 'https://steelbuild-pro.com' }}
+          NIGHTLY_WORKSPACE: ${{ vars.NIGHTLY_WORKSPACE || 'https://fmsteel-rehearsal.steelbuild-pro.com' }}
+          E2E_BROWSER_CHANNEL: chrome
+      # Kept every night, pass or fail: what the front door and the workspace looked like.
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-evidence
+          path: nightly-evidence
+          if-no-files-found: ignore
+          retention-days: 14

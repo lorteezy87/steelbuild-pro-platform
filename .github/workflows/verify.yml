@@ -81,6 +81,27 @@ jobs:
         env:
           POSTING_TEST_MYSQL: mysql://root@127.0.0.1:33079
           E2E_BROWSER_CHANNEL: chrome
+      # Real browser: upload a drawing, start a review, watch it run in the background and finish.
+      # The AI provider is a stand-in on the runner; everything else is the built app.
+      - name: Drawing review end to end (browser)
+        run: node scripts/e2e-drawing-review.mjs e2e-evidence
+        env:
+          POSTING_TEST_MYSQL: mysql://root@127.0.0.1:33079
+          E2E_BROWSER_CHANNEL: chrome
+      # Real browser: choose an IFC in the Model tab, upload, read and index it; a bad file is refused.
+      - name: 3D model import end to end (browser)
+        run: node scripts/e2e-ifc-import.mjs e2e-evidence
+        env:
+          POSTING_TEST_MYSQL: mysql://root@127.0.0.1:33079
+          E2E_BROWSER_CHANNEL: chrome
+      # Real browser over HTTPS, shared-hosting mode: signup -> workspace and trial -> sign-in ->
+      # checkout -> signed payment notice -> paid plan. Stripe and the sign-in provider are stand-ins
+      # on the runner (see the script's header for exactly what that does and does not prove).
+      - name: Signup and billing end to end (browser)
+        run: node scripts/e2e-signup-billing.mjs e2e-evidence
+        env:
+          POSTING_TEST_MYSQL: mysql://root@127.0.0.1:33079
+          E2E_BROWSER_CHANNEL: chrome
       - if: failure()
         uses: actions/upload-artifact@v4
         with:

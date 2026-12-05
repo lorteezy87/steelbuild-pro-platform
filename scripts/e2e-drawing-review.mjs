@@ -170,7 +170,9 @@ try {
   }
   const context = await chromium.launchPersistentContext(path.join(work, "p"), {
     headless: true,
-    // E2E_CHROMIUM_PATH: a Chromium other than the one this Playwright version downloads.
+    // E2E_BROWSER_CHANNEL (CI uses "chrome", the browser already on the runner) or E2E_CHROMIUM_PATH: a
+    // browser other than the one this Playwright version downloads.
+    channel: process.env.E2E_BROWSER_CHANNEL || undefined,
     executablePath: process.env.E2E_CHROMIUM_PATH || undefined,
     viewport: { width: 1600, height: 1000 },
   });
