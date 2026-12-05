@@ -69,7 +69,7 @@ import {
   visibleProjects,
 } from "../security/guard";
 import { getCalendar, orgToday } from "../services/calendars";
-import { removeJobCalendarForAll } from "../services/microsoft/calendar";
+import { removeJobCalendarForAll } from "../services/calendar/sync";
 import { earnedValue } from "../engine/projection";
 import {
   getDefs,

@@ -221,15 +221,13 @@ export const sovRouter = router({
       }
       const itemNo =
         input.itemNo ?? (await nextItemNo(d, input.projectId, input.section));
-      const [result] = await d
-        .insert(sovLines)
-        .values({
-          projectId: input.projectId,
-          section: input.section,
-          itemNo,
-          description: input.description,
-          scheduledValue,
-        });
+      const [result] = await d.insert(sovLines).values({
+        projectId: input.projectId,
+        section: input.section,
+        itemNo,
+        description: input.description,
+        scheduledValue,
+      });
       await logActivity(ctx, {
         projectId: input.projectId,
         entityType: "sov",
@@ -258,17 +256,15 @@ export const sovRouter = router({
       await canWrite(ctx, input.projectId);
       const d = await db();
       const start = await nextItemNo(d, input.projectId, input.section);
-      await d
-        .insert(sovLines)
-        .values(
-          input.lines.map((line, index) => ({
-            projectId: input.projectId,
-            section: input.section,
-            itemNo: start + index,
-            description: line.description,
-            scheduledValue: round2(line.scheduledValue),
-          }))
-        );
+      await d.insert(sovLines).values(
+        input.lines.map((line, index) => ({
+          projectId: input.projectId,
+          section: input.section,
+          itemNo: start + index,
+          description: line.description,
+          scheduledValue: round2(line.scheduledValue),
+        }))
+      );
       await logActivity(ctx, {
         projectId: input.projectId,
         entityType: "sov",

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { microsoftTestBase, providerConfig } from "./providers";
+import {
+  microsoftTestBase,
+  providerConfig,
+  providerTestBase,
+} from "./providers";
 
 const env = (values: Record<string, string>) => values as NodeJS.ProcessEnv;
 const base = {
@@ -69,5 +73,36 @@ describe("outside service settings", () => {
         })
       )
     ).toBe("http://127.0.0.1:4010");
+  });
+
+  it("asks Google only for a calendar of the app's own", () => {
+    const config = providerConfig(
+      "google",
+      env({
+        GOOGLE_CLIENT_ID: "id",
+        GOOGLE_CLIENT_SECRET: "secret",
+        PLATFORM_HOST: "start.example.test",
+      })
+    )!;
+    expect(config.authorizeUrl).toBe(
+      "https://accounts.google.com/o/oauth2/v2/auth"
+    );
+    expect(config.tokenUrl).toBe("https://oauth2.googleapis.com/token");
+    expect(config.redirectUri).toBe(
+      "https://start.example.test/api/integrations/google/callback"
+    );
+    expect(config.scopes).toEqual([
+      "openid",
+      "email",
+      "https://www.googleapis.com/auth/calendar.app.created",
+    ]);
+    // One service's settings never switch another on.
+    expect(providerConfig("google", env(base))).toBeNull();
+    expect(
+      providerTestBase(
+        "google",
+        env({ GOOGLE_TEST_BASE: "http://127.0.0.1:4010" })
+      )
+    ).toBeNull();
   });
 });

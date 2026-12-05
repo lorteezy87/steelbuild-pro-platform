@@ -70,8 +70,8 @@ export async function beginSignIn(
     createHash("sha256").update(verifier).digest("base64url")
   );
   url.searchParams.set("code_challenge_method", "S256");
-  // Always show the account picker: a shared office computer must not connect whoever was last signed in.
-  url.searchParams.set("prompt", "select_account");
+  for (const [name, value] of Object.entries(config.authorizeParams))
+    url.searchParams.set(name, value);
   return url.toString();
 }
 

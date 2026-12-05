@@ -149,22 +149,20 @@ export async function captureProduction(
         },
       })
       .$returningId();
-    await tx
-      .insert(dailyReportProgress)
-      .values({
-        reportId: report.id,
-        projectId: input.projectId,
-        taskId: task.id,
-        reportDate: input.workDate,
-        tons,
-        pieces: 1,
-        productionEventId: id,
-        note: `${weightLb == null ? "[unknown-weight] " : ""}${piece.name}`.slice(
-          0,
-          500
-        ),
-        posted: false,
-      });
+    await tx.insert(dailyReportProgress).values({
+      reportId: report.id,
+      projectId: input.projectId,
+      taskId: task.id,
+      reportDate: input.workDate,
+      tons,
+      pieces: 1,
+      productionEventId: id,
+      note: `${weightLb == null ? "[unknown-weight] " : ""}${piece.name}`.slice(
+        0,
+        500
+      ),
+      posted: false,
+    });
     ids.push(id);
   }
   await tx

@@ -316,15 +316,13 @@ export async function createItem(
     canFinancial: input.canFinancial,
     today: await orgToday(),
   });
-  await d
-    .insert(wfEvents)
-    .values({
-      itemId: id,
-      fromStateId: null,
-      toStateId: start.id,
-      userId: ctx.user.id,
-      comment: "Created",
-    });
+  await d.insert(wfEvents).values({
+    itemId: id,
+    fromStateId: null,
+    toStateId: start.id,
+    userId: ctx.user.id,
+    comment: "Created",
+  });
   await refreshItem(id);
   await follow("logItem", id, ctx.user.id);
   if (input.assigneeId) await follow("logItem", id, input.assigneeId);

@@ -185,27 +185,23 @@ export const readinessRouter = router({
       const d = await db();
       const values = await clean(input.projectId, input);
       const taskIds = await leafTasks(input.projectId, input.taskIds ?? []);
-      const [result] = await d
-        .insert(readinessRecords)
-        .values({
-          projectId: input.projectId,
-          kind: input.kind,
-          ref: input.ref,
-          notes: input.notes ?? null,
-          createdBy: ctx.user.id,
-          ...values,
-        });
+      const [result] = await d.insert(readinessRecords).values({
+        projectId: input.projectId,
+        kind: input.kind,
+        ref: input.ref,
+        notes: input.notes ?? null,
+        createdBy: ctx.user.id,
+        ...values,
+      });
       const id = Number((result as { insertId: number }).insertId);
       if (taskIds.length)
-        await d
-          .insert(taskGates)
-          .values(
-            taskIds.map(taskId => ({
-              projectId: input.projectId,
-              taskId,
-              recordId: id,
-            }))
-          );
+        await d.insert(taskGates).values(
+          taskIds.map(taskId => ({
+            projectId: input.projectId,
+            taskId,
+            recordId: id,
+          }))
+        );
       await recomputeWithDownstream(input.projectId);
       return { id };
     }),
@@ -269,15 +265,13 @@ export const readinessRouter = router({
       }
       await d.delete(taskGates).where(eq(taskGates.taskId, task.id));
       if (wanted.length)
-        await d
-          .insert(taskGates)
-          .values(
-            wanted.map(recordId => ({
-              projectId: task.projectId,
-              taskId: task.id,
-              recordId,
-            }))
-          );
+        await d.insert(taskGates).values(
+          wanted.map(recordId => ({
+            projectId: task.projectId,
+            taskId: task.id,
+            recordId,
+          }))
+        );
       await recomputeWithDownstream(task.projectId);
       return { ok: true };
     }),
@@ -293,15 +287,13 @@ export const readinessRouter = router({
       );
       await d.delete(taskGates).where(eq(taskGates.recordId, record.id));
       if (taskIds.length)
-        await d
-          .insert(taskGates)
-          .values(
-            taskIds.map(taskId => ({
-              projectId: record.projectId,
-              taskId,
-              recordId: record.id,
-            }))
-          );
+        await d.insert(taskGates).values(
+          taskIds.map(taskId => ({
+            projectId: record.projectId,
+            taskId,
+            recordId: record.id,
+          }))
+        );
       await recomputeWithDownstream(record.projectId);
       return { ok: true };
     }),

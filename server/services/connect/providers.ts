@@ -11,14 +11,15 @@
  * Every address below is fixed in code. Nothing a person, a company or a response supplies decides
  * where a sign-in or a token is sent.
  *
- * One exception, for the end-to-end check (scripts/e2e-microsoft.mjs), which runs a stand-in for
- * Microsoft on the same machine: MICROSOFT_TEST_BASE is honoured only in the local single-company
+ * One exception, for the end-to-end check (scripts/e2e-microsoft.mjs, e2e-google.mjs), which run a stand-in
+ * for the service on the same machine: MICROSOFT_TEST_BASE / GOOGLE_TEST_BASE is honoured only in the local single-company
  * edition (LOCAL_MODE=true, never set on the hosted service) and only for a loopback address.
  */
-export function microsoftTestBase(
+export function providerTestBase(
+  key: ProviderKey,
   env: NodeJS.ProcessEnv = process.env
 ): string | null {
-  const base = env.MICROSOFT_TEST_BASE?.trim();
+  const base = env[`${DEFINITIONS[key].env}_TEST_BASE`]?.trim();
   if (!base || env.LOCAL_MODE !== "true") return null;
   try {
     const url = new URL(base);
@@ -35,7 +36,7 @@ export function microsoftTestBase(
   return null;
 }
 
-export type ProviderKey = "microsoft";
+export type ProviderKey = "microsoft" | "google";
 
 export type ProviderConfig = {
   key: ProviderKey;
@@ -48,9 +49,11 @@ export type ProviderConfig = {
   tokenUrl: string;
   /** What is asked for at sign-in. Listed for the person on the consent screen. */
   scopes: string[];
+  /** Extra sign-in settings this service needs. Fixed in code. */
+  authorizeParams: Record<string, string>;
 };
 
-export const PROVIDER_KEYS: readonly ProviderKey[] = ["microsoft"];
+export const PROVIDER_KEYS: readonly ProviderKey[] = ["microsoft", "google"];
 export const isProviderKey = (value: unknown): value is ProviderKey =>
   typeof value === "string" &&
   (PROVIDER_KEYS as readonly string[]).includes(value);
@@ -60,7 +63,10 @@ export const callbackPath = (key: ProviderKey) =>
 
 const DEFINITIONS: Record<
   ProviderKey,
-  Pick<ProviderConfig, "label" | "authorizeUrl" | "tokenUrl" | "scopes"> & {
+  Pick<
+    ProviderConfig,
+    "label" | "authorizeUrl" | "tokenUrl" | "scopes" | "authorizeParams"
+  > & {
     env: string;
   }
 > = {
@@ -79,8 +85,32 @@ const DEFINITIONS: Record<
       "Mail.Read",
       "Calendars.ReadWrite",
     ],
+    // Always show the account picker: a shared office computer must not connect whoever was last signed in.
+    authorizeParams: { prompt: "select_account" },
+  },
+  google: {
+    env: "GOOGLE",
+    label: "Google Calendar",
+    authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth",
+    tokenUrl: "https://oauth2.googleapis.com/token",
+    // calendar.app.created: make calendars of this app's own and work only in those. It cannot see
+    // or change the person's main calendar or any other. email names the account in Settings.
+    scopes: [
+      "openid",
+      "email",
+      "https://www.googleapis.com/auth/calendar.app.created",
+    ],
+    // offline + consent: Google only hands out a lasting sign-in when asked this way.
+    authorizeParams: {
+      access_type: "offline",
+      prompt: "consent select_account",
+    },
   },
 };
+
+/** Kept for the Graph helper and its tests. */
+export const microsoftTestBase = (env: NodeJS.ProcessEnv = process.env) =>
+  providerTestBase("microsoft", env);
 
 export const providerLabel = (key: ProviderKey) => DEFINITIONS[key].label;
 
@@ -101,7 +131,7 @@ export function providerConfig(
     !/^http:\/\/localhost[:/]/.test(redirectUri)
   )
     return null;
-  const standIn = key === "microsoft" ? microsoftTestBase(env) : null;
+  const standIn = providerTestBase(key, env);
   return {
     key,
     label: definition.label,
@@ -111,5 +141,6 @@ export function providerConfig(
     authorizeUrl: standIn ? `${standIn}/authorize` : definition.authorizeUrl,
     tokenUrl: standIn ? `${standIn}/token` : definition.tokenUrl,
     scopes: definition.scopes,
+    authorizeParams: definition.authorizeParams,
   };
 }

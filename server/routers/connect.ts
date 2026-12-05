@@ -20,7 +20,11 @@ import {
   type ProviderKey,
 } from "../services/connect/providers";
 import { graphGet } from "../services/microsoft/graph";
-import { removeJobCalendar } from "../services/microsoft/calendar";
+import {
+  isCalendarProvider,
+  removeJobCalendar,
+} from "../services/calendar/sync";
+import { googleAccount, googleRevoke } from "../services/google/api";
 import { currentTenant, sharedHosting } from "../tenancy";
 import { bad } from "./_util";
 
@@ -51,6 +55,7 @@ async function accountName(key: ProviderKey, accessToken: string) {
     const name = me?.mail || me?.userPrincipalName;
     return typeof name === "string" ? name.slice(0, 320) : null;
   }
+  if (key === "google") return googleAccount(accessToken).catch(() => null);
   return null;
 }
 
@@ -133,8 +138,11 @@ export const connectRouter = router({
             eq(calendarSubscriptions.provider, input.provider)
           )
         );
-      for (const { projectId } of subscribed)
-        await removeJobCalendar(ctx.user.id, projectId).catch(() => undefined);
+      if (isCalendarProvider(input.provider))
+        for (const { projectId } of subscribed)
+          await removeJobCalendar(input.provider, ctx.user.id, projectId).catch(
+            () => undefined
+          );
       await d
         .delete(calendarEvents)
         .where(
@@ -143,6 +151,11 @@ export const connectRouter = router({
             eq(calendarEvents.provider, input.provider)
           )
         );
+      // Where the service offers it, end the sign-in there too, so it is not left standing.
+      if (input.provider === "google") {
+        const found = await readConnection("google", ctx.user.id);
+        if (found) await googleRevoke(found.tokens.refreshToken);
+      }
       await removeConnection(input.provider, ctx.user.id);
       return { calendarsRemoved: subscribed.length };
     }),

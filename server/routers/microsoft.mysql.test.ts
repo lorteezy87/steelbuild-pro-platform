@@ -58,7 +58,7 @@ import { setGraphFetch } from "../services/microsoft/graph";
 import {
   sweepCalendars,
   removeJobCalendarForAll,
-} from "../services/microsoft/calendar";
+} from "../services/calendar/sync";
 
 const url = process.env.POSTING_TEST_MYSQL;
 (url ? describe : describe.skip)("Microsoft 365 against real MySQL", () => {

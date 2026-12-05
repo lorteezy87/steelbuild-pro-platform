@@ -1,24 +1,18 @@
-import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { calendarSubscriptions, projects } from "../../drizzle/schema";
 import { protectedProcedure, router } from "../_core/trpc";
 import { db } from "../db";
-import { requireJobModule, visibleProjects } from "../security/guard";
+import { requireJobModule } from "../security/guard";
 import { accessTokenFor } from "../services/connect/oauth";
 import {
   MAX_DOCUMENT_BYTES,
   storeNewDocument,
 } from "../services/documentStore";
 import { logActivity } from "../services/events";
-import {
-  jobCalendarEntries,
-  removeJobCalendar,
-  runSubscription,
-} from "../services/microsoft/calendar";
 import { graphBytes, graphGet, graphId } from "../services/microsoft/graph";
+import { calendarProcedures } from "./calendarLink";
 import { assertFolderOnJob } from "./documentFolders";
 import { explainConnect, requireProvider } from "./connect";
-import { bad, zId } from "./_util";
+import { zId } from "./_util";
 
 const LABEL = "Microsoft 365";
 const zGraphId = z.string().min(1).max(512);
@@ -337,115 +331,6 @@ export const microsoftRouter = router({
       return { filed, skipped };
     }),
 
-  /** The jobs this person keeps on their Outlook calendar, and what each would send. */
-  calendar: protectedProcedure.query(async ({ ctx }) => {
-    const d = await db();
-    const visible = await visibleProjects(ctx);
-    const mine = await d
-      .select()
-      .from(calendarSubscriptions)
-      .where(
-        and(
-          eq(calendarSubscriptions.userId, ctx.user.id),
-          eq(calendarSubscriptions.provider, "microsoft")
-        )
-      );
-    const jobs = visible.length
-      ? await d
-          .select({
-            id: projects.id,
-            code: projects.code,
-            name: projects.name,
-            state: projects.state,
-          })
-          .from(projects)
-          .where(inArray(projects.id, visible))
-      : [];
-    return {
-      jobs: jobs
-        .filter(
-          j => j.state === "active" || mine.some(s => s.projectId === j.id)
-        )
-        .sort((a, b) =>
-          `${a.code ?? ""} ${a.name}`.localeCompare(`${b.code ?? ""} ${b.name}`)
-        )
-        .map(j => {
-          const subscription = mine.find(s => s.projectId === j.id);
-          return {
-            id: j.id,
-            code: j.code,
-            name: j.name,
-            on: !!subscription,
-            lastSyncAt: subscription?.lastSyncAt ?? null,
-            lastSyncError: subscription?.lastSyncError ?? null,
-          };
-        }),
-    };
-  }),
-
-  /** Put a job on, or take it off, this person's Outlook calendar. Turning it on syncs at once. */
-  calendarSet: protectedProcedure
-    .input(z.object({ projectId: zId, on: z.boolean() }))
-    .mutation(async ({ ctx, input }) => {
-      await requireJobModule(ctx, input.projectId);
-      requireProvider("microsoft");
-      if (!input.on) {
-        await removeJobCalendar(ctx.user.id, input.projectId);
-        return { on: false as const };
-      }
-      const d = await db();
-      await d
-        .insert(calendarSubscriptions)
-        .values({
-          userId: ctx.user.id,
-          provider: "microsoft",
-          projectId: input.projectId,
-        })
-        .onDuplicateKeyUpdate({ set: { projectId: input.projectId } });
-      try {
-        return {
-          on: true as const,
-          ...(await runSubscription(ctx.user.id, input.projectId)),
-        };
-      } catch (error) {
-        return explainConnect(error, LABEL);
-      }
-    }),
-
-  /** Sync one job's calendar now. */
-  calendarSync: protectedProcedure
-    .input(z.object({ projectId: zId }))
-    .mutation(async ({ ctx, input }) => {
-      await requireJobModule(ctx, input.projectId);
-      const d = await db();
-      const [subscription] = await d
-        .select({ id: calendarSubscriptions.id })
-        .from(calendarSubscriptions)
-        .where(
-          and(
-            eq(calendarSubscriptions.userId, ctx.user.id),
-            eq(calendarSubscriptions.provider, "microsoft"),
-            eq(calendarSubscriptions.projectId, input.projectId)
-          )
-        )
-        .limit(1);
-      if (!subscription) bad("This job is not on your Outlook calendar.");
-      try {
-        return await runSubscription(ctx.user.id, input.projectId);
-      } catch (error) {
-        return explainConnect(error, LABEL);
-      }
-    }),
-
-  /** What a job would put on a calendar, before turning it on. */
-  calendarPreview: protectedProcedure
-    .input(z.object({ projectId: zId }))
-    .query(async ({ ctx, input }) => {
-      await requireJobModule(ctx, input.projectId);
-      const entries = (await jobCalendarEntries(input.projectId)) ?? [];
-      return {
-        deliveries: entries.filter(e => e.type === "delivery").length,
-        milestones: entries.filter(e => e.type === "milestone").length,
-      };
-    }),
+  // Outlook calendar: the same procedures every calendar service gets.
+  ...calendarProcedures("microsoft"),
 });

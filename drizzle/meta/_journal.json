@@ -281,6 +281,13 @@
       "when": 1796459991309,
       "tag": "0039_connections",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "5",
+      "when": 1796461675904,
+      "tag": "0040_connection_calendar",
+      "breakpoints": true
     }
   ]
 }
