@@ -157,4 +157,25 @@ describe("timed restore drill", () => {
     expect(id.length).toBeLessThanOrEqual(40);
     expect(id).toMatch(/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/);
   });
+
+  it("says loudly when the copy could not be suspended, and retries once first", async () => {
+    let tries = 0;
+    const once = server({
+      suspend: async () => {
+        if (++tries === 1) throw new Error("control database busy");
+      },
+    });
+    expect((await runRestoreDrill("fmsteel", {}, once.deps)).passed).toBe(true);
+    const never = server({
+      suspend: async () => {
+        throw new Error("control database down");
+      },
+      remove: async () => ({ deleted: false, blockers: ["not suspended"] }),
+    });
+    const r = await runRestoreDrill("fmsteel", {}, never.deps);
+    expect(r.passed).toBe(false);
+    expect(r.problems[0]).toMatch(
+      /^URGENT: the drill copy fmsteel-drill-\d+ could not be suspended .* node dist\/control.js suspend/
+    );
+  });
 });

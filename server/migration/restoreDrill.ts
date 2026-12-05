@@ -107,8 +107,20 @@ export async function runRestoreDrill(
 
   if (restored) {
     const checksStart = now();
-    // Nobody works in a drill copy: suspended before anything else is looked at.
-    await deps.suspend(copy);
+    // Nobody works in a drill copy: suspended before anything else is looked at. The restore registers
+    // it active, so a failed suspend is retried once and then reported first: the copy may be live.
+    let suspended = false;
+    for (let attempt = 0; attempt < 2 && !suspended; attempt++) {
+      try {
+        await deps.suspend(copy);
+        suspended = true;
+      } catch (error) {
+        if (attempt === 1)
+          problems.push(
+            `URGENT: the drill copy ${copy} could not be suspended (${error instanceof Error ? error.message : String(error)}) and may be open to the company's people. Run now: node dist/control.js suspend ${copy}`
+          );
+      }
+    }
     log(
       `Restored ${restored.tables} tables, ${restored.rows} rows (counts match the backup), ${restored.files.copied} files.`
     );
