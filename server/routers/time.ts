@@ -15,6 +15,11 @@ import {
   wfStates,
 } from "../../drizzle/schema";
 import { protectedProcedure, router } from "../_core/trpc";
+import {
+  assertDecidedAsSeen,
+  seenRows,
+  timeEntryStamp,
+} from "../services/decisionStamp";
 import { getSetting } from "../bootstrap";
 import { db } from "../db";
 import {
@@ -592,6 +597,7 @@ export const timeRouter = router({
             !!timeLockedThrough && r.e.entryDate <= timeLockedThrough;
           return {
             ...r.e,
+            stamp: timeEntryStamp(r.e),
             approvals,
             costAmount: fin(r.e.projectId) ? r.e.costAmount : null,
             billAmount: fin(r.e.projectId) ? r.e.billAmount : null,
@@ -624,6 +630,8 @@ export const timeRouter = router({
         ids: z.array(zId).min(1).max(1000),
         action: z.enum(["approve", "reject"]),
         reason: z.string().max(500).optional(),
+        /** Each entry as the approver saw it: anything changed since is refused, not decided unseen. */
+        seen: seenRows,
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -641,6 +649,10 @@ export const timeRouter = router({
           .for("update");
         if (rows.length !== new Set(input.ids).size)
           bad("Time entry not found");
+        assertDecidedAsSeen(
+          rows.map(r => ({ id: r.id, stamp: timeEntryStamp(r) })),
+          input.seen
+        );
         const decisions = [];
         for (const r of rows) {
           assertTimeUnlocked(r.entryDate, timeLockedThrough);

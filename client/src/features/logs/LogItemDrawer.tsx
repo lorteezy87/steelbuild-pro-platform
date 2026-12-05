@@ -104,11 +104,17 @@ function ItemDetails({
   const transition = trpc.wf.transition.useMutation();
   const remove = trpc.wf.remove.useMutation();
   const convert = trpc.wf.convertBid.useMutation();
-  const saveIfDirty = async () => {
-    if (!dirty) return;
+  /** Saves pending edits; returns the item's fingerprint to act on next. */
+  const saveIfDirty = async (): Promise<string> => {
+    if (!dirty) return item.stamp;
     if (!draft.title.trim()) throw new Error("Enter a title.");
-    await update.mutateAsync({ id: item.id, ...draft });
+    const saved = await update.mutateAsync({
+      id: item.id,
+      stamp: item.stamp,
+      ...draft,
+    });
     setDirty(false);
+    return saved.stamp;
   };
   const perform = async (fn: () => Promise<unknown>, message: string) => {
     setBusy(true);
@@ -228,11 +234,12 @@ function ItemDetails({
                 disabled={busy || !draft.title.trim()}
                 onClick={() =>
                   void perform(async () => {
-                    await saveIfDirty();
+                    const stamp = await saveIfDirty();
                     await transition.mutateAsync({
                       id: item.id,
                       transitionId: t.id,
                       comment: transitionComment || null,
+                      stamp,
                     });
                     setTransitionComment("");
                   }, `${item.label} · ${t.name}.`)

@@ -21,7 +21,8 @@ import {
   drainDailyPostingRecomputes,
   retryFailedProjection,
 } from "./dailyPostingRecovery";
-import { sweepSla } from "./wf";
+import { sweepSla, transitionItem } from "./wf";
+import { logItemStamp } from "./decisionStamp";
 const enabled =
   process.env.POSTING_TEST_MYSQL === "mysql://root@127.0.0.1:33079";
 (enabled ? describe : describe.skip)(
@@ -281,6 +282,37 @@ const enabled =
       await pools[0].query("DROP TRIGGER fail_notification");
       await scoped(0, () => sweepSla());
       expect(await rows("SELECT id FROM wf_events")).toHaveLength(1);
+    });
+    it("refuses a state change on a log item someone changed since it was opened", async () => {
+      await slaFixture();
+      await pools[0].query(
+        "INSERT INTO wf_transitions(id,appId,fromStateId,toStateId,name,userAllowed) VALUES(1,1,1,2,'Close',1)"
+      );
+      const opened = logItemStamp(
+        (await rows("SELECT * FROM wf_items WHERE id=1"))[0],
+        {},
+        []
+      );
+      // Someone else edits the item while it is open on another screen.
+      await pools[0].query(
+        "UPDATE wf_items SET title='Revised scope' WHERE id=1"
+      );
+      const person = { user: { id: 1, name: "PM", isActive: true } } as any;
+      await expect(
+        scoped(0, () =>
+          transitionItem(person, 1, { transitionId: 1, seenStamp: opened })
+        )
+      ).rejects.toMatchObject({ code: "CONFLICT" });
+      expect((await rows("SELECT stateId FROM wf_items"))[0].stateId).toBe(1);
+      const fresh = logItemStamp(
+        (await rows("SELECT * FROM wf_items WHERE id=1"))[0],
+        {},
+        []
+      );
+      await scoped(0, () =>
+        transitionItem(person, 1, { transitionId: 1, seenStamp: fresh })
+      );
+      expect((await rows("SELECT stateId FROM wf_items"))[0].stateId).toBe(2);
     });
   }
 );

@@ -151,6 +151,7 @@ export function PayApplication({
   const submit = () =>
     save.mutate({
       payAppId,
+      stamp: saved.app.stamp,
       periodTo: header.periodTo,
       applicationDate: header.applicationDate,
       retainagePct: header.retainagePct,
@@ -236,7 +237,11 @@ export function PayApplication({
               confirmLabel="Mark submitted"
               disabled={dirty || setStatus.isPending}
               onConfirm={() =>
-                setStatus.mutate({ payAppId, status: "submitted" })
+                setStatus.mutate({
+                  payAppId,
+                  status: "submitted",
+                  stamp: app.stamp,
+                })
               }
             >
               Mark submitted
@@ -247,7 +252,13 @@ export function PayApplication({
               variant="outline"
               size="sm"
               disabled={setStatus.isPending}
-              onClick={() => setStatus.mutate({ payAppId, status: "draft" })}
+              onClick={() =>
+                setStatus.mutate({
+                  payAppId,
+                  status: "draft",
+                  stamp: app.stamp,
+                })
+              }
             >
               Reopen
             </Button>

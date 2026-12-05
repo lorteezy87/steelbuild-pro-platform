@@ -431,7 +431,7 @@ async function seedDailyReports({
       const p = plan[i];
       const seqId = job.seqIds[p.seqIdx];
       const standby = p.standby ?? 0;
-      const { id } = await dr.save({
+      const { id, revision } = await dr.save({
         projectId: job.id,
         reportDate: date,
         foremanId: fm,
@@ -469,8 +469,8 @@ async function seedDailyReports({
             ? [{ taskId: seqId, tons: p.tons, pieces: p.pieces, note: null }]
             : [],
       });
-      await dr.submit({ id });
-      await dr.approve({ id });
+      await dr.submit({ id, expectedRevision: revision });
+      await dr.approve({ id, expectedRevision: revision + 1 });
     }
   };
   // Job 1: seq 1 done, seq 2 underway and a bit behind (late loads).

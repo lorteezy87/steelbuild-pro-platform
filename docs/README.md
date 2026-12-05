@@ -30,6 +30,7 @@ For a buyer's first-round questions, start with [diligence/](diligence/README.md
 | Add a company by hand                    | [COMPANY_PROVISIONING.md](COMPANY_PROVISIONING.md)                                                 |
 | Check a company before a schema change   | [SHARED_MIGRATION_PREFLIGHT.md](SHARED_MIGRATION_PREFLIGHT.md)                                     |
 | Rows pointing at deleted rows            | [DATA_INTEGRITY.md](DATA_INTEGRITY.md)                                                             |
+| Two people editing one record            | [CONCURRENT_EDITS.md](CONCURRENT_EDITS.md)                                                         |
 | Move a self-hosted site in               | [MOVE_SELF_HOSTED.md](MOVE_SELF_HOSTED.md)                                                         |
 | Outbound email                           | [EMAIL.md](EMAIL.md)                                                                               |
 | The pilot's boundaries                   | [ISOLATED_PILOT.md](ISOLATED_PILOT.md)                                                             |

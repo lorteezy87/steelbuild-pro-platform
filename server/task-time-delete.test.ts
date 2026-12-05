@@ -317,6 +317,7 @@ beforeEach(() => {
     projectId: 7,
     reportDate: "2026-11-09",
     status: "submitted",
+    revision: 3,
     createdBy: 9,
     foremanId: 9,
   };
@@ -475,12 +476,12 @@ describe("Daily report task-linked time writer (mock DB only)", () => {
       const firstPromise =
         first === "delete"
           ? tasks().delete({ id: 1 })
-          : daily().approve({ id: 20 });
+          : daily().approve({ id: 20, expectedRevision: 3 });
       await held.promise;
       h.attempted = secondAttempt.resolve;
       const secondPromise =
         first === "delete"
-          ? daily().approve({ id: 20 })
+          ? daily().approve({ id: 20, expectedRevision: 3 })
           : tasks().delete({ id: 1 });
       await secondAttempt.promise;
       release.resolve();
@@ -507,7 +508,9 @@ describe("Daily report task-linked time writer (mock DB only)", () => {
       h.crew.push({ userId: 9, taskId: 2, stHours: 1, otHours: 0 });
       if (mode === "missing") h.tasks.delete(2);
       else h.tasks.get(2).projectId = 8;
-      await expect(daily().approve({ id: 20 })).rejects.toMatchObject({
+      await expect(
+        daily().approve({ id: 20, expectedRevision: 3 })
+      ).rejects.toMatchObject({
         code: "BAD_REQUEST",
         message:
           mode === "missing"
@@ -525,7 +528,9 @@ describe("Daily report task-linked time writer (mock DB only)", () => {
     h.emit.mockImplementation(() => {
       expect(h.log).toContain("1:commit");
     });
-    await expect(daily().approve({ id: 20 })).resolves.toEqual({ ok: true });
+    await expect(
+      daily().approve({ id: 20, expectedRevision: 3 })
+    ).resolves.toEqual({ ok: true });
     expect(h.entries.map(e => e.hours)).toEqual([2, 1]);
     expect(h.report.status).toBe("approved");
     expect(h.tasks.get(4).erectedTons).toBe(3);
@@ -541,9 +546,9 @@ describe("Daily report task-linked time writer (mock DB only)", () => {
   it("rolls back posted time and progress if report status write fails", async () => {
     h.failOn = "daily_reports";
     h.progress = [{ id: 25, taskId: 4, tons: 3, pieces: 2 }];
-    await expect(daily().approve({ id: 20 })).rejects.toThrow(
-      "Injected DB failure"
-    );
+    await expect(
+      daily().approve({ id: 20, expectedRevision: 3 })
+    ).rejects.toThrow("Injected DB failure");
     expect(h.entries).toEqual([]);
     expect(h.report.status).toBe("submitted");
     expect(h.tasks.get(4).erectedTons).toBe(0);

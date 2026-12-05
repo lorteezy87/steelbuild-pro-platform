@@ -219,3 +219,9 @@ export function errMsg(e: unknown): string {
   }
   return "Something went wrong";
 }
+
+/** True for the server's "changed since you opened it" refusal (tRPC CONFLICT). */
+export function isConflict(e: unknown): boolean {
+  const data = (e as { data?: { code?: unknown } } | null)?.data;
+  return data?.code === "CONFLICT";
+}

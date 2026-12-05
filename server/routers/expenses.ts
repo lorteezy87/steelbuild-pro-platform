@@ -2,6 +2,11 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { expenseCodes, expenses, projects, users } from "../../drizzle/schema";
 import { protectedProcedure, router } from "../_core/trpc";
+import {
+  assertDecidedAsSeen,
+  expenseStamp,
+  seenRows,
+} from "../services/decisionStamp";
 import { db } from "../db";
 import { effectivePrivileges } from "../security/access";
 import { hasJobModuleAccess, requirePriv, sec } from "../security/guard";
@@ -207,7 +212,8 @@ export const expensesRouter = router({
       .leftJoin(expenseCodes, eq(expenseCodes.id, expenses.expenseCodeId))
       .where(
         and(eq(expenses.state, "submitted"), inArray(expenses.projectId, pids))
-      );
+      )
+      .then(list => list.map(r => ({ ...r, stamp: expenseStamp(r.e) })));
   }),
 
   /** Accounting queue; financial privilege is required on each returned job. */
@@ -233,63 +239,83 @@ export const expensesRouter = router({
       .leftJoin(expenseCodes, eq(expenseCodes.id, expenses.expenseCodeId))
       .where(
         and(eq(expenses.state, "approved"), inArray(expenses.projectId, pids))
-      );
+      )
+      .then(list => list.map(r => ({ ...r, stamp: expenseStamp(r.e) })));
   }),
 
   decide: protectedProcedure
     .input(
       z.object({
-        ids: z.array(zId).min(1),
+        ids: z.array(zId).min(1).max(5000),
         action: z.enum(["approve", "reject", "invoice"]),
         reason: z.string().max(500).optional(),
+        /** Each expense as the approver saw it; required to approve or reject. */
+        seen: seenRows.optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
       if (input.action === "reject" && !input.reason?.trim())
         bad("A reason is required to reject an expense");
+      if (input.action !== "invoice" && !input.seen)
+        bad(
+          "Reload the list before deciding: the expenses as shown are missing"
+        );
       const d = await db();
       const s = await sec(ctx);
-      const rows = await d
-        .select()
-        .from(expenses)
-        .where(inArray(expenses.id, input.ids));
-      for (const r of rows) {
-        const privs = effectivePrivileges(s, r.projectId);
-        if (input.action === "invoice") {
-          if (r.state !== "approved")
-            bad("Only approved expenses can be invoiced");
-          if (!privs.has("project.financials"))
-            bad("Missing privilege: project.financials");
-        } else {
-          if (r.state !== "submitted")
-            bad("Only submitted expenses can be approved or rejected");
-          if (!privs.has("expense.approve"))
-            bad("Missing privilege: expense.approve");
-          if (r.userId === ctx.user.id && ctx.user.role !== "admin")
-            bad("You cannot approve your own expenses");
+      // Checked and changed under one lock: an expense edited or decided by someone else in between is
+      // never approved on the strength of the earlier check.
+      const decided = await d.transaction(async tx => {
+        const rows = await tx
+          .select()
+          .from(expenses)
+          .where(inArray(expenses.id, input.ids))
+          .for("update");
+        if (rows.length !== new Set(input.ids).size) bad("Expense not found");
+        if (input.seen)
+          assertDecidedAsSeen(
+            rows.map(r => ({ id: r.id, stamp: expenseStamp(r) })),
+            input.seen
+          );
+        for (const r of rows) {
+          const privs = effectivePrivileges(s, r.projectId);
+          if (input.action === "invoice") {
+            if (r.state !== "approved")
+              bad("Only approved expenses can be invoiced");
+            if (!privs.has("project.financials"))
+              bad("Missing privilege: project.financials");
+          } else {
+            if (r.state !== "submitted")
+              bad("Only submitted expenses can be approved or rejected");
+            if (!privs.has("expense.approve"))
+              bad("Missing privilege: expense.approve");
+            if (r.userId === ctx.user.id && ctx.user.role !== "admin")
+              bad("You cannot approve your own expenses");
+          }
         }
-      }
-      const now = new Date();
-      const set =
-        input.action === "approve"
-          ? {
-              state: "approved",
-              approvedBy: ctx.user.id,
-              approvedAt: now,
-              rejectReason: null,
-            }
-          : input.action === "reject"
-            ? { state: "rejected", rejectReason: input.reason ?? null }
-            : { state: "invoiced" };
-      await d
-        .update(expenses)
-        .set(set)
-        .where(
-          inArray(
-            expenses.id,
-            rows.map(r => r.id)
-          )
-        );
+        const now = new Date();
+        const set =
+          input.action === "approve"
+            ? {
+                state: "approved",
+                approvedBy: ctx.user.id,
+                approvedAt: now,
+                rejectReason: null,
+              }
+            : input.action === "reject"
+              ? { state: "rejected", rejectReason: input.reason ?? null }
+              : { state: "invoiced" };
+        await tx
+          .update(expenses)
+          .set(set)
+          .where(
+            inArray(
+              expenses.id,
+              rows.map(r => r.id)
+            )
+          );
+        return { rows, set };
+      });
+      const { rows, set } = decided;
       if (input.action !== "invoice") {
         await notify(
           ctx,

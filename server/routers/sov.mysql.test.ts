@@ -44,7 +44,7 @@ const url = process.env.POSTING_TEST_MYSQL;
   () => {
     const name = `keystone_sov_test_${Date.now()}`;
     let admin: Pool, pool: Pool;
-    const api = sovRouter.createCaller({
+    const raw = sovRouter.createCaller({
       user: {
         id: 7,
         name: "PM",
@@ -53,6 +53,24 @@ const url = process.env.POSTING_TEST_MYSQL;
         role: "user",
       },
     } as any);
+    /** The application as it stands now: these tests act as someone who just opened it. */
+    const opened = async (payAppId: number) =>
+      (await raw.app({ payAppId })).app.stamp;
+    type SaveInput = Omit<Parameters<typeof raw.saveApp>[0], "stamp">;
+    type StatusInput = Omit<Parameters<typeof raw.setStatus>[0], "stamp">;
+    const stamped = {
+      saveApp: async (i: SaveInput) =>
+        raw.saveApp({ ...i, stamp: await opened(i.payAppId) }),
+      setStatus: async (i: StatusInput) =>
+        raw.setStatus({ ...i, stamp: await opened(i.payAppId) }),
+    };
+    // The tRPC caller is a proxy, so it is wrapped rather than spread.
+    const api = new Proxy(raw, {
+      get: (target, key) =>
+        key in stamped
+          ? stamped[key as keyof typeof stamped]
+          : Reflect.get(target, key),
+    }) as unknown as Omit<typeof raw, keyof typeof stamped> & typeof stamped;
     const Harbor: [string, number][] = [
       ["Mobilization", 28_820],
       ["Courtyard fence, gallery head, gen yard framing", 61_160],
@@ -348,6 +366,49 @@ const url = process.env.POSTING_TEST_MYSQL;
       await expect(
         api.createApp({ projectId: 1, periodTo: "2026-10-31" })
       ).rejects.toThrow("Add the schedule of values");
+    });
+
+    it("refuses saving or submitting a pay application changed since it was opened", async () => {
+      await api.addLines({
+        projectId: 1,
+        section: "base",
+        lines: [{ description: "Mobilization", scheduledValue: 28_820 }],
+      });
+      const line = await lineId("Mobilization");
+      const app = await api.createApp({ projectId: 1, periodTo: "2026-10-31" });
+      const mine = await opened(app.id);
+      // Someone else bills 6,300 on the same application first.
+      await api.saveApp({
+        payAppId: app.id,
+        entries: [{ sovLineId: line, thisPeriod: 6_300, stored: 0 }],
+      });
+      await expect(
+        raw.saveApp({
+          payAppId: app.id,
+          stamp: mine,
+          entries: [{ sovLineId: line, thisPeriod: 5_000, stored: 0 }],
+        })
+      ).rejects.toMatchObject({ code: "CONFLICT" });
+      await expect(
+        raw.setStatus({ payAppId: app.id, status: "submitted", stamp: mine })
+      ).rejects.toMatchObject({ code: "CONFLICT" });
+      const sheet = (await api.app({ payAppId: app.id })).sheet;
+      expect(sheet.rows.find(r => r.sovLineId === line)?.thisPeriod).toBe(
+        6_300
+      );
+      // A save hands back the new fingerprint, so the same screen can submit next.
+      const saved = await raw.saveApp({
+        payAppId: app.id,
+        stamp: await opened(app.id),
+        entries: [{ sovLineId: line, thisPeriod: 6_500, stored: 0 }],
+      });
+      await expect(
+        raw.setStatus({
+          payAppId: app.id,
+          status: "submitted",
+          stamp: saved.stamp,
+        })
+      ).resolves.toEqual({ ok: true });
     });
   }
 );

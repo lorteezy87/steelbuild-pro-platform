@@ -14,6 +14,7 @@ import { db } from "../db";
 import { requireJobModule } from "../security/guard";
 import { can } from "../security/access";
 import { logActivity } from "../services/events";
+import { assertItemAsSeen, decisionStamp } from "../services/decisionStamp";
 import { changeOrderTotals } from "./financials";
 import {
   bad,
@@ -33,6 +34,8 @@ const zValue = z.number().finite().min(0).max(1e10);
 const zAmount = z.number().finite().min(-1e10).max(1e10);
 type Ctx = Parameters<typeof requireJobModule>[0];
 type Database = Awaited<ReturnType<typeof db>>;
+/** The database or a transaction on it: enough to read and lock. */
+type Reader = Pick<Database, "select">;
 
 /** Dollar amounts on a job: financial access to see them, edit rights on the job as well to change them. */
 async function canRead(ctx: Ctx, projectId: number) {
@@ -93,13 +96,63 @@ async function loadJob(d: Database, projectId: number) {
   return { lines, apps, inputs, lineInputs };
 }
 
-async function appOr404(d: Database, payAppId: number) {
+async function appOr404(d: Reader, payAppId: number) {
   const [app] = await d
     .select()
     .from(payApps)
     .where(eq(payApps.id, payAppId))
     .limit(1);
   if (!app) notFound("Pay application");
+  return app;
+}
+
+/**
+ * Fingerprint of a pay application as it was opened: its header, its status, every line's this-period and
+ * stored amounts, and the scheduled values it bills against. A save or status change made from an older
+ * copy is refused, so two people cannot overwrite each other's billing or mark submitted figures nobody saw.
+ */
+async function payAppStamp(d: Reader, app: typeof payApps.$inferSelect) {
+  const [lines, schedule] = await Promise.all([
+    d
+      .select({
+        sovLineId: payAppLines.sovLineId,
+        thisPeriod: payAppLines.thisPeriod,
+        stored: payAppLines.stored,
+      })
+      .from(payAppLines)
+      .where(eq(payAppLines.payAppId, app.id)),
+    d
+      .select({ id: sovLines.id, scheduledValue: sovLines.scheduledValue })
+      .from(sovLines)
+      .where(eq(sovLines.projectId, app.projectId)),
+  ]);
+  return decisionStamp({
+    periodTo: app.periodTo,
+    applicationDate: app.applicationDate,
+    retainagePct: app.retainagePct,
+    storedRetainagePct: app.storedRetainagePct,
+    notes: app.notes,
+    status: app.status,
+    lines: lines
+      .filter(l => l.thisPeriod !== 0 || l.stored !== 0)
+      .sort((a, b) => a.sovLineId - b.sovLineId)
+      .map(l => [l.sovLineId, l.thisPeriod, l.stored]),
+    schedule: schedule
+      .sort((a, b) => a.id - b.id)
+      .map(l => [l.id, l.scheduledValue]),
+  });
+}
+
+/** Locks the application row, then checks it is still what the person opened. */
+async function lockAsSeen(d: Reader, payAppId: number, stamp: string) {
+  const [app] = await d
+    .select()
+    .from(payApps)
+    .where(eq(payApps.id, payAppId))
+    .limit(1)
+    .for("update");
+  if (!app) notFound("Pay application");
+  assertItemAsSeen(await payAppStamp(d, app), stamp);
   return app;
 }
 
@@ -221,15 +274,13 @@ export const sovRouter = router({
       }
       const itemNo =
         input.itemNo ?? (await nextItemNo(d, input.projectId, input.section));
-      const [result] = await d
-        .insert(sovLines)
-        .values({
-          projectId: input.projectId,
-          section: input.section,
-          itemNo,
-          description: input.description,
-          scheduledValue,
-        });
+      const [result] = await d.insert(sovLines).values({
+        projectId: input.projectId,
+        section: input.section,
+        itemNo,
+        description: input.description,
+        scheduledValue,
+      });
       await logActivity(ctx, {
         projectId: input.projectId,
         entityType: "sov",
@@ -258,17 +309,15 @@ export const sovRouter = router({
       await canWrite(ctx, input.projectId);
       const d = await db();
       const start = await nextItemNo(d, input.projectId, input.section);
-      await d
-        .insert(sovLines)
-        .values(
-          input.lines.map((line, index) => ({
-            projectId: input.projectId,
-            section: input.section,
-            itemNo: start + index,
-            description: line.description,
-            scheduledValue: round2(line.scheduledValue),
-          }))
-        );
+      await d.insert(sovLines).values(
+        input.lines.map((line, index) => ({
+          projectId: input.projectId,
+          section: input.section,
+          itemNo: start + index,
+          description: line.description,
+          scheduledValue: round2(line.scheduledValue),
+        }))
+      );
       await logActivity(ctx, {
         projectId: input.projectId,
         entityType: "sov",
@@ -381,6 +430,7 @@ export const sovRouter = router({
           storedRetainagePct: app.storedRetainagePct,
           notes: app.notes,
           isLatest: apps.at(-1)?.id === app.id,
+          stamp: await payAppStamp(d, app),
         },
         canEdit: can(security, "project.edit", app.projectId),
         sheet: computePayApp(lineInputs, inputs, app.id),
@@ -402,6 +452,8 @@ export const sovRouter = router({
           )
           .max(500)
           .optional(),
+        /** The application as it was opened. */
+        stamp: z.string().min(1).max(64),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -439,7 +491,12 @@ export const sovRouter = router({
         if (owned.length !== ids.length)
           bad("A line does not belong to this job's schedule of values.");
       }
-      await d.transaction(async tx => {
+      const stamp = await d.transaction(async tx => {
+        const locked = await lockAsSeen(tx, app.id, input.stamp);
+        if (locked.status !== "draft")
+          bad(
+            "This application is marked submitted. Reopen it to make changes."
+          );
         if (Object.keys(header).length)
           await tx.update(payApps).set(header).where(eq(payApps.id, app.id));
         for (const entry of entries) {
@@ -452,41 +509,54 @@ export const sovRouter = router({
             .values({ payAppId: app.id, sovLineId: entry.sovLineId, ...values })
             .onDuplicateKeyUpdate({ set: values });
         }
+        return payAppStamp(tx, await appOr404(tx, app.id));
       });
-      return { ok: true };
+      return { ok: true, stamp };
     }),
 
   setStatus: protectedProcedure
-    .input(z.object({ payAppId: zId, status: z.enum(["draft", "submitted"]) }))
+    .input(
+      z.object({
+        payAppId: zId,
+        status: z.enum(["draft", "submitted"]),
+        /** The application as it was opened: never mark submitted figures nobody saw. */
+        stamp: z.string().min(1).max(64),
+      })
+    )
     .mutation(async ({ ctx, input }) => {
       const d = await db();
-      const app = await appOr404(d, input.payAppId);
-      await canWrite(ctx, app.projectId);
-      if (app.status === input.status) return { ok: true };
-      if (input.status === "draft") {
-        const [last] = await d
-          .select()
-          .from(payApps)
-          .where(eq(payApps.projectId, app.projectId))
-          .orderBy(desc(payApps.number))
-          .limit(1);
-        if (last.id !== app.id)
-          bad(
-            `Only the latest application (no. ${last.number}) can be reopened; later ones are built on this one.`
-          );
-      }
-      await d
-        .update(payApps)
-        .set(
-          input.status === "submitted"
-            ? {
-                status: "submitted",
-                submittedBy: ctx.user.id,
-                submittedAt: new Date(),
-              }
-            : { status: "draft", submittedBy: null, submittedAt: null }
-        )
-        .where(eq(payApps.id, app.id));
+      const initial = await appOr404(d, input.payAppId);
+      await canWrite(ctx, initial.projectId);
+      if (initial.status === input.status) return { ok: true };
+      await d.transaction(async tx => {
+        const app = await lockAsSeen(tx, input.payAppId, input.stamp);
+        if (app.status === input.status) return;
+        if (input.status === "draft") {
+          const [last] = await tx
+            .select()
+            .from(payApps)
+            .where(eq(payApps.projectId, app.projectId))
+            .orderBy(desc(payApps.number))
+            .limit(1);
+          if (last.id !== app.id)
+            bad(
+              `Only the latest application (no. ${last.number}) can be reopened; later ones are built on this one.`
+            );
+        }
+        await tx
+          .update(payApps)
+          .set(
+            input.status === "submitted"
+              ? {
+                  status: "submitted",
+                  submittedBy: ctx.user.id,
+                  submittedAt: new Date(),
+                }
+              : { status: "draft", submittedBy: null, submittedAt: null }
+          )
+          .where(eq(payApps.id, app.id));
+      });
+      const app = initial;
       await logActivity(ctx, {
         projectId: app.projectId,
         entityType: "pay_app",

@@ -81,12 +81,38 @@ suite("daily posting real MySQL transactions", () => {
   let pool: Pool;
   let admin: Pool;
   const name = `keystone_posting_test_${Date.now()}`;
-  const caller = dailyReportsRouter.createCaller({
+  const raw = dailyReportsRouter.createCaller({
     user: { id: 1, isActive: true, accessType: "full" },
     req: {},
     res: {},
   } as any);
   const rows = async (sql: string) => (await pool.query(sql))[0] as any[];
+  /** The revision on the server now: these tests act as a person who just opened the report. */
+  const seen = async (id: number) =>
+    (
+      (
+        await pool.query("SELECT revision FROM daily_reports WHERE id=?", [id])
+      )[0] as any[]
+    )[0]?.revision ?? 1;
+  const stamped = {
+    submit: async (i: { id: number }) =>
+      raw.submit({ expectedRevision: await seen(i.id), ...i }),
+    approve: async (i: { id: number; requestId?: string }) =>
+      raw.approve({ expectedRevision: await seen(i.id), ...i }),
+    reject: async (i: { id: number; reason: string }) =>
+      raw.reject({ expectedRevision: await seen(i.id), ...i }),
+    reopen: async (i: { id: number; requestId?: string }) =>
+      raw.reopen({ expectedRevision: await seen(i.id), ...i }),
+    remove: async (i: { id: number }) =>
+      raw.remove({ expectedRevision: await seen(i.id), ...i }),
+  };
+  // The tRPC caller is a proxy, so it is wrapped rather than spread.
+  const caller = new Proxy(raw, {
+    get: (target, key) =>
+      key in stamped
+        ? stamped[key as keyof typeof stamped]
+        : Reflect.get(target, key),
+  }) as typeof raw & typeof stamped;
   beforeAll(async () => {
     admin = createPool(url!);
     await admin.query(`CREATE DATABASE \`${name}\``);
@@ -553,6 +579,42 @@ suite("daily posting real MySQL transactions", () => {
     await expect(
       caller.save({ ...input, workPerformed: "changed" })
     ).rejects.toMatchObject({ code: "CONFLICT" });
+  });
+
+  it("refuses any change to a report someone else changed since it was opened", async () => {
+    const opened = await seen(1);
+    // Reopened, edited and resubmitted by someone else while the approver had it open.
+    await pool.query(
+      "UPDATE daily_reports SET revision = revision + 3 WHERE id = 1"
+    );
+    for (const stale of [
+      () => raw.approve({ id: 1, expectedRevision: opened }),
+      () => raw.reject({ id: 1, reason: "x", expectedRevision: opened }),
+    ])
+      await expect(stale()).rejects.toMatchObject({
+        code: "CONFLICT",
+        message: expect.stringMatching(/changed after you opened it/),
+      });
+    // Nothing was posted from the unseen version.
+    expect(await rows("SELECT id FROM time_entries")).toHaveLength(0);
+    expect((await rows("SELECT status FROM daily_reports"))[0].status).toBe(
+      "submitted"
+    );
+    await expect(
+      raw.approve({ id: 1, expectedRevision: opened + 3 })
+    ).resolves.toEqual({ ok: true });
+    // An online save without the revision it was based on is refused, not applied blind.
+    await pool.query("UPDATE daily_reports SET status = 'draft' WHERE id = 1");
+    await expect(
+      raw.save({
+        id: 1,
+        projectId: 1,
+        reportDate: "2026-11-10",
+        crew: [],
+        equipment: [],
+        progress: [],
+      })
+    ).rejects.toThrow(/revision it was based on/);
   });
   it("acknowledges committed approval, retains failed projection, and drains a due keyed retry", async () => {
     state.recompute.mockRejectedValueOnce(new Error("projection unavailable"));

@@ -1,3 +1,4 @@
+import { TRPCError } from "@trpc/server";
 import { reportLineCost } from "@shared/equipmentPricing";
 import { resolveRate } from "../services/laborRates";
 import { randomUUID } from "node:crypto";
@@ -104,6 +105,20 @@ async function rateFor(userId: number, d: ReportTx, crewRoleId: number | null) {
   };
 }
 
+/**
+ * Every change to a report names the revision the person was looking at. A report edited, submitted,
+ * approved, returned or reopened by someone else since then is refused instead of overwritten or decided
+ * unseen: an approver never posts crew hours or tons they did not review.
+ */
+const seenRevision = z.number().int().min(1);
+function assertSeen(actual: number, seen: number) {
+  if (actual !== seen)
+    throw new TRPCError({
+      code: "CONFLICT",
+      message: `This report changed after you opened it (now revision ${actual}). Reload it and check it again.`,
+    });
+}
+
 export const dailyReportsRouter = router({
   list: protectedProcedure
     .input(z.object({ projectId: zId }))
@@ -180,6 +195,7 @@ export const dailyReportsRouter = router({
         projectName: projects.name,
         workPerformed: dailyReports.workPerformed,
         submittedAt: dailyReports.updatedAt,
+        revision: dailyReports.revision,
       })
       .from(dailyReports)
       .innerJoin(projects, eq(projects.id, dailyReports.projectId))
@@ -256,8 +272,11 @@ export const dailyReportsRouter = router({
         progress,
         ...head
       } = input;
-      if (id && operationId && expectedRevision === undefined)
-        bad("Offline updates require the expected report revision");
+      // Every update names the revision it was based on, online or offline: no blind overwrite.
+      if (id && expectedRevision === undefined)
+        bad(
+          "Reload the report before saving: the revision it was based on is missing"
+        );
       const result = await d.transaction(async d =>
         withOperationReceipt(
           d,
@@ -274,7 +293,9 @@ export const dailyReportsRouter = router({
               const r = await lockReport(d, id, input.projectId);
               if (r.projectId !== input.projectId)
                 bad("Report belongs to another job");
-              assertReportRevision(r.revision, expectedRevision);
+              if (operationId)
+                assertReportRevision(r.revision, expectedRevision);
+              else assertSeen(r.revision, expectedRevision!);
               assertReportTransition(r.status, "save");
               revision = r.revision + 1;
               const linked = await d
@@ -404,7 +425,7 @@ export const dailyReportsRouter = router({
     }),
 
   submit: protectedProcedure
-    .input(z.object({ id: zId }))
+    .input(z.object({ id: zId, expectedRevision: seenRevision }))
     .mutation(async ({ ctx, input }) => {
       const initial = await loadReport(input.id);
       await requireJobModule(ctx, initial.projectId, "dailyreport.create");
@@ -412,6 +433,7 @@ export const dailyReportsRouter = router({
         await db()
       ).transaction(async d => {
         const r = await lockReport(d, input.id, initial.projectId);
+        assertSeen(r.revision, input.expectedRevision);
         assertReportTransition(r.status, "submit");
         await d
           .update(dailyReports)
@@ -446,7 +468,13 @@ export const dailyReportsRouter = router({
 
   /** Approval posts crew hours as time entries, equipment cost, and erected tons/pieces to sequences. */
   approve: protectedProcedure
-    .input(z.object({ id: zId, requestId: z.string().uuid().optional() }))
+    .input(
+      z.object({
+        id: zId,
+        requestId: z.string().uuid().optional(),
+        expectedRevision: seenRevision,
+      })
+    )
     .mutation(async ({ ctx, input }) => {
       const initial = await loadReport(input.id);
       await requireJobModule(ctx, initial.projectId, "dailyreport.approve");
@@ -456,6 +484,7 @@ export const dailyReportsRouter = router({
         const r = await lockReport(tx, input.id, initial.projectId);
         if (await postingReplay(tx, r.id, "approve", input.requestId))
           return null;
+        assertSeen(r.revision, input.expectedRevision);
         assertReportTransition(r.status, "approve");
         assertTimeUnlocked(r.reportDate, await reportTimeLock(tx));
         const d = tx;
@@ -695,7 +724,13 @@ export const dailyReportsRouter = router({
     }),
 
   reject: protectedProcedure
-    .input(z.object({ id: zId, reason: zText(1000).min(1) }))
+    .input(
+      z.object({
+        id: zId,
+        reason: zText(1000).min(1),
+        expectedRevision: seenRevision,
+      })
+    )
     .mutation(async ({ ctx, input }) => {
       const initial = await loadReport(input.id);
       await requireJobModule(ctx, initial.projectId, "dailyreport.approve");
@@ -703,6 +738,7 @@ export const dailyReportsRouter = router({
         await db()
       ).transaction(async d => {
         const r = await lockReport(d, input.id, initial.projectId);
+        assertSeen(r.revision, input.expectedRevision);
         assertReportTransition(r.status, "reject");
         await d
           .update(dailyReports)
@@ -735,7 +771,13 @@ export const dailyReportsRouter = router({
 
   /** Reverse an approval (removes posted time and progress) so the report can be corrected. */
   reopen: protectedProcedure
-    .input(z.object({ id: zId, requestId: z.string().uuid().optional() }))
+    .input(
+      z.object({
+        id: zId,
+        requestId: z.string().uuid().optional(),
+        expectedRevision: seenRevision,
+      })
+    )
     .mutation(async ({ ctx, input }) => {
       const initial = await loadReport(input.id);
       await requireJobModule(ctx, initial.projectId, "dailyreport.approve");
@@ -745,6 +787,7 @@ export const dailyReportsRouter = router({
         const r = await lockReport(d, input.id, initial.projectId);
         if (await postingReplay(d, r.id, "reopen", input.requestId))
           return null;
+        assertSeen(r.revision, input.expectedRevision);
         assertReportTransition(r.status, "reopen");
         assertTimeUnlocked(r.reportDate, await reportTimeLock(d));
         const progress = await d
@@ -875,7 +918,7 @@ export const dailyReportsRouter = router({
     }),
 
   remove: protectedProcedure
-    .input(z.object({ id: zId }))
+    .input(z.object({ id: zId, expectedRevision: seenRevision }))
     .mutation(async ({ ctx, input }) => {
       const initial = await loadReport(input.id);
       await requireJobModule(ctx, initial.projectId, "dailyreport.create");
@@ -883,6 +926,7 @@ export const dailyReportsRouter = router({
         await db()
       ).transaction(async d => {
         const r = await lockReport(d, input.id, initial.projectId);
+        assertSeen(r.revision, input.expectedRevision);
         assertReportTransition(r.status, "remove");
         const [linked] = await d
           .select({ id: productionEvents.id })
