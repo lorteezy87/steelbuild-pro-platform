@@ -6,11 +6,11 @@ the Stripe dashboard. Re-run every command below and update the dates before sen
 
 ## Revenue
 
-| Figure                    | Value today                  | Source                                 |
-| ------------------------- | ---------------------------- | -------------------------------------- |
-| Paying companies          | 0                            | Stripe (live mode not yet switched on) |
-| Monthly recurring revenue | $0                           | Stripe                                 |
-| Plans built and tested    | Trial, Pro, Team, Enterprise | `shared/plans.ts`, `../BILLING.md`     |
+| Figure                    | Value today                  | Source                                                                        |
+| ------------------------- | ---------------------------- | ----------------------------------------------------------------------------- |
+| Paying companies          | 0                            | Stripe (live mode since 2026-11-30 23:30 MST; no live checkout at the switch) |
+| Monthly recurring revenue | $0                           | Stripe                                                                        |
+| Plans built and tested    | Trial, Pro, Team, Enterprise | `shared/plans.ts`, `../BILLING.md`                                            |
 
 Prices are a starting point, not a decision (`../BILLING.md`).
 
