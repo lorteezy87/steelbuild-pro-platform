@@ -34,7 +34,7 @@ if (!base) {
 const evidence = process.argv[2] ? path.resolve(process.argv[2]) : null;
 if (evidence) mkdirSync(evidence, { recursive: true });
 const database = `sbp_e2e_crew_${Date.now()}`,
-  port = 3600 + Math.floor(Math.random() * 300),
+  port = 3660 + Math.floor(Math.random() * 240), // above 3659, which fetch() refuses
   origin = `http://localhost:${port}`;
 const work = mkdtempSync(path.join(tmpdir(), "sbp-crew-"));
 const c = await mysql.createConnection(base);

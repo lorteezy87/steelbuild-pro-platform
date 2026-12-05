@@ -11,7 +11,7 @@ import {
   varchar,
 } from "drizzle-orm/mysql-core";
 import { id, createdAt, updatedAt, day } from "./columns";
-import { tasks } from "./jobs";
+import { projects, tasks } from "./jobs";
 import type { ReviewFinding, ReviewedSheet } from "../../shared/drawingReview";
 
 /* ------------------------------------------------------------------ */
@@ -109,7 +109,9 @@ export const comments = mysqlTable(
     id: id(),
     entityType: varchar("entityType", { length: 32 }).notNull(),
     entityId: int("entityId").notNull(),
-    projectId: int("projectId"),
+    projectId: int("projectId").references(() => projects.id, {
+      onDelete: "restrict",
+    }),
     userId: int("userId").notNull(),
     body: text("body").notNull(),
     createdAt: createdAt(),
@@ -169,7 +171,9 @@ export const activities = mysqlTable(
   "activities",
   {
     id: id(),
-    projectId: int("projectId"),
+    projectId: int("projectId").references(() => projects.id, {
+      onDelete: "restrict",
+    }),
     entityType: varchar("entityType", { length: 32 }).notNull(),
     entityId: int("entityId").notNull(),
     userId: int("userId"),
@@ -188,7 +192,11 @@ export const documents = mysqlTable(
   "documents",
   {
     id: id(),
-    projectId: int("projectId").notNull(),
+    projectId: int("projectId")
+      .notNull()
+      .references(() => projects.id, {
+        onDelete: "restrict",
+      }),
     entityType: varchar("entityType", { length: 32 }),
     entityId: int("entityId"),
     name: varchar("name", { length: 255 }).notNull(),
@@ -216,7 +224,11 @@ export const documentFolders = mysqlTable(
   "document_folders",
   {
     id: id(),
-    projectId: int("projectId").notNull(),
+    projectId: int("projectId")
+      .notNull()
+      .references(() => projects.id, {
+        onDelete: "restrict",
+      }),
     parentId: int("parentId"),
     name: varchar("name", { length: 120 }).notNull(),
     createdBy: int("createdBy"),
@@ -255,7 +267,11 @@ export const drawingSets = mysqlTable(
   "drawing_sets",
   {
     id: id(),
-    projectId: int("projectId").notNull(),
+    projectId: int("projectId")
+      .notNull()
+      .references(() => projects.id, {
+        onDelete: "restrict",
+      }),
     number: varchar("number", { length: 32 }).notNull(),
     name: varchar("name", { length: 255 }).notNull(),
     /** erection | shop | contract | field | other */
@@ -273,7 +289,11 @@ export const drawingSheets = mysqlTable(
   "drawing_sheets",
   {
     id: id(),
-    projectId: int("projectId").notNull(),
+    projectId: int("projectId")
+      .notNull()
+      .references(() => projects.id, {
+        onDelete: "restrict",
+      }),
     setId: int("setId"),
     sheetNumber: varchar("sheetNumber", { length: 64 }).notNull(),
     /** normSheet(sheetNumber): one sheet per number per job however its dashes and spaces are typed. */
@@ -353,7 +373,11 @@ export const drawingSetIssues = mysqlTable(
   {
     id: id(),
     setId: int("setId").notNull(),
-    projectId: int("projectId").notNull(),
+    projectId: int("projectId")
+      .notNull()
+      .references(() => projects.id, {
+        onDelete: "restrict",
+      }),
     number: int("number").notNull(),
     purpose: varchar("purpose", { length: 32 }).notNull(),
     issueDate: day("issueDate").notNull(),
@@ -390,7 +414,11 @@ export const drawingReviews = mysqlTable(
   "drawing_reviews",
   {
     id: id(),
-    projectId: int("projectId").notNull(),
+    projectId: int("projectId")
+      .notNull()
+      .references(() => projects.id, {
+        onDelete: "restrict",
+      }),
     userId: int("userId").notNull(),
     title: varchar("title", { length: 255 }).notNull(),
     /** unknown | approval | fabrication | erection | contract */
@@ -415,7 +443,11 @@ export type DrawingReview = typeof drawingReviews.$inferSelect;
 /** The three title-block boxes (sheet no., title, revision) per job, as fractions of the page. */
 export type TbRect = { x: number; y: number; w: number; h: number };
 export const drawingTitleBlocks = mysqlTable("drawing_title_blocks", {
-  projectId: int("projectId").primaryKey(),
+  projectId: int("projectId")
+    .primaryKey()
+    .references(() => projects.id, {
+      onDelete: "restrict",
+    }),
   boxes: json("boxes")
     .$type<{ sheet: TbRect; title: TbRect; rev: TbRect }>()
     .notNull(),
@@ -431,7 +463,11 @@ export const drawingMarks = mysqlTable(
   "drawing_marks",
   {
     id: id(),
-    projectId: int("projectId").notNull(),
+    projectId: int("projectId")
+      .notNull()
+      .references(() => projects.id, {
+        onDelete: "restrict",
+      }),
     sheetId: int("sheetId")
       .notNull()
       .references(() => drawingSheets.id, { onDelete: "cascade" }),
@@ -477,7 +513,11 @@ export const modelReads = mysqlTable(
   "model_reads",
   {
     id: id(),
-    projectId: int("projectId").notNull(),
+    projectId: int("projectId")
+      .notNull()
+      .references(() => projects.id, {
+        onDelete: "restrict",
+      }),
     sheetId: int("sheetId").notNull(),
     rev: int("rev").notNull(),
     page: int("page").default(1).notNull(),
@@ -499,7 +539,11 @@ export type ModelRead = typeof modelReads.$inferSelect;
 
 /** Per-job model settings: lift allowance %, base elevation, joist weights, levels. */
 export const modelJobs = mysqlTable("model_jobs", {
-  projectId: int("projectId").primaryKey(),
+  projectId: int("projectId")
+    .primaryKey()
+    .references(() => projects.id, {
+      onDelete: "restrict",
+    }),
   data: json("data").$type<Record<string, unknown>>().notNull(),
   version: int("version").default(1).notNull(),
   updatedBy: int("updatedBy"),

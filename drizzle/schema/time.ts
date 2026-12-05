@@ -309,7 +309,9 @@ export const wfItems = mysqlTable(
   {
     id: id(),
     appId: int("appId").notNull(),
-    projectId: int("projectId"),
+    projectId: int("projectId").references(() => projects.id, {
+      onDelete: "restrict",
+    }),
     number: int("number").notNull(),
     title: varchar("title", { length: 255 }).notNull(),
     description: text("description"),

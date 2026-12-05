@@ -80,7 +80,11 @@ export const projectCompanies = mysqlTable(
   "project_companies",
   {
     id: id(),
-    projectId: int("projectId").notNull(),
+    projectId: int("projectId")
+      .notNull()
+      .references(() => projects.id, {
+        onDelete: "restrict",
+      }),
     companyId: int("companyId")
       .notNull()
       .references(() => companies.id, { onDelete: "restrict" }),
@@ -257,7 +261,11 @@ export const projectSnapshots = mysqlTable(
   "project_snapshots",
   {
     id: id(),
-    projectId: int("projectId").notNull(),
+    projectId: int("projectId")
+      .notNull()
+      .references(() => projects.id, {
+        onDelete: "restrict",
+      }),
     snapDate: day("snapDate").notNull(),
     percentComplete: double("percentComplete").default(0).notNull(),
     plannedValue: double("plannedValue").default(0).notNull(),

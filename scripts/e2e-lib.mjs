@@ -18,6 +18,15 @@ import mysql from "mysql2/promise";
 import { chromium } from "playwright";
 import superjson from "superjson";
 
+// fetch() refuses a short list of ports outright ("bad port"); two of them, 4045 and 4190, sit in this range.
+const FETCH_BLOCKED_PORTS = new Set([4045, 4190]);
+function freePortGuess() {
+  for (;;) {
+    const port = 3900 + Math.floor(Math.random() * 300);
+    if (!FETCH_BLOCKED_PORTS.has(port)) return port;
+  }
+}
+
 export async function startLocalApp(name, { env = {}, viewport } = {}) {
   const base = process.env.POSTING_TEST_MYSQL;
   if (!base) {
@@ -29,7 +38,7 @@ export async function startLocalApp(name, { env = {}, viewport } = {}) {
   const evidence = process.argv[2] ? path.resolve(process.argv[2]) : null;
   if (evidence) mkdirSync(evidence, { recursive: true });
   const database = `sbp_e2e_${name}_${Date.now()}`,
-    port = 3900 + Math.floor(Math.random() * 300),
+    port = freePortGuess(),
     origin = `http://localhost:${port}`;
   const work = mkdtempSync(path.join(tmpdir(), `sbp-${name}-`));
   const c = await mysql.createConnection(base);

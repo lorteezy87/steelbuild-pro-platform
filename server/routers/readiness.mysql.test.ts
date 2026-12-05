@@ -100,6 +100,9 @@ const url = process.env.POSTING_TEST_MYSQL;
         "task_dependencies",
         "tasks",
         "deliveries",
+        // Written as the tests run; under the job since 0039.
+        "activities",
+        "project_snapshots",
         "projects",
       ])
         await pool.query(`DELETE FROM ${table}`);

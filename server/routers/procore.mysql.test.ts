@@ -107,6 +107,10 @@ const url = process.env.POSTING_TEST_MYSQL;
         .split("--> statement-breakpoint")
         .filter(s => s.trim()))
         await pool.query(statement);
+    // The jobs these tests link; the database refuses Procore rows for a job that is not there.
+    await pool.query(
+      "INSERT INTO projects(id,workspaceId,code,name,state) VALUES(1,1,'26-006','CAMI','active'),(2,1,'26-004','Lonestar','active')"
+    );
   }, 60_000);
   afterAll(async () => {
     setProcoreFetch(null);

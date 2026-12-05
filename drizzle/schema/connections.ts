@@ -8,6 +8,7 @@ import {
   varchar,
 } from "drizzle-orm/mysql-core";
 import { createdAt, id, updatedAt } from "./columns";
+import { projects } from "./jobs";
 
 /**
  * One person's sign-in to an outside service (Microsoft 365, and the services added after it).
@@ -53,7 +54,9 @@ export const calendarSubscriptions = mysqlTable(
     id: id(),
     userId: int("userId").notNull(),
     provider: varchar("provider", { length: 24 }).notNull(),
-    projectId: int("projectId").notNull(),
+    projectId: int("projectId")
+      .notNull()
+      .references(() => projects.id, { onDelete: "restrict" }),
     lastSyncAt: timestamp("lastSyncAt"),
     lastSyncError: varchar("lastSyncError", { length: 500 }),
     createdAt: createdAt(),
@@ -75,7 +78,9 @@ export const calendarEvents = mysqlTable(
     id: id(),
     userId: int("userId").notNull(),
     provider: varchar("provider", { length: 24 }).notNull(),
-    projectId: int("projectId").notNull(),
+    projectId: int("projectId")
+      .notNull()
+      .references(() => projects.id, { onDelete: "restrict" }),
     /** "delivery" or "milestone". */
     sourceType: varchar("sourceType", { length: 16 }).notNull(),
     sourceId: int("sourceId").notNull(),

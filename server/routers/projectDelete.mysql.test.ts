@@ -55,6 +55,14 @@ const url = process.env.POSTING_TEST_MYSQL;
     "pay_apps",
     "sequence_releases",
     "daily_report_progress",
+    // Covered by foreign keys since migration 0041.
+    "documents",
+    "drawing_sets",
+    "drawing_sheets",
+    "comments",
+    "equipment_bookings",
+    "lift_plans",
+    "model_imports",
   ];
 
   beforeAll(async () => {
@@ -93,6 +101,8 @@ const url = process.env.POSTING_TEST_MYSQL;
       "task_dependencies",
       "task_assignments",
       "pay_app_lines",
+      "assistant_memories",
+      "equipment",
       "projects",
     ])
       await pool.query(`DELETE FROM ${table}`);
@@ -147,6 +157,43 @@ const url = process.env.POSTING_TEST_MYSQL;
         "INSERT INTO expenses(projectId,userId,expenseDate,amount) VALUES(?,1,'2026-11-10',25)",
         [job]
       );
+      // Rows under the job that 0041 puts behind foreign keys.
+      await pool.query(
+        "INSERT INTO documents(projectId,name) VALUES(?,'Contract')",
+        [job]
+      );
+      await pool.query(
+        "INSERT INTO drawing_sets(id,projectId,number,name) VALUES(?,?,'IFC','Issued for construction')",
+        [job, job]
+      );
+      await pool.query(
+        "INSERT INTO drawing_sheets(projectId,setId,sheetNumber,sheetKey,title) VALUES(?,?,'S-101','s101','Framing')",
+        [job, job]
+      );
+      await pool.query(
+        "INSERT INTO comments(projectId,entityType,entityId,userId,body) VALUES(?,'project',?,1,'Note')",
+        [job, job]
+      );
+      await pool.query("INSERT INTO equipment(id,name) VALUES(?,?)", [
+        job,
+        `Crane ${job}`,
+      ]);
+      await pool.query(
+        "INSERT INTO equipment_bookings(equipmentId,projectId,startDate,endDate) VALUES(?,?,'2026-11-10','2026-11-12')",
+        [job, job]
+      );
+      await pool.query(
+        "INSERT INTO lift_plans(projectId,name,data) VALUES(?,'Pick 1','{}')",
+        [job]
+      );
+      await pool.query(
+        "INSERT INTO model_imports(projectId,name,format,fileName,fileKey,sizeBytes,sha256) VALUES(?,'Model','ifc','m.ifc','k',1,REPEAT('a',64))",
+        [job]
+      );
+      await pool.query(
+        "INSERT INTO assistant_memories(id,projectId,kind,scope,body,source,createdBy) VALUES(?,?,'fact','job','Crane pad at grid A','user',1)",
+        [job, job]
+      );
     }
   });
 
@@ -160,7 +207,16 @@ const url = process.env.POSTING_TEST_MYSQL;
     expect(await count("task_assignments", "taskId IN (10,11,12)")).toBe(0);
     expect(await count("daily_report_crew", "reportId=1")).toBe(0);
     // The other job is whole.
+    // Bookings, lift plans and model imports were left behind before; now they go with the job.
+    expect(await count("equipment", "1=1")).toBe(2);
+    // A memory about the job outlives it, no longer tied to it.
+    expect(
+      (
+        await pool.query("SELECT projectId FROM assistant_memories WHERE id=1")
+      )[0]
+    ).toEqual([{ projectId: null }]);
     expect(await count("projects", "id=2")).toBe(1);
+    expect(await count("lift_plans", "projectId=2")).toBe(1);
     expect(await count("tasks", "projectId=2")).toBe(3);
     expect(await count("time_entries", "projectId=2")).toBe(1);
     expect(await count("daily_report_progress", "projectId=2")).toBe(1);
@@ -195,8 +251,67 @@ const url = process.env.POSTING_TEST_MYSQL;
     await expect(pool.query("DELETE FROM projects WHERE id=1")).rejects.toThrow(
       /foreign key constraint fails/
     );
+    // Rows under a job keep it in place too: a hand-run delete cannot strand a lift plan or a drawing.
+    await pool
+      .query("DELETE FROM tasks WHERE projectId=1 ORDER BY id DESC")
+      .catch(() => {});
+    for (const table of ["lift_plans", "drawing_sheets", "documents"]) {
+      const [[child]] = (await pool.query(
+        `SELECT COUNT(*) n FROM ${table} WHERE projectId=1`
+      )) as any;
+      expect(child.n, table).toBe(1);
+    }
+    await expect(
+      pool.query(
+        "INSERT INTO lift_plans(projectId,name,data) VALUES(999,'Nowhere','{}')"
+      )
+    ).rejects.toThrow(/foreign key constraint fails/);
     // A delivery only points at its sequence; removing a task with nothing booked unlinks it.
     await pool.query("DELETE FROM tasks WHERE id=12");
     expect(await count("task_dependencies", "successorId=12")).toBe(0);
   });
+
+  it("clears rows a deleted job left behind when the keys are added, so no company fails to start", async () => {
+    const scratch = `${name}_m`;
+    await admin.query(`CREATE DATABASE ${scratch}`);
+    const uri = new URL(url!);
+    uri.pathname = "/" + scratch;
+    const c = mysql.createPool({ uri: uri.toString(), connectionLimit: 1 });
+    try {
+      const files = readdirSync("drizzle")
+        .filter(f => /^\d+.*\.sql$/.test(f))
+        .sort();
+      const run = async (file: string) => {
+        for (const statement of readFileSync("drizzle/" + file, "utf8")
+          .split("--> statement-breakpoint")
+          .filter(x => x.trim()))
+          await c.query(statement);
+      };
+      const at = files.findIndex(f => f.startsWith("0041_"));
+      for (const file of files.slice(0, at)) await run(file);
+      await c.query(
+        "INSERT INTO projects(id,code,name,state) VALUES(1,'J1','Kept','active')"
+      );
+      // Left behind by a job (id 7) deleted before 0041.
+      await c.query(
+        "INSERT INTO lift_plans(projectId,name,data) VALUES(7,'Orphan','{}'),(1,'Kept','{}')"
+      );
+      await c.query("INSERT INTO documents(projectId,name) VALUES(7,'Orphan')");
+      await c.query(
+        "INSERT INTO assistant_memories(projectId,kind,scope,body,source,createdBy) VALUES(7,'fact','job','x','user',1)"
+      );
+      await run(files[at]);
+      const [plans] = (await c.query("SELECT name FROM lift_plans")) as any;
+      expect(plans).toEqual([{ name: "Kept" }]);
+      const [docs] = (await c.query("SELECT COUNT(*) n FROM documents")) as any;
+      expect(docs[0].n).toBe(0);
+      const [memories] = (await c.query(
+        "SELECT projectId FROM assistant_memories"
+      )) as any;
+      expect(memories).toEqual([{ projectId: null }]);
+    } finally {
+      await c.end();
+      await admin.query(`DROP DATABASE ${scratch}`);
+    }
+  }, 120_000);
 });

@@ -1,0 +1,66 @@
+-- Rows left behind by a job deleted before these keys existed. The app cannot show them (their job is gone),
+-- and a key cannot be added while they exist; a failed key here would stop every company from starting.
+-- `node dist/control.js orphans` reports them beforehand; take a backup first.
+DELETE `wf_events` FROM `wf_events` JOIN `wf_items` ON `wf_items`.`id` = `wf_events`.`itemId` WHERE `wf_items`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `wf_items`.`projectId`);--> statement-breakpoint
+DELETE FROM `wf_items` WHERE `wf_items`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `wf_items`.`projectId`);--> statement-breakpoint
+DELETE FROM `activities` WHERE `activities`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `activities`.`projectId`);--> statement-breakpoint
+DELETE FROM `comments` WHERE `comments`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `comments`.`projectId`);--> statement-breakpoint
+DELETE FROM `user_notes` WHERE `user_notes`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `user_notes`.`projectId`);--> statement-breakpoint
+DELETE FROM `project_companies` WHERE `project_companies`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `project_companies`.`projectId`);--> statement-breakpoint
+DELETE FROM `project_snapshots` WHERE `project_snapshots`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `project_snapshots`.`projectId`);--> statement-breakpoint
+DELETE FROM `document_folders` WHERE `document_folders`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `document_folders`.`projectId`);--> statement-breakpoint
+DELETE FROM `documents` WHERE `documents`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `documents`.`projectId`);--> statement-breakpoint
+DELETE FROM `drawing_marks` WHERE `drawing_marks`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `drawing_marks`.`projectId`);--> statement-breakpoint
+DELETE FROM `drawing_reviews` WHERE `drawing_reviews`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `drawing_reviews`.`projectId`);--> statement-breakpoint
+DELETE FROM `drawing_set_issues` WHERE `drawing_set_issues`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `drawing_set_issues`.`projectId`);--> statement-breakpoint
+DELETE FROM `drawing_sets` WHERE `drawing_sets`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `drawing_sets`.`projectId`);--> statement-breakpoint
+DELETE FROM `drawing_sheets` WHERE `drawing_sheets`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `drawing_sheets`.`projectId`);--> statement-breakpoint
+DELETE FROM `drawing_title_blocks` WHERE `drawing_title_blocks`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `drawing_title_blocks`.`projectId`);--> statement-breakpoint
+DELETE FROM `model_jobs` WHERE `model_jobs`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `model_jobs`.`projectId`);--> statement-breakpoint
+DELETE FROM `model_reads` WHERE `model_reads`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `model_reads`.`projectId`);--> statement-breakpoint
+DELETE FROM `equipment_bookings` WHERE `equipment_bookings`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `equipment_bookings`.`projectId`);--> statement-breakpoint
+DELETE FROM `lift_plans` WHERE `lift_plans`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `lift_plans`.`projectId`);--> statement-breakpoint
+DELETE FROM `model_import_elements` WHERE `model_import_elements`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `model_import_elements`.`projectId`);--> statement-breakpoint
+DELETE FROM `model_imports` WHERE `model_imports`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `model_imports`.`projectId`);--> statement-breakpoint
+DELETE FROM `model_workspace_events` WHERE `model_workspace_events`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `model_workspace_events`.`projectId`);--> statement-breakpoint
+DELETE FROM `model_workspace_pieces` WHERE `model_workspace_pieces`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `model_workspace_pieces`.`projectId`);--> statement-breakpoint
+DELETE FROM `model_workspace_receipts` WHERE `model_workspace_receipts`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `model_workspace_receipts`.`projectId`);--> statement-breakpoint
+DELETE FROM `readiness_records` WHERE `readiness_records`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `readiness_records`.`projectId`);--> statement-breakpoint
+DELETE FROM `task_gates` WHERE `task_gates`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `task_gates`.`projectId`);--> statement-breakpoint
+DELETE FROM `tenant_invitations` WHERE `tenant_invitations`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `tenant_invitations`.`projectId`);--> statement-breakpoint
+DELETE FROM `procore_links` WHERE `procore_links`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `procore_links`.`projectId`);--> statement-breakpoint
+DELETE FROM `procore_records` WHERE `procore_records`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `procore_records`.`projectId`);--> statement-breakpoint
+UPDATE `assistant_memories` SET `projectId` = NULL WHERE `assistant_memories`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `assistant_memories`.`projectId`);--> statement-breakpoint
+DELETE FROM `calendar_events` WHERE `calendar_events`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `calendar_events`.`projectId`);--> statement-breakpoint
+DELETE FROM `calendar_subscriptions` WHERE `calendar_subscriptions`.`projectId` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `projects` WHERE `projects`.`id` = `calendar_subscriptions`.`projectId`);--> statement-breakpoint
+ALTER TABLE `project_companies` ADD CONSTRAINT `project_companies_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `project_snapshots` ADD CONSTRAINT `project_snapshots_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `wf_items` ADD CONSTRAINT `wf_items_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `activities` ADD CONSTRAINT `activities_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `comments` ADD CONSTRAINT `comments_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `document_folders` ADD CONSTRAINT `document_folders_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `documents` ADD CONSTRAINT `documents_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `drawing_marks` ADD CONSTRAINT `drawing_marks_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `drawing_reviews` ADD CONSTRAINT `drawing_reviews_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `drawing_set_issues` ADD CONSTRAINT `drawing_set_issues_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `drawing_sets` ADD CONSTRAINT `drawing_sets_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `drawing_sheets` ADD CONSTRAINT `drawing_sheets_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `drawing_title_blocks` ADD CONSTRAINT `drawing_title_blocks_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `model_jobs` ADD CONSTRAINT `model_jobs_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `model_reads` ADD CONSTRAINT `model_reads_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `assistant_memories` ADD CONSTRAINT `assistant_memories_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `equipment_bookings` ADD CONSTRAINT `equipment_bookings_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `lift_plans` ADD CONSTRAINT `lift_plans_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `model_import_elements` ADD CONSTRAINT `model_import_elements_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `model_imports` ADD CONSTRAINT `model_imports_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `model_workspace_events` ADD CONSTRAINT `model_workspace_events_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `model_workspace_pieces` ADD CONSTRAINT `model_workspace_pieces_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `model_workspace_receipts` ADD CONSTRAINT `model_workspace_receipts_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `readiness_records` ADD CONSTRAINT `readiness_records_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `task_gates` ADD CONSTRAINT `task_gates_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `tenant_invitations` ADD CONSTRAINT `tenant_invitations_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `user_notes` ADD CONSTRAINT `user_notes_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `procore_links` ADD CONSTRAINT `procore_links_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `procore_records` ADD CONSTRAINT `procore_records_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `calendar_events` ADD CONSTRAINT `calendar_events_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE `calendar_subscriptions` ADD CONSTRAINT `calendar_subscriptions_projectId_projects_id_fk` FOREIGN KEY (`projectId`) REFERENCES `projects`(`id`) ON DELETE restrict ON UPDATE no action;
