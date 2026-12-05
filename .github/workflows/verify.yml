@@ -104,6 +104,13 @@ jobs:
         env:
           POSTING_TEST_MYSQL: mysql://root@127.0.0.1:33079
           E2E_BROWSER_CHANNEL: chrome
+      # Real browser: 37 screens at phone and desk width, light and dark, measured against
+      # .ux-profile.md: no sideways scroll, no text under 12px, AA contrast, every control named.
+      - name: Screens against the UX profile (browser)
+        run: node scripts/e2e-ux.mjs e2e-evidence
+        env:
+          POSTING_TEST_MYSQL: mysql://root@127.0.0.1:33079
+          E2E_BROWSER_CHANNEL: chrome
       # Real browser: folders and subfolders for a job's documents; upload into one, move, rename,
       # search across folders, and remove a folder without losing what is in it.
       - name: Document folders end to end (browser)

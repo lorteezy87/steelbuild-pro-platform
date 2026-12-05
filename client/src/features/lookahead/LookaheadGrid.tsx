@@ -57,7 +57,8 @@ export function LookaheadGrid({
 }) {
   return (
     <div>
-      <div className={print ? "" : "overflow-x-auto"}>
+      {/* Positioned, so screen-reader-only labels inside the grid scroll with it and cannot widen the page. */}
+      <div className={print ? "" : "relative overflow-x-auto"}>
         <table
           className={cn(
             print

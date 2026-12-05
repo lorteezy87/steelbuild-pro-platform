@@ -46,6 +46,7 @@ export default function Resources() {
           <div className="w-24">
             <label className="label-caps mb-1 block">Weeks (1–26)</label>
             <NumberInput
+              aria-label="Weeks to show, 1 to 26"
               value={weeks}
               min={1}
               step={1}

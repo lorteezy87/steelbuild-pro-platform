@@ -499,6 +499,7 @@ export default function Drawings() {
           <Input
             value={search}
             onChange={e => setSearch(e.target.value)}
+            aria-label="Search drawings"
             placeholder="Search sheet, title, set…"
             className="h-8 w-[240px] border-[var(--ks-rule)] bg-[var(--ks-paper)] text-[var(--ks-ink)]"
           />

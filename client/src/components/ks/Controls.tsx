@@ -28,7 +28,7 @@ import {
 import { useRefData } from "@/lib/ref";
 import { cn } from "@/lib/utils";
 import { X } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Children, useEffect, useRef, useState, type ReactNode } from "react";
 
 /* ------------------------------------------------------------------ */
 /* Right slide-over drawer for any record                              */
@@ -350,6 +350,8 @@ export function NumberInput({
   min,
   placeholder,
   disabled,
+  "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledBy,
 }: {
   value: number | null | undefined;
   onChange: (v: number | null) => void;
@@ -358,6 +360,9 @@ export function NumberInput({
   min?: number;
   placeholder?: string;
   disabled?: boolean;
+  "aria-label"?: string;
+  /** Set by Field, which ties its visible label to the box. */
+  "aria-labelledby"?: string;
 }) {
   const shown = value == null || !Number.isFinite(value) ? "" : String(value);
   const [text, setText] = useState(shown);
@@ -380,6 +385,8 @@ export function NumberInput({
       value={text}
       placeholder={placeholder}
       disabled={disabled}
+      aria-label={ariaLabel}
+      aria-labelledby={ariaLabelledBy}
       aria-invalid={invalid || undefined}
       onChange={e => {
         const raw = e.target.value;
@@ -429,7 +436,19 @@ export function ConfirmButton({
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button variant={variant} size={size} disabled={disabled}>
+        <Button
+          variant={variant}
+          size={size}
+          disabled={disabled}
+          // An icon alone says nothing to a screen reader: the question it asks is its name.
+          aria-label={
+            Children.toArray(children).some(
+              child => typeof child === "string" && child.trim()
+            )
+              ? undefined
+              : title.replace(/\?$/, "")
+          }
+        >
           {children}
         </Button>
       </AlertDialogTrigger>

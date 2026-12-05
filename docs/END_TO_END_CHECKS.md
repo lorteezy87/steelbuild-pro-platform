@@ -8,14 +8,15 @@ Each check starts the built app (`pnpm build`) against a fresh MySQL
 database, drives Chrome through the screens, reads the result back from the database, and removes
 the database when it ends. A failure blocks the `ready` job, so Railway does not deploy it.
 
-| Script                           | Path covered                                                                                                                                         |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scripts/e2e-money-path.mjs`     | Daily report, approval, posting, pay application                                                                                                     |
-| `scripts/e2e-crew.mjs`           | A week of crew hours on two jobs, history, 3-week manpower look-ahead                                                                                |
-| `scripts/e2e-drawing-review.mjs` | Upload a drawing, start a review, background run, findings shown                                                                                     |
-| `scripts/e2e-ifc-import.mjs`     | Model tab: upload an IFC, read and index it; a file that is not an IFC is refused                                                                    |
-| `scripts/e2e-documents.mjs`      | Document folders: create, nest, upload into a folder, move, rename, search across folders, remove a folder without losing its contents; fits a phone |
-| `scripts/e2e-signup-billing.mjs` | Signup form, workspace and trial created, sign-in, first administrator, checkout, signed payment notice, paid plan, second checkout refused          |
+| Script                           | Path covered                                                                                                                                                                  |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/e2e-money-path.mjs`     | Daily report, approval, posting, pay application                                                                                                                              |
+| `scripts/e2e-crew.mjs`           | A week of crew hours on two jobs, history, 3-week manpower look-ahead                                                                                                         |
+| `scripts/e2e-drawing-review.mjs` | Upload a drawing, start a review, background run, findings shown                                                                                                              |
+| `scripts/e2e-ifc-import.mjs`     | Model tab: upload an IFC, read and index it; a file that is not an IFC is refused                                                                                             |
+| `scripts/e2e-documents.mjs`      | Document folders: create, nest, upload into a folder, move, rename, search across folders, remove a folder without losing its contents; fits a phone                          |
+| `scripts/e2e-ux.mjs`             | 37 screens at 375px and 1280px, light and dark, against `.ux-profile.md`: no sideways scroll, no text under 12px, AA contrast, every control labeled, every icon button named |
+| `scripts/e2e-signup-billing.mjs` | Signup form, workspace and trial created, sign-in, first administrator, checkout, signed payment notice, paid plan, second checkout refused                                   |
 
 Run one locally:
 

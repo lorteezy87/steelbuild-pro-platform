@@ -64,7 +64,7 @@ export function TimesheetDay({
             onClick={() => setDay(i)}
             className={`flex flex-col items-center rounded-md border px-0 py-1 ${
               i === day
-                ? "border-[var(--ks-accent-ink)] bg-[var(--ks-accent-ink)] text-white"
+                ? "border-primary bg-primary text-primary-foreground"
                 : "border-[var(--ks-rule)] bg-[var(--ks-paper)]"
             }`}
           >
