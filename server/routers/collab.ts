@@ -1,3 +1,4 @@
+import { assertFolderOnJob } from "./documentFolders";
 import { sharedHosting } from "../tenancy";
 import { privateStoragePath } from "../privateStorage";
 import { TRPCError } from "@trpc/server";
@@ -450,6 +451,8 @@ export const collabRouter = router({
           .enum(["task", "logItem", "dailyReport", "delivery"])
           .optional(),
         entityId: zId.optional(),
+        /** New documents only: the folder to file it in. A revision stays where its document is. */
+        folderId: zId.nullable().optional(),
         file: z.object({
           fileName: zText(255).min(1),
           mimeType: zText(128),
@@ -487,6 +490,7 @@ export const collabRouter = router({
           );
       } else {
         if (!input.name) bad("Enter a document name");
+        await assertFolderOnJob(d, input.projectId, input.folderId);
         [{ id: docId }] = await d
           .insert(documents)
           .values({
@@ -496,6 +500,7 @@ export const collabRouter = router({
             sheetNumber: input.sheetNumber ?? null,
             entityType: input.entityType ?? null,
             entityId: input.entityId ?? null,
+            folderId: input.folderId ?? null,
             currentRevision: input.revision,
             createdBy: ctx.user.id,
           })

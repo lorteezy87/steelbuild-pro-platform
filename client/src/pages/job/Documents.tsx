@@ -9,7 +9,24 @@ import {
   Trash2,
   History,
   Pencil,
+  Search,
+  FolderPlus,
+  FolderInput,
+  Folder as FolderIcon,
 } from "lucide-react";
+import {
+  DropZone,
+  FolderBreadcrumbs,
+  FolderMenu,
+  FolderNameDialog,
+  FolderTreePane,
+  MoveDialog,
+  startDrag,
+  useDocumentFolders,
+  type FolderRow,
+  type Moving,
+} from "@/features/documents/FolderBrowser";
+import { folderLabel } from "@shared/documentFolders";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { errMsg, fileToBase64, fmtDateTime, fmtNum } from "@/lib/format";
@@ -49,6 +66,21 @@ export default function Documents() {
   const [mode, setMode] = useState<"detail" | "new" | "revision" | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const folderParam = useSearchParam("folder");
+  const [folderId, setFolderId] = useState<number | null>(
+    folderParam && /^\d+$/.test(folderParam) ? Number(folderParam) : null
+  );
+  const [checked, setChecked] = useState<Set<number>>(new Set());
+  const [naming, setNaming] = useState<
+    | { mode: "new"; parentId: number | null }
+    | { mode: "rename"; folder: FolderRow }
+    | null
+  >(null);
+  const [moving, setMoving] = useState<{
+    moving: Moving;
+    label: string;
+    from: number | null | undefined;
+  } | null>(null);
   const [name, setName] = useState("");
   const [category, setCategory] = useState<string>("other");
   const [sheet, setSheet] = useState("");
@@ -67,10 +99,17 @@ export default function Documents() {
     setFile(null);
   }, [deepLink, projectId]);
   const q = trpc.collab.documents.useQuery({ projectId });
+  const fs = useDocumentFolders(projectId);
+  const known = new Set(fs.folders.map(f => f.id));
+  // A folder that has gone (removed in another tab) drops back to the top level.
+  const current = folderId != null && known.has(folderId) ? folderId : null;
+  /** New uploads land in the folder that is open. */
+  const uploadFolder = current;
   const doc = q.data?.find(d => d.id === selected);
   const allowed = can("document.upload");
   const invalidate = async () => {
     await Promise.all([
+      utils.docFolders.list.invalidate({ projectId }),
       utils.collab.documents.invalidate({ projectId }),
       utils.collab.activity.invalidate({ projectId }),
       utils.projects.get.invalidate({ id: projectId }),
@@ -161,6 +200,7 @@ export default function Documents() {
         sheetNumber: sheet.trim() || null,
         revision: revision.trim(),
         notes: notes.trim() || null,
+        folderId: mode === "new" ? uploadFolder : undefined,
         file: {
           fileName: file.name,
           mimeType: file.type || "application/octet-stream",
@@ -173,32 +213,80 @@ export default function Documents() {
       setReading(false);
     }
   };
+  const placeOf = (d: { folderId: number | null }) =>
+    d.folderId != null && known.has(d.folderId) ? d.folderId : null;
+  const searching = search.trim().length > 0;
+  const needle = search.trim().toLowerCase();
+  // Searching looks through every folder; otherwise the list is the open folder.
   const rows = (q.data ?? []).filter(
     d =>
       (!categoryFilter || d.category === categoryFilter) &&
-      `${d.name} ${d.sheetNumber ?? ""} ${d.latest?.fileName ?? ""}`
-        .toLowerCase()
-        .includes(search.toLowerCase())
+      (searching
+        ? `${d.name} ${d.sheetNumber ?? ""} ${d.latest?.fileName ?? ""}`
+            .toLowerCase()
+            .includes(needle)
+        : placeOf(d) === current)
   );
-  const categories = [...new Set(rows.map(d => d.category))];
+  const byName = new Intl.Collator("en-US", {
+    numeric: true,
+    sensitivity: "base",
+  });
+  const subfolders = fs.folders
+    .filter(f =>
+      searching
+        ? f.name.toLowerCase().includes(needle)
+        : (f.parentId ?? null) === current
+    )
+    .sort((a, b) => byName.compare(a.name, b.name));
+  const picked = rows.filter(d => checked.has(d.id)).map(d => d.id);
+  const openFolder = (id: number | null) => {
+    setFolderId(id);
+    setChecked(new Set());
+    setSearch("");
+  };
   const busy = reading || upload.isPending;
+  const folderMenu = (folder: FolderRow) => (
+    <FolderMenu
+      folder={folder}
+      onNew={() => setNaming({ mode: "new", parentId: folder.id })}
+      onRename={() => setNaming({ mode: "rename", folder })}
+      onMove={() =>
+        setMoving({
+          moving: { kind: "folder", id: folder.id },
+          label: folder.name,
+          from: folder.parentId ?? null,
+        })
+      }
+      onRemove={async () => {
+        if ((await fs.removeFolder(folder)) && current === folder.id)
+          openFolder(folder.parentId ?? null);
+      }}
+    />
+  );
+  const empty = !rows.length && !subfolders.length;
   return (
     <div className="space-y-4 p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <h2 className="text-base font-semibold">Job documents</h2>
           <p className="text-xs text-muted-foreground">
-            Current revisions on top. Older files are retained.
+            File documents in folders. Each document keeps every revision.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Input
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder="Name or sheet #…"
-            aria-label="Search documents"
-            className="w-52 bg-[var(--ks-paper)]"
-          />
+          <label className="relative block w-full sm:w-56">
+            <span className="sr-only">Search documents</span>
+            <Search
+              aria-hidden
+              className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder="Search all folders"
+              className="w-full bg-[var(--ks-paper)] pl-8"
+            />
+          </label>
           <div className="w-48">
             <SimpleSelect
               value={categoryFilter}
@@ -209,95 +297,302 @@ export default function Documents() {
             />
           </div>
           {allowed && (
-            <Button size="sm" onClick={openNew}>
-              <Upload className="size-3.5" />
-              Upload document
-            </Button>
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setNaming({ mode: "new", parentId: current })}
+              >
+                <FolderPlus className="size-3.5" />
+                New folder
+              </Button>
+              <Button size="sm" onClick={openNew}>
+                <Upload className="size-3.5" />
+                Upload document
+              </Button>
+            </>
           )}
         </div>
       </div>
-      {q.isLoading ? (
-        <Loading />
-      ) : q.error ? (
-        <ErrorState error={q.error} />
-      ) : !rows.length ? (
-        <Panel>
-          <EmptyState
-            icon={<FileText className="size-6" />}
-            title="No documents in this view"
-            body={
-              allowed
-                ? "Upload drawings, delivery tickets, photos or correspondence. Maximum 25 MB per file."
-                : "Try another category or ask the job team to upload documents."
-            }
-            action={
-              allowed && (
-                <Button size="sm" onClick={openNew}>
-                  Upload document
+      <div className="flex items-start gap-4">
+        <FolderTreePane
+          folders={fs.folders}
+          topLevelDocuments={fs.topLevelDocuments}
+          current={searching ? null : current}
+          editable={allowed}
+          onOpen={openFolder}
+          onDrop={(moving, to) => void fs.move(moving, to)}
+          menu={folderMenu}
+          onNewTop={() => setNaming({ mode: "new", parentId: null })}
+        />
+        <div className="min-w-0 flex-1 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {searching ? (
+              <p className="text-sm">
+                {rows.length} {rows.length === 1 ? "document" : "documents"} and{" "}
+                {subfolders.length}{" "}
+                {subfolders.length === 1 ? "folder" : "folders"} match "
+                {search.trim()}" in all folders.
+              </p>
+            ) : (
+              <FolderBreadcrumbs
+                folders={fs.folders}
+                current={current}
+                onOpen={openFolder}
+                onDrop={
+                  allowed ? (moving, to) => void fs.move(moving, to) : undefined
+                }
+              />
+            )}
+            {allowed && picked.length > 0 && (
+              <div className="flex items-center gap-2">
+                <span className="num text-xs text-muted-foreground">
+                  {picked.length} selected
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    setMoving({
+                      moving: { kind: "documents", ids: picked },
+                      label:
+                        picked.length === 1
+                          ? "1 document"
+                          : `${picked.length} documents`,
+                      from: searching ? undefined : current,
+                    })
+                  }
+                >
+                  <FolderInput className="size-3.5" />
+                  Move to
                 </Button>
-              )
-            }
-          />
-        </Panel>
-      ) : (
-        categories.map(cat => (
-          <Panel
-            key={cat}
-            title={`${categoryLabel(cat)} / ${rows.filter(d => d.category === cat).length}`}
-          >
-            <div className="overflow-auto">
-              <CardTable>
-                <thead>
-                  <tr>
-                    <th>Name / sheet #</th>
-                    <th>Revision</th>
-                    <th>Uploaded by</th>
-                    <th>Uploaded at</th>
-                    <th className="text-right">Size</th>
-                    <th className="text-right">Open</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows
-                    .filter(d => d.category === cat)
-                    .map(d => (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setChecked(new Set())}
+                >
+                  Clear selection
+                </Button>
+              </div>
+            )}
+          </div>
+          {q.isLoading || fs.query.isLoading ? (
+            <Loading />
+          ) : q.error || fs.query.error ? (
+            <ErrorState error={(q.error ?? fs.query.error)!} />
+          ) : empty ? (
+            <Panel>
+              <EmptyState
+                icon={<FileText className="size-6" />}
+                title={
+                  searching || categoryFilter
+                    ? "No documents match"
+                    : current === null
+                      ? "No documents on this job yet"
+                      : "This folder is empty"
+                }
+                body={
+                  searching || categoryFilter
+                    ? "Nothing in any folder matches the search and category."
+                    : allowed
+                      ? "Upload drawings, delivery tickets, photos or correspondence here, or make folders to file them in. Maximum 25 MB per file."
+                      : "The job team has not filed anything here."
+                }
+                action={
+                  searching || categoryFilter ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setSearch("");
+                        setCategoryFilter(null);
+                      }}
+                    >
+                      Clear all filters
+                    </Button>
+                  ) : (
+                    allowed && (
+                      <div className="flex flex-wrap justify-center gap-2">
+                        <Button size="sm" onClick={openNew}>
+                          Upload document
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            setNaming({ mode: "new", parentId: current })
+                          }
+                        >
+                          New folder
+                        </Button>
+                      </div>
+                    )
+                  )
+                }
+              />
+            </Panel>
+          ) : (
+            <Panel>
+              <div className="overflow-auto">
+                <CardTable data-documents>
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Category</th>
+                      <th>Revision</th>
+                      <th>Uploaded by</th>
+                      <th>Uploaded at</th>
+                      <th className="text-right">Size</th>
+                      <th className="text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {subfolders.map(f => (
+                      <tr
+                        key={`f${f.id}`}
+                        data-folder={f.name}
+                        className="cursor-pointer"
+                        draggable={allowed}
+                        onDragStart={e =>
+                          startDrag(e, { kind: "folder", id: f.id })
+                        }
+                        onClick={() => openFolder(f.id)}
+                      >
+                        <td colSpan={7} className="p-0">
+                          <DropZone
+                            onDrop={
+                              allowed
+                                ? moving => void fs.move(moving, f.id)
+                                : undefined
+                            }
+                            className="flex items-center gap-2 px-3 py-2"
+                          >
+                            <FolderIcon
+                              className="size-4 shrink-0 text-[var(--ks-accent)]"
+                              aria-hidden
+                            />
+                            <button
+                              type="button"
+                              onClick={e => {
+                                e.stopPropagation();
+                                openFolder(f.id);
+                              }}
+                              className="min-w-0 truncate text-left font-medium hover:underline"
+                            >
+                              {f.name}
+                            </button>
+                            <span className="num text-xs text-muted-foreground">
+                              {searching
+                                ? `in ${folderLabel(fs.folders, f.parentId)}`
+                                : `${f.documentsInside} ${f.documentsInside === 1 ? "document" : "documents"}`}
+                            </span>
+                            <span className="ml-auto">
+                              {allowed && folderMenu(f)}
+                            </span>
+                          </DropZone>
+                        </td>
+                      </tr>
+                    ))}
+                    {rows.map(d => (
                       <tr
                         key={d.id}
-                        className="cursor-pointer"
+                        data-document={d.name}
+                        className={`cursor-pointer ${checked.has(d.id) ? "is-checked" : ""}`}
+                        draggable={allowed}
+                        onDragStart={e =>
+                          startDrag(e, {
+                            kind: "documents",
+                            ids: checked.has(d.id) ? picked : [d.id],
+                          })
+                        }
                         onClick={() => openDocument(d.id)}
                       >
                         <td>
-                          <button
-                            onClick={() => openDocument(d.id)}
-                            className="text-left font-medium hover:underline"
-                          >
-                            {d.name}
-                          </button>
-                          <div className="num text-xs text-muted-foreground">
-                            {d.sheetNumber || "No sheet #"}
+                          <div className="flex items-start gap-2">
+                            {allowed && (
+                              <input
+                                type="checkbox"
+                                aria-label={`Select ${d.name}`}
+                                checked={checked.has(d.id)}
+                                onClick={e => e.stopPropagation()}
+                                onChange={() =>
+                                  setChecked(previous => {
+                                    const next = new Set(previous);
+                                    if (next.has(d.id)) next.delete(d.id);
+                                    else next.add(d.id);
+                                    return next;
+                                  })
+                                }
+                                className="mt-1 size-4 shrink-0 accent-[var(--ks-accent-ink)]"
+                              />
+                            )}
+                            <FileText
+                              className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                              aria-hidden
+                            />
+                            <div className="min-w-0">
+                              <button
+                                onClick={e => {
+                                  e.stopPropagation();
+                                  openDocument(d.id);
+                                }}
+                                className="text-left font-medium hover:underline"
+                              >
+                                {d.name}
+                              </button>
+                              <div className="num text-xs text-muted-foreground">
+                                {searching
+                                  ? `in ${folderLabel(fs.folders, placeOf(d))}`
+                                  : d.sheetNumber
+                                    ? `Sheet ${d.sheetNumber}`
+                                    : (d.latest?.fileName ?? "")}
+                              </div>
+                            </div>
                           </div>
                         </td>
-                        <td>
-                          <Pill>Rev {d.currentRevision || "—"}</Pill>
+                        <td>{categoryLabel(d.category)}</td>
+                        <td className="whitespace-nowrap">
+                          <span className="num">
+                            Rev {d.currentRevision || "—"}
+                          </span>
                           <span className="num ml-2 text-xs text-muted-foreground">
-                            {d.versions.length} versions
+                            {d.versions.length}{" "}
+                            {d.versions.length === 1 ? "version" : "versions"}
                           </span>
                         </td>
                         <td>{d.latest?.uploaderName ?? "—"}</td>
-                        <td className="num text-xs">
+                        <td className="num whitespace-nowrap text-xs">
                           {fmtDateTime(d.latest?.uploadedAt)}
                         </td>
-                        <td className="right num">
+                        <td className="right num whitespace-nowrap">
                           {d.latest ? sizeLabel(d.latest.size) : "—"}
                         </td>
-                        <td className="right">
+                        <td className="right whitespace-nowrap">
+                          {allowed && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="size-7"
+                              aria-label={`Move ${d.name}`}
+                              onClick={e => {
+                                e.stopPropagation();
+                                setMoving({
+                                  moving: { kind: "documents", ids: [d.id] },
+                                  label: d.name,
+                                  from: placeOf(d),
+                                });
+                              }}
+                            >
+                              <FolderInput className="size-4" />
+                            </Button>
+                          )}
                           {d.latest && (
                             <a
                               href={d.latest.url}
                               target={FILE_TAB}
                               onClick={e => e.stopPropagation()}
                               aria-label={`Open ${d.name}`}
-                              className="inline-flex p-1 hover:text-[var(--ks-accent-ink)]"
+                              className="inline-flex p-1 align-middle hover:text-[var(--ks-accent-ink)]"
                             >
                               <ExternalLink className="size-4" />
                             </a>
@@ -305,11 +600,49 @@ export default function Documents() {
                         </td>
                       </tr>
                     ))}
-                </tbody>
-              </CardTable>
-            </div>
-          </Panel>
-        ))
+                  </tbody>
+                </CardTable>
+              </div>
+            </Panel>
+          )}
+        </div>
+      </div>
+      {naming && (
+        <FolderNameDialog
+          mode={naming.mode}
+          folders={fs.folders}
+          parentId={naming.mode === "new" ? naming.parentId : null}
+          folder={naming.mode === "rename" ? naming.folder : undefined}
+          busy={fs.busy}
+          onClose={() => setNaming(null)}
+          onSubmit={async name => {
+            if (naming.mode === "new") {
+              await fs.create.mutateAsync({
+                projectId,
+                parentId: naming.parentId,
+                name,
+              });
+              toast.success(`Created folder ${name}`);
+            } else {
+              await fs.rename.mutateAsync({ id: naming.folder.id, name });
+              toast.success(`Renamed folder to ${name}`);
+            }
+          }}
+        />
+      )}
+      {moving && (
+        <MoveDialog
+          moving={moving.moving}
+          label={moving.label}
+          folders={fs.folders}
+          from={moving.from}
+          busy={fs.busy}
+          onClose={() => setMoving(null)}
+          onMove={async to => {
+            await fs.move(moving.moving, to);
+            setChecked(new Set());
+          }}
+        />
       )}
       <RecordDrawer
         width={760}
@@ -453,6 +786,27 @@ export default function Documents() {
                   </div>
                 </Panel>
               )}
+              <Field label="Folder">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span>{folderLabel(fs.folders, placeOf(doc))}</span>
+                  {allowed && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        setMoving({
+                          moving: { kind: "documents", ids: [doc.id] },
+                          label: doc.name,
+                          from: placeOf(doc),
+                        })
+                      }
+                    >
+                      <FolderInput className="size-3.5" />
+                      Move to
+                    </Button>
+                  )}
+                </div>
+              </Field>
               <div className="grid grid-cols-3 gap-4">
                 <Field label="Sheet #">
                   <span className="num">{doc.sheetNumber || "—"}</span>
@@ -525,6 +879,11 @@ export default function Documents() {
           )
         ) : (
           <div className="space-y-4">
+            {mode === "new" && (
+              <p className="text-xs text-muted-foreground">
+                Goes in {folderLabel(fs.folders, uploadFolder)}.
+              </p>
+            )}
             <Field label="Document name">
               <Input
                 value={name}

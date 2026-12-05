@@ -37,6 +37,7 @@ export const RELATIONS: Relation[] = [
     "daily_reports.projectId",
     "deliveries.projectId",
     "documents.projectId",
+    "document_folders.projectId",
     "drawing_marks.projectId",
     "drawing_reviews.projectId",
     "drawing_set_issues.projectId",
@@ -157,6 +158,7 @@ export const RELATIONS: Relation[] = [
     "model_reads.sheetId"
   ),
   ...to("documents")("document_versions.documentId"),
+  ...to("document_folders")("documents.folderId", "document_folders.parentId"),
   ...to("model_imports")("model_import_elements.importId"),
   ...to("pay_apps")("pay_app_lines.payAppId"),
   ...to("sov_lines")("pay_app_lines.sovLineId"),

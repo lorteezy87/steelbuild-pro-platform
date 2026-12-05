@@ -393,7 +393,14 @@ export const EXPORT_GROUPS = [
     name: "documents",
     table: "documents",
     columns: columns(
-      "id projectId entityType entityId name category sheetNumber currentRevision isDeleted createdBy createdAt updatedAt"
+      "id projectId folderId entityType entityId name category sheetNumber currentRevision isDeleted createdBy createdAt updatedAt"
+    ),
+  },
+  {
+    name: "document_folders",
+    table: "documentFolders",
+    columns: columns(
+      "id projectId parentId name createdBy createdAt updatedAt"
     ),
   },
   {

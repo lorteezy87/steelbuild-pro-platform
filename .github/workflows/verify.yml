@@ -104,6 +104,13 @@ jobs:
         env:
           POSTING_TEST_MYSQL: mysql://root@127.0.0.1:33079
           E2E_BROWSER_CHANNEL: chrome
+      # Real browser: folders and subfolders for a job's documents; upload into one, move, rename,
+      # search across folders, and remove a folder without losing what is in it.
+      - name: Document folders end to end (browser)
+        run: node scripts/e2e-documents.mjs e2e-evidence
+        env:
+          POSTING_TEST_MYSQL: mysql://root@127.0.0.1:33079
+          E2E_BROWSER_CHANNEL: chrome
       # Real browser over HTTPS, shared-hosting mode: signup -> workspace and trial -> sign-in ->
       # checkout -> signed payment notice -> paid plan. Stripe and the sign-in provider are stand-ins
       # on the runner (see the script's header for exactly what that does and does not prove).

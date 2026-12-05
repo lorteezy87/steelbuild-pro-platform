@@ -18,6 +18,7 @@ import {
   dailyReportProgress,
   dailyReports,
   deliveries,
+  documentFolders,
   documents,
   documentVersions,
   expenses,
@@ -640,6 +641,9 @@ export const projectsRouter = router({
             )
           );
         await d.delete(documents).where(eq(documents.projectId, p.id));
+        await d
+          .delete(documentFolders)
+          .where(eq(documentFolders.projectId, p.id));
         const dsheets = await d
           .select({ id: drawingSheets.id })
           .from(drawingSheets)

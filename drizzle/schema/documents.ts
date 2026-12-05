@@ -195,12 +195,35 @@ export const documents = mysqlTable(
     category: varchar("category", { length: 32 }).default("other").notNull(),
     sheetNumber: varchar("sheetNumber", { length: 64 }),
     currentRevision: varchar("currentRevision", { length: 16 }),
+    /** The folder it is filed in; null is the top level of the job's documents. */
+    folderId: int("folderId"),
     isDeleted: boolean("isDeleted").default(false).notNull(),
     createdBy: int("createdBy"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  t => [index("doc_project").on(t.projectId)]
+  t => [
+    index("doc_project").on(t.projectId),
+    index("doc_folder").on(t.projectId, t.folderId),
+  ]
+);
+
+/**
+ * Folders for a job's documents, nested to any shape the job team wants. A folder with no parent
+ * sits at the top level. Rules (names, depth, moving) live in shared/documentFolders.ts.
+ */
+export const documentFolders = mysqlTable(
+  "document_folders",
+  {
+    id: id(),
+    projectId: int("projectId").notNull(),
+    parentId: int("parentId"),
+    name: varchar("name", { length: 120 }).notNull(),
+    createdBy: int("createdBy"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  t => [index("docfolder_project").on(t.projectId, t.parentId)]
 );
 
 export const documentVersions = mysqlTable(

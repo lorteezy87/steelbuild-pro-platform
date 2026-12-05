@@ -188,12 +188,12 @@ export const EQUIPMENT_TYPES = {
 } as const;
 
 export const DOCUMENT_CATEGORIES = {
-  contract_drawings: "Contract Drawings",
-  erection_drawings: "Erection Drawings",
-  shop_drawings: "Shop Drawings",
+  contract_drawings: "Contract drawings",
+  erection_drawings: "Erection drawings",
+  shop_drawings: "Shop drawings",
   specifications: "Specifications",
-  delivery_tickets: "Delivery Tickets",
-  ab_survey: "AB Survey",
+  delivery_tickets: "Delivery tickets",
+  ab_survey: "AB survey",
   photos: "Photos",
   correspondence: "Correspondence",
   other: "Other",

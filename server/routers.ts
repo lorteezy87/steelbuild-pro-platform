@@ -1,3 +1,4 @@
+import { documentFoldersRouter } from "./routers/documentFolders";
 import { onboardingRouter } from "./routers/onboarding";
 import { productionRouter } from "./routers/production";
 import { COOKIE_NAME } from "@shared/const";
@@ -85,6 +86,7 @@ export const appRouter = router({
   customFields: customFieldsRouter,
   reports: reportsRouter,
   collab: collabRouter,
+  docFolders: documentFoldersRouter,
   integration: integrationRouter,
   dashboard: dashboardRouter,
   prefs: prefsRouter,
