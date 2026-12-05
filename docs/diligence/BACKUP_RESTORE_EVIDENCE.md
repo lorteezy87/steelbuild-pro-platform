@@ -13,6 +13,12 @@ Design and commands: `../SHARED_BACKUP.md`.
 - Before a company's schema is changed, that company is backed up; a failed backup stops the
   change (`server/services/sharedPreMigrationBackup.ts`, added 2026-11-30).
 
+## Backup health, 2026-12-05
+
+`GET /api/ready` on the live company site returned `{"status":"ok","database":"ok","backup":"ok"}`:
+every company's newest archive is within its interval. The archives themselves were not listed
+(that needs the operator shell).
+
 ## Restore drill, 2026-11-30
 
 | Step                      | Result                                                                                     |

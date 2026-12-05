@@ -1,7 +1,8 @@
 # Usage and revenue
 
 Stated plainly: as of 2026-11-30 there is one company using the product on real work and no
-revenue. This file says how each figure is produced so it can be re-run on any date.
+revenue. **Not re-run since 2026-11-30**: these figures need the operator shell (`railway ssh`) and
+the Stripe dashboard. Re-run every command below and update the dates before sending. This file says how each figure is produced so it can be re-run on any date.
 
 ## Revenue
 

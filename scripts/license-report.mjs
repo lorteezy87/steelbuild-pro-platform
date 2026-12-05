@@ -102,7 +102,7 @@ after any dependency change. \`--check\` fails if a license outside the reviewed
 - The product's own code is proprietary (\`UNLICENSED\` in package.json; see the root LICENSE).
 - No GPL, AGPL or LGPL package is used under those terms.
 - The notes are an engineering reading of each license, not legal advice. Counsel should confirm.
-- Known vulnerabilities: run \`pnpm audit --prod\`. Last run 2026-11-30: none.
+- Known vulnerabilities: run \`pnpm audit --prod\`. Last run 2026-12-05: 2 advisories, both in packages pulled in by other packages (glob, moderate, via exceljs; minimatch, low, via @sentry/node). See SECURITY_SUMMARY.md.
 
 ## By license
 

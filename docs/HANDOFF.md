@@ -394,6 +394,10 @@ On top of §13. No schema change. Live is Railway deployment `f316df34`; rollbac
 - `tsc` clean; 1,992 tests pass with the MySQL 8 suites (3 skipped).
 - **Not rehearsed:** the Assistant panel answering under the enforced policy (no API key on the copy), and "PDF with markups" export.
 
+> **Checked 2026-12-05:** the live company site serves `Content-Security-Policy-Report-Only`, so
+> `CSP_REPORT_ONLY=true` is set on the live service and the policy is not blocking anything there.
+> The marketing site enforces its own policy. Decide and record whether to enforce (priority item 2).
+
 **If a screen misbehaves after this release**
 
 1. `railway logs --service web | grep csp_violation` names the directive and what was blocked.
