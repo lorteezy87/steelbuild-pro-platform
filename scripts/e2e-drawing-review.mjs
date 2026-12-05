@@ -32,8 +32,8 @@ if (!base) {
 const evidence = process.argv[2] ? path.resolve(process.argv[2]) : null;
 if (evidence) mkdirSync(evidence, { recursive: true });
 const database = `sbp_e2e_review_${Date.now()}`,
-  port = 3600 + Math.floor(Math.random() * 300),
-  aiPort = port + 400,
+  port = 3660 + Math.floor(Math.random() * 240), // fetch() refuses 3659, 4045 and 4190
+  aiPort = port + 1000,
   origin = `http://localhost:${port}`;
 const work = mkdtempSync(path.join(tmpdir(), "sbp-review-"));
 
