@@ -106,12 +106,10 @@ export async function historyPage(
     .orderBy(asc(modelWorkspaceEvents.id))
     .limit(Math.min(limit, 100) + 1);
   const hasMore = rows.length > limit;
-  const events = rows
-    .slice(0, limit)
-    .map(r => ({
-      ...r,
-      event: workspaceRecordSchema.shape.events.element.parse(r.event),
-    }));
+  const events = rows.slice(0, limit).map(r => ({
+    ...r,
+    event: workspaceRecordSchema.shape.events.element.parse(r.event),
+  }));
   return { events, nextCursor: hasMore ? events.at(-1)!.id : null };
 }
 /** Notes written on milestones re-recorded by a carry-forward; such events are copies, not original field records. */

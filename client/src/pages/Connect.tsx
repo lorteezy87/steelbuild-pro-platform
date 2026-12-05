@@ -7,7 +7,10 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
 
-const KNOWN: Record<string, ProviderKey> = { microsoft: "microsoft" };
+const KNOWN: Record<string, ProviderKey> = {
+  microsoft: "microsoft",
+  google: "google",
+};
 
 /** An outside service sends the browser back here after sign-in. The code is used once and taken out of the address bar. */
 export default function Connect({ params }: { params: { provider?: string } }) {
@@ -35,6 +38,7 @@ export default function Connect({ params }: { params: { provider?: string } }) {
         await Promise.all([
           utils.connect.invalidate(),
           utils.microsoft.invalidate(),
+          utils.google.invalidate(),
         ]);
         toast.success(
           `Connected to ${r.label}${r.account ? ` as ${r.account}` : ""}.`

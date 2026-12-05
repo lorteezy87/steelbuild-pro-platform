@@ -96,13 +96,11 @@ export const notesRouter = router({
     .mutation(async ({ ctx, input }) => {
       if (input.projectId != null) await requireJobModule(ctx, input.projectId);
       const d = await db();
-      const [result] = await d
-        .insert(userNotes)
-        .values({
-          userId: ctx.user.id,
-          projectId: input.projectId,
-          body: input.body,
-        });
+      const [result] = await d.insert(userNotes).values({
+        userId: ctx.user.id,
+        projectId: input.projectId,
+        body: input.body,
+      });
       return { id: Number((result as { insertId: number }).insertId) };
     }),
 

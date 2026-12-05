@@ -1,4 +1,5 @@
 import { connectRouter } from "./routers/connect";
+import { googleRouter } from "./routers/calendarLink";
 import { microsoftRouter } from "./routers/microsoft";
 import { documentFoldersRouter } from "./routers/documentFolders";
 import { onboardingRouter } from "./routers/onboarding";
@@ -90,6 +91,7 @@ export const appRouter = router({
   collab: collabRouter,
   connect: connectRouter,
   microsoft: microsoftRouter,
+  google: googleRouter,
   docFolders: documentFoldersRouter,
   integration: integrationRouter,
   dashboard: dashboardRouter,

@@ -71,14 +71,12 @@ function sendError(res: Response, error: unknown) {
     "ETag",
   ])
     res.removeHeader(header);
-  res
-    .status(status)
-    .json({
-      error:
-        error instanceof ImportFileError
-          ? error.message
-          : "Model storage is unavailable. Please try again.",
-    });
+  res.status(status).json({
+    error:
+      error instanceof ImportFileError
+        ? error.message
+        : "Model storage is unavailable. Please try again.",
+  });
 }
 export function registerModelImportFiles(app: Express) {
   app.post("/api/model-imports/upload", async (req: Request, res: Response) => {

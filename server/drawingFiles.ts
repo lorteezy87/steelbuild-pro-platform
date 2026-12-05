@@ -18,10 +18,7 @@ import {
   streamDrawingBody,
 } from "./drawingFileResponse";
 
-export const revFileUrl = (
-  revId: number,
-  kind: "pdf" | "preview" | "thumb"
-) =>
+export const revFileUrl = (revId: number, kind: "pdf" | "preview" | "thumb") =>
   `/api/drawings/rev/${revId}/${kind}`;
 
 export function registerDrawingFiles(app: Express) {
@@ -110,13 +107,7 @@ export function registerDrawingFiles(app: Express) {
           kind === "pdf"
             ? r.fileName || `${x.sheetNumber}.pdf`
             : `${x.sheetNumber}-R${r.number}${kind === "thumb" ? "-thumb" : ""}.jpg`;
-        await streamDrawingBody(
-          up.body,
-          res,
-          as,
-          filename,
-          controller.signal
-        );
+        await streamDrawingBody(up.body, res, as, filename, controller.signal);
       } catch (e) {
         const disconnected = controller.signal.aborted || res.destroyed;
         controller.abort();

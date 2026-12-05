@@ -12,14 +12,28 @@ import { RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
 export { takeReturn };
-export type ProviderKey = "microsoft";
+export type ProviderKey = "microsoft" | "google";
 
 /** What each connection is for, and what it can and cannot touch, in the person's terms. */
-const ABOUT: Record<ProviderKey, { does: string; limits: string }> = {
+const ABOUT: Record<
+  ProviderKey,
+  { does: string; limits: string; onDisconnect: string; calendar: string }
+> = {
   microsoft: {
     does: "Bring files in from OneDrive, file Outlook emails on a job, and keep a job's deliveries and milestones on your Outlook calendar.",
     limits:
       "You sign in with your own Microsoft account. SteelBuild Pro reads only the files and emails you pick. It cannot send mail or change your files, and it writes only to a calendar of its own named SteelBuild Pro.",
+    onDisconnect:
+      "SteelBuild Pro's calendar entries are removed from your calendar and the stored sign-in is destroyed. Documents already filed on jobs stay on those jobs. Nothing else changes in your Microsoft account.",
+    calendar: "Outlook calendar",
+  },
+  google: {
+    does: "Keep a job's deliveries and milestones on your Google Calendar.",
+    limits:
+      "You sign in with your own Google account. SteelBuild Pro makes one calendar of its own named SteelBuild Pro and works only in that. It cannot see your other calendars, your mail or your files.",
+    onDisconnect:
+      "SteelBuild Pro's calendar entries are removed from your calendar, the sign-in is ended at Google and the stored copy is destroyed. Nothing else changes in your Google account.",
+    calendar: "Google Calendar",
   },
 };
 
@@ -97,7 +111,7 @@ export function Connections() {
                     if (
                       await confirmAction({
                         title: `Disconnect from ${s.label}?`,
-                        body: "SteelBuild Pro's calendar entries are removed from your calendar and the stored sign-in is destroyed. Documents already filed on jobs stay on those jobs. Nothing else changes in your Microsoft account.",
+                        body: ABOUT[s.key].onDisconnect,
                         confirmLabel: "Disconnect",
                       })
                     )
@@ -107,7 +121,7 @@ export function Connections() {
                   Disconnect
                 </Button>
               </div>
-              {s.key === "microsoft" && <OutlookCalendarJobs />}
+              <CalendarJobs provider={s.key} />
             </>
           ) : (
             <Button
@@ -123,12 +137,18 @@ export function Connections() {
   );
 }
 
-/** Which jobs this person keeps on their Outlook calendar. */
-function OutlookCalendarJobs() {
-  const list = trpc.microsoft.calendar.useQuery();
+/** Which jobs this person keeps on their own calendar at that service. */
+function CalendarJobs({ provider }: { provider: ProviderKey }) {
+  // Both services answer the same four calls.
+  const api = provider === "google" ? trpc.google : trpc.microsoft;
+  const list = api.calendar.useQuery();
   const utils = trpc.useUtils();
-  const done = () => utils.microsoft.calendar.invalidate();
-  const set = trpc.microsoft.calendarSet.useMutation({
+  const done = () =>
+    (provider === "google"
+      ? utils.google
+      : utils.microsoft
+    ).calendar.invalidate();
+  const set = api.calendarSet.useMutation({
     onSuccess: async (r, input) => {
       await done();
       toast.success(
@@ -143,7 +163,7 @@ function OutlookCalendarJobs() {
       toast.error(errMsg(e));
     },
   });
-  const sync = trpc.microsoft.calendarSync.useMutation({
+  const sync = api.calendarSync.useMutation({
     onSuccess: async r => {
       await done();
       toast.success(
@@ -161,7 +181,7 @@ function OutlookCalendarJobs() {
   const busy = set.isPending || sync.isPending;
   return (
     <div className="border-t border-[var(--ks-rule)] pt-3">
-      <h3 className="text-sm font-semibold">Outlook calendar</h3>
+      <h3 className="text-sm font-semibold">{ABOUT[provider].calendar}</h3>
       <p className="mb-2 max-w-[75ch] text-xs text-muted-foreground">
         Tick a job to put its open deliveries and schedule milestones on your
         calendar as all-day entries. They are kept up to date about every four

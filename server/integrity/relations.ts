@@ -267,6 +267,8 @@ export const RELATIONS: Relation[] = [
 export const NOT_CHECKED: Record<string, string> = {
   "calendar_events.sourceId":
     "target table depends on sourceType (a delivery or a milestone task)",
+  "oauth_connections.externalCalendarId":
+    "a calendar at the outside service, not a row here",
   "calendar_events.externalId":
     "an id in the person's outside calendar, not a row here",
   "time_entry_history.entryId":

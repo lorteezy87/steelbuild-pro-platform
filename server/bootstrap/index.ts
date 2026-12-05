@@ -161,16 +161,14 @@ async function step1(d: Db) {
     })
     .$returningId();
   for (const calId of [stdId, fourTenId]) {
-    await d
-      .insert(calendarExceptions)
-      .values(
-        holidays.map(h => ({
-          calendarId: calId,
-          date: h.date,
-          name: h.name,
-          isWorking: false,
-        }))
-      );
+    await d.insert(calendarExceptions).values(
+      holidays.map(h => ({
+        calendarId: calId,
+        date: h.date,
+        name: h.name,
+        isWorking: false,
+      }))
+    );
   }
 
   await d

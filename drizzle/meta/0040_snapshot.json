@@ -1,7 +1,7 @@
 {
   "version": "5",
   "dialect": "mysql",
-  "id": "1ce7d1e7-e375-47dd-a06b-f12938bb3e56",
+  "id": "253ad3cd-aeb4-41cb-9fb0-37d1ee104605",
   "prevId": "0ebd942a-ca98-4ab3-96a4-692183b1d9e2",
   "tables": {
     "calendar_exceptions": {
@@ -2167,19 +2167,6 @@
         }
       },
       "foreignKeys": {
-        "project_companies_projectId_projects_id_fk": {
-          "name": "project_companies_projectId_projects_id_fk",
-          "tableFrom": "project_companies",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "projectId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
         "project_companies_companyId_companies_id_fk": {
           "name": "project_companies_companyId_companies_id_fk",
           "tableFrom": "project_companies",
@@ -2288,21 +2275,7 @@
           "isUnique": true
         }
       },
-      "foreignKeys": {
-        "project_snapshots_projectId_projects_id_fk": {
-          "name": "project_snapshots_projectId_projects_id_fk",
-          "tableFrom": "project_snapshots",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "projectId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {
         "project_snapshots_id": {
           "name": "project_snapshots_id",
@@ -4896,19 +4869,6 @@
         }
       },
       "foreignKeys": {
-        "wf_items_projectId_projects_id_fk": {
-          "name": "wf_items_projectId_projects_id_fk",
-          "tableFrom": "wf_items",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "projectId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
         "wf_items_linkedTaskId_tasks_id_fk": {
           "name": "wf_items_linkedTaskId_tasks_id_fk",
           "tableFrom": "wf_items",
@@ -5285,21 +5245,7 @@
           "isUnique": false
         }
       },
-      "foreignKeys": {
-        "activities_projectId_projects_id_fk": {
-          "name": "activities_projectId_projects_id_fk",
-          "tableFrom": "activities",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "projectId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {
         "activities_id": {
           "name": "activities_id",
@@ -5472,21 +5418,7 @@
           "isUnique": false
         }
       },
-      "foreignKeys": {
-        "comments_projectId_projects_id_fk": {
-          "name": "comments_projectId_projects_id_fk",
-          "tableFrom": "comments",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "projectId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {
         "comments_id": {
           "name": "comments_id",
@@ -5662,21 +5594,7 @@
           "isUnique": false
         }
       },
-      "foreignKeys": {
-        "document_folders_projectId_projects_id_fk": {
-          "name": "document_folders_projectId_projects_id_fk",
-          "tableFrom": "document_folders",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "projectId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {
         "document_folders_id": {
           "name": "document_folders_id",
@@ -5923,21 +5841,7 @@
           "isUnique": false
         }
       },
-      "foreignKeys": {
-        "documents_projectId_projects_id_fk": {
-          "name": "documents_projectId_projects_id_fk",
-          "tableFrom": "documents",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "projectId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {
         "documents_id": {
           "name": "documents_id",
@@ -6060,19 +5964,6 @@
         }
       },
       "foreignKeys": {
-        "drawing_marks_projectId_projects_id_fk": {
-          "name": "drawing_marks_projectId_projects_id_fk",
-          "tableFrom": "drawing_marks",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "projectId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
         "drawing_marks_sheetId_drawing_sheets_id_fk": {
           "name": "drawing_marks_sheetId_drawing_sheets_id_fk",
           "tableFrom": "drawing_marks",
@@ -6223,21 +6114,7 @@
           "isUnique": false
         }
       },
-      "foreignKeys": {
-        "drawing_reviews_projectId_projects_id_fk": {
-          "name": "drawing_reviews_projectId_projects_id_fk",
-          "tableFrom": "drawing_reviews",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "projectId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {
         "drawing_reviews_id": {
           "name": "drawing_reviews_id",
@@ -6644,21 +6521,7 @@
           "isUnique": true
         }
       },
-      "foreignKeys": {
-        "drawing_set_issues_projectId_projects_id_fk": {
-          "name": "drawing_set_issues_projectId_projects_id_fk",
-          "tableFrom": "drawing_set_issues",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "projectId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {
         "drawing_set_issues_id": {
           "name": "drawing_set_issues_id",
@@ -6751,21 +6614,7 @@
           "isUnique": true
         }
       },
-      "foreignKeys": {
-        "drawing_sets_projectId_projects_id_fk": {
-          "name": "drawing_sets_projectId_projects_id_fk",
-          "tableFrom": "drawing_sets",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "projectId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {
         "drawing_sets_id": {
           "name": "drawing_sets_id",
@@ -6937,19 +6786,6 @@
         }
       },
       "foreignKeys": {
-        "drawing_sheets_projectId_projects_id_fk": {
-          "name": "drawing_sheets_projectId_projects_id_fk",
-          "tableFrom": "drawing_sheets",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "projectId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
         "drawing_sheets_sequenceTaskId_tasks_id_fk": {
           "name": "drawing_sheets_sequenceTaskId_tasks_id_fk",
           "tableFrom": "drawing_sheets",
@@ -7010,21 +6846,7 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {
-        "drawing_title_blocks_projectId_projects_id_fk": {
-          "name": "drawing_title_blocks_projectId_projects_id_fk",
-          "tableFrom": "drawing_title_blocks",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "projectId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {
         "drawing_title_blocks_projectId": {
           "name": "drawing_title_blocks_projectId",
@@ -7134,21 +6956,7 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {
-        "model_jobs_projectId_projects_id_fk": {
-          "name": "model_jobs_projectId_projects_id_fk",
-          "tableFrom": "model_jobs",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "projectId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {
         "model_jobs_projectId": {
           "name": "model_jobs_projectId",
@@ -7272,21 +7080,7 @@
           "isUnique": false
         }
       },
-      "foreignKeys": {
-        "model_reads_projectId_projects_id_fk": {
-          "name": "model_reads_projectId_projects_id_fk",
-          "tableFrom": "model_reads",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "projectId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {
         "model_reads_id": {
           "name": "model_reads_id",
@@ -7945,21 +7739,7 @@
           "isUnique": false
         }
       },
-      "foreignKeys": {
-        "assistant_memories_projectId_projects_id_fk": {
-          "name": "assistant_memories_projectId_projects_id_fk",
-          "tableFrom": "assistant_memories",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "projectId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {
         "assistant_memories_id": {
           "name": "assistant_memories_id",
@@ -8489,19 +8269,6 @@
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "equipment_bookings_projectId_projects_id_fk": {
-          "name": "equipment_bookings_projectId_projects_id_fk",
-          "tableFrom": "equipment_bookings",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "projectId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
         "equipment_bookings_taskId_tasks_id_fk": {
           "name": "equipment_bookings_taskId_tasks_id_fk",
           "tableFrom": "equipment_bookings",
@@ -8630,21 +8397,7 @@
           "isUnique": false
         }
       },
-      "foreignKeys": {
-        "lift_plans_projectId_projects_id_fk": {
-          "name": "lift_plans_projectId_projects_id_fk",
-          "tableFrom": "lift_plans",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "projectId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {
         "lift_plans_id": {
           "name": "lift_plans_id",
@@ -8795,19 +8548,6 @@
             "id"
           ],
           "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "model_import_elements_projectId_projects_id_fk": {
-          "name": "model_import_elements_projectId_projects_id_fk",
-          "tableFrom": "model_import_elements",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "projectId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
           "onUpdate": "no action"
         }
       },
@@ -8984,21 +8724,7 @@
           "isUnique": false
         }
       },
-      "foreignKeys": {
-        "model_imports_projectId_projects_id_fk": {
-          "name": "model_imports_projectId_projects_id_fk",
-          "tableFrom": "model_imports",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "projectId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {
         "model_imports_id": {
           "name": "model_imports_id",
@@ -9061,21 +8787,7 @@
           "isUnique": false
         }
       },
-      "foreignKeys": {
-        "model_workspace_events_projectId_projects_id_fk": {
-          "name": "model_workspace_events_projectId_projects_id_fk",
-          "tableFrom": "model_workspace_events",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "projectId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {
         "model_workspace_events_id": {
           "name": "model_workspace_events_id",
@@ -9129,21 +8841,7 @@
           "isUnique": true
         }
       },
-      "foreignKeys": {
-        "model_workspace_pieces_projectId_projects_id_fk": {
-          "name": "model_workspace_pieces_projectId_projects_id_fk",
-          "tableFrom": "model_workspace_pieces",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "projectId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {
         "model_workspace_pieces_id": {
           "name": "model_workspace_pieces_id",
@@ -9204,21 +8902,7 @@
           "isUnique": true
         }
       },
-      "foreignKeys": {
-        "model_workspace_receipts_projectId_projects_id_fk": {
-          "name": "model_workspace_receipts_projectId_projects_id_fk",
-          "tableFrom": "model_workspace_receipts",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "projectId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {
         "model_workspace_receipts_id": {
           "name": "model_workspace_receipts_id",
@@ -9665,21 +9349,7 @@
           "isUnique": false
         }
       },
-      "foreignKeys": {
-        "readiness_records_projectId_projects_id_fk": {
-          "name": "readiness_records_projectId_projects_id_fk",
-          "tableFrom": "readiness_records",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "projectId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {
         "readiness_records_id": {
           "name": "readiness_records_id",
@@ -10534,19 +10204,6 @@
         }
       },
       "foreignKeys": {
-        "task_gates_projectId_projects_id_fk": {
-          "name": "task_gates_projectId_projects_id_fk",
-          "tableFrom": "task_gates",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "projectId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
         "task_gates_taskId_tasks_id_fk": {
           "name": "task_gates_taskId_tasks_id_fk",
           "tableFrom": "task_gates",
@@ -10719,21 +10376,7 @@
           "isUnique": false
         }
       },
-      "foreignKeys": {
-        "tenant_invitations_projectId_projects_id_fk": {
-          "name": "tenant_invitations_projectId_projects_id_fk",
-          "tableFrom": "tenant_invitations",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "projectId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {
         "tenant_invitations_id": {
           "name": "tenant_invitations_id",
@@ -10907,21 +10550,7 @@
           "isUnique": false
         }
       },
-      "foreignKeys": {
-        "user_notes_projectId_projects_id_fk": {
-          "name": "user_notes_projectId_projects_id_fk",
-          "tableFrom": "user_notes",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "projectId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {
         "user_notes_id": {
           "name": "user_notes_id",
@@ -11135,21 +10764,7 @@
           "isUnique": true
         }
       },
-      "foreignKeys": {
-        "procore_links_projectId_projects_id_fk": {
-          "name": "procore_links_projectId_projects_id_fk",
-          "tableFrom": "procore_links",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "projectId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {
         "procore_links_id": {
           "name": "procore_links_id",
@@ -11336,21 +10951,7 @@
           "isUnique": false
         }
       },
-      "foreignKeys": {
-        "procore_records_projectId_projects_id_fk": {
-          "name": "procore_records_projectId_projects_id_fk",
-          "tableFrom": "procore_records",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "projectId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {
         "procore_records_id": {
           "name": "procore_records_id",
@@ -11450,21 +11051,7 @@
           "isUnique": false
         }
       },
-      "foreignKeys": {
-        "calendar_events_projectId_projects_id_fk": {
-          "name": "calendar_events_projectId_projects_id_fk",
-          "tableFrom": "calendar_events",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "projectId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {
         "calendar_events_id": {
           "name": "calendar_events_id",
@@ -11548,21 +11135,7 @@
           "isUnique": false
         }
       },
-      "foreignKeys": {
-        "calendar_subscriptions_projectId_projects_id_fk": {
-          "name": "calendar_subscriptions_projectId_projects_id_fk",
-          "tableFrom": "calendar_subscriptions",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "projectId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {
         "calendar_subscriptions_id": {
           "name": "calendar_subscriptions_id",
@@ -11608,6 +11181,13 @@
         "account": {
           "name": "account",
           "type": "varchar(320)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "externalCalendarId": {
+          "name": "externalCalendarId",
+          "type": "varchar(255)",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false

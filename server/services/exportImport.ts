@@ -229,16 +229,14 @@ export async function importExportDirectory(
     const schema = new Map<string, Map<string, Column>>();
     for (const r of colRows) {
       if (!schema.has(r.t)) schema.set(r.t, new Map());
-      schema
-        .get(r.t)!
-        .set(r.c, {
-          name: r.c,
-          dataType: String(r.dt).toLowerCase(),
-          columnType: String(r.ct).toLowerCase(),
-          nullable: r.n === "YES",
-          hasDefault: r.d !== null,
-          extra: String(r.e ?? ""),
-        });
+      schema.get(r.t)!.set(r.c, {
+        name: r.c,
+        dataType: String(r.dt).toLowerCase(),
+        columnType: String(r.ct).toLowerCase(),
+        nullable: r.n === "YES",
+        hasDefault: r.d !== null,
+        extra: String(r.e ?? ""),
+      });
     }
     const files = new Set(await readdir(dir));
     const load = async (name: string) =>

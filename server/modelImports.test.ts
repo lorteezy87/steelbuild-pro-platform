@@ -363,15 +363,13 @@ describe("imported IFC pieces and workspace events", () => {
     readySources();
     const { pieces } = await caller().pieces({ projectId: 1 });
     fixture.audit = [];
-    await modelRouter
-      .createCaller(context())
-      .workspaceEvent({
-        requestId: randomUUID(),
-        projectId: 1,
-        expectedVersion: 0,
-        pieces: pieces.map(({ key, fingerprint }) => ({ key, fingerprint })),
-        action: stage,
-      });
+    await modelRouter.createCaller(context()).workspaceEvent({
+      requestId: randomUUID(),
+      projectId: 1,
+      expectedVersion: 0,
+      pieces: pieces.map(({ key, fingerprint }) => ({ key, fingerprint })),
+      action: stage,
+    });
     const saved = fixture.all(modelJobs)[0];
     expect(saved.version).toBe(1);
     expect(storedWorkspace(pieces[0].key)).toMatchObject({
@@ -392,50 +390,44 @@ describe("imported IFC pieces and workspace events", () => {
       importPieceKey(guid(100)),
     ]) {
       await expect(
-        modelRouter
-          .createCaller(context())
-          .workspaceEvent({
-            requestId: randomUUID(),
-            projectId: 1,
-            expectedVersion: 0,
-            pieces: [{ key, fingerprint: "wrong" }],
-            action: stage,
-          })
+        modelRouter.createCaller(context()).workspaceEvent({
+          requestId: randomUUID(),
+          projectId: 1,
+          expectedVersion: 0,
+          pieces: [{ key, fingerprint: "wrong" }],
+          action: stage,
+        })
       ).rejects.toMatchObject({ code: "CONFLICT" });
     }
     const foreign = fixture
       .all(modelImportElements)
       .find(el => el.guid === guid(103))!;
     await expect(
-      modelRouter
-        .createCaller(context())
-        .workspaceEvent({
-          requestId: randomUUID(),
-          projectId: 1,
-          expectedVersion: 0,
-          pieces: [
-            {
-              key: importPieceKey(foreign.guid),
-              fingerprint: importPieceFingerprint(12, foreign as any),
-            },
-          ],
-          action: stage,
-        })
+      modelRouter.createCaller(context()).workspaceEvent({
+        requestId: randomUUID(),
+        projectId: 1,
+        expectedVersion: 0,
+        pieces: [
+          {
+            key: importPieceKey(foreign.guid),
+            fingerprint: importPieceFingerprint(12, foreign as any),
+          },
+        ],
+        action: stage,
+      })
     ).rejects.toMatchObject({ code: "CONFLICT" });
     expect(fixture.all(modelJobs)).toEqual([]);
   });
   it("keeps completed stages current immediately on reissue finalization and soft-delete fallback", async () => {
     readySources();
     const piece = (await caller().pieces({ projectId: 1 })).pieces[0];
-    await modelRouter
-      .createCaller(context())
-      .workspaceEvent({
-        requestId: randomUUID(),
-        projectId: 1,
-        expectedVersion: 0,
-        pieces: [piece],
-        action: stage,
-      });
+    await modelRouter.createCaller(context()).workspaceEvent({
+      requestId: randomUUID(),
+      projectId: 1,
+      expectedVersion: 0,
+      pieces: [piece],
+      action: stage,
+    });
     const history = structuredClone(storedWorkspace(piece.key).events);
     fixture.all(modelImports).push(storedImport(16));
     fixture
@@ -496,20 +488,18 @@ describe("imported IFC pieces and workspace events", () => {
     readySources();
     const piece = (await caller().pieces({ projectId: 1 })).pieces[0];
     await expect(
-      modelRouter
-        .createCaller(context())
-        .workspaceEvent({
-          requestId: randomUUID(),
-          projectId: 1,
-          expectedVersion: 0,
-          pieces: [piece],
-          action: {
-            kind: "correction",
-            correction: null,
-            note: "",
-            documents: [],
-          },
-        })
+      modelRouter.createCaller(context()).workspaceEvent({
+        requestId: randomUUID(),
+        projectId: 1,
+        expectedVersion: 0,
+        pieces: [piece],
+        action: {
+          kind: "correction",
+          correction: null,
+          note: "",
+          documents: [],
+        },
+      })
     ).rejects.toMatchObject({
       code: "BAD_REQUEST",
       message: expect.stringMatching(/IFC pieces support erection stages/),

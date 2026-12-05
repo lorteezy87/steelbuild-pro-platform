@@ -24,6 +24,8 @@ export const oauthConnections = mysqlTable(
     sealedTokens: text("sealedTokens").notNull(),
     /** The account that was signed in, as that service names it (an email address). */
     account: varchar("account", { length: 320 }),
+    /** The calendar this app made at that service, where the service cannot find it again by name. */
+    externalCalendarId: varchar("externalCalendarId", { length: 255 }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

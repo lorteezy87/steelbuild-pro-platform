@@ -137,14 +137,12 @@ beforeEach(() => {
   mocks.signedUrl.mockResolvedValue("https://storage.example/fixture");
   vi.stubGlobal(
     "fetch",
-    vi
-      .fn()
-      .mockImplementation(
-        async () =>
-          new globalThis.Response(ifc(), {
-            headers: { "content-length": String(ifc().length) },
-          })
-      )
+    vi.fn().mockImplementation(
+      async () =>
+        new globalThis.Response(ifc(), {
+          headers: { "content-length": String(ifc().length) },
+        })
+    )
   );
   registerModelImportFiles({
     post: (_path: string, handler: Handler) => {

@@ -194,15 +194,13 @@ export async function commitReportRecipient(
     const published = await publish(tx);
     if (!(await fence(tx, schedule, claim)))
       throw new Error("Report lease expired during publication");
-    await tx
-      .insert(reportScheduleReceipts)
-      .values({
-        runId: claim.id,
-        userId,
-        snapshotId: published?.snapshotId ?? null,
-        notificationId: published?.notificationId ?? null,
-        status: published ? "delivered" : "skipped",
-      });
+    await tx.insert(reportScheduleReceipts).values({
+      runId: claim.id,
+      userId,
+      snapshotId: published?.snapshotId ?? null,
+      notificationId: published?.notificationId ?? null,
+      status: published ? "delivered" : "skipped",
+    });
     return true;
   });
 }
@@ -409,12 +407,10 @@ export async function runReportSchedules(): Promise<void> {
                   })
                   .$returningId();
                 notificationId = id;
-                await tx
-                  .insert(settings)
-                  .values({
-                    key: `notification-kind:${id}`,
-                    value: { kind: "report", at: new Date().toISOString() },
-                  });
+                await tx.insert(settings).values({
+                  key: `notification-kind:${id}`,
+                  value: { kind: "report", at: new Date().toISOString() },
+                });
               }
               return { snapshotId, notificationId };
             }

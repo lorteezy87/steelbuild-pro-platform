@@ -21,7 +21,9 @@ const unpricedWhere = (projectId: number) =>
   );
 
 export async function unpricedLabor(projectId: number) {
-  const rows = await (await db())
+  const rows = await (
+    await db()
+  )
     .select({
       hours: timeEntries.hours,
       userId: timeEntries.userId,

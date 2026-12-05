@@ -109,15 +109,13 @@ export async function retryFailedProjection(
       .where(eq(dailyReportPostings.id, id));
     const projectId = (row.snapshot as { report: { projectId: number } }).report
       .projectId;
-    await d
-      .insert(activities)
-      .values({
-        projectId,
-        entityType: "dailyPosting",
-        entityId: id,
-        action: "retry_projection",
-        summary: `Operator ${operator}: ${reason}`.slice(0, 500),
-      });
+    await d.insert(activities).values({
+      projectId,
+      entityType: "dailyPosting",
+      entityId: id,
+      action: "retry_projection",
+      summary: `Operator ${operator}: ${reason}`.slice(0, 500),
+    });
     return { postingId: id, queued: true };
   });
 }

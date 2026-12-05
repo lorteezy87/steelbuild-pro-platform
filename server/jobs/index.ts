@@ -1,4 +1,4 @@
-import { sweepCalendars } from "../services/microsoft/calendar";
+import { sweepCalendars } from "../services/calendar/sync";
 import { sweepProcore } from "../services/procore/sync";
 import { memoryMaintenance } from "../services/assistant/memory";
 import { configuredTenants, runWithTenant, sharedHosting } from "../tenancy";

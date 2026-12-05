@@ -206,10 +206,7 @@ export async function putPreview(
 export const THUMB_MAX_BYTES = 300_000;
 
 /** Store a sheet thumbnail; returns its storage key. */
-export async function putThumb(
-  projectId: number,
-  file: z.infer<typeof zFile>
-) {
+export async function putThumb(projectId: number, file: z.infer<typeof zFile>) {
   const buf = Buffer.from(file.base64, "base64");
   if (buf.length > THUMB_MAX_BYTES) bad("The thumbnail is too large");
   if (!drawingImageMime(buf))
