@@ -88,9 +88,11 @@ small-company packages exist at the low end.
 
 Shortlist (get three quotes; pick on tenant-isolation experience and retest included, not price):
 
-1. Blaze Information Security: published fixed-price web app package.
+1. Blaze Information Security: published fixed-price web app package. Only the top tier covers
+   five user roles; retest is an add-on.
 2. Stingrai: hybrid automated plus manual testing, published starting price.
-3. SecureLayer7: fixed-price startup program.
+3. SecureLayer7: fixed-price startup program. As of Dec 2026 it runs on their AI pentest engine,
+   not a named human tester; ask for their manual service instead.
 4. Software Secured: SaaS-focused, code-assisted testing.
 5. A local or referred firm with a named tester and CREST or OSCP credentials.
 
@@ -109,7 +111,7 @@ Request-for-quote email (paste-ready):
 > - Stack: Node 22, Express, tRPC, React, MySQL 8; hosted on Railway; files on Cloudflare R2;
 >   sign-in through WorkOS; billing through Stripe.
 > - Model: one deployment, one database per company, company chosen by subdomain.
-> - Size: about 90 tables, about 50 API routers, five user roles, an API token interface.
+> - Size: about 100 tables, about 50 API routers, five user roles, an API token interface.
 > - Access given: repository read access, two test companies, one account per role in each,
 >   one API token.
 >
