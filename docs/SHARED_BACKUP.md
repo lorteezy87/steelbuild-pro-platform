@@ -1,5 +1,8 @@
 # Off-site backup for shared hosting
 
+Step-by-step restore and the monthly timed drill, written for someone other than the developer:
+[RESTORE_RUNBOOK.md](RESTORE_RUNBOOK.md).
+
 A shared server backs up every company, and the company registry, to an S3-compatible bucket. It is on whenever the five backup settings are present; without them the server logs that company data is **not** being backed up.
 
 ## Settings
@@ -49,6 +52,8 @@ Run inside the server's container.
 node dist/control.js backups                 newest archive and count for each company and the registry
 node dist/control.js backup                  back up everything now
 node dist/control.js backup fmsteel          back up one company now
+node dist/control.js restore-drill fmsteel --admin-email you@example.com
+                                             timed restore into a separate suspended copy, checked, then removed
 ```
 
 ## Restore one company
