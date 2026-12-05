@@ -43,7 +43,7 @@ function TemplatePreview({ widgets }: { widgets: DashboardWidget[] }) {
         <div
           key={w.id ?? i}
           style={{ gridColumn: `span ${WIDGET_COLUMNS[w.size]}` }}
-          className="flex min-h-12 items-center overflow-hidden border border-[var(--ks-rule)] bg-[var(--ks-paper)] px-2 py-1 text-[10px] leading-tight text-[var(--ks-muted)]"
+          className="flex min-h-12 items-center overflow-hidden border border-[var(--ks-rule)] bg-[var(--ks-paper)] px-2 py-1 text-xs leading-tight text-[var(--ks-muted)]"
           title={widgetTitle({ ...w, report: null })}
         >
           <span className="line-clamp-2">

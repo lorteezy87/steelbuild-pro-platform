@@ -51,6 +51,7 @@ export function WeekPicker({
       </Button>
       <div className="w-36">
         <DateInput
+          aria-label="Week starting"
           value={value}
           disabled={disabled}
           onChange={day => day && onChange(weekStart(day))}

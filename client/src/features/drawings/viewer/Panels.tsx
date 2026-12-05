@@ -156,7 +156,7 @@ export function LinksPanel({
                 type="button"
                 aria-label={`Show this callout on ${sheetNumber}`}
                 onClick={() => onShow(l)}
-                className="text-[11px] text-[var(--ks-ink-2)] hover:text-[var(--ks-ink)]"
+                className="text-xs text-[var(--ks-ink-2)] hover:text-[var(--ks-ink)]"
               >
                 show
               </button>

@@ -51,7 +51,7 @@ function Code({ value, label }: { value: string; label?: string }) {
   return (
     <div className="overflow-hidden border border-[var(--ks-rule)] bg-[var(--ks-graphite)] text-[var(--ks-solid-ink)]">
       <div className="flex items-center justify-between border-b border-white/10 px-3 py-1.5">
-        <span className="font-mono text-[10px] text-white/60">
+        <span className="font-mono text-xs text-white/60">
           {label ?? "Example"}
         </span>
         <Button
@@ -72,7 +72,7 @@ function Code({ value, label }: { value: string; label?: string }) {
           Copy
         </Button>
       </div>
-      <pre className="overflow-x-auto p-4 font-mono text-[11.5px] leading-5">
+      <pre className="overflow-x-auto p-4 font-mono text-xs leading-5">
         <code>{value}</code>
       </pre>
     </div>

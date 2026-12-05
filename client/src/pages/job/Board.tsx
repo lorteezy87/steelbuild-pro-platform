@@ -162,10 +162,10 @@ export default function Board() {
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="mr-auto flex items-center gap-2">
           <Columns3 className="size-4 text-muted-foreground" />
-          <h2 className="label-caps text-[11px] text-[var(--ks-ink)]">
+          <h2 className="label-caps text-xs text-[var(--ks-ink)]">
             Task board
           </h2>
-          <span className="num text-[11.5px] text-muted-foreground">
+          <span className="num text-xs text-muted-foreground">
             {filtered.length} / {leaves.length} detail tasks
           </span>
         </div>
@@ -212,7 +212,7 @@ export default function Board() {
           </Button>
         )}
       </div>
-      <div className="mb-3 text-[11.5px] text-muted-foreground">
+      <div className="mb-3 text-xs text-muted-foreground">
         {editable
           ? "Drag a card to change status. Priority is unchanged. Use the card’s status control on touch or keyboard."
           : "Read-only board. Open a card to inspect its task."}
@@ -240,7 +240,7 @@ export default function Board() {
                   className="flex items-center gap-2 bg-[var(--ks-paper)] px-3 py-3"
                   style={{ borderTop: `3px solid ${STATUS_COLORS[status]}` }}
                 >
-                  <span className="label-caps text-[11px] text-[var(--ks-ink)]">
+                  <span className="label-caps text-xs text-[var(--ks-ink)]">
                     {label}
                   </span>
                   <span className="num ml-auto text-[12px] text-muted-foreground">
@@ -267,7 +267,7 @@ export default function Board() {
                   {swimlanes && (
                     <div className="flex items-center gap-2 border-b border-[var(--ks-rule)] bg-[var(--ks-gray-soft)] px-3 py-1.5">
                       <PriorityBadge value={priority} />
-                      <span className="num text-[11px] text-muted-foreground">
+                      <span className="num text-xs text-muted-foreground">
                         {laneTasks.length} tasks
                       </span>
                     </div>
@@ -328,7 +328,7 @@ export default function Board() {
                                     title={`${task.wbs ?? ""} ${task.name}`}
                                     rollup={rollups.get(task.id)}
                                     editable
-                                    className="text-[11.5px]"
+                                    className="text-xs"
                                   />
                                 ) : undefined
                               }
@@ -351,7 +351,7 @@ export default function Board() {
                             />
                           ))}
                           {!cards.length && (
-                            <div className="py-4 text-center text-[11px] text-muted-foreground">
+                            <div className="py-4 text-center text-xs text-muted-foreground">
                               {dropTarget === key
                                 ? "Drop to change status"
                                 : "No tasks"}

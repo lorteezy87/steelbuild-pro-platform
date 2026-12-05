@@ -469,7 +469,7 @@ export function WbsGrid({
                           value = (
                             <ScheduleHealth
                               value={task.scheduleHealth}
-                              className="!gap-1 !px-1 !text-[10px]"
+                              className="!gap-1 !px-1 !text-xs"
                             />
                           );
                         return (

@@ -121,7 +121,7 @@ export const RESPONSIBLE_PARTIES = {
 export const PROJECT_STATES = {
   draft: "Draft",
   active: "Active",
-  on_hold: "On Hold",
+  on_hold: "On hold",
   completed: "Completed",
   cancelled: "Cancelled",
 } as const;
@@ -209,19 +209,19 @@ export const ENTRY_STATES = {
 
 export const SCHEDULE_HEALTH = {
   delayed: "Delayed",
-  at_risk: "At Risk",
-  on_track: "On Track",
+  at_risk: "At risk",
+  on_track: "On track",
   blocked: "Blocked",
   future: "Future",
   done: "Done",
-  not_active: "Not Active",
+  not_active: "Not active",
 } as const;
 
 export const COST_HEALTH = {
   overbudget: "Overbudget",
-  at_risk: "At Risk",
-  on_track: "On Track",
-  not_active: "Not Active",
+  at_risk: "At risk",
+  on_track: "On track",
+  not_active: "Not active",
 } as const;
 
 export const FIELD_TYPES = {

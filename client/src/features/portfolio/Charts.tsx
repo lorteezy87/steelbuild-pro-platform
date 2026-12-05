@@ -57,12 +57,12 @@ export function TonsChart({ data }: { data: Portfolio["tons"] }) {
           <XAxis
             dataKey="week"
             tickFormatter={v => fmtDate(v)}
-            tick={{ fontSize: 11, fill: colors["--ks-muted"] }}
+            tick={{ fontSize: 12, fill: colors["--ks-muted"] }}
             minTickGap={30}
           />
           <YAxis
             width={55}
-            tick={{ fontSize: 11, fill: colors["--ks-muted"] }}
+            tick={{ fontSize: 12, fill: colors["--ks-muted"] }}
           />
           <Tooltip
             labelFormatter={v => `Week of ${fmtDate(String(v))}`}
@@ -73,7 +73,7 @@ export function TonsChart({ data }: { data: Portfolio["tons"] }) {
             cursor={{ fill: "var(--ks-gray-soft)", stroke: "var(--ks-muted)" }}
           />
           <Legend
-            wrapperStyle={{ fontSize: 11 }}
+            wrapperStyle={{ fontSize: 12 }}
             formatter={value => (
               <span className="text-[var(--ks-ink-2)]">{value}</span>
             )}
@@ -120,11 +120,11 @@ export function RfiChart({ data }: { data: Portfolio["rfiAging"] }) {
           <CartesianGrid stroke={colors["--ks-rule-soft"]} vertical={false} />
           <XAxis
             dataKey="bucket"
-            tick={{ fontSize: 11, fill: colors["--ks-muted"] }}
+            tick={{ fontSize: 12, fill: colors["--ks-muted"] }}
           />
           <YAxis
             allowDecimals={false}
-            tick={{ fontSize: 11, fill: colors["--ks-muted"] }}
+            tick={{ fontSize: 12, fill: colors["--ks-muted"] }}
           />
           <Tooltip
             contentStyle={tooltipStyle}
@@ -172,13 +172,13 @@ export function CrewChart({ data }: { data: Portfolio["crewHours"]["byJob"] }) {
           <CartesianGrid stroke={colors["--ks-rule-soft"]} horizontal={false} />
           <XAxis
             type="number"
-            tick={{ fontSize: 11, fill: colors["--ks-muted"] }}
+            tick={{ fontSize: 12, fill: colors["--ks-muted"] }}
           />
           <YAxis
             type="category"
             dataKey="label"
             width={78}
-            tick={{ fontSize: 11, fill: colors["--ks-muted"] }}
+            tick={{ fontSize: 12, fill: colors["--ks-muted"] }}
           />
           <Tooltip
             contentStyle={tooltipStyle}

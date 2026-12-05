@@ -341,7 +341,7 @@ function Deliveries({ id }: { id: number }) {
               >
                 <td>
                   <button className="text-left">{d.event}</button>
-                  <span className="block text-[10px] num text-muted-foreground">
+                  <span className="block text-xs num text-muted-foreground">
                     {fmtDateTime(d.createdAt)}
                   </span>
                 </td>

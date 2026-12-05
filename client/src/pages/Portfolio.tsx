@@ -527,7 +527,7 @@ export default function Portfolio() {
                 <EmptyState title="No unsent delay notices" className="py-6" />
               )}
             </Panel>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Financials reflect accessible jobs only. Exception lists are
               service-capped. Planned percent uses current task dates and the
               job progress method. Tons are cumulative by week.

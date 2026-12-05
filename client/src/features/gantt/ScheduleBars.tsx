@@ -86,7 +86,7 @@ export function AddTools({
               onSelect={() => void addRow(targetTask, "below")}
             >
               Task
-              <span className="ml-auto text-[10px] text-muted-foreground">
+              <span className="ml-auto text-xs text-muted-foreground">
                 Insert
               </span>
             </DropdownMenuItem>
@@ -95,7 +95,7 @@ export function AddTools({
               onSelect={() => void addRow(targetTask, "milestone")}
             >
               Milestone
-              <span className="ml-auto text-[10px] text-muted-foreground">
+              <span className="ml-auto text-xs text-muted-foreground">
                 Shift+Insert
               </span>
             </DropdownMenuItem>
@@ -113,7 +113,7 @@ export function AddTools({
               {targetTask
                 ? `Subtask of ${targetTask.wbs || "the open row"}`
                 : "Subtask (pick a row first)"}
-              <span className="ml-auto text-[10px] text-muted-foreground">
+              <span className="ml-auto text-xs text-muted-foreground">
                 Alt+Insert
               </span>
             </DropdownMenuItem>

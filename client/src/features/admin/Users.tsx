@@ -225,7 +225,7 @@ export default function Users() {
                       {p.name ?? "Unnamed"}
                     </button>
                     {p.pending && (
-                      <span className="ml-2 text-[11px] text-muted-foreground">
+                      <span className="ml-2 text-xs text-muted-foreground">
                         {localMode ? "No local password" : "Not connected"}
                       </span>
                     )}

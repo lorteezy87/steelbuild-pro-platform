@@ -101,7 +101,7 @@ export default function Team() {
                   <tr key={id}>
                     <td className="font-semibold">
                       {userName(id)}
-                      <div className="text-[11px] font-normal text-muted-foreground">
+                      <div className="text-xs font-normal text-muted-foreground">
                         {user(id)?.email}
                       </div>
                     </td>

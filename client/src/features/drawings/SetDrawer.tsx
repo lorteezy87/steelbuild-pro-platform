@@ -179,7 +179,7 @@ export function SetDrawer({
         )}
 
         <section>
-          <div className="label-caps mb-2 text-[11px] text-[var(--ks-ink)]">
+          <div className="label-caps mb-2 text-xs text-[var(--ks-ink)]">
             Sheets
           </div>
           {kids.length ? (
@@ -235,7 +235,7 @@ export function SetDrawer({
         </section>
 
         <section>
-          <div className="label-caps mb-2 text-[11px] text-[var(--ks-ink)]">
+          <div className="label-caps mb-2 text-xs text-[var(--ks-ink)]">
             Issues
           </div>
           {issues.length ? (
@@ -295,7 +295,7 @@ export function SetDrawer({
         </section>
 
         <section>
-          <div className="label-caps mb-2 text-[11px] text-[var(--ks-ink)]">
+          <div className="label-caps mb-2 text-xs text-[var(--ks-ink)]">
             History
           </div>
           {history.data?.length ? (

@@ -92,7 +92,7 @@ export function EquipmentTimeline({
             {days.map(day => (
               <div
                 key={day}
-                className={`border-r border-[var(--ks-rule)] px-1 py-3 text-center text-[11px] ${day === data.today ? "bg-[var(--ks-accent-soft)] font-semibold" : ""}`}
+                className={`border-r border-[var(--ks-rule)] px-1 py-3 text-center text-xs ${day === data.today ? "bg-[var(--ks-accent-soft)] font-semibold" : ""}`}
               >
                 <div className="text-[var(--ks-muted)]">{dow(day)}</div>
                 <div className="num mt-1">{fmtDate(day)}</div>

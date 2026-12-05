@@ -336,10 +336,10 @@ export function TimesheetEditor({
                       {data.days.map(day => (
                         <th key={day} className="right min-w-24">
                           {dow(day)}
-                          <div className="num text-[10px]">{fmtDate(day)}</div>
+                          <div className="num text-xs">{fmtDate(day)}</div>
                           {!!data.timeLockedThrough &&
                             day <= data.timeLockedThrough && (
-                              <span className="text-[10px]">Locked</span>
+                              <span className="text-xs">Locked</span>
                             )}
                         </th>
                       ))}
@@ -481,7 +481,7 @@ export function TimesheetEditor({
                                     .map(entry => (
                                       <span
                                         key={entry.id}
-                                        className="max-w-24 text-left text-[10px] text-[var(--ks-red-strong)]"
+                                        className="max-w-24 text-left text-xs text-[var(--ks-red-strong)]"
                                       >
                                         {entry.rejectReason}
                                       </span>
@@ -527,7 +527,7 @@ export function TimesheetEditor({
                           >
                             {fmtHours(hours)}
                           </div>
-                          <div className="text-[10px] text-muted-foreground">
+                          <div className="text-xs text-muted-foreground">
                             / {fmtHours(data.capacity[i])}
                           </div>
                         </td>

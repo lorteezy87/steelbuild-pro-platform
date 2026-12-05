@@ -78,7 +78,7 @@ export function TaskCard({
       aria-busy={pending}
       data-board-task={task.id}
     >
-      <div className="mb-1.5 flex items-center justify-between gap-2 text-[10.5px] text-muted-foreground">
+      <div className="mb-1.5 flex items-center justify-between gap-2 text-xs text-muted-foreground">
         <span className="num">{task.wbs || "—"}</span>
         <span className="ml-auto">
           {TASK_KINDS[task.kind as keyof typeof TASK_KINDS] ?? task.kind}
@@ -98,7 +98,7 @@ export function TaskCard({
       </div>
       {assign ? (
         <div
-          className="mb-1 flex items-center gap-1 text-[11.5px] text-muted-foreground"
+          className="mb-1 flex items-center gap-1 text-xs text-muted-foreground"
           draggable={false}
           onDragStart={event => event.preventDefault()}
         >
@@ -107,7 +107,7 @@ export function TaskCard({
         </div>
       ) : (
         <div
-          className="mb-1 flex items-center gap-1.5 text-[11.5px] text-muted-foreground"
+          className="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground"
           title={assignees.join(", ")}
         >
           <Users className="size-3 shrink-0" />{" "}
@@ -116,7 +116,7 @@ export function TaskCard({
           </span>
         </div>
       )}
-      <div className="flex items-center gap-1.5 text-[11.5px]">
+      <div className="flex items-center gap-1.5 text-xs">
         <CalendarDays className="size-3 text-muted-foreground" />{" "}
         <span className="num">{fmtDate(task.finishDate)}</span>
         {task.kind === "sequence" && (
@@ -133,7 +133,7 @@ export function TaskCard({
           value={task.percentComplete}
           tone={task.kind === "sequence" ? "orange" : "ink"}
         />
-        <span className="num text-[10.5px] text-muted-foreground">
+        <span className="num text-xs text-muted-foreground">
           {Math.round(task.percentComplete)}%
         </span>
       </div>
@@ -143,7 +143,7 @@ export function TaskCard({
             value={task.status}
             options={TASK_STATUSES}
             size="sm"
-            className="h-7 text-[11.5px]"
+            className="h-7 text-xs"
             disabled={pending}
             onChange={value => value && onStatus(value as TaskStatus)}
           />

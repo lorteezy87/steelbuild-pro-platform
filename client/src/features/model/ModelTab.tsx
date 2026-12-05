@@ -289,7 +289,7 @@ export default function ModelTab({ projectId, openSheet }: ModelTabProps) {
           label: v.label,
           badge:
             v.key === "pieces" && tot.review ? (
-              <span className="num text-[11px] text-[var(--ks-amber)]">
+              <span className="num text-xs text-[var(--ks-amber)]">
                 {tot.review}
               </span>
             ) : undefined,

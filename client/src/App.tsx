@@ -1,3 +1,4 @@
+import { ConfirmHost } from "@/components/ks/confirmAction";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Loading } from "@/components/ks/Layout";
 import { AppShell } from "@/components/shell/AppShell";
@@ -151,6 +152,7 @@ function App() {
       <ThemeProvider defaultTheme="light" switchable>
         <TooltipProvider delayDuration={250}>
           <Toaster position="bottom-right" />
+          <ConfirmHost />
           {location === "/join" ? (
             <Suspense fallback={<Loading />}>
               <Join />

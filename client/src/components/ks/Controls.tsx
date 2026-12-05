@@ -304,15 +304,19 @@ export function DateInput({
   onChange,
   className,
   disabled,
+  ...aria
 }: {
   value: string | null | undefined;
   onChange: (v: string | null) => void;
   className?: string;
   disabled?: boolean;
+  "aria-label"?: string;
+  "aria-labelledby"?: string;
 }) {
   return (
     <Input
       type="date"
+      {...aria}
       value={value ?? ""}
       disabled={disabled}
       onChange={e => onChange(e.target.value || null)}

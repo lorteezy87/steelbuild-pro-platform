@@ -346,7 +346,7 @@ function Chat({
                 <p className="whitespace-pre-wrap">{m.content}</p>
               )}
               {!!m.sources?.length && (
-                <div className="mt-2 border-t border-[var(--ks-rule)] pt-1 text-[11px]">
+                <div className="mt-2 border-t border-[var(--ks-rule)] pt-1 text-xs">
                   <p className="text-[var(--ks-muted)]">Web sources</p>
                   <ol className="list-decimal pl-4">
                     {m.sources.map(source => {
@@ -372,14 +372,14 @@ function Chat({
                 </div>
               )}
               {!!m.tools?.length && (
-                <p className="mt-1 text-[11px] text-[var(--ks-muted)]">
+                <p className="mt-1 text-xs text-[var(--ks-muted)]">
                   Looked up: {m.tools.join(" · ")}
                 </p>
               )}
               {m.role === "assistant" && !m.error && (
                 <button
                   type="button"
-                  className="mt-1 text-[11px] text-[var(--ks-blue)] hover:underline"
+                  className="mt-1 text-xs text-[var(--ks-blue)] hover:underline"
                   onClick={() =>
                     void navigator.clipboard.writeText(m.content).then(
                       () => toast.success("Answer copied."),
@@ -391,10 +391,7 @@ function Chat({
                 </button>
               )}
               {m.saved?.map(s => (
-                <p
-                  key={s.id}
-                  className="mt-1 text-[11px] text-[var(--ks-muted)]"
-                >
+                <p key={s.id} className="mt-1 text-xs text-[var(--ks-muted)]">
                   Saved to memory: {s.body}
                 </p>
               ))}
@@ -613,7 +610,7 @@ function Memory() {
                 ) : (
                   <>
                     <p>{n.body}</p>
-                    <p className="mt-1 text-[11px] text-[var(--ks-muted)]">
+                    <p className="mt-1 text-xs text-[var(--ks-muted)]">
                       {[
                         n.scope === "user"
                           ? "Only you"

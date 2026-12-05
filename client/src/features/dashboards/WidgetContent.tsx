@@ -195,15 +195,15 @@ export function WidgetContent({
         <XAxis
           dataKey="week"
           tickFormatter={value => fmtDate(String(value))}
-          tick={{ fontSize: 10 }}
+          tick={{ fontSize: 12 }}
           minTickGap={20}
         />
-        <YAxis tick={{ fontSize: 10 }} width={48} />
+        <YAxis tick={{ fontSize: 12 }} width={48} />
         <Tooltip
           formatter={(v: number) => fmtTons(v)}
           labelFormatter={v => fmtDate(String(v))}
         />
-        <Legend wrapperStyle={{ fontSize: 11 }} />
+        <Legend wrapperStyle={{ fontSize: 12 }} />
         <Line
           name="Planned"
           dataKey="planned"
@@ -227,8 +227,8 @@ export function WidgetContent({
         margin={{ top: 5, right: 10, bottom: 10, left: 0 }}
       >
         <CartesianGrid stroke="var(--ks-rule)" vertical={false} />
-        <XAxis dataKey="label" tick={{ fontSize: 10 }} minTickGap={4} />
-        <YAxis tick={{ fontSize: 10 }} width={52} />
+        <XAxis dataKey="label" tick={{ fontSize: 12 }} minTickGap={4} />
+        <YAxis tick={{ fontSize: 12 }} width={52} />
         <Tooltip formatter={(v: number) => formatWidgetValue(v, data.unit)} />
         <Bar
           dataKey="value"

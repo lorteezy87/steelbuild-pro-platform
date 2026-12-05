@@ -1,3 +1,4 @@
+import { confirmAction } from "@/components/ks/confirmAction";
 import { useEffect, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import {
@@ -217,12 +218,14 @@ export function useFieldOffline({
       "Job saved on this device. You can work with no signal once offline setup finishes."
     );
   };
-  const selectDraft = (d: OfflineDraft) => {
+  const selectDraft = async (d: OfflineDraft) => {
     if (
       dirty &&
-      !window.confirm(
-        "Throw away the changes you have not saved? Your last saved draft is kept."
-      )
+      !(await confirmAction({
+        title: "Discard unsaved changes to this report?",
+        body: "The changes since the last save are lost. The last saved draft is kept.",
+        confirmLabel: "Discard changes",
+      }))
     )
       return;
     setCurrent(d);
@@ -387,9 +390,11 @@ export function useFieldOffline({
         "The report in the app can no longer be edited. Your version is still on this device."
       );
     if (
-      !window.confirm(
-        "Replace what is in the app with your version of this report? Check the side-by-side comparison first. This does not submit or approve it."
-      )
+      !(await confirmAction({
+        title: "Replace the report in the app with this version?",
+        body: "Check the side-by-side comparison first. The version in the app is overwritten. This does not submit or approve it.",
+        confirmLabel: "Replace report",
+      }))
     )
       return;
     await putRecord(

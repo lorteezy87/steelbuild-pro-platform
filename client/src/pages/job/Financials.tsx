@@ -380,7 +380,7 @@ export default function Financials() {
               body="Approve job expenses to include them here."
             />
           )}
-          <p className="border-t border-[var(--ks-rule)] px-3 py-2 text-[11px] text-muted-foreground">
+          <p className="border-t border-[var(--ks-rule)] px-3 py-2 text-xs text-muted-foreground">
             Gross approved / invoiced amounts, including non-costable expenses.
           </p>
         </Panel>
@@ -523,13 +523,13 @@ export default function Financials() {
                 <CartesianGrid vertical={false} stroke="var(--ks-rule)" />
                 <XAxis
                   dataKey="month"
-                  tick={{ fontSize: 11, fontFamily: "IBM Plex Mono" }}
+                  tick={{ fontSize: 12, fontFamily: "IBM Plex Mono" }}
                 />
                 <YAxis
                   tickFormatter={value =>
                     fmtMoney(Number(value), { compact: true })
                   }
-                  tick={{ fontSize: 11 }}
+                  tick={{ fontSize: 12 }}
                   width={80}
                 />
                 <Tooltip

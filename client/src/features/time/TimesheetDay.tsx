@@ -68,7 +68,7 @@ export function TimesheetDay({
                 : "border-[var(--ks-rule)] bg-[var(--ks-paper)]"
             }`}
           >
-            <span className="text-[11px] font-medium">{dow(d)}</span>
+            <span className="text-xs font-medium">{dow(d)}</span>
             <span className="num text-[13px] font-semibold">
               {totals[i] ? totals[i] : "–"}
             </span>

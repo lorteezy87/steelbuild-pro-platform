@@ -98,14 +98,14 @@ export function MarkCard({
               style={{ background: c.hex }}
             />
           ))}
-          <span className="text-[11px] text-[var(--ks-ink-2)]">
+          <span className="text-xs text-[var(--ks-ink-2)]">
             {pinned
               ? "Drag to move."
               : "Drag to move; drag a square to reshape."}
           </span>
         </span>
       )}
-      <span className="text-[11px] text-[var(--ks-ink-2)]">
+      <span className="text-xs text-[var(--ks-ink-2)]">
         {author} · {fmtDateTime(mark.createdAt)}
       </span>
       <span className="flex gap-3 text-[12px] font-semibold">

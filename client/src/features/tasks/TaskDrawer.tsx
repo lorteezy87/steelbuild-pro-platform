@@ -111,7 +111,7 @@ export function TaskDrawer({
                     : "No active baseline"}
                 </span>
                 {baseline && (
-                  <div className="text-[11px] text-muted-foreground">
+                  <div className="text-xs text-muted-foreground">
                     Baseline finish {fmtDate(baseline.baselineFinish)}
                   </div>
                 )}

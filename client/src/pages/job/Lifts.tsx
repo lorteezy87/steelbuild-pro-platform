@@ -1,3 +1,4 @@
+import { confirmAction } from "@/components/ks/confirmAction";
 import { PRINT_TAB } from "@/lib/links";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
@@ -83,7 +84,11 @@ function SavedLiftEditor({
   const reload = async () => {
     if (
       dirty &&
-      !window.confirm("Discard your unsaved lift-plan edits and reload?")
+      !(await confirmAction({
+        title: "Discard unsaved lift-plan edits?",
+        body: "The edits since the last save are lost and the saved plan is loaded.",
+        confirmLabel: "Discard edits",
+      }))
     )
       return;
     const result = await q.refetch();

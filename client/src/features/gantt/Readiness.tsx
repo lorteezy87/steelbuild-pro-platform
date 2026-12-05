@@ -30,7 +30,8 @@ export type TaskGateState = TaskList["readiness"]["byTask"][number];
 type LeafTask = { id: number; wbs: string | null; name: string };
 
 const TONE: Record<KindReadiness, string> = {
-  na: "border-[var(--ks-rule)] text-[var(--ks-rule-strong,#c4c9d0)]",
+  // Not tracked: quiet, but still readable (4.5:1). The dashed edge is what sets it apart.
+  na: "border-dashed border-[var(--ks-rule)] text-[var(--ks-muted)]",
   ok: "border-emerald-600/50 bg-emerald-600/15 text-emerald-800 dark:text-emerald-300",
   pending:
     "border-amber-500/60 bg-amber-400/20 text-amber-900 dark:text-amber-200",
@@ -75,7 +76,7 @@ export function ReadinessChips({
           key={kind}
           aria-hidden
           className={cn(
-            "grid size-[17px] place-items-center rounded-[3px] border text-[9.5px] font-semibold leading-none",
+            "grid size-[17px] place-items-center rounded-[3px] border text-xs font-semibold leading-none",
             TONE[state?.byKind[kind] ?? "na"]
           )}
         >
@@ -88,7 +89,7 @@ export function ReadinessChips({
 export function BlockedBadge() {
   return (
     <span
-      className="ml-1 inline-flex shrink-0 items-center gap-0.5 rounded-sm bg-[var(--ks-red-strong)] px-1 py-px text-[9.5px] font-semibold uppercase tracking-wide text-white"
+      className="ml-1 inline-flex shrink-0 items-center gap-0.5 rounded-sm bg-[var(--ks-red-strong)] px-1 py-px text-xs font-semibold uppercase tracking-wide text-white"
       title="An open readiness gate is holding this task, or it starts within ten work days with a gate still open."
     >
       <ShieldAlert className="size-2.5" aria-hidden />
@@ -348,7 +349,7 @@ export function ReadinessDialog({
                       )}
                       <span
                         className={cn(
-                          "mt-0.5 grid size-[18px] shrink-0 place-items-center rounded-[3px] border text-[10px] font-semibold",
+                          "mt-0.5 grid size-[18px] shrink-0 place-items-center rounded-[3px] border text-xs font-semibold",
                           r.status === "complete"
                             ? TONE.ok
                             : r.forecastDate

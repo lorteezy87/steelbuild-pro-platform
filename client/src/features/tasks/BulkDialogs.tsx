@@ -116,12 +116,12 @@ export function MoveToDialog({
                   ) : (
                     <Layers className="size-3.5 text-[var(--ks-accent-ink)]" />
                   )}
-                  <span className="num w-12 shrink-0 text-[11px] text-muted-foreground">
+                  <span className="num w-12 shrink-0 text-xs text-muted-foreground">
                     {task.wbs}
                   </span>
                   <span className="truncate">{task.name}</span>
                   {!summary && (
-                    <span className="ml-auto text-[10.5px] text-muted-foreground">
+                    <span className="ml-auto text-xs text-muted-foreground">
                       becomes summary
                     </span>
                   )}

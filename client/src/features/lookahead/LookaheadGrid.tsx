@@ -33,7 +33,7 @@ export function DeliveryMarkers({
           href={l.href}
           title={`Load ${l.loadNumber} · ${label === "N" ? "Need on site" : "Promised"} ${fmtDate(day)} · ${statusLabel(l.status)} · ${l.risk.replace(/_/g, " ")}`}
           className={cn(
-            "rounded-sm border px-0.5 text-[9px] font-bold leading-4 print:border-neutral-600 print:text-black",
+            "rounded-sm border px-0.5 text-xs font-bold leading-4 print:border-neutral-600 print:text-black",
             l.risk === "late"
               ? "border-[var(--ks-red)] text-[var(--ks-red-strong)]"
               : l.risk === "at_risk"
@@ -96,7 +96,7 @@ export function LookaheadGrid({
                 >
                   <span>{DAYS[c.weekday]}</span>
                   <br />
-                  <span className="num whitespace-nowrap text-[9px]">
+                  <span className="num whitespace-nowrap text-xs">
                     {fmtNum(Number(c.date.slice(8, 10)))}
                   </span>
                 </th>
@@ -114,7 +114,7 @@ export function LookaheadGrid({
                     {row.wbs ? `${row.wbs} · ` : ""}
                     {row.name}
                   </a>
-                  <div className="mt-0.5 text-[10px] text-[var(--ks-muted)] print:text-neutral-600">
+                  <div className="mt-0.5 text-xs text-[var(--ks-muted)] print:text-neutral-600">
                     {row.kind === "sequence"
                       ? "Sequence"
                       : row.kind === "milestone"
@@ -122,12 +122,12 @@ export function LookaheadGrid({
                         : "Task"}{" "}
                     · {fmtPct(row.percentComplete)} complete
                   </div>
-                  <div className="mt-0.5 text-[10px]">
+                  <div className="mt-0.5 text-xs">
                     {row.assignees.map(a => a.name).join(", ") ||
                       "Crew unassigned"}
                   </div>
                   {!!row.holds.length && (
-                    <div className="mt-1 text-[10px] font-semibold text-[var(--ks-red-strong)] print:text-black">
+                    <div className="mt-1 text-xs font-semibold text-[var(--ks-red-strong)] print:text-black">
                       ● {fmtNum(row.holds.length)} holds ·{" "}
                       {Array.from(
                         new Set(row.holds.map(h => HOLD_LABELS[h.kind]))
@@ -193,10 +193,7 @@ export function LookaheadGrid({
       </div>
       {!!job.deliveries.length && (
         <div
-          className={cn(
-            "mt-3 space-y-1",
-            print ? "text-[10px]" : "px-3 text-xs"
-          )}
+          className={cn("mt-3 space-y-1", print ? "text-xs" : "px-3 text-xs")}
         >
           <h3 className="font-semibold">Deliveries in the window</h3>
           {job.deliveries.map(l => (

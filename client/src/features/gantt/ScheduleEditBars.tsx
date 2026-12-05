@@ -264,10 +264,7 @@ export function QuickAddBar({
             }
           }}
         />
-        <p
-          id="quick-add-help"
-          className="mt-1 text-[11.5px] text-muted-foreground"
-        >
+        <p id="quick-add-help" className="mt-1 text-xs text-muted-foreground">
           Name, then days (5d, 2w) and start (12/1, today, or TBD) if you have
           them. 0d or "MS: name" makes a milestone. It is added after the open
           row, or at the end. In the grid, a date cell also takes t, tom, +3, -2

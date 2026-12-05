@@ -186,7 +186,7 @@ export function ViewerTopBar({
         {r && (
           <span
             className={cn(
-              "text-[11px] font-medium leading-tight",
+              "text-xs font-medium leading-tight",
               warn || r.state === "superseded"
                 ? "text-[var(--ks-sidebar-amber)]"
                 : "text-[var(--ks-sidebar-muted)]"
@@ -275,7 +275,7 @@ export function ViewerTopBar({
           className="h-[30px] w-[150px] rounded-[3px] border border-[var(--ks-graphite-3)] bg-[var(--ks-paper)] px-2 text-[12px] text-[var(--ks-ink)] outline-none disabled:opacity-60"
         />
         {hits.length > 0 && (
-          <span className="num text-[11px] text-[var(--ks-sidebar-muted)]">
+          <span className="num text-xs text-[var(--ks-sidebar-muted)]">
             {hi + 1}/{hits.length}
           </span>
         )}

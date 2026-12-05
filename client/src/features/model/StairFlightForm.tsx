@@ -20,7 +20,7 @@ type Patch = (change: Partial<StairFlight>) => void;
 function Where({ field }: { field: StairFieldKey }) {
   const help = STAIR_FIELD_HELP[field];
   return (
-    <span className="mt-1 block text-[11px] leading-snug text-muted-foreground">
+    <span className="mt-1 block text-xs leading-snug text-muted-foreground">
       <span className="block">{help.what}</span>
       <span className="mt-0.5 block">
         <FileSearch className="mr-1 inline size-3 align-[-2px]" aria-hidden />
@@ -29,7 +29,7 @@ function Where({ field }: { field: StairFieldKey }) {
           <>
             {" "}
             Looks like{" "}
-            <span className="whitespace-nowrap rounded bg-muted px-1 font-mono text-[10.5px] text-foreground/80">
+            <span className="whitespace-nowrap rounded bg-muted px-1 font-mono text-xs text-foreground/80">
               {help.looksLike}
             </span>
           </>
@@ -100,7 +100,7 @@ function FeetField({
       />
       <span id={`${id}-hint`}>
         {invalid && (
-          <span role="alert" className="mt-1 block text-[11px] text-red-600">
+          <span role="alert" className="mt-1 block text-xs text-red-600">
             Not a length. Type it as printed, like 10'-1" or 47'-0, or decimal
             feet like 10.5.
           </span>
@@ -133,7 +133,7 @@ function Step({
       <legend className="flex items-center gap-2 px-1 text-sm font-semibold">
         <span
           className={cn(
-            "grid size-5 place-items-center rounded-full text-[11px]",
+            "grid size-5 place-items-center rounded-full text-xs",
             done ? "bg-emerald-600 text-white" : "bg-muted text-foreground"
           )}
           aria-hidden
@@ -152,7 +152,7 @@ function Step({
       </legend>
       {links && links.length > 0 && openSheet && (
         <p
-          className="mb-3 flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground"
+          className="mb-3 flex flex-wrap items-center gap-1 text-xs text-muted-foreground"
           data-sheet-links
         >
           <span>Open the sheet:</span>
@@ -161,7 +161,7 @@ function Step({
               key={s.id}
               type="button"
               title={`${s.sheet} ${s.title}`}
-              className="rounded border px-1.5 py-0.5 font-mono text-[11px] text-foreground hover:bg-muted"
+              className="rounded border px-1.5 py-0.5 font-mono text-xs text-foreground hover:bg-muted"
               onClick={() => openSheet(s.id)}
             >
               {s.sheet}
@@ -352,7 +352,7 @@ export function StairFlightForm({
       )}
 
       <Step n={3} title="Position" from="plan sheet" done={steps[2].done}>
-        <p className="text-[11px] leading-snug text-muted-foreground sm:col-span-2">
+        <p className="text-xs leading-snug text-muted-foreground sm:col-span-2">
           Only matters when the job has more than one flight. Leave the first
           flight at 0, 0. For the rest, click the bottom and top of the flight
           on the drawing at left and press{" "}
@@ -439,7 +439,7 @@ export function StairFlightForm({
               <option value="channel">Channel (C12X20.7, MC12X10.6)</option>
               <option value="plate">Plate (PL 1/2 X 12)</option>
             </select>
-            <span className="mt-1 block text-[11px] leading-snug text-muted-foreground">
+            <span className="mt-1 block text-xs leading-snug text-muted-foreground">
               Read it from the stringer callout on the section or detail sheet.
               For a plate, depth is the plate height and wall is its thickness.
             </span>

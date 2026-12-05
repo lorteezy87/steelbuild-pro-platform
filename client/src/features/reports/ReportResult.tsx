@@ -302,15 +302,15 @@ export function ReportResult({
               <CartesianGrid stroke={colors["--ks-rule"]} vertical={false} />
               <XAxis
                 dataKey="label"
-                tick={{ fontSize: 11, fill: colors["--ks-muted"] }}
+                tick={{ fontSize: 12, fill: colors["--ks-muted"] }}
                 minTickGap={12}
               />
               <YAxis
-                tick={{ fontSize: 11, fill: colors["--ks-muted"] }}
+                tick={{ fontSize: 12, fill: colors["--ks-muted"] }}
                 width={60}
               />
               {tooltip}
-              <Legend wrapperStyle={{ fontSize: 11 }} />
+              <Legend wrapperStyle={{ fontSize: 12 }} />
               {(result.stacked?.keys ?? []).map((s, i) => (
                 <Bar
                   key={s.key}
@@ -341,7 +341,7 @@ export function ReportResult({
               </Pie>
               {tooltip}
               <Legend
-                wrapperStyle={{ fontSize: 11 }}
+                wrapperStyle={{ fontSize: 12 }}
                 formatter={value => (
                   <span className="text-[var(--ks-ink-2)]">{value}</span>
                 )}
@@ -355,16 +355,16 @@ export function ReportResult({
               <CartesianGrid stroke={colors["--ks-rule"]} vertical={false} />
               <XAxis
                 dataKey="label"
-                tick={{ fontSize: 11, fill: colors["--ks-muted"] }}
+                tick={{ fontSize: 12, fill: colors["--ks-muted"] }}
                 minTickGap={24}
               />
               <YAxis
-                tick={{ fontSize: 11, fill: colors["--ks-muted"] }}
+                tick={{ fontSize: 12, fill: colors["--ks-muted"] }}
                 width={60}
               />
               {tooltip}
               {result.stacked ? (
-                <Legend wrapperStyle={{ fontSize: 11 }} />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
               ) : null}
               {result.stacked ? (
                 result.stacked.keys.map((s, i) => (
@@ -398,11 +398,11 @@ export function ReportResult({
               <CartesianGrid stroke={colors["--ks-rule"]} vertical={false} />
               <XAxis
                 dataKey="label"
-                tick={{ fontSize: 11, fill: colors["--ks-muted"] }}
+                tick={{ fontSize: 12, fill: colors["--ks-muted"] }}
                 minTickGap={12}
               />
               <YAxis
-                tick={{ fontSize: 11, fill: colors["--ks-muted"] }}
+                tick={{ fontSize: 12, fill: colors["--ks-muted"] }}
                 width={60}
               />
               {tooltip}
@@ -417,7 +417,7 @@ export function ReportResult({
           )}
         </ResponsiveContainer>
       </div>
-      <div className="num border-t border-[var(--ks-rule)] py-2 text-[11px] text-muted-foreground">
+      <div className="num border-t border-[var(--ks-rule)] py-2 text-xs text-muted-foreground">
         {fmtNum(result.totalRows)} matching records
         {result.truncated && " · Result capped"}
       </div>

@@ -958,7 +958,7 @@ export default function Viewer3D(props: ViewerProps) {
       {hover && member && (
         <div
           role="tooltip"
-          className="pointer-events-none absolute z-10 max-w-48 rounded-md border border-[var(--ks-rule)] bg-[var(--ks-paper)] px-2.5 py-1.5 text-[11px] text-[var(--ks-ink)] shadow-md"
+          className="pointer-events-none absolute z-10 max-w-48 rounded-md border border-[var(--ks-rule)] bg-[var(--ks-paper)] px-2.5 py-1.5 text-xs text-[var(--ks-ink)] shadow-md"
           style={{ left: hover.x, top: hover.y }}
         >
           <b className="num block truncate">
@@ -1003,7 +1003,7 @@ function MeasurePanel({
     }
   };
   const button =
-    "rounded border border-[var(--ks-rule)] bg-[var(--ks-paper)] px-2 py-0.5 text-[11px] font-medium hover:border-[var(--ks-accent)] focus-visible:outline-2 focus-visible:outline-[var(--ks-accent)]";
+    "rounded border border-[var(--ks-rule)] bg-[var(--ks-paper)] px-2 py-0.5 text-xs font-medium hover:border-[var(--ks-accent)] focus-visible:outline-2 focus-visible:outline-[var(--ks-accent)]";
   return (
     <section
       aria-label="Measurements"
@@ -1018,7 +1018,7 @@ function MeasurePanel({
         )}
       </div>
       {measuring && (
-        <p className="mt-1 text-[11px] text-muted-foreground">
+        <p className="mt-1 text-xs text-muted-foreground">
           Click two points. Corners and edges snap. Esc drops a half-placed
           point.
         </p>
@@ -1036,7 +1036,7 @@ function MeasurePanel({
                 <span className="min-w-0 flex-1">
                   <b className="num block">{fmtLength(parts.total)}</b>
                   {extra && (
-                    <span className="num block text-[11px] text-muted-foreground">
+                    <span className="num block text-xs text-muted-foreground">
                       {extra}
                     </span>
                   )}

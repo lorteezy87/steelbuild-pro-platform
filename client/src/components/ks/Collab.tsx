@@ -44,7 +44,7 @@ export function CommentsPanel({
       <ul className="flex flex-col gap-3">
         {(q.data ?? []).map(c => (
           <li key={c.id} className="group flex gap-2.5">
-            <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[var(--ks-graphite)] text-[10.5px] font-semibold text-white">
+            <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[var(--ks-graphite)] text-xs font-semibold text-white">
               {initials(c.userName)}
             </div>
             <div className="min-w-0 flex-1">
@@ -52,7 +52,7 @@ export function CommentsPanel({
                 <span className="text-[12.5px] font-semibold">
                   {c.userName ?? "User"}
                 </span>
-                <span className="text-[11.5px] text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   {fmtAgo(c.createdAt)}
                 </span>
                 {c.mine && (
@@ -77,6 +77,7 @@ export function CommentsPanel({
         <Textarea
           value={body}
           onChange={e => setBody(e.target.value)}
+          aria-label="Add a comment"
           placeholder="Add a comment. Use @Name to notify someone."
           rows={2}
           className="bg-[var(--ks-paper)]"
@@ -140,7 +141,7 @@ export function FollowButton({
         <Bell className="size-3.5" />
       )}
       {following ? "Unfollow" : "Follow"}
-      <span className="num text-[11px] text-muted-foreground">
+      <span className="num text-xs text-muted-foreground">
         {q.data?.followers.length ?? 0}
       </span>
     </Button>
@@ -178,14 +179,14 @@ export function ActivityFeed({
           key={a.id}
           className="flex gap-3 border-b border-[var(--ks-rule-soft)] px-4 py-2 last:border-0"
         >
-          <div className="num w-16 shrink-0 pt-0.5 text-[11px] text-muted-foreground">
+          <div className="num w-16 shrink-0 pt-0.5 text-xs text-muted-foreground">
             {fmtAgo(a.createdAt)}
           </div>
           <div className="min-w-0 text-[13px]">
             <span className="font-semibold">{a.userName ?? "System"}</span>{" "}
             <span>{a.summary}</span>
             {!projectId && a.projectCode && (
-              <span className="num ml-1.5 text-[11.5px] text-muted-foreground">
+              <span className="num ml-1.5 text-xs text-muted-foreground">
                 · {a.projectCode}
               </span>
             )}

@@ -816,7 +816,7 @@ export function IssueForm({
           ))}
         </div>
       )}
-      <div className="col-span-2 text-[11.5px] text-muted-foreground">
+      <div className="col-span-2 text-xs text-muted-foreground">
         Recorded as issued on {fmtDate(v.issueDate)}.
       </div>
     </Shell>

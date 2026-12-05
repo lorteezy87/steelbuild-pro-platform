@@ -1,3 +1,4 @@
+import { confirmAction } from "@/components/ks/confirmAction";
 import {
   FullscreenButton,
   FullscreenViewerBar,
@@ -47,11 +48,13 @@ export function StairWorkbench({
             <Button
               variant="outline"
               disabled={wb.saving}
-              onClick={() => {
+              onClick={async () => {
                 if (
-                  window.confirm(
-                    "Discard the local draft and reload the saved stair model?"
-                  )
+                  await confirmAction({
+                    title: "Discard the stair draft?",
+                    body: "The changes on this device are lost and the saved stair model is loaded.",
+                    confirmLabel: "Discard draft",
+                  })
                 ) {
                   wb.setFlights(structuredClone(api.cfg.stairs ?? []));
                   wb.setVersion(api.job.data?.settings.version ?? 0);

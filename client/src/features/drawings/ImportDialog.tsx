@@ -335,7 +335,7 @@ export function ImportDialog({
                         }}
                       >
                         <span
-                          className="absolute bottom-full left-[-1px] whitespace-nowrap bg-[var(--ks-drawing-ink)] px-1 py-0.5 text-[10px] font-semibold leading-none text-[var(--ks-drawing-paper)]"
+                          className="absolute bottom-full left-[-1px] whitespace-nowrap bg-[var(--ks-drawing-ink)] px-1 py-0.5 text-xs font-semibold leading-none text-[var(--ks-drawing-paper)]"
                           style={{ borderBottom: `2px solid ${f.color}` }}
                         >
                           {f.label}
@@ -510,7 +510,7 @@ export function ImportDialog({
                                 )}
                               />
                             ) : (
-                              <span className="text-[10px] text-muted-foreground">
+                              <span className="text-xs text-muted-foreground">
                                 —
                               </span>
                             )}
@@ -525,7 +525,7 @@ export function ImportDialog({
                             {i.status === "reading"
                               ? "Reading title block…"
                               : "Waiting…"}{" "}
-                            <span className="num text-[11px]">
+                            <span className="num text-xs">
                               {i.name}
                               {i.of > 1 ? ` · p${i.page}` : ""}
                             </span>
@@ -665,25 +665,25 @@ export function ImportDialog({
                           {m.kind === "new" &&
                             m.assumed &&
                             i.status === "done" && (
-                              <div className="text-[11px] text-[var(--ks-amber)]">
+                              <div className="text-xs text-[var(--ks-amber)]">
                                 Rev 0 assumed (none read)
                               </div>
                             )}
                           {m.kind === "older" && i.status === "done" && (
-                            <div className="text-[11px] text-muted-foreground">
+                            <div className="text-xs text-muted-foreground">
                               A new issue after lettered review rounds? Type the
                               next number: R{m.top + 1}.
                             </div>
                           )}
                           {i.letter && i.status === "done" && !i.edited && (
-                            <div className="text-[11px] text-muted-foreground">
+                            <div className="text-xs text-muted-foreground">
                               Rev {i.letter} read as R{i.f.rev} (A=1, B=2)
                             </div>
                           )}
                           {i.note && i.status === "done" && !i.edited && (
                             <div
                               className={cn(
-                                "text-[11px]",
+                                "text-xs",
                                 i.noteWarn
                                   ? "text-[var(--ks-amber)]"
                                   : "text-muted-foreground"
@@ -695,7 +695,7 @@ export function ImportDialog({
                           {i.conf != null && i.status === "done" && (
                             <div
                               className={cn(
-                                "text-[11px]",
+                                "text-xs",
                                 i.conf < 0.6
                                   ? "text-[var(--ks-red-strong)]"
                                   : "text-muted-foreground"

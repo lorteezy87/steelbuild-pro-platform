@@ -1,8 +1,16 @@
+import { confirmAction } from "@/components/ks/confirmAction";
 import { useEffect } from "react";
 /** Scope guards to this mounted editor; restore the app's existing (wouter) History methods. */
 export function useUnsaved(dirty: boolean) {
   useEffect(() => {
     if (!dirty) return;
+    const question = {
+      title: "Leave this lift plan without saving?",
+      body: "The changes since the last save are lost.",
+      confirmLabel: "Leave without saving",
+    };
+    // The browser's Back button has to be answered before this handler returns, which only the
+    // browser's own box can do. Links and buttons inside the app use the app's dialog.
     const ask = () =>
         window.confirm(
           "This lift plan has unsaved changes. Leave without saving?"
@@ -20,8 +28,14 @@ export function useUnsaved(dirty: boolean) {
         const destination = url
           ? new URL(String(url), window.location.href).href
           : window.location.href;
-        if (destination !== window.location.href && !ask()) return;
-        original.call(history, data, unused, url);
+        if (destination === window.location.href)
+          return void original.call(history, data, unused, url);
+        // Held until answered; a yes carries on to where the click was going.
+        void confirmAction(question).then(yes => {
+          if (!yes) return;
+          // The router listens on the original method, so calling it is what moves the page.
+          original.call(history, data, unused, url);
+        });
       };
     const guardedPush = wrap(push),
       guardedReplace = wrap(replace);

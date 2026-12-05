@@ -242,7 +242,7 @@ export function PredCell({
             }}
             onKeyDown={event => event.stopPropagation()}
           />
-          <p className="text-[11.5px] leading-snug text-muted-foreground">
+          <p className="text-xs leading-snug text-muted-foreground">
             WBS numbers separated by commas. Add SS, FF or SF for the link type
             (FS if left out) and +2 or -1 for lag in work days. Empty removes
             all links.

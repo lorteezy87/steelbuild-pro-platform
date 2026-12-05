@@ -214,7 +214,7 @@ export function CfInput({
       return (
         <div className="flex h-9 items-center rounded-md border border-dashed border-input px-3 text-[13px] text-muted-foreground">
           <CfValue def={def} value={value} />
-          <span className="ml-auto font-mono text-[11px]">= formula</span>
+          <span className="ml-auto font-mono text-xs">= formula</span>
         </div>
       );
     default:
@@ -269,7 +269,7 @@ export function CfForm({
             onChange={v => onChange({ ...values, [def.key]: v })}
           />
           {def.helpText && (
-            <div className="mt-1 text-[11.5px] text-muted-foreground">
+            <div className="mt-1 text-xs text-muted-foreground">
               {def.helpText}
             </div>
           )}

@@ -180,7 +180,7 @@ export default function Tasks() {
           placeholder="Task, WBS or location…"
           aria-label="Search tasks"
         />
-        <span className="num text-[11px] text-muted-foreground">
+        <span className="num text-xs text-muted-foreground">
           {pg.rows.length} rows
         </span>
         <SavedViewsBar view={pg.view} flatOnly />
@@ -194,7 +194,7 @@ export default function Tasks() {
           <span className="num text-[12.5px] font-semibold">
             {pg.checked.size} row{pg.checked.size === 1 ? "" : "s"} checked
           </span>
-          <span className="num text-[11.5px] text-white/70">
+          <span className="num text-xs text-white/70">
             · {pg.selectionRollup.leafIds.length} detail task
             {pg.selectionRollup.leafIds.length === 1 ? "" : "s"}
           </span>
@@ -517,7 +517,7 @@ export default function Tasks() {
                               : ""
                           }
                         >
-                          <span className="num text-[11px]">
+                          <span className="num text-xs">
                             {t.constraintType.toUpperCase()}
                             {t.constraintDate
                               ? ` · ${fmtDateShort(t.constraintDate)}`
@@ -525,7 +525,7 @@ export default function Tasks() {
                           </span>
                         </td>
                         <td
-                          className="max-w-44 text-[11px]"
+                          className="max-w-44 text-xs"
                           title={predecessors
                             .map(
                               d =>

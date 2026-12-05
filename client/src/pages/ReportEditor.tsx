@@ -525,7 +525,7 @@ function Builder({ report }: { report?: RouterOutputs["reports"]["get"] }) {
               </div>
             )}
             {config.output === "line" && (
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Group by a date field. With no date selected, the source's first
                 date field is used.
               </p>

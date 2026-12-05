@@ -165,7 +165,7 @@ export function TaskForm({
         <Field label="WBS">
           <div className="num flex h-9 items-center">
             {data.task.wbs ?? "—"}
-            <span className="ml-2 text-[11px] text-muted-foreground">
+            <span className="ml-2 text-xs text-muted-foreground">
               Computed from the task tree
             </span>
           </div>
@@ -368,7 +368,7 @@ export function TaskForm({
                 disabled={!canProgress || summary}
               />
             </Field>
-            <p className="text-[11px] text-muted-foreground sm:col-span-2">
+            <p className="text-xs text-muted-foreground sm:col-span-2">
               Approved daily reports post erected quantities. Tonnage / Pieces
               progress methods calculate % complete from these quantities.
             </p>

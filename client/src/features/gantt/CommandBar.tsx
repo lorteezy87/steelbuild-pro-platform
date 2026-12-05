@@ -7,13 +7,20 @@ import {
 import { fmtDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
   CalendarClock,
+  ChevronDown,
   CornerDownRight,
   Percent,
+  SlidersHorizontal,
   Trash2,
   X,
 } from "lucide-react";
-import type { ComponentProps, ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 import {
   SCHEDULE_FILTERS,
   type ScheduleFilter,
@@ -22,6 +29,46 @@ import {
 
 /** Buttons in the bar are compact with a mouse and full tap height on a touch screen. */
 export const TOOL_HEIGHT = "h-8 [@media(pointer:coarse)]:h-11";
+
+/**
+ * The schedule's tool bar. On a desk it is always open. On a phone its thirty-odd buttons would fill
+ * the first screen and push the schedule out of sight, so it sits behind one "Schedule tools" button.
+ */
+export function ToolbarShell({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mb-2">
+      <Button
+        type="button"
+        variant="outline"
+        aria-expanded={open}
+        aria-controls="schedule-tools"
+        onClick={() => setOpen(value => !value)}
+        className="h-11 w-full justify-between md:hidden"
+      >
+        <span className="inline-flex items-center gap-2">
+          <SlidersHorizontal className="size-4" aria-hidden />
+          Schedule tools
+        </span>
+        <ChevronDown
+          aria-hidden
+          className={cn("size-4", open && "rotate-180")}
+        />
+      </Button>
+      <div
+        id="schedule-tools"
+        role="toolbar"
+        aria-label="Schedule tools"
+        className={cn(
+          "flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-[var(--ks-rule)] bg-[var(--ks-surface)] px-2 py-1.5 md:flex",
+          open ? "mt-2 flex" : "hidden"
+        )}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
 
 /** One labeled cluster of the command bar: Add, Edit, View, Show, Data. */
 export function BarGroup({
@@ -42,15 +89,13 @@ export function BarGroup({
         className
       )}
     >
-      <span className="label-caps mr-1 hidden text-[11px] xl:inline">
-        {label}
-      </span>
+      <span className="label-caps mr-1 hidden text-xs xl:inline">{label}</span>
       {children}
     </div>
   );
 }
 
-/** Square icon button. The label is its accessible name and its hover title. */
+/** Square icon button. The label is its accessible name and its tooltip, on hover and on keyboard focus. */
 export function IconTool({
   label,
   shortcut,
@@ -66,24 +111,36 @@ export function IconTool({
   danger?: boolean;
 } & Omit<ComponentProps<typeof Button>, "aria-label" | "title">) {
   return (
-    <Button
-      type="button"
-      size="sm"
-      variant={pressed ? "secondary" : "outline"}
-      aria-label={label}
-      aria-pressed={pressed}
-      title={shortcut ? `${label} (${shortcut})` : label}
-      className={cn(
-        TOOL_HEIGHT,
-        "w-8 px-0 [@media(pointer:coarse)]:w-11",
-        danger &&
-          "text-[var(--ks-red-strong)] hover:border-[var(--ks-red-strong)] hover:bg-[var(--ks-red-soft)]",
-        className
-      )}
-      {...props}
-    >
-      {children}
-    </Button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          type="button"
+          size="sm"
+          variant={pressed ? "secondary" : "outline"}
+          aria-label={label}
+          aria-pressed={pressed}
+          aria-keyshortcuts={shortcut?.replace("Ctrl", "Control")}
+          className={cn(
+            TOOL_HEIGHT,
+            "w-8 px-0 [@media(pointer:coarse)]:w-11",
+            danger &&
+              "text-[var(--ks-red-strong)] hover:border-[var(--ks-red-strong)] hover:bg-[var(--ks-red-soft)]",
+            className
+          )}
+          {...props}
+        >
+          {children}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" sideOffset={4}>
+        {label}
+        {shortcut && (
+          <kbd className="ml-2 rounded border border-white/25 px-1 font-mono text-xs">
+            {shortcut}
+          </kbd>
+        )}
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -131,7 +188,7 @@ function Stat({
 }) {
   const body = (
     <>
-      <span className="label-caps block text-[11px]">{label}</span>
+      <span className="label-caps block text-xs">{label}</span>
       <span
         className={cn(
           "num block text-[15px] font-semibold leading-tight text-[var(--ks-ink)]",

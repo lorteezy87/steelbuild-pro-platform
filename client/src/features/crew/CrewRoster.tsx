@@ -31,7 +31,7 @@ function DayCell({ day, strong }: { day: RosterDay; strong?: boolean }) {
         {day.total}
       </div>
       {notes.length ? (
-        <div className="text-[11px] leading-tight text-muted-foreground">
+        <div className="text-xs leading-tight text-muted-foreground">
           {notes.join(", ")}
         </div>
       ) : null}
@@ -308,7 +308,7 @@ export function CrewRoster() {
                     className={`text-center ${day === today ? "text-[var(--ks-orange)]" : ""}`}
                   >
                     <div>{dow(day)}</div>
-                    <div className="text-[11px] font-normal text-muted-foreground">
+                    <div className="text-xs font-normal text-muted-foreground">
                       {monthDay(day)}
                     </div>
                   </th>

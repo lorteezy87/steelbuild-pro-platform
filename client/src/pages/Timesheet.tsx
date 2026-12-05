@@ -1,3 +1,4 @@
+import { confirmAction } from "@/components/ks/confirmAction";
 import { ErrorState, Loading, PageHeader } from "@/components/ks/Layout";
 import { TimesheetEditor } from "@/features/time/TimesheetEditor";
 import { WeekPicker } from "@/features/time/shared";
@@ -31,9 +32,17 @@ export default function Timesheet() {
     window.addEventListener("beforeunload", prevent);
     return () => window.removeEventListener("beforeunload", prevent);
   }, [dirty]);
-  function changeWeek(value: string) {
+  async function changeWeek(value: string) {
     if (value === start || busy) return;
-    if (dirty && !window.confirm("Discard unsaved timesheet changes?")) return;
+    if (
+      dirty &&
+      !(await confirmAction({
+        title: "Discard unsaved timesheet changes?",
+        body: "The hours typed since the last save are lost.",
+        confirmLabel: "Discard changes",
+      }))
+    )
+      return;
     setDirty(false);
     setWeek(value);
   }

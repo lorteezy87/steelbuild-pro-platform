@@ -416,7 +416,7 @@ export default function JobLayout({
                     {moreGroups.map((g, i) => (
                       <DropdownMenuGroup key={g.label}>
                         {i > 0 && <DropdownMenuSeparator />}
-                        <DropdownMenuLabel className="text-[11.5px] text-[var(--ks-muted)]">
+                        <DropdownMenuLabel className="text-xs text-[var(--ks-muted)]">
                           {g.label}
                         </DropdownMenuLabel>
                         {g.tabs.map(t => (
@@ -482,7 +482,7 @@ export default function JobLayout({
               >
                 {t.label}
                 {t.key === "tasks" && counts.delayed > 0 && (
-                  <span className="num rounded-full bg-[var(--ks-red-soft)] px-1.5 text-[11px] font-semibold leading-[18px] text-[var(--ks-red-strong)]">
+                  <span className="num rounded-full bg-[var(--ks-red-soft)] px-1.5 text-xs font-semibold leading-[18px] text-[var(--ks-red-strong)]">
                     {counts.delayed}
                   </span>
                 )}

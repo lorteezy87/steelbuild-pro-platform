@@ -96,7 +96,7 @@ export default function LookaheadPrint({ id }: { id: string }) {
                 </PrintSection>
               </div>
             ))}
-            <p className="ks-print-muted text-[9px]">
+            <p className="ks-print-muted text-xs">
               {data.filterExplanation} RFI holds require log-view permission. No
               financial information included.
             </p>

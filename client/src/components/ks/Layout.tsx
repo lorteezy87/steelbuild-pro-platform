@@ -1,7 +1,14 @@
 import { cn } from "@/lib/utils";
 import { ScrollTabs } from "./ScrollTabs";
 import { AlertTriangle, Loader2 } from "lucide-react";
-import type { ReactNode } from "react";
+import {
+  cloneElement,
+  Fragment,
+  isValidElement,
+  useId,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 
 /** Standard page header: small eyebrow, title, optional subtitle, actions on the right. */
 export function PageHeader({
@@ -238,10 +245,23 @@ export function Field({
   children: ReactNode;
   className?: string;
 }) {
+  // The visible label names the control for a screen reader as well: a single child that has no
+  // name of its own is tied to the label text.
+  const id = useId();
+  const only =
+    isValidElement(children) && children.type !== Fragment
+      ? (children as ReactElement<Record<string, unknown>>)
+      : null;
+  const named =
+    only && !only.props["aria-label"] && !only.props["aria-labelledby"]
+      ? cloneElement(only, { "aria-labelledby": id })
+      : children;
   return (
     <div className={cn("min-w-0", className)}>
-      <div className="label-caps mb-1">{label}</div>
-      <div className="min-w-0 text-[13.5px]">{children}</div>
+      <div id={id} className="label-caps mb-1">
+        {label}
+      </div>
+      <div className="min-w-0 text-[13.5px]">{named}</div>
     </div>
   );
 }

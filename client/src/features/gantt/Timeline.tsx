@@ -78,6 +78,7 @@ export function TimelineRuler({
   visibleDayStart,
   visibleDayEnd,
   today,
+  stickyLeft = 0,
 }: Pick<
   TimelineProps,
   | "first"
@@ -87,7 +88,10 @@ export function TimelineRuler({
   | "visibleDayStart"
   | "visibleDayEnd"
   | "today"
->) {
+> & {
+  /** Width of the task grid pinned over the left of the scroller: month labels stop at its edge, not under it. */
+  stickyLeft?: number;
+}) {
   const segments = rulerSegments(
     first,
     days,
@@ -112,10 +116,14 @@ export function TimelineRuler({
       {spans.map(span => (
         <div
           key={`span-${span.index}`}
-          className="absolute top-0 h-[24px] overflow-hidden border-b border-l border-[var(--ks-rule)]"
+          // Clipped, not scrollable: a scrolling box here would stop the label from sticking to the pane's edge.
+          className="absolute top-0 h-[24px] overflow-clip border-b border-l border-[var(--ks-rule)]"
           style={{ left: span.index * dayWidth, width: span.length * dayWidth }}
         >
-          <span className="sticky left-0 inline-block whitespace-nowrap px-2 pt-[5px] text-[12px] font-semibold leading-none text-[var(--ks-ink)]">
+          <span
+            className="sticky inline-block whitespace-nowrap px-2 pt-[5px] text-[12px] font-semibold leading-none text-[var(--ks-ink)]"
+            style={{ left: stickyLeft }}
+          >
             {span.label}
           </span>
         </div>
@@ -130,7 +138,7 @@ export function TimelineRuler({
           }}
         >
           <div
-            className="num truncate text-[11px] leading-tight text-[var(--ks-ink-2)]"
+            className="num truncate text-xs leading-tight text-[var(--ks-ink-2)]"
             title={
               zoom === "week"
                 ? `Week of ${fmtDate(segment.day, { year: true })}`
@@ -164,8 +172,9 @@ export function TimelineRuler({
           style={{ left: todayX }}
           title={`Today: ${today}`}
         >
-          <span className="absolute -top-3 -translate-x-1/2 rounded-sm bg-[var(--ks-accent)] px-1 text-[9px] font-semibold tracking-wide text-white">
-            TODAY
+          {/* Hangs to the right of the line, so it is whole even when today is the first day shown. */}
+          <span className="absolute -top-3.5 left-0 rounded-sm rounded-bl-none bg-[var(--ks-accent)] px-1 text-xs font-medium leading-4 text-white">
+            Today
           </span>
         </div>
       )}
@@ -424,7 +433,7 @@ export function Timeline(props: TimelineProps) {
                   <text
                     x={labelX}
                     y={labelY}
-                    fontSize="9.5"
+                    fontSize="12"
                     fontWeight="600"
                     fill={picked ? "var(--ks-accent-ink)" : "var(--ks-ink-2)"}
                     stroke="var(--ks-paper)"
@@ -523,7 +532,7 @@ export function Timeline(props: TimelineProps) {
             {!bar ? (
               <button
                 type="button"
-                className="absolute left-4 top-2 text-[11px] italic text-muted-foreground"
+                className="absolute left-4 top-2 text-xs italic text-muted-foreground"
                 onClick={() => props.onOpen(task.id)}
               >
                 Unscheduled — open task
@@ -632,7 +641,7 @@ export function Timeline(props: TimelineProps) {
                     )}
                     {bar.width > 46 && (
                       <span
-                        className="num absolute top-1/2 -translate-y-1/2 text-[10px] font-semibold leading-none"
+                        className="num absolute top-1/2 -translate-y-1/2 text-xs font-semibold leading-none"
                         style={
                           pct >= 50
                             ? { left: 6, color: "#fff" }
@@ -651,7 +660,7 @@ export function Timeline(props: TimelineProps) {
                     (task.plannedTons > 0 || task.erectedTons > 0))) && (
                   <span
                     className={cn(
-                      "pointer-events-none absolute left-full top-1/2 ml-4 max-w-[340px] -translate-y-1/2 truncate whitespace-nowrap text-[11.5px] leading-none",
+                      "pointer-events-none absolute left-full top-1/2 ml-4 max-w-[340px] -translate-y-1/2 truncate whitespace-nowrap text-xs leading-none",
                       summary
                         ? "font-semibold text-[var(--ks-ink)]"
                         : "text-[var(--ks-ink-2)]"
@@ -661,7 +670,7 @@ export function Timeline(props: TimelineProps) {
                     {task.kind === "sequence" &&
                       !summary &&
                       (task.plannedTons > 0 || task.erectedTons > 0) && (
-                        <span className="num ml-2 text-[10.5px] text-muted-foreground">
+                        <span className="num ml-2 text-xs text-muted-foreground">
                           {fmtTons(task.erectedTons)} /{" "}
                           {fmtTons(task.plannedTons)}
                         </span>
@@ -741,7 +750,7 @@ export function Timeline(props: TimelineProps) {
             )}
             {activePreview && (
               <div
-                className="num pointer-events-none absolute z-30 whitespace-nowrap border border-[var(--ks-graphite)] bg-[var(--ks-paper)] px-2 py-0.5 text-[10px]"
+                className="num pointer-events-none absolute z-30 whitespace-nowrap border border-[var(--ks-graphite)] bg-[var(--ks-paper)] px-2 py-0.5 text-xs"
                 style={{ left: Math.max(0, bar?.x ?? 0), top: -15 }}
               >
                 {preview.mode === "progress" ? (

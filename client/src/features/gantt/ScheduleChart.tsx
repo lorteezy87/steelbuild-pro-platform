@@ -192,7 +192,10 @@ export function ScheduleChart({
               className="sticky z-40 shrink-0 bg-[var(--ks-graphite-3)]"
               style={{ left: paneWidth, width: DIVIDER_WIDTH }}
             />
-            <TimelineRuler {...rulerProps} />
+            <TimelineRuler
+              {...rulerProps}
+              stickyLeft={paneWidth + DIVIDER_WIDTH}
+            />
           </div>
           <div className="flex items-start" style={{ width: contentWidth }}>
             <WbsGrid

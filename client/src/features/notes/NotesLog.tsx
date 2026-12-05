@@ -213,12 +213,12 @@ export function NotesLog({
           (note.projectId ? (
             <Link
               href={`/jobs/${note.projectId}/notes`}
-              className="rounded border border-[var(--ks-rule)] px-1.5 py-px text-[11px] text-[var(--ks-ink)] hover:underline"
+              className="rounded border border-[var(--ks-rule)] px-1.5 py-px text-xs text-[var(--ks-ink)] hover:underline"
             >
               {note.projectCode ?? `Job ${note.projectId}`}
             </Link>
           ) : (
-            <span className="rounded border border-[var(--ks-rule)] px-1.5 py-px text-[11px]">
+            <span className="rounded border border-[var(--ks-rule)] px-1.5 py-px text-xs">
               General
             </span>
           ))}

@@ -1,3 +1,4 @@
+import { confirmAction } from "@/components/ks/confirmAction";
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { toast } from "sonner";
@@ -80,11 +81,13 @@ export default function LiftPlannerPage() {
             <Button
               className="min-h-12"
               variant="outline"
-              onClick={() => {
+              onClick={async () => {
                 if (
-                  window.confirm(
-                    "Reset the scratch planner to the fictional demo plan?"
-                  )
+                  await confirmAction({
+                    title: "Reset the scratch planner?",
+                    body: "Everything in the scratch planner is replaced with the fictional demo plan.",
+                    confirmLabel: "Reset planner",
+                  })
                 ) {
                   setData(defaultLiftPlanData());
                   setNotice("");

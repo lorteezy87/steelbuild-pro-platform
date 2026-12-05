@@ -107,7 +107,7 @@ export default function Baselines() {
               )
             )}
           </div>
-          <p className="mt-2 text-[11px] text-muted-foreground">
+          <p className="mt-2 text-xs text-muted-foreground">
             PV planned value · EV earned value · AC actual cost · CPI/SPI
             performance indices · SV/CV variances · EAC estimate at completion.
             Current budget and active baseline dates drive EVA.

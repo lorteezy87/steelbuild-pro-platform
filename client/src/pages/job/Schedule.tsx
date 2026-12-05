@@ -3,7 +3,12 @@ import { TaskDrawer } from "@/features/tasks/TaskDrawer";
 import { MoveToDialog, ShiftDialog } from "@/features/tasks/BulkDialogs";
 import { FullscreenButton } from "@/components/ks/FullscreenButton";
 import { COLUMNS, entryWidth, type GridColumn } from "@/features/gantt/editing";
-import { BarGroup, FilterChips, StatStrip } from "@/features/gantt/CommandBar";
+import {
+  BarGroup,
+  FilterChips,
+  StatStrip,
+  ToolbarShell,
+} from "@/features/gantt/CommandBar";
 import {
   KeyboardShortcuts,
   type RowAction,
@@ -436,11 +441,7 @@ export default function Schedule() {
         onFilter={st.setFilter}
         disabled={!!st.editor.state.draft}
       />
-      <div
-        role="toolbar"
-        aria-label="Schedule tools"
-        className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-[var(--ks-rule)] bg-[var(--ks-surface)] px-2 py-1.5"
-      >
+      <ToolbarShell>
         {st.editable && (
           <AddTools
             addRow={addRow}
@@ -519,7 +520,7 @@ export default function Schedule() {
           <FullscreenButton active={st.fs.active} onToggle={st.fs.toggle} />
           <KeyboardShortcuts />
         </BarGroup>
-      </div>
+      </ToolbarShell>
       <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
         <div className="relative">
           <Search
@@ -545,7 +546,7 @@ export default function Schedule() {
             Parents kept. Reorder is off while filtered.
           </span>
         )}
-        <span className="num ml-auto text-[11.5px] text-muted-foreground">
+        <span className="num ml-auto text-xs text-muted-foreground">
           {st.rows.length} of {st.allTasks?.length ?? 0} rows
         </span>
       </div>
@@ -596,7 +597,7 @@ export default function Schedule() {
             why?.short && whyTask ? `${whyTask.name}: ${why.short}` : undefined
           }
           className={cn(
-            "mb-2 line-clamp-1 h-[30px] overflow-hidden rounded-md border px-3 py-1.5 text-[12.5px] leading-[16px]",
+            "mb-2 line-clamp-2 min-h-[30px] overflow-hidden rounded-md border px-3 py-1.5 text-[12.5px] leading-[16px] md:line-clamp-1 md:h-[30px]",
             why?.level === "late"
               ? "border-[var(--ks-red-strong)]/40 bg-[var(--ks-red-strong)]/5"
               : "border-[var(--ks-rule)] bg-[var(--ks-rule-soft)]"

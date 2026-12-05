@@ -1,5 +1,5 @@
 import { usePlanModules } from "@/lib/plan";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { Shield, ChevronRight } from "lucide-react";
 import {
   PageHeader,
@@ -139,6 +139,8 @@ export default function AdminLayout({
     s => s.key !== "integrations" || onPlan("integrations")
   );
   const current = sections.find(s => s.key === key);
+  const groups = Array.from(new Set(sections.map(s => s.group)));
+  const [, navigate] = useLocation();
   if (isLoading) return <Loading />;
   if (error) return <ErrorState error={error} />;
   if (!isAdmin)
@@ -162,7 +164,28 @@ export default function AdminLayout({
           aria-label="Administration sections"
           className="shrink-0 border-b border-[var(--ks-rule)] bg-[var(--ks-paper)] p-3 md:w-52 md:border-b-0 md:border-r"
         >
-          <div className="flex flex-wrap gap-1 md:block">
+          {/* Phone: one pick list, so the section's own content starts on the first screen. */}
+          <label className="block md:hidden">
+            <span className="label-caps mb-1 block">Section</span>
+            <select
+              value={key}
+              onChange={event => navigate(`/admin/${event.target.value}`)}
+              className="h-11 w-full rounded-md border border-[var(--ks-rule)] bg-[var(--ks-paper)] px-3 text-sm"
+            >
+              {groups.map(group => (
+                <optgroup key={group} label={group}>
+                  {sections
+                    .filter(s => s.group === group)
+                    .map(s => (
+                      <option key={s.key} value={s.key}>
+                        {s.label}
+                      </option>
+                    ))}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+          <div className="hidden md:block">
             {sections.map((s, i) => (
               <div key={s.key}>
                 {(i === 0 || sections[i - 1].group !== s.group) && (

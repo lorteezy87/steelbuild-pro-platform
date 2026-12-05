@@ -166,7 +166,7 @@ export function FilterBuilder({
         <Plus className="size-3" />
         Add filter
       </Button>
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         All filters must match. Dates accept today, tomorrow, today+N, today-N
         and week/month start/end tokens.
       </p>

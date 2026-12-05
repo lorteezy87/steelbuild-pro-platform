@@ -234,7 +234,7 @@ export default function DailyReportPrint({ id }: { id: string }) {
                         alt={photo.name}
                         className="h-36 w-full border border-neutral-300 object-contain"
                       />
-                      <figcaption className="mt-1 text-[10px]">
+                      <figcaption className="mt-1 text-xs">
                         {photo.name} · Rev {photo.currentRevision}
                       </figcaption>
                     </figure>

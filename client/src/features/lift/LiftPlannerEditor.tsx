@@ -471,7 +471,7 @@ export default function LiftPlannerEditor({
                   key={label}
                   className={fs.active && index > 4 ? "hidden" : ""}
                 >
-                  <div className="text-[10px] uppercase tracking-wide text-[var(--ks-muted)]">
+                  <div className="text-xs uppercase tracking-wide text-[var(--ks-muted)]">
                     {label}
                   </div>
                   <div className="num mt-1 text-sm font-semibold">{val}</div>

@@ -127,14 +127,14 @@ export function RowMenu({
               onSelect={() => onAction(item.action, task)}
             >
               {item.label}
-              <span className="ml-auto text-[10px] text-muted-foreground">
+              <span className="ml-auto text-xs text-muted-foreground">
                 {item.shortcut}
               </span>
             </DropdownMenuItem>
           )
         )}
         <DropdownMenuSeparator />
-        <div className="max-w-64 px-2 py-1 text-[10px] text-muted-foreground">
+        <div className="max-w-64 px-2 py-1 text-xs text-muted-foreground">
           Moves carry children. Summary dates and progress roll up.
         </div>
       </DropdownMenuContent>
@@ -162,14 +162,14 @@ export function RowContext({
               onSelect={() => onAction(item.action, task)}
             >
               {item.label}
-              <span className="ml-auto text-[10px] text-muted-foreground">
+              <span className="ml-auto text-xs text-muted-foreground">
                 {item.shortcut}
               </span>
             </ContextMenuItem>
           )
         )}
         <ContextMenuSeparator />
-        <div className="px-2 py-1 text-[10px] text-muted-foreground">
+        <div className="px-2 py-1 text-xs text-muted-foreground">
           Shift+F: full screen
         </div>
       </ContextMenuContent>

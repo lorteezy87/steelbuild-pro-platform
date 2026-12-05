@@ -109,11 +109,11 @@ export function WorkloadGrid({
                         >
                           <div className="font-semibold">
                             {fmtNum(hours, 1)}{" "}
-                            <span className="font-normal text-[11px]">
+                            <span className="font-normal text-xs">
                               / {fmtNum(person.capacity[i], 1)} h
                             </span>
                           </div>
-                          <div className="text-[10px]">
+                          <div className="text-xs">
                             {person.capacity[i] === 0 && hours > 0
                               ? "No capacity"
                               : `${person.utilization[i]}%`}
@@ -291,9 +291,7 @@ export function WorkloadGrid({
                           )}
                         >
                           {days ? `${fmtNum(days)} d` : "—"}
-                          {conflict && (
-                            <div className="text-[10px]">Conflict</div>
-                          )}
+                          {conflict && <div className="text-xs">Conflict</div>}
                         </td>
                       );
                     })}

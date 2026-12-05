@@ -61,7 +61,7 @@ function GateStrip({ gates }: { gates: ReleaseGates }) {
         <span
           key={key}
           title={`${RELEASE_GATES[key]}: ${GATE_STATES[gates[key]]}`}
-          className={`num rounded px-1.5 py-0.5 text-[11px] font-semibold ${GATE_TONE[gates[key]]}`}
+          className={`num rounded px-1.5 py-0.5 text-xs font-semibold ${GATE_TONE[gates[key]]}`}
         >
           {RELEASE_GATE_SHORT[key]}
           <span className="sr-only">

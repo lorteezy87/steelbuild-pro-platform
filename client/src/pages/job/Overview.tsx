@@ -263,7 +263,7 @@ export default function Overview() {
                             ) : loads.length ? (
                               <>
                                 <DeliveryRiskBadge value={risk} />
-                                <span className="num ml-2 text-[11px]">
+                                <span className="num ml-2 text-xs">
                                   {loads.length}
                                 </span>
                               </>

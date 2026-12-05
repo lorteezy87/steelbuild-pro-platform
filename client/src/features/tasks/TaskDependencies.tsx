@@ -68,7 +68,7 @@ function DependencyRow({
           </Link>
         )}
         {!link.restricted && link.projectId !== projectId && (
-          <div className="text-[11px] text-muted-foreground">
+          <div className="text-xs text-muted-foreground">
             Job #{link.projectId}
           </div>
         )}

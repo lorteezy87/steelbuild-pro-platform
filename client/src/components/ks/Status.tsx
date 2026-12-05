@@ -166,6 +166,9 @@ export const costTone = (h: string | null | undefined): Tone =>
         ? "green"
         : "gray";
 
+/** Health states that are not a finding: the job has not started, or has nothing to measure yet. */
+const QUIET_HEALTH = new Set(["not_active", "future"]);
+
 export function ScheduleHealth({
   value,
   className,
@@ -175,6 +178,15 @@ export function ScheduleHealth({
 }) {
   if (!value) return <span className="text-muted-foreground">—</span>;
   const label = SCHEDULE_HEALTH[value as keyof typeof SCHEDULE_HEALTH] ?? value;
+  // Nothing to act on yet: plain text, so the pills left in a column are the ones worth reading.
+  if (QUIET_HEALTH.has(value))
+    return (
+      <span
+        className={cn("whitespace-nowrap text-muted-foreground", className)}
+      >
+        {label}
+      </span>
+    );
   return (
     <Pill tone={scheduleTone(value)} dot className={className}>
       {label}
@@ -191,6 +203,14 @@ export function CostHealth({
 }) {
   if (!value) return <span className="text-muted-foreground">—</span>;
   const label = COST_HEALTH[value as keyof typeof COST_HEALTH] ?? value;
+  if (QUIET_HEALTH.has(value))
+    return (
+      <span
+        className={cn("whitespace-nowrap text-muted-foreground", className)}
+      >
+        {label}
+      </span>
+    );
   return (
     <Pill tone={costTone(value)} dot className={className}>
       {label}

@@ -1,3 +1,4 @@
+import { confirmAction } from "@/components/ks/confirmAction";
 import { DateInput } from "@/components/ks/Controls";
 import { ErrorState, Field, Kpi, Loading, Panel } from "@/components/ks/Layout";
 import { Button } from "@/components/ui/button";
@@ -279,7 +280,15 @@ export function ManpowerBoard() {
         : (await saveNow())
           ? null
           : "The last changes could not be saved. Move on without them?";
-      if (question && !window.confirm(question)) return;
+      if (
+        question &&
+        !(await confirmAction({
+          title: "Move on with unsaved numbers?",
+          body: question,
+          confirmLabel: "Move on without saving",
+        }))
+      )
+        return;
     }
     setDraft(new Map());
     setInvalid(new Set());
@@ -491,7 +500,9 @@ export function ManpowerBoard() {
         ) : (
           <span className="flex flex-wrap items-center gap-2">
             <CircleCheck className="size-4 text-[var(--ks-green)]" />
-            <b>Everything on this screen is saved.</b>
+            <span className="font-semibold">
+              Everything on this screen is saved.
+            </span>
             <span className="text-muted-foreground">
               Numbers save by themselves as you type
               {savedAt
@@ -673,7 +684,7 @@ export function ManpowerBoard() {
                       className={`px-1 text-center ${c.day === today ? "font-semibold text-[var(--ks-ink)]" : ""} ${c.work ? "" : "bg-[var(--ks-gray-soft)]"}`}
                     >
                       <div>{dow(c.day)}</div>
-                      <div className="num text-[11px] font-normal">
+                      <div className="num text-xs font-normal">
                         {monthDay(c.day)}
                       </div>
                     </th>
@@ -703,7 +714,7 @@ export function ManpowerBoard() {
                       >
                         {d.available}
                         {d.out > 0 && (
-                          <div className="text-[10.5px] font-normal text-muted-foreground">
+                          <div className="text-xs font-normal text-muted-foreground">
                             {d.out} out
                           </div>
                         )}
@@ -763,7 +774,7 @@ export function ManpowerBoard() {
                           />
                           {worked !== undefined && (
                             <div
-                              className="num text-[10.5px] text-[var(--ks-blue)]"
+                              className="num text-xs text-[var(--ks-blue)]"
                               title="People with recorded hours on this job that day"
                             >
                               {worked} with hours
@@ -849,7 +860,7 @@ export function ManpowerBoard() {
                       >
                         {d.short ? `${d.remaining}` : d.remaining}
                         {d.short && (
-                          <div className="text-[10.5px] font-medium">short</div>
+                          <div className="text-xs font-medium">short</div>
                         )}
                       </td>
                     );

@@ -376,7 +376,7 @@ function FramingPanel({ v }: { v: ViewerCtx }) {
       aria-pressed={show === k}
       onClick={() => v.setState({ show: k })}
       className={cn(
-        "rounded-[3px] border px-2 py-0.5 text-[11px] font-medium",
+        "rounded-[3px] border px-2 py-0.5 text-xs font-medium",
         show === k
           ? "border-[var(--ks-accent)] bg-[var(--ks-accent-soft)]"
           : "border-[var(--ks-rule)] bg-[var(--ks-paper)]"
@@ -598,7 +598,7 @@ function FramingPanel({ v }: { v: ViewerCtx }) {
                 >
                   {MD.pieceName(p)}
                 </span>
-                <span className="num whitespace-nowrap text-[11px] text-muted-foreground">
+                <span className="num whitespace-nowrap text-xs text-muted-foreground">
                   {lenText(p.len)}
                   {w
                     ? " · " +

@@ -180,7 +180,7 @@ export default function Activity() {
                 key={e.id}
                 className="flex gap-3 border-b border-[var(--ks-rule)] px-4 py-3 last:border-0"
               >
-                <div className="flex size-8 shrink-0 items-center justify-center rounded-[3px] bg-[var(--ks-graphite)] text-[11px] font-semibold text-white">
+                <div className="flex size-8 shrink-0 items-center justify-center rounded-[3px] bg-[var(--ks-graphite)] text-xs font-semibold text-white">
                   {initials(e.userName ?? "System")}
                 </div>
                 <div className="min-w-0 flex-1">
@@ -193,7 +193,7 @@ export default function Activity() {
                       {e.action.replaceAll("_", " ")}
                     </span>
                     <time
-                      className="num ml-auto text-[11px] text-muted-foreground"
+                      className="num ml-auto text-xs text-muted-foreground"
                       title={fmtDateTime(e.createdAt)}
                     >
                       {fmtAgo(e.createdAt)}
@@ -205,7 +205,7 @@ export default function Activity() {
                   >
                     {e.summary}
                   </Link>
-                  <div className="num mt-1 text-[10px] text-muted-foreground">
+                  <div className="num mt-1 text-xs text-muted-foreground">
                     {fmtDateTime(e.createdAt)} · record {e.entityId}
                   </div>
                 </div>

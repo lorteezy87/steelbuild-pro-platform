@@ -1,3 +1,4 @@
+import { confirmAction } from "@/components/ks/confirmAction";
 import { ErrorState, Kpi, Loading, Panel } from "@/components/ks/Layout";
 import { Button } from "@/components/ui/button";
 import { WeekPicker } from "@/features/time/shared";
@@ -438,7 +439,15 @@ export function CrewHours() {
         : (await saveNow())
           ? null
           : "The last changes could not be saved. Leave this week without them?";
-      if (question && !window.confirm(question)) return;
+      if (
+        question &&
+        !(await confirmAction({
+          title: "Leave this week with unsaved hours?",
+          body: question,
+          confirmLabel: "Leave without saving",
+        }))
+      )
+        return;
     }
     setPicked(value);
   }
@@ -603,7 +612,9 @@ export function CrewHours() {
         ) : (
           <span className="flex flex-wrap items-center gap-2">
             <CircleCheck className="size-4 text-[var(--ks-green)]" />
-            <b>Everything on this screen is saved.</b>
+            <span className="font-semibold">
+              Everything on this screen is saved.
+            </span>
             <span className="text-muted-foreground">
               Hours and crew save by themselves as you type
               {status.kind === "saved"
@@ -719,7 +730,7 @@ export function CrewHours() {
                         >
                           {dow(day)} {monthDay(day)}
                         </div>
-                        <div className="mt-0.5 flex justify-center gap-1 text-[10.5px] font-normal">
+                        <div className="mt-0.5 flex justify-center gap-1 text-xs font-normal">
                           <span className="w-11 text-center">Reg</span>
                           <span className="w-11 text-center">OT</span>
                         </div>
@@ -798,7 +809,7 @@ export function CrewHours() {
                               </div>
                               {other && (
                                 <div
-                                  className="num mt-0.5 text-[11px] text-[var(--ks-blue)]"
+                                  className="num mt-0.5 text-xs text-[var(--ks-blue)]"
                                   title={`Already recorded from: ${Array.from(other.sources).join(", ")}. Not editable here.`}
                                 >
                                   + {other.hours} h{" "}
@@ -806,7 +817,7 @@ export function CrewHours() {
                                 </div>
                               )}
                               {over && (
-                                <div className="num mt-0.5 text-[11px] font-medium text-[var(--ks-red)]">
+                                <div className="num mt-0.5 text-xs font-medium text-[var(--ks-red)]">
                                   {view.dayTotal.get(`${row.userId}:${di}`)} h
                                   in the day
                                 </div>
@@ -831,15 +842,17 @@ export function CrewHours() {
                               className="size-7"
                               aria-label={`Remove ${person?.name ?? "worker"} from ${job?.name ?? "this job"} this week`}
                               title="Take this worker off this job for the week"
-                              onClick={() => {
+                              onClick={async () => {
                                 const hours = round2(
                                   total(row.st) + total(row.ot)
                                 );
                                 if (
                                   hours > 0 &&
-                                  !window.confirm(
-                                    `Remove ${person?.name ?? "this worker"}'s ${hours} hours on ${job?.name ?? "this job"} for the week? The removal is recorded in the history.`
-                                  )
+                                  !(await confirmAction({
+                                    title: `Remove ${person?.name ?? "this worker"} from ${job?.name ?? "this job"}?`,
+                                    body: `Their ${hours} hours on this job this week are removed. The removal is recorded in the history.`,
+                                    confirmLabel: "Remove hours",
+                                  }))
                                 )
                                   return;
                                 setRows(current =>

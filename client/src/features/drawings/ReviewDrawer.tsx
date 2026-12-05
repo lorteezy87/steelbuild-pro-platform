@@ -779,9 +779,7 @@ function FindingCard({
             </Button>
           )}
           {f.status === "open" && !f.rfi && (
-            <span className="text-[11.5px] text-muted-foreground">
-              {blocker}
-            </span>
+            <span className="text-xs text-muted-foreground">{blocker}</span>
           )}
         </div>
       </div>

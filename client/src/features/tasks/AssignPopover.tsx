@@ -157,7 +157,7 @@ function AllocInput({
     <span className="flex items-center gap-0.5">
       <input
         aria-label={label}
-        className="num h-6 w-12 rounded border border-[var(--ks-rule)] bg-[var(--ks-paper)] px-1 text-right text-[11.5px]"
+        className="num h-6 w-12 rounded border border-[var(--ks-rule)] bg-[var(--ks-paper)] px-1 text-right text-xs"
         inputMode="numeric"
         value={draft}
         disabled={disabled}
@@ -170,7 +170,7 @@ function AllocInput({
           }
         }}
       />
-      <span className="text-[10.5px] text-muted-foreground">%</span>
+      <span className="text-xs text-muted-foreground">%</span>
     </span>
   );
 }
@@ -261,7 +261,7 @@ export function AssignPopover({
       />
     ) : (
       <span
-        className="num text-[10.5px] text-muted-foreground"
+        className="num text-xs text-muted-foreground"
         title={`On ${n} of ${total} tasks — click to add to the rest`}
       >
         {n}/{total}
@@ -284,7 +284,7 @@ export function AssignPopover({
             {title}
           </div>
           {!single && (
-            <div className="text-[11px] text-muted-foreground">
+            <div className="text-xs text-muted-foreground">
               Applies to {total} detail task{total === 1 ? "" : "s"}. Workload
               counts detail tasks only.
             </div>
@@ -319,7 +319,7 @@ export function AssignPopover({
                     />
                   ) : (
                     <span
-                      className="num text-[10.5px] text-muted-foreground"
+                      className="num text-xs text-muted-foreground"
                       title={`On ${item.count} of ${total} tasks`}
                     >
                       {item.count}/{total}
@@ -344,7 +344,7 @@ export function AssignPopover({
         )}
         <Command>
           <CommandInput placeholder="Search people, roles, equipment, companies…" />
-          <div className="flex items-center gap-2 border-b border-[var(--ks-rule)] px-3 py-1.5 text-[11px] text-muted-foreground">
+          <div className="flex items-center gap-2 border-b border-[var(--ks-rule)] px-3 py-1.5 text-xs text-muted-foreground">
             New assignments at
             <AllocInput
               label="Allocation for new assignments"
@@ -371,7 +371,7 @@ export function AssignPopover({
                     >
                       <User className="size-3.5 text-muted-foreground" />
                       <span className="flex-1 truncate">{name}</span>
-                      <span className="truncate text-[10.5px] text-muted-foreground">
+                      <span className="truncate text-xs text-muted-foreground">
                         {roleName(u.jobRoleId)}
                       </span>
                       {status(match)}
@@ -421,7 +421,7 @@ export function AssignPopover({
                     >
                       <Truck className="size-3.5 text-muted-foreground" />
                       <span className="flex-1 truncate">{e.name}</span>
-                      <span className="truncate text-[10.5px] text-muted-foreground">
+                      <span className="truncate text-xs text-muted-foreground">
                         {e.capacity ?? e.type}
                       </span>
                       {status(match)}
@@ -448,7 +448,7 @@ export function AssignPopover({
                     >
                       <Building2 className="size-3.5 text-muted-foreground" />
                       <span className="flex-1 truncate">{c.name}</span>
-                      <span className="truncate text-[10.5px] text-muted-foreground">
+                      <span className="truncate text-xs text-muted-foreground">
                         {kind}
                       </span>
                       {status(match)}
@@ -464,7 +464,7 @@ export function AssignPopover({
             <Button
               size="sm"
               variant="ghost"
-              className="h-7 text-[11.5px] text-[var(--ks-red-strong)]"
+              className="h-7 text-xs text-[var(--ks-red-strong)]"
               disabled={busy}
               onClick={() =>
                 void ops.assign(taskIds, "replace", [], "all resources")
@@ -538,7 +538,7 @@ export function AssignCell({
   if (!editable)
     return (
       <span
-        className={cn("block truncate text-[11px]", className)}
+        className={cn("block truncate text-xs", className)}
         title={tip || undefined}
       >
         {body}
@@ -549,7 +549,7 @@ export function AssignCell({
       <button
         type="button"
         className={cn(
-          "block w-full min-w-0 rounded px-1 py-0.5 text-left text-[11px] hover:bg-[var(--ks-accent-soft)] focus-visible:outline-2 focus-visible:outline-[var(--ks-accent)]",
+          "block w-full min-w-0 rounded px-1 py-0.5 text-left text-xs hover:bg-[var(--ks-accent-soft)] focus-visible:outline-2 focus-visible:outline-[var(--ks-accent)]",
           className
         )}
         title={

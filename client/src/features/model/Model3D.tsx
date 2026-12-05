@@ -485,7 +485,7 @@ export function Model3D({
           <span
             role="status"
             data-fs-below-bar
-            className="pointer-events-none absolute left-2.5 top-2.5 rounded-md border border-[var(--ks-rule)] bg-[var(--ks-paper)] px-2 py-1 text-[11px] text-muted-foreground"
+            className="pointer-events-none absolute left-2.5 top-2.5 rounded-md border border-[var(--ks-rule)] bg-[var(--ks-paper)] px-2 py-1 text-xs text-muted-foreground"
           >
             3D unavailable on this device · Drawing plan shown; imported
             geometry requires WebGL 2
@@ -640,7 +640,7 @@ export function Model3D({
           )
         )}
       </div>
-      <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+      <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">
         <span>
           {view === "3d"
             ? "Drag to orbit · Right-drag to pan · Scroll to zoom · Double-click to focus"

@@ -138,14 +138,15 @@ describe("Schedule bulk bar", () => {
 });
 
 describe("Schedule icon buttons", () => {
-  it("carry a name, the shortcut in the hover title, and the pressed state", () => {
+  it("carry a name, the shortcut, and the pressed state", () => {
     render(
       <IconTool label="Duplicate" shortcut="Ctrl+D" pressed>
         x
       </IconTool>
     );
     const button = screen.getByRole("button", { name: "Duplicate" });
-    expect(button.getAttribute("title")).toBe("Duplicate (Ctrl+D)");
+    expect(button.getAttribute("aria-keyshortcuts")).toBe("Control+D");
+    expect(button.getAttribute("title")).toBeNull();
     expect(button.getAttribute("aria-pressed")).toBe("true");
   });
 });

@@ -94,7 +94,7 @@ export default function Roles() {
                       {r.name}
                     </button>
                     {r.isSystem && (
-                      <div className="text-[9px] font-normal">System role</div>
+                      <div className="text-xs font-normal">System role</div>
                     )}
                   </th>
                 ))}
@@ -239,7 +239,7 @@ function RoleGroup({
         <tr key={p}>
           <td>
             <div>{description}</div>
-            <code className="text-[10px] text-muted-foreground">{p}</code>
+            <code className="text-xs text-muted-foreground">{p}</code>
           </td>
           {roles.map(r => (
             <td key={r.id}>

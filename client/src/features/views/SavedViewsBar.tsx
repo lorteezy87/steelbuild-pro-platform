@@ -280,7 +280,7 @@ export function SavedViewsBar({
         )}
       </div>
       {flatOnly && (
-        <span className="text-[11px] text-muted-foreground">
+        <span className="text-xs text-muted-foreground">
           Tree keeps WBS order; sort and group in flat mode.
         </span>
       )}

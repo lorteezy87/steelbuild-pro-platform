@@ -330,14 +330,14 @@ function TimeQueue({ approved }: { approved: boolean }) {
                             <td>
                               <EntryState state={row.state} />
                               {!approved && (
-                                <div className="mt-1 max-w-56 text-[10px] text-muted-foreground">
+                                <div className="mt-1 max-w-56 text-xs text-muted-foreground">
                                   {row.awaitingApprovers.length
                                     ? `Awaiting: ${row.awaitingApprovers.map(user => user.name).join(", ")}`
                                     : "Awaiting: any eligible time approver"}
                                 </div>
                               )}
                               {!(approved ? row.canInvoice : row.canDecide) && (
-                                <div className="text-[10px] text-muted-foreground">
+                                <div className="text-xs text-muted-foreground">
                                   {approved
                                     ? "No financial access"
                                     : row.locked
@@ -545,7 +545,7 @@ function ExpenseQueue({ approved }: { approved: boolean }) {
                   <td>
                     <EntryState state={row.e.state} />
                     {!eligible.includes(row.e.id) && (
-                      <div className="text-[10px] text-muted-foreground">
+                      <div className="text-xs text-muted-foreground">
                         Own expense
                       </div>
                     )}

@@ -13,7 +13,7 @@ export function ScheduleLegend({
   return (
     <>
       <div
-        className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10.5px] text-muted-foreground"
+        className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground"
         aria-label="Schedule legend"
       >
         <span className="flex items-center gap-1.5">
@@ -55,7 +55,7 @@ export function ScheduleLegend({
               : "Read-only schedule"}
         </span>
       </div>
-      <div className="mt-1 text-[10.5px] text-muted-foreground">
+      <div className="mt-1 text-xs text-muted-foreground">
         Work-calendar duration. Automatic drags set Start No Earlier Than;
         manual drags shift dates. Dragging a summary shifts its unstarted detail
         tasks by whole work days; started tasks keep actual dates.

@@ -181,12 +181,12 @@ export function PrintDocument({
                 {c?.name ?? " "}
               </div>
               {contact && (
-                <div className="mt-0.5 text-[10px] leading-snug text-neutral-700">
+                <div className="mt-0.5 text-xs leading-snug text-neutral-700">
                   {contact}
                 </div>
               )}
               {c?.license && (
-                <div className="text-[10px] text-neutral-700">
+                <div className="text-xs text-neutral-700">
                   License {c.license}
                 </div>
               )}
@@ -206,7 +206,7 @@ export function PrintDocument({
             <div className="mt-2 text-sm font-semibold">{subtitle}</div>
           )}
           {meta.length > 0 && (
-            <dl className="mt-3 grid grid-cols-4 border-l border-t border-neutral-500 text-[11px]">
+            <dl className="mt-3 grid grid-cols-4 border-l border-t border-neutral-500 text-xs">
               {meta.map((m, i) => (
                 <div
                   key={i}
@@ -215,7 +215,7 @@ export function PrintDocument({
                     m.wide && "col-span-2"
                   )}
                 >
-                  <dt className="text-[9px] font-semibold uppercase tracking-wider text-neutral-600">
+                  <dt className="text-xs font-semibold uppercase tracking-wider text-neutral-600">
                     {m.label}
                   </dt>
                   <dd className="mt-0.5 font-medium">{m.value ?? "—"}</dd>
@@ -223,10 +223,10 @@ export function PrintDocument({
               ))}
             </dl>
           )}
-          <div className="ks-print-body mt-4 text-[11px] leading-relaxed">
+          <div className="ks-print-body mt-4 text-xs leading-relaxed">
             {children}
           </div>
-          <footer className="mt-6 flex items-end justify-between gap-4 border-t border-neutral-400 pt-2 text-[9px] text-neutral-600">
+          <footer className="mt-6 flex items-end justify-between gap-4 border-t border-neutral-400 pt-2 text-xs text-neutral-600">
             <span>{c?.footerNote}</span>
             <span className="whitespace-nowrap">
               Printed {fmtDateTime(new Date())}
@@ -269,7 +269,7 @@ export function PrintSignatures({ labels }: { labels: string[] }) {
       {labels.map(l => (
         <div key={l}>
           <div className="h-8 border-b border-neutral-800" />
-          <div className="mt-1 flex justify-between text-[9px] uppercase tracking-wider text-neutral-600">
+          <div className="mt-1 flex justify-between text-xs uppercase tracking-wider text-neutral-600">
             <span>{l}</span>
             <span>Date</span>
           </div>

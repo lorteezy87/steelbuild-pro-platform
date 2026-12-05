@@ -35,7 +35,7 @@ export function ReadinessButton({
       {open ? (
         <span
           className={cn(
-            "num ml-1 rounded-sm px-1 text-[11px]",
+            "num ml-1 rounded-sm px-1 text-xs",
             blocked
               ? "bg-[var(--ks-red-strong)] text-white"
               : "bg-[var(--ks-rule-soft)]"
@@ -91,7 +91,7 @@ export function ColumnPicker({
             {column.label}
           </label>
         ))}
-        <p className="text-[10px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Remembered for your user in this browser.
         </p>
       </PopoverContent>

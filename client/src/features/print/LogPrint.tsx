@@ -185,7 +185,7 @@ export default function LogPrint({ id }: { id: string }) {
                     key={ev.id}
                     className="ks-print-avoid-break border-l-2 border-neutral-300 pl-3"
                   >
-                    <div className="text-[10px] font-semibold">
+                    <div className="text-xs font-semibold">
                       {fmtDateTime(ev.createdAt)} ·{" "}
                       {ev.isAuto ? "Automatic action" : userName || "System"} ·{" "}
                       {ev.fromStateId
@@ -205,7 +205,7 @@ export default function LogPrint({ id }: { id: string }) {
               <ol className="space-y-3">
                 {data.comments.map(c => (
                   <li key={c.id} className="ks-print-avoid-break">
-                    <div className="text-[10px] font-semibold">
+                    <div className="text-xs font-semibold">
                       {c.userName ?? "User"} · {fmtDateTime(c.createdAt)}
                     </div>
                     <p className="whitespace-pre-wrap">{c.body}</p>

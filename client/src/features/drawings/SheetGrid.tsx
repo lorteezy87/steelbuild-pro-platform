@@ -105,7 +105,7 @@ function Thumb({
           onError={() => setFailed(true)}
         />
       ) : (
-        <span className="flex flex-col items-center gap-1 text-[11.5px] text-muted-foreground">
+        <span className="flex flex-col items-center gap-1 text-xs text-muted-foreground">
           <FileStack className="size-6 opacity-60" />
           {!rev
             ? "No drawing yet"
@@ -168,7 +168,7 @@ function Card({
             <span className="num text-[13px] font-semibold">
               {x.sheetNumber}
             </span>
-            <span className="num ml-auto text-[11.5px] text-muted-foreground">
+            <span className="num ml-auto text-xs text-muted-foreground">
               {revLabel(x)}
               {p && ` → ${p.number}`}
             </span>

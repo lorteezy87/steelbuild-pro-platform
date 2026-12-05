@@ -1,3 +1,4 @@
+import { confirmAction } from "@/components/ks/confirmAction";
 import { useState } from "react";
 import type { Lift, LiftPlanData, Obstacle } from "@shared/lift";
 import { defaultLift, newLiftId, MAX_LIFTS, MAX_OBSTACLES } from "@shared/lift";
@@ -165,8 +166,14 @@ export function Inspector({
                   Move down
                 </SmallButton>
                 <SmallButton
-                  onClick={() => {
-                    if (window.confirm(`Delete ${l.name}?`))
+                  onClick={async () => {
+                    if (
+                      await confirmAction({
+                        title: `Delete ${l.name}?`,
+                        body: "The lift comes out of this plan. Nothing is removed from the saved plan until it is saved.",
+                        confirmLabel: "Delete lift",
+                      })
+                    )
                       onChange({
                         ...plan,
                         lifts: plan.lifts.filter(q => q.id !== l.id),
@@ -704,8 +711,14 @@ export function Inspector({
                 )}
               </div>
               <SmallButton
-                onClick={() => {
-                  if (window.confirm(`Remove ${o.label}?`))
+                onClick={async () => {
+                  if (
+                    await confirmAction({
+                      title: `Remove ${o.label}?`,
+                      body: "The obstacle comes out of this plan and its clearance checks stop.",
+                      confirmLabel: "Remove obstacle",
+                    })
+                  )
                     onChange({
                       ...plan,
                       obstacles: plan.obstacles.filter(q => q.id !== o.id),

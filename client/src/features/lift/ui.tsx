@@ -249,7 +249,7 @@ export function LiftSummary({
                   >
                     {l.name}
                     {selected && (
-                      <span className="block text-[10px]">Governing lift</span>
+                      <span className="block text-xs">Governing lift</span>
                     )}
                   </button>
                 </td>

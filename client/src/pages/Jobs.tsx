@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useState } from "react";
 import { CardTable } from "@/components/ks/CardTable";
 import { useLocation } from "wouter";
-import { ArrowDown, ArrowUp, Plus, RefreshCw } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, RefreshCw, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -169,7 +169,7 @@ export default function Jobs() {
                 </Button>
                 <Button size="sm" onClick={() => setCreating(true)}>
                   <Plus className="size-3.5" />
-                  New Job
+                  New job
                 </Button>
               </>
             )}
@@ -210,13 +210,19 @@ export default function Jobs() {
             size="sm"
           />
         </div>
-        <Input
-          aria-label="Search jobs"
-          className="h-8 w-60 bg-[var(--ks-paper)]"
-          placeholder="Search job # or name…"
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-        />
+        <label className="relative block w-full sm:w-64">
+          <span className="sr-only">Search jobs</span>
+          <Search
+            aria-hidden
+            className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+          />
+          <Input
+            className="h-8 w-full bg-[var(--ks-paper)] pl-8"
+            placeholder="Search jobs"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+          />
+        </label>
         <span className="num text-[12px] text-muted-foreground">
           {rows.length} jobs
         </span>
@@ -232,7 +238,7 @@ export default function Jobs() {
           body="Change the filters or create an erection job."
         />
       ) : (
-        <div className="flex-1 overflow-x-auto">
+        <div className="flex-1 overflow-x-auto md:m-4 md:flex-none md:rounded-lg md:border md:border-[var(--ks-rule)] md:bg-[var(--ks-paper)]">
           <CardTable>
             <thead>
               <tr>
@@ -276,7 +282,9 @@ export default function Jobs() {
                     }
                   >
                     <ViewCells ids={columnIds} columns={view.config.columns}>
-                      <td className="num font-medium">{j.code}</td>
+                      <td className="num whitespace-nowrap font-medium">
+                        {j.code}
+                      </td>
                       <td className="min-w-56 font-semibold">{j.name}</td>
                       <td>{j.projectType || "—"}</td>
                       <td>
@@ -296,7 +304,9 @@ export default function Jobs() {
                           ] ?? j.state}
                         </Pill>
                       </td>
-                      <td>{userName(j.managerId)}</td>
+                      <td className="whitespace-nowrap">
+                        {userName(j.managerId)}
+                      </td>
                       <td>{company(j, "gc")}</td>
                       <td>{company(j, "fabricator")}</td>
                       <td className="min-w-28">

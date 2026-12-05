@@ -360,7 +360,7 @@ function Rail({ onNavigate }: { onNavigate?: () => void }) {
       <div className="flex-1 overflow-y-auto px-3 pb-4">
         {nav.map(sec => (
           <div key={sec.section} className="mt-5 first:mt-1">
-            <div className="px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--ks-sidebar-muted)]">
+            <div className="px-2.5 pb-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-[var(--ks-sidebar-muted)]">
               {sec.section}
             </div>
             {sec.items.map(it => {
@@ -394,7 +394,7 @@ function Rail({ onNavigate }: { onNavigate?: () => void }) {
                     {it.label}
                   </span>
                   {it.badge ? (
-                    <span className="num ml-auto min-w-5 rounded-full bg-[var(--ks-brand)] px-1.5 text-center text-[11px] font-semibold leading-[18px] text-[var(--ks-graphite)]">
+                    <span className="num ml-auto min-w-5 rounded-full bg-[var(--ks-brand)] px-1.5 text-center text-xs font-semibold leading-[18px] text-[var(--ks-graphite)]">
                       {it.badge}
                     </span>
                   ) : null}
@@ -404,7 +404,7 @@ function Rail({ onNavigate }: { onNavigate?: () => void }) {
           </div>
         ))}
       </div>
-      <div className="border-t border-[var(--ks-graphite-3)] px-5 py-3 text-[11.5px] text-[var(--ks-sidebar-muted)]">
+      <div className="border-t border-[var(--ks-graphite-3)] px-5 py-3 text-xs text-[var(--ks-sidebar-muted)]">
         Erection only · Fabrication by others
       </div>
     </nav>
@@ -447,7 +447,7 @@ function BottomNav({ onMenu }: { onMenu: () => void }) {
             key={it.href}
             href={it.href}
             className={cn(
-              "relative flex min-h-12 flex-col items-center justify-center gap-0.5 text-[11.5px] font-medium",
+              "relative flex min-h-12 flex-col items-center justify-center gap-0.5 text-xs font-medium",
               active ? "text-[var(--ks-accent-ink)]" : "text-[var(--ks-muted)]"
             )}
           >
@@ -457,7 +457,7 @@ function BottomNav({ onMenu }: { onMenu: () => void }) {
             <span className="[&_svg]:size-5">{it.icon}</span>
             {it.label}
             {it.badge ? (
-              <span className="num absolute right-[22%] top-1.5 min-w-4 rounded-full bg-[var(--ks-red-fill)] px-1 text-center text-[10px] leading-4 text-white">
+              <span className="num absolute right-[22%] top-1.5 min-w-4 rounded-full bg-[var(--ks-red-fill)] px-1 text-center text-xs leading-4 text-white">
                 {it.badge}
               </span>
             ) : null}
@@ -467,7 +467,7 @@ function BottomNav({ onMenu }: { onMenu: () => void }) {
       <button
         type="button"
         onClick={onMenu}
-        className="flex min-h-12 flex-col items-center justify-center gap-0.5 text-[11.5px] font-medium text-[var(--ks-muted)]"
+        className="flex min-h-12 flex-col items-center justify-center gap-0.5 text-xs font-medium text-[var(--ks-muted)]"
       >
         <Menu className="size-5" />
         Menu
@@ -516,7 +516,7 @@ function GlobalSearch() {
         <span className="truncate max-sm:hidden">
           Search jobs, sequences, tasks…
         </span>
-        <kbd className="ml-auto hidden rounded border border-[var(--ks-rule)] bg-[var(--ks-paper)] px-1.5 text-[10.5px] font-medium text-[var(--ks-muted)] sm:block">
+        <kbd className="ml-auto hidden rounded border border-[var(--ks-rule)] bg-[var(--ks-paper)] px-1.5 text-xs font-medium text-[var(--ks-muted)] sm:block">
           Ctrl K
         </kbd>
       </button>
@@ -580,7 +580,7 @@ function GlobalSearch() {
                       <span className="num w-16 text-[12px] text-muted-foreground">
                         {t.projectCode}
                       </span>
-                      <span className="num mr-2 text-[11.5px] text-muted-foreground">
+                      <span className="num mr-2 text-xs text-muted-foreground">
                         {t.wbs}
                       </span>
                       {t.name}
@@ -626,7 +626,7 @@ function NotificationsBell() {
           {n > 0 && (
             <span
               data-notification-badge
-              className="num absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-[var(--ks-red-fill)] px-1 text-center text-[10px] font-semibold leading-4 text-white ring-2 ring-[var(--ks-paper)]"
+              className="num absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-[var(--ks-red-fill)] px-1 text-center text-xs font-semibold leading-4 text-white ring-2 ring-[var(--ks-paper)]"
             >
               {n > 99 ? "99+" : n}
             </span>
@@ -674,7 +674,7 @@ function NotificationsBell() {
                 <span className="truncate text-[13px] font-semibold">
                   {it.title}
                 </span>
-                <span className="num ml-auto shrink-0 text-[10.5px] text-muted-foreground">
+                <span className="num ml-auto shrink-0 text-xs text-muted-foreground">
                   {fmtAgo(it.createdAt)}
                 </span>
               </div>
@@ -715,7 +715,7 @@ function UserMenu() {
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuLabel>
           <div className="truncate text-[13px]">{user?.name}</div>
-          <div className="truncate text-[11.5px] font-normal text-muted-foreground">
+          <div className="truncate text-xs font-normal text-muted-foreground">
             {user?.email}
           </div>
           <div className="label-caps mt-1 capitalize">
@@ -735,7 +735,7 @@ function UserMenu() {
           <CalendarClock className="size-4" /> My timesheet
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuLabel className="text-[11.5px] font-medium text-muted-foreground">
+        <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
           Appearance
         </DropdownMenuLabel>
         <DropdownMenuRadioGroup
@@ -821,7 +821,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       )}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-[var(--ks-rule)] bg-[var(--ks-paper)] px-3 lg:px-6">
+        <header className="ks-touch-bar flex h-14 shrink-0 items-center gap-3 border-b border-[var(--ks-rule)] bg-[var(--ks-paper)] px-3 lg:px-6">
           <button
             type="button"
             className="hidden size-10 items-center justify-center md:flex lg:hidden"
@@ -842,7 +842,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="ml-auto flex shrink-0 items-center gap-1">
             {onPlan("assistant") && <AssistantButton />}
             <QuickToolsButton />
-            <ThemeButton />
+            {/* On a phone the theme is set from the account menu; the bar keeps room for 44px buttons. */}
+            <span className="hidden md:contents">
+              <ThemeButton />
+            </span>
             <Tooltip>
               <TooltipTrigger asChild>
                 <span>

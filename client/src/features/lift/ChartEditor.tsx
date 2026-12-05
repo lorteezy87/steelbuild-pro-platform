@@ -1,3 +1,4 @@
+import { confirmAction } from "@/components/ks/confirmAction";
 import { useState } from "react";
 import { loadChartSchema, demoLoadChart, type LoadChart } from "@shared/lift";
 import { Text, SmallButton } from "./ui";
@@ -212,11 +213,13 @@ export function ChartEditor({
         onChange={notes => onChange({ ...chart, notes })}
       />
       <SmallButton
-        onClick={() => {
+        onClick={async () => {
           if (
-            window.confirm(
-              "Replace this chart with the fictional training chart?"
-            )
+            await confirmAction({
+              title: "Replace this load chart?",
+              body: "The rows entered here are replaced with the fictional training chart.",
+              confirmLabel: "Replace chart",
+            })
           ) {
             onChange(demoLoadChart());
             setError("");

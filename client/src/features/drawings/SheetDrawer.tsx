@@ -313,7 +313,7 @@ export function SheetDrawer({
                 <FileText className="size-4" /> PDF only — open it in the viewer
               </div>
             )}
-            <span className="absolute left-0 top-0 bg-[var(--ks-graphite)] px-1.5 py-0.5 text-[11px] font-medium text-white">
+            <span className="absolute left-0 top-0 bg-[var(--ks-graphite)] px-1.5 py-0.5 text-xs font-medium text-white">
               Rev {shown.number}
               {shown.state === "issued"
                 ? ""
@@ -329,7 +329,7 @@ export function SheetDrawer({
 
         <section>
           <div className="mb-2 flex items-center justify-between">
-            <div className="label-caps text-[11px] text-[var(--ks-ink)]">
+            <div className="label-caps text-xs text-[var(--ks-ink)]">
               Revisions
             </div>
             {reg.canUpload && !pend && (
@@ -398,7 +398,7 @@ export function SheetDrawer({
                             <ExternalLink className="size-3 shrink-0" />
                           </a>
                         ) : (
-                          <span className="text-[11px] text-muted-foreground">
+                          <span className="text-xs text-muted-foreground">
                             Page image only
                           </span>
                         )}
@@ -456,7 +456,7 @@ export function SheetDrawer({
                       <div className="text-muted-foreground">{r.notes}</div>
                     )}
                     {r.source && (
-                      <div className="text-[11px] text-muted-foreground">
+                      <div className="text-xs text-muted-foreground">
                         {r.source}
                         {r.readVia === "ocr"
                           ? " · title block read offline (OCR)"
@@ -580,7 +580,7 @@ export function SheetDrawer({
         </section>
 
         <section>
-          <div className="label-caps mb-2 text-[11px] text-[var(--ks-ink)]">
+          <div className="label-caps mb-2 text-xs text-[var(--ks-ink)]">
             History
           </div>
           {history.data?.length ? (

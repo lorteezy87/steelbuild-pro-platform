@@ -205,7 +205,7 @@ export default function CustomFields() {
                   </td>
                   <td>
                     <button className="font-medium text-left">{f.label}</button>
-                    <code className="block text-[10px] text-muted-foreground">
+                    <code className="block text-xs text-muted-foreground">
                       {f.key}
                     </code>
                   </td>
