@@ -49,6 +49,13 @@ for (let attempt = 0; attempt < 100; attempt++) {
 }
 const db = await mysql.createConnection(config.databaseUrl);
 const rows = async sql => (await db.query(sql))[0];
+/** A report as someone who just opened it: every change names the revision it was based on. */
+const seen = async id => ({
+  id,
+  expectedRevision: (
+    await rows(`SELECT revision FROM daily_reports WHERE id=${Number(id)}`)
+  )[0].revision,
+});
 const launch = async () => {
   context = await chromium.launchPersistentContext(
     path.join(config.root, "browser-profile"),
@@ -152,13 +159,11 @@ try {
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a6wAAAABJRU5ErkJggg==",
     "base64"
   );
-  await page
-    .getByLabel("Offline photos", { exact: true })
-    .setInputFiles({
-      name: "synthetic-field.png",
-      mimeType: "image/png",
-      buffer: png,
-    });
+  await page.getByLabel("Offline photos", { exact: true }).setInputFiles({
+    name: "synthetic-field.png",
+    mimeType: "image/png",
+    buffer: png,
+  });
   await waitText("Photos added to form");
   await page
     .getByRole("button", { name: "Queue for sync", exact: true })
@@ -271,9 +276,9 @@ try {
   };
   await client.production.capture.mutate(captureInput);
   await client.production.capture.mutate(captureInput);
-  await client.daily.submit.mutate({ id: report.id });
+  await client.daily.submit.mutate(await seen(report.id));
   await client.daily.approve.mutate({
-    id: report.id,
+    ...(await seen(report.id)),
     requestId: crypto.randomUUID(),
   });
   let [sequence] = await rows(
@@ -284,7 +289,7 @@ try {
   let financial = await client.financials.summary.query({ projectId: 1 });
   assert.equal(financial.actualErectedTons, 1.254);
   await client.daily.reopen.mutate({
-    id: report.id,
+    ...(await seen(report.id)),
     requestId: crypto.randomUUID(),
   });
   [sequence] = await rows(
@@ -292,9 +297,9 @@ try {
   );
   assert.equal(sequence.erectedTons, 0);
   assert.equal(sequence.erectedPieces, 0);
-  await client.daily.submit.mutate({ id: report.id });
+  await client.daily.submit.mutate(await seen(report.id));
   await client.daily.approve.mutate({
-    id: report.id,
+    ...(await seen(report.id)),
     requestId: crypto.randomUUID(),
   });
   assert.equal(
@@ -308,7 +313,7 @@ try {
     "Real API/storage/auth: 8lb piece + manual1.25t ->1.254t/4pieces; duplicate capture, approval, reversal and reapproval reconcile"
   );
   await client.daily.reopen.mutate({
-    id: report.id,
+    ...(await seen(report.id)),
     requestId: crypto.randomUUID(),
   });
 
@@ -383,9 +388,9 @@ try {
   await page
     .getByRole("button", { name: "Queue for sync", exact: true })
     .click();
-  await client.daily.submit.mutate({ id: report.id });
+  await client.daily.submit.mutate(await seen(report.id));
   await client.daily.approve.mutate({
-    id: report.id,
+    ...(await seen(report.id)),
     requestId: crypto.randomUUID(),
   });
   await page.getByRole("button", { name: "Sync now", exact: true }).click();

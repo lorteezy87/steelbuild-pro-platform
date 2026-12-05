@@ -127,7 +127,7 @@ export const API_RESOURCES: ApiResource[] = [
       permission: "log.edit on the job; bid.manage for global apps",
     },
     delete: "log.edit on the job; bid.manage for global apps.",
-    note: "Use appKey in POST JSON, but app in the GET query. Unknown app keys return 404. state/stateId cannot be changed through PATCH; workflow transitions and bid conversion are not exposed in REST v2. Responsible party: erector|fabricator|detailer|gc|eor|architect|owner|other.",
+    note: "Use appKey in POST JSON, but app in the GET query. Unknown app keys return 404. state/stateId cannot be changed through PATCH; workflow transitions and bid conversion are not exposed in REST v2. PATCH applies only the fields sent, to the item as it stands when the request arrives. Responsible party: erector|fabricator|detailer|gc|eor|architect|owner|other.",
   },
   {
     key: "deliveries",

@@ -314,6 +314,7 @@ try {
       )[0];
       await api.sov.saveApp.mutate({
         payAppId: appId,
+        stamp: (await api.sov.app.query({ payAppId: appId })).app.stamp,
         entries: [
           { sovLineId: lines[0].id, thisPeriod: 25000, stored: 0 },
           { sovLineId: lines[1].id, thisPeriod: 0, stored: 0 },
@@ -350,10 +351,13 @@ try {
         "submitted"
       );
       await assert.rejects(
-        api.sov.saveApp.mutate({
-          payAppId: appId,
-          entries: [{ sovLineId: lines[0].id, thisPeriod: 99999, stored: 0 }],
-        }),
+        api.sov.app.query({ payAppId: appId }).then(({ app }) =>
+          api.sov.saveApp.mutate({
+            payAppId: appId,
+            stamp: app.stamp,
+            entries: [{ sovLineId: lines[0].id, thisPeriod: 99999, stored: 0 }],
+          })
+        ),
         /submitted/,
         "a submitted application must refuse changes"
       );

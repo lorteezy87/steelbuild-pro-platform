@@ -430,7 +430,10 @@ export function createApiV2Router(): Router {
       const a = await authenticate(req, res);
       const id = num(req.params.id);
       const caller = appRouter.createCaller(ctxFor(req, res, a.user));
-      const body = { ...((req.body ?? {}) as Record<string, unknown>), id };
+      const body: Record<string, unknown> = {
+        ...((req.body ?? {}) as Record<string, unknown>),
+        id,
+      };
       let out: unknown;
       switch (req.params.entity) {
         case "jobs":
@@ -440,7 +443,15 @@ export function createApiV2Router(): Router {
           out = await caller.tasks.update(body as never);
           break;
         case "logItems":
-          out = await caller.wf.update(body as never);
+          // REST PATCH sends only the fields it changes and applies them to the item as it stands, as
+          // before. The app's own screens send the stamp from when the item was opened instead.
+          out = await caller.wf.update({
+            ...body,
+            stamp:
+              typeof body.stamp === "string"
+                ? body.stamp
+                : (await caller.wf.get({ id })).item.stamp,
+          } as never);
           break;
         case "deliveries": {
           const d = await db();
