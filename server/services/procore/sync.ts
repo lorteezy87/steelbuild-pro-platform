@@ -186,10 +186,13 @@ export async function sweepProcore() {
     );
 }
 
-/** Remove everything copied from Procore for these jobs. */
-export async function forgetProjects(projectIds: number[]) {
+/** Remove everything copied from Procore for these jobs. Pass the caller's transaction when there is one. */
+export async function forgetProjects(
+  projectIds: number[],
+  within?: Pick<Awaited<ReturnType<typeof db>>, "delete">
+) {
   if (!projectIds.length) return;
-  const d = await db();
+  const d = within ?? (await db());
   await d
     .delete(procoreRecords)
     .where(inArray(procoreRecords.projectId, projectIds));

@@ -132,7 +132,11 @@ export const equipmentBookings = mysqlTable(
     equipmentId: int("equipmentId")
       .notNull()
       .references(() => equipment.id, { onDelete: "restrict" }),
-    projectId: int("projectId").notNull(),
+    projectId: int("projectId")
+      .notNull()
+      .references(() => projects.id, {
+        onDelete: "restrict",
+      }),
     taskId: int("taskId").references(() => tasks.id, {
       onDelete: "set null",
     }),
@@ -161,7 +165,11 @@ export const liftPlans = mysqlTable(
   "lift_plans",
   {
     id: id(),
-    projectId: int("projectId").notNull(),
+    projectId: int("projectId")
+      .notNull()
+      .references(() => projects.id, {
+        onDelete: "restrict",
+      }),
     name: varchar("name", { length: 160 }).notNull(),
     status: varchar("status", { length: 12 }).default("draft").notNull(),
     version: int("version").default(1).notNull(),
@@ -186,7 +194,11 @@ export const modelImports = mysqlTable(
   "model_imports",
   {
     id: id(),
-    projectId: int("projectId").notNull(),
+    projectId: int("projectId")
+      .notNull()
+      .references(() => projects.id, {
+        onDelete: "restrict",
+      }),
     name: varchar("name", { length: 160 }).notNull(),
     format: varchar("format", { length: 8 }).notNull(),
     fileName: varchar("fileName", { length: 255 }).notNull(),
@@ -222,7 +234,11 @@ export const modelImportElements = mysqlTable(
     importId: int("importId")
       .notNull()
       .references(() => modelImports.id, { onDelete: "cascade" }),
-    projectId: int("projectId").notNull(),
+    projectId: int("projectId")
+      .notNull()
+      .references(() => projects.id, {
+        onDelete: "restrict",
+      }),
     guid: varchar("guid", { length: 32 }).notNull(),
     ifcType: varchar("ifcType", { length: 64 }).notNull(),
     name: varchar("name", { length: 255 }),
@@ -313,7 +329,11 @@ export const modelWorkspacePieces = mysqlTable(
   "model_workspace_pieces",
   {
     id: id(),
-    projectId: int("projectId").notNull(),
+    projectId: int("projectId")
+      .notNull()
+      .references(() => projects.id, {
+        onDelete: "restrict",
+      }),
     pieceKey: varchar("pieceKey", { length: 240 }).notNull(),
     state: json("state").notNull(),
   },
@@ -323,7 +343,11 @@ export const modelWorkspaceEvents = mysqlTable(
   "model_workspace_events",
   {
     id: id(),
-    projectId: int("projectId").notNull(),
+    projectId: int("projectId")
+      .notNull()
+      .references(() => projects.id, {
+        onDelete: "restrict",
+      }),
     pieceKey: varchar("pieceKey", { length: 240 }).notNull(),
     event: json("event").notNull(),
   },
@@ -336,7 +360,11 @@ export const modelWorkspaceReceipts = mysqlTable(
   "model_workspace_receipts",
   {
     id: id(),
-    projectId: int("projectId").notNull(),
+    projectId: int("projectId")
+      .notNull()
+      .references(() => projects.id, {
+        onDelete: "restrict",
+      }),
     requestId: varchar("requestId", { length: 36 }).notNull(),
     payloadHash: varchar("payloadHash", { length: 64 }).notNull(),
     version: int("version").notNull(),
@@ -352,7 +380,11 @@ export const tenantInvitations = mysqlTable(
     tokenHash: varchar("tokenHash", { length: 64 }).notNull(),
     email: varchar("email", { length: 320 }).notNull(),
     roleKey: varchar("roleKey", { length: 64 }).notNull(),
-    projectId: int("projectId").notNull(),
+    projectId: int("projectId")
+      .notNull()
+      .references(() => projects.id, {
+        onDelete: "restrict",
+      }),
     status: varchar("status", { length: 16 }).default("pending").notNull(),
     expiresAt: timestamp("expiresAt").notNull(),
     createdBy: int("createdBy").notNull(),
@@ -419,7 +451,9 @@ export const assistantMemories = mysqlTable(
     /** user | job | company */
     scope: varchar("scope", { length: 8 }).notNull(),
     ownerUserId: int("ownerUserId"),
-    projectId: int("projectId"),
+    projectId: int("projectId").references(() => projects.id, {
+      onDelete: "set null",
+    }),
     body: varchar("body", { length: 600 }).notNull(),
     /** stated | confirmed | learned */
     source: varchar("source", { length: 12 }).notNull(),
@@ -551,7 +585,9 @@ export const userNotes = mysqlTable(
   {
     id: id(),
     userId: int("userId").notNull(),
-    projectId: int("projectId"),
+    projectId: int("projectId").references(() => projects.id, {
+      onDelete: "restrict",
+    }),
     body: text("body").notNull(),
     pinned: boolean("pinned").default(false).notNull(),
     /** Set only when the text is changed, so pinning does not make a note look edited. */
@@ -568,7 +604,11 @@ export const readinessRecords = mysqlTable(
   "readiness_records",
   {
     id: id(),
-    projectId: int("projectId").notNull(),
+    projectId: int("projectId")
+      .notNull()
+      .references(() => projects.id, {
+        onDelete: "restrict",
+      }),
     kind: varchar("kind", { length: 12 }).notNull(),
     ref: varchar("ref", { length: 200 }).notNull(),
     status: varchar("status", { length: 12 }).default("open").notNull(),
@@ -589,7 +629,11 @@ export const taskGates = mysqlTable(
   "task_gates",
   {
     id: id(),
-    projectId: int("projectId").notNull(),
+    projectId: int("projectId")
+      .notNull()
+      .references(() => projects.id, {
+        onDelete: "restrict",
+      }),
     taskId: int("taskId")
       .notNull()
       .references(() => tasks.id, { onDelete: "cascade" }),

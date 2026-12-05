@@ -9,6 +9,7 @@ import {
   varchar,
 } from "drizzle-orm/mysql-core";
 import { createdAt, day, id, updatedAt } from "./columns";
+import { projects } from "./jobs";
 
 /** One person's Procore sign-in. Tokens are sealed; nothing here is readable without the server key. */
 export const procoreConnections = mysqlTable(
@@ -44,7 +45,11 @@ export const procoreLinks = mysqlTable(
   "procore_links",
   {
     id: id(),
-    projectId: int("projectId").notNull(),
+    projectId: int("projectId")
+      .notNull()
+      .references(() => projects.id, {
+        onDelete: "restrict",
+      }),
     procoreCompanyId: bigint("procoreCompanyId", { mode: "number" }).notNull(),
     procoreCompanyName: varchar("procoreCompanyName", { length: 255 }),
     procoreProjectId: bigint("procoreProjectId", { mode: "number" }).notNull(),
@@ -62,7 +67,11 @@ export const procoreRecords = mysqlTable(
   "procore_records",
   {
     id: id(),
-    projectId: int("projectId").notNull(),
+    projectId: int("projectId")
+      .notNull()
+      .references(() => projects.id, {
+        onDelete: "restrict",
+      }),
     kind: varchar("kind", { length: 16 }).notNull(),
     externalId: varchar("externalId", { length: 32 }).notNull(),
     number: varchar("number", { length: 64 }),

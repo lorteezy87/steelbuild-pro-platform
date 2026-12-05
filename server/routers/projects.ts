@@ -52,6 +52,9 @@ import {
   drawingReviews,
   modelJobs,
   modelReads,
+  equipmentBookings,
+  liftPlans,
+  modelImports,
 } from "../../drizzle/schema";
 import { protectedProcedure, router } from "../_core/trpc";
 import { db } from "../db";
@@ -586,7 +589,8 @@ export const projectsRouter = router({
         }
         await d.delete(dailyReports).where(eq(dailyReports.projectId, p.id));
         await d.delete(deliveries).where(eq(deliveries.projectId, p.id));
-        await forgetProjects([p.id]);
+        // Inside this transaction: a job delete that fails part-way keeps its Procore link.
+        await forgetProjects([p.id], d);
         await d.delete(baselines).where(eq(baselines.projectId, p.id));
         await d
           .delete(projectSnapshots)
@@ -681,6 +685,13 @@ export const projectsRouter = router({
         await d
           .delete(projectCompanies)
           .where(eq(projectCompanies.projectId, p.id));
+        // Left behind before the database refused it (migration 0039). Imported model elements go with
+        // their import; the job's assistant memories stay, unlinked from it.
+        await d
+          .delete(equipmentBookings)
+          .where(eq(equipmentBookings.projectId, p.id));
+        await d.delete(liftPlans).where(eq(liftPlans.projectId, p.id));
+        await d.delete(modelImports).where(eq(modelImports.projectId, p.id));
         await d
           .delete(roleAssignments)
           .where(
