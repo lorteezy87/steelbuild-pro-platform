@@ -15,9 +15,10 @@ Design and commands: `../SHARED_BACKUP.md`.
 
 ## Backup health, 2026-12-05
 
-`GET /api/ready` on the live company site returned `{"status":"ok","database":"ok","backup":"ok"}`:
-every company's newest archive is within its interval. The archives themselves were not listed
-(that needs the operator shell).
+`GET /api/ready` on the live company site returned `{"status":"ok","database":"ok","backup":"ok"}`.
+`ok` means the last backup pass succeeded and no company's newest archive is more than one day past
+its interval; it does not give archive times. The archives themselves were not listed (that needs
+the operator shell: `node dist/control.js backups`).
 
 ## Restore drill, 2026-11-30
 
