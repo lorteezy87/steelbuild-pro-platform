@@ -21,7 +21,7 @@ and where the proof is. Nothing here is a projection.
    (`../BILLING.md`). No live checkout had happened at the switch, so no live payment or webhook
    delivery has been seen yet.
 4. **One developer.** Bus factor of one; the documentation set and test suite are the mitigation.
-5. **Foreign keys cover 72 of 163 fixed table links** on `main`, 2026-12-05 (101 once the open
+5. **Foreign keys cover 72 of 169 fixed table links** on `main`, 2026-12-05 (103 once the open
    pull request for job records merges). The rest are enforced in application code and checked by
    the `orphans` operator command (`../DATA_INTEGRITY.md`).
 6. **Content security policy is report-only on the live company site** (checked 2026-12-05).
@@ -38,7 +38,7 @@ and where the proof is. Nothing here is a projection.
 | Tests passing on real MySQL 8         | 2,625 passed, 3 skipped                 | 2026-12-05   | CI run 47495860767 on `main`                                     |
 | Known dependency vulnerabilities      | 2 (moderate, low), transitive           | 2026-12-05   | `pnpm audit --prod`                                              |
 | Production packages, direct           | 447, 53                                 | 2026-12-05   | `node scripts/license-report.mjs`                                |
-| Foreign keys                          | 72 of 163 fixed links                   | 2026-12-05   | schema vs `server/integrity/relations.ts`                        |
+| Foreign keys                          | 72 of 169 fixed links                   | 2026-12-05   | schema vs `server/integrity/relations.ts`                        |
 | Backups current                       | yes (`backup: ok`)                      | 2026-12-05   | `GET /api/ready` on the live site                                |
 | Last full restore drill               | passed, row counts and 1,229 files      | 2026-11-30   | `BACKUP_RESTORE_EVIDENCE.md`                                     |
 | Content security policy, live company | report-only                             | 2026-12-05   | `curl -sI https://fmsteel.steelbuild-pro.com/`                   |
