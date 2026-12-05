@@ -362,6 +362,34 @@ try {
     "the weekly roster lists everyone in the register with hours for each day and the week total"
   );
 
+  // Filter by job: only that job's hours, only the people who had hours on it.
+  const [hilltop] = await q(
+    "SELECT p.id, SUM(t.hours) h FROM projects p JOIN time_entries t ON t.projectId=p.id WHERE p.name LIKE 'Hilltop%' GROUP BY p.id"
+  );
+  await page
+    .locator("select[data-job-filter]")
+    .selectOption(String(hilltop.id));
+  await page
+    .locator('tr[data-worker="Blake Chen"]')
+    .waitFor({ state: "detached" });
+  const alexHilltop = await rosterRow("Alex Rivera");
+  assert.deepEqual(alexHilltop.slice(1, 4), ["4", "–", "–"]);
+  assert.equal(alexHilltop[10], "4");
+  assert.equal(
+    (await page.locator("tr[data-total] [data-week-total]").innerText()).trim(),
+    String(Number(hilltop.h)),
+    "with a job picked, the total is that job's hours only"
+  );
+  await page
+    .locator("select[data-job-filter]")
+    .selectOption({ label: "All jobs" });
+  await page.locator('tr[data-worker="Blake Chen"]').waitFor();
+  assert.equal(
+    (await page.locator("tr[data-total] [data-week-total]").innerText()).trim(),
+    String(sum)
+  );
+  ok("the weekly roster filters to one job: its hours and its people only");
+
   // ---------- History ----------
   await page.getByRole("button", { name: "Hours history" }).click();
   await page.getByText("8 h changed to 10 h").waitFor();

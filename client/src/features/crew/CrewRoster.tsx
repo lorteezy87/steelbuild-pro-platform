@@ -49,6 +49,7 @@ export function CrewRoster() {
   const start = picked ?? weekStart(today);
   const [text, setText] = useState("");
   const [role, setRole] = useState(ALL);
+  const [job, setJob] = useState(ALL);
   const [everyone, setEveryone] = useState(true);
   const [exporting, setExporting] = useState(false);
   const query = trpc.crew.week.useQuery(
@@ -57,17 +58,39 @@ export function CrewRoster() {
   );
   const data = query.data;
 
+  // A job picked last week may have no place in this week's list; then every job is shown.
+  const jobId =
+    job !== ALL && data?.projects.some(p => String(p.id) === job)
+      ? Number(job)
+      : null;
+  // With a job picked, only that job's hours are counted: other jobs drop out of every figure.
+  const entries = useMemo(
+    () =>
+      !data
+        ? []
+        : jobId === null
+          ? data.entries
+          : data.entries.filter(e => e.projectId === jobId),
+    [data, jobId]
+  );
   const roster = useMemo(
     () =>
       data
         ? buildRoster({
             days: data.days,
             workers: data.workers,
-            entries: data.entries,
-            elsewhere: data.elsewhere,
+            entries,
+            elsewhere: jobId === null ? data.elsewhere : [],
             overtimeId: data.codes.overtimeId,
           })
         : null,
+    [data, entries, jobId]
+  );
+  const jobs = useMemo(
+    () =>
+      [...(data?.projects ?? [])].sort((a, b) =>
+        `${a.code ?? ""} ${a.name}`.localeCompare(`${b.code ?? ""} ${b.name}`)
+      ),
     [data]
   );
   const roles = useMemo(
@@ -84,7 +107,8 @@ export function CrewRoster() {
   const needle = text.trim().toLowerCase();
   const shown = roster.rows.filter(
     row =>
-      (everyone || row.total > 0) &&
+      // On one job, the roster is the people who had hours on it.
+      (row.total > 0 || (everyone && jobId === null)) &&
       (role === ALL ||
         (role === NO_ROLE ? !row.worker.role : row.worker.role === role)) &&
       (!needle ||
@@ -98,6 +122,13 @@ export function CrewRoster() {
     return job ? job.code || job.name : `Job ${projectId}`;
   };
 
+  const fileTag =
+    jobId === null
+      ? ""
+      : `-${jobLabel(jobId)
+          .replace(/[^A-Za-z0-9]+/g, "-")
+          .replace(/^-|-$/g, "")}`;
+
   async function exportPayroll() {
     setExporting(true);
     try {
@@ -106,15 +137,18 @@ export function CrewRoster() {
           company: ref?.org.name ?? "",
           days: data!.days,
           rows: shown,
-          entries: data!.entries,
-          jobs: data!.projects,
+          entries,
+          jobs:
+            jobId === null
+              ? data!.projects
+              : data!.projects.filter(p => p.id === jobId),
           codes: data!.codes.all,
           regularId: data!.codes.regularId,
           overtimeId: data!.codes.overtimeId,
           preparedBy: ref?.me.name ?? "",
           preparedOn: today,
         }),
-        `crew-hours-payroll-${start}.xlsx`
+        `crew-hours-payroll-${start}${fileTag}.xlsx`
       );
     } catch (error) {
       toast.error(errMsg(error));
@@ -124,7 +158,7 @@ export function CrewRoster() {
   }
 
   function exportCsv() {
-    downloadCsv(`weekly-roster-${start}.csv`, [
+    downloadCsv(`weekly-roster-${start}${fileTag}.csv`, [
       [
         "Worker",
         "Job role",
@@ -186,13 +220,30 @@ export function CrewRoster() {
             <option value={NO_ROLE}>No job role set</option>
           </select>
         </Field>
-        <label className="flex items-center gap-2 pb-2 text-sm">
-          <Checkbox
-            checked={everyone}
-            onCheckedChange={value => setEveryone(value === true)}
-          />
-          Show people with no hours
-        </label>
+        <Field label="Job" className="w-60">
+          <select
+            value={jobId === null ? ALL : String(jobId)}
+            onChange={e => setJob(e.target.value)}
+            data-job-filter
+            className="h-9 w-full rounded-md border border-[var(--ks-rule)] bg-[var(--ks-paper)] px-3 text-sm outline-none focus:border-[var(--ks-accent-ink)]"
+          >
+            <option value={ALL}>All jobs</option>
+            {jobs.map(p => (
+              <option key={p.id} value={p.id}>
+                {p.code ? `${p.code} ${p.name}` : p.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        {jobId === null && (
+          <label className="flex items-center gap-2 pb-2 text-sm">
+            <Checkbox
+              checked={everyone}
+              onCheckedChange={value => setEveryone(value === true)}
+            />
+            Show people with no hours
+          </label>
+        )}
         <div className="ml-auto flex flex-wrap gap-2">
           <Button
             size="sm"
@@ -218,9 +269,17 @@ export function CrewRoster() {
         <Kpi
           label="People with hours"
           value={totals.withHours}
-          sub={`${totals.withoutHours} with none this week`}
+          sub={
+            jobId === null
+              ? `${totals.withoutHours} with none this week`
+              : "On this job this week"
+          }
         />
-        <Kpi label="Total hours" value={totals.total} sub="All jobs" />
+        <Kpi
+          label="Total hours"
+          value={totals.total}
+          sub={jobId === null ? "All jobs" : jobLabel(jobId)}
+        />
         <Kpi label="Regular hours" value={totals.regular} />
         <Kpi
           label="Overtime hours"
@@ -231,9 +290,11 @@ export function CrewRoster() {
 
       {!shown.length ? (
         <div className="ks-panel px-6 py-10 text-center text-sm text-muted-foreground">
-          {roster.rows.length
-            ? "Nobody matches. Clear the search or the job role, or tick Show people with no hours."
-            : "Nobody is in the People register yet. Add people under Admin, then enter their hours on the Enter hours tab."}
+          {jobId !== null && !roster.rows.some(r => r.total > 0)
+            ? `Nobody has hours on ${jobLabel(jobId)} this week. Pick another job or week, or choose All jobs.`
+            : roster.rows.length
+              ? "Nobody matches. Clear the search or the job role, or tick Show people with no hours."
+              : "Nobody is in the People register yet. Add people under Admin, then enter their hours on the Enter hours tab."}
         </div>
       ) : (
         <div className="ks-panel overflow-x-auto">
@@ -331,8 +392,9 @@ export function CrewRoster() {
         Week of {fmtDate(data.days[0])} to {fmtDate(data.days[6])}. Counts hours
         from crew hours, daily reports, personal timesheets and the API. "Other
         jobs" are hours on jobs you do not manage: they count in the day and
-        week totals, without the job named. Hours are typed on the Enter hours
-        tab.
+        week totals, without the job named. With a job picked, only that job's
+        hours are counted, and the exports carry the same. Hours are typed on
+        the Enter hours tab.
       </p>
     </div>
   );
