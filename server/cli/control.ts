@@ -50,6 +50,7 @@ import { LIST_PRICES } from "../platform/landing";
 import { dropCompanyDatabase } from "../provisioning";
 import { DeleteObjectsCommand } from "@aws-sdk/client-s3";
 import { findOrphans } from "../integrity/orphans";
+import { runRestoreDrill } from "../migration/restoreDrill";
 import { importBackup, isImportPlan } from "../migration/importBackup";
 import { restoreControl } from "../migration/restoreControl";
 import { signupSettings, sweepSignups } from "../platform/signup";
@@ -88,12 +89,71 @@ import {
  *   node dist/control.js capacity [replicas]                database connections at worst case against MySQL's limit (read-only)
  *   node dist/control.js funnel [days]                      signup to paying, company by company: the step each one has reached and where it stopped (read-only)
  *   node dist/control.js usage [company]                    people, jobs and weekly activity from each company's records (read-only)
+ *   node dist/control.js restore-drill <company> --admin-email <address> [--keep] [--rto-minutes N] [--rpo-hours N]
+ *        timed restore of the newest backup into a separate suspended copy, checked, then removed
  *   node dist/control.js delete-company <company> [--confirm <company>]
  *        permanently remove a suspended company's files, database and hostnames; reports only without --confirm
  *
  * It prints plan and status only. It never prints a database URL or any secret.
  */
-const usage = `Usage: node dist/control.js list | show <company> | plan <company> <${PLAN_KEYS.join("|")}> [seats] | suspend <company> | activate <company> | sweep | backup [company] | backups [company] | secrets | files [company] | files-to-bucket [company] | disk-check | orphans [company] | traffic [hours] | usage [company] | funnel [days] | capacity [replicas] | billing-check | billing-unlink <company> | delete-company <company> [--confirm <company>] | import-backup <company> --admin-email <address> [options] | restore-control <schema> [--keep] [--key <key> | --file <path>]`;
+const usage = `Usage: node dist/control.js list | show <company> | plan <company> <${PLAN_KEYS.join("|")}> [seats] | suspend <company> | activate <company> | sweep | backup [company] | backups [company] | secrets | files [company] | files-to-bucket [company] | disk-check | orphans [company] | traffic [hours] | usage [company] | funnel [days] | capacity [replicas] | billing-check | billing-unlink <company> | delete-company <company> [--confirm <company>] | import-backup <company> --admin-email <address> [options] | restore-drill <company> --admin-email <address> [--keep] | restore-control <schema> [--keep] [--key <key> | --file <path>]`;
+
+/** What deleting a company needs: shared by delete-company and the restore drill's cleanup. */
+function deletionDeps(provisioningUrl: string | undefined) {
+  const store = fileStore();
+  return {
+    company: async (companyId: string) => {
+      const account = await getCompanyAccount(companyId);
+      const config = account ? await readCompanyConfig(companyId) : null;
+      if (!account || !config) return null;
+      return {
+        id: account.id,
+        name: account.name,
+        status: account.status,
+        subscriptionStatus: account.subscriptionStatus,
+        stripeSubscriptionId: account.stripeSubscriptionId,
+        databaseUrl: config.config.databaseUrl,
+        hosts: config.hosts,
+      };
+    },
+    listFiles: store ? (companyId: string) => store.list(companyId) : null,
+    deleteFiles: async (companyId: string, keys: string[]) => {
+      if (!store) return;
+      await store.client.send(
+        new DeleteObjectsCommand({
+          Bucket: store.bucket,
+          Delete: {
+            Objects: keys.map(key => ({ Key: objectKey(companyId, key) })),
+            Quiet: true,
+          },
+        })
+      );
+    },
+    markDeleted: (companyId: string) =>
+      updateCompanyBilling(companyId, { status: "deleted" }),
+    dropDatabase: (name: string) => dropCompanyDatabase(provisioningUrl!, name),
+    removeHosts: async (companyId: string) => {
+      await controlPool().query(
+        "DELETE FROM company_hosts WHERE companyId = ?",
+        [companyId]
+      );
+    },
+  };
+}
+
+/** Rows in one company's database that point at a row that does not exist. */
+async function orphanRowsIn(databaseUrl: string) {
+  const connection = await mysql.createConnection({
+    uri: databaseUrl,
+    connectTimeout: 10_000,
+  });
+  try {
+    const report = await findOrphans(connection);
+    return report.findings.reduce((n, f) => n + f.orphans, 0);
+  } finally {
+    await connection.end().catch(() => undefined);
+  }
+}
 
 async function main(args: string[]) {
   const [command, id, ...rest] = args;
@@ -359,44 +419,8 @@ async function main(args: string[]) {
         throw new Error(
           "PROVISIONING_DATABASE_URL is not set here, so the database could not be dropped. Nothing was changed."
         );
-      const store = fileStore();
       const report = await deleteCompany(id, confirm, {
-        company: async companyId => {
-          const account = await getCompanyAccount(companyId);
-          const config = account ? await readCompanyConfig(companyId) : null;
-          if (!account || !config) return null;
-          return {
-            id: account.id,
-            name: account.name,
-            status: account.status,
-            subscriptionStatus: account.subscriptionStatus,
-            stripeSubscriptionId: account.stripeSubscriptionId,
-            databaseUrl: config.config.databaseUrl,
-            hosts: config.hosts,
-          };
-        },
-        listFiles: store ? companyId => store.list(companyId) : null,
-        deleteFiles: async (companyId, keys) => {
-          if (!store) return;
-          await store.client.send(
-            new DeleteObjectsCommand({
-              Bucket: store.bucket,
-              Delete: {
-                Objects: keys.map(key => ({ Key: objectKey(companyId, key) })),
-                Quiet: true,
-              },
-            })
-          );
-        },
-        markDeleted: companyId =>
-          updateCompanyBilling(companyId, { status: "deleted" }),
-        dropDatabase: name => dropCompanyDatabase(provisioningUrl!, name),
-        removeHosts: async companyId => {
-          await controlPool().query(
-            "DELETE FROM company_hosts WHERE companyId = ?",
-            [companyId]
-          );
-        },
+        ...deletionDeps(provisioningUrl),
         log: line => console.log(line),
       });
       // The report never includes the database URL: only the schema name.
@@ -702,6 +726,76 @@ async function main(args: string[]) {
           : "RESULT: no orphan rows. Every checked link is ready for a foreign key."
       );
       if (total) process.exitCode = 1;
+      return;
+    }
+    case "restore-drill": {
+      // Timed restore of the newest backup into a separate, suspended copy that is then removed.
+      // Never touches the live company. See docs/RESTORE_RUNBOOK.md.
+      const opt = (name: string) => {
+        const i = rest.indexOf(`--${name}`);
+        return i >= 0 ? rest[i + 1] : undefined;
+      };
+      const adminEmail = opt("admin-email");
+      if (!id || !adminEmail) throw new Error(usage);
+      await company();
+      const keep = rest.includes("--keep");
+      const provisioningUrl = process.env.PROVISIONING_DATABASE_URL?.trim();
+      if (!keep && !provisioningUrl)
+        throw new Error(
+          "PROVISIONING_DATABASE_URL is not set here, so the drill copy could not be removed afterwards. Set it, or pass --keep and remove the copy later. Nothing was changed."
+        );
+      const number = (name: string) => {
+        const v = opt(name);
+        if (v === undefined) return undefined;
+        const n = Number(v);
+        if (!Number.isFinite(n) || n <= 0)
+          throw new Error(`--${name} must be a positive number`);
+        return n;
+      };
+      const deps = deletionDeps(provisioningUrl);
+      const report = await runRestoreDrill(
+        id,
+        {
+          keep,
+          targets: {
+            rtoMinutes: number("rto-minutes"),
+            rpoHours: number("rpo-hours"),
+          },
+        },
+        {
+          restore: copyId =>
+            importBackup({
+              companyId: copyId,
+              name: `Restore drill of ${id}`,
+              plan: "internal",
+              adminEmail,
+              source: { latestOf: id },
+              log: line => console.log(line),
+            }),
+          suspend: copyId =>
+            updateCompanyBilling(copyId, { status: "suspended" }),
+          orphanRows: async copyId => {
+            const config = await readCompanyConfig(copyId);
+            if (!config)
+              throw new Error(`Drill copy ${copyId} is not registered`);
+            return orphanRowsIn(config.config.databaseUrl);
+          },
+          remove: copyId =>
+            deleteCompany(copyId, copyId, {
+              ...deps,
+              log: line => console.log(line),
+            }),
+          expectBucket: !!fileStore(),
+          log: line => console.log(line),
+        }
+      );
+      console.log(JSON.stringify(report, null, 2));
+      console.log(
+        report.passed
+          ? `PASSED: ${id} restored in ${report.recoveryTime.minutes} min from a backup ${report.recoveryPoint.hoursOld} h old.`
+          : `FAILED: ${report.problems.length} problem(s), listed above.`
+      );
+      if (!report.passed) process.exitCode = 1;
       return;
     }
     case "import-backup": {

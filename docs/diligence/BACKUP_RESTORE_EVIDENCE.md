@@ -33,7 +33,11 @@ this size.
 
 ## Not yet proven
 
-- A restore timed end to end against a stated recovery-time target.
-- A restore performed by someone other than the developer, from the written steps alone.
+- A restore timed end to end against a stated recovery-time target. Targets are now written down
+  (recovery point 26 h, one company back in 4 h; [RESTORE_RUNBOOK.md](../RESTORE_RUNBOOK.md), pending
+  the owner's sign-off) and `node dist/control.js restore-drill <company>` measures both. Not yet run
+  on the live server.
+- A restore performed by someone other than the developer, from the written steps alone. The
+  runbook is written for that person and ends with a drill record to paste below.
 - Loss of the encryption key is unrecoverable by design; where the offline copy is kept is the
   owner's record, not in this repository.

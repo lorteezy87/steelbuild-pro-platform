@@ -12,7 +12,7 @@ describes the current product.
 | Company isolation  | [SHARED_HOSTING.md](SHARED_HOSTING.md): one database and one restricted account per company           |
 | Provisioning       | [SELF_SERVE_SIGNUP.md](SELF_SERVE_SIGNUP.md) and [CONTROL_PLANE.md](CONTROL_PLANE.md)                 |
 | Billing            | [BILLING.md](BILLING.md): plans, seat limits, Stripe                                                  |
-| Backup and restore | [SHARED_BACKUP.md](SHARED_BACKUP.md)                                                                  |
+| Backup and restore | [SHARED_BACKUP.md](SHARED_BACKUP.md), [RESTORE_RUNBOOK.md](RESTORE_RUNBOOK.md)                        |
 | Sign-in            | [SIGN_IN_PROVIDER.md](SIGN_IN_PROVIDER.md) and [SHARED-AUTH-OPERATIONS.md](SHARED-AUTH-OPERATIONS.md) |
 | Monitoring         | [MONITORING.md](MONITORING.md): error reports, request log, uptime check                              |
 | Local setup        | [LOCAL_EDITION.md](LOCAL_EDITION.md), and the root [README](../README.md)                             |
