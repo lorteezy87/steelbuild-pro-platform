@@ -39,6 +39,19 @@ run leaves a screenshot in the evidence folder; CI keeps it as the `e2e-evidence
 - `STRIPE_API_BASE` exists only for this check. The server honours it only with a test-mode key and
   a loopback address (`server/billing/stripe.ts`, `stripeApiBase`); it cannot redirect live billing.
 
+## Speed (same job, every push)
+
+| Check                           | What it holds                                                                                                               |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/check-bundle-size.mjs` | Gzip size of the first load, of each large on-demand library, and of any other script, against `scripts/bundle-limits.json` |
+| `scripts/e2e-speed.mjs`         | A company with 24 jobs: eight everyday screens ready within 3 s, no data call over 1 s (middle of three loads)              |
+
+The limits are loose because CI machines vary: they catch a screen that has become two or three
+times slower. The table each run prints, and `speed.json` in the evidence, show the trend. When the
+bundle limit trips, the output names the file that grew: load it on demand, drop it, or raise the
+limit in the same change and say why. Neither check measures a phone on a weak signal or a
+workspace with years of data.
+
 ## Every night (`nightly.yml`, 2:17 a.m. Arizona)
 
 `scripts/nightly-live.mjs` looks at the deployed system as a visitor who has not signed in: front
@@ -46,6 +59,10 @@ door, www redirect, robots and sitemap, every sitemap page, legal pages, sign-in
 provider, unsigned payment notice refused, rehearsal workspace ready with healthy backups, closed to
 search engines and to signed-out requests, security headers, and the app loading in Chrome without
 script errors or missing files. It is read-only: nothing is created and no form is submitted.
+
+It also times the server's answer and both page loads from GitHub's machine and fails past the
+limits at the top of the script (`SPEED`); the numbers are kept as `speed.json` in the
+`nightly-evidence` artifact for 14 days.
 
 It does not sign in, so it does not open jobs, drawings or billing on the live system. Doing that
 would need a sign-in the workflow can use unattended; none exists, and none was added.

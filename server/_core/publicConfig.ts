@@ -38,6 +38,7 @@ export function publicMonitoringConfig(
     environment: settings.environment,
     release: settings.release,
     company: currentTenant()?.id,
+    tracesSampleRate: settings.tracesSampleRate,
   };
 }
 

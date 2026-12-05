@@ -8,7 +8,12 @@ import { currentTenant } from "../tenancy";
  *
  * What is sent: the error and its stack, the route, the company ID, the request ID and the signed-in
  * user's numeric ID. Not sent: request bodies, cookies, headers, query strings, names or email
- * addresses. Only errors are sent; performance tracing is off.
+ * addresses.
+ *
+ * Response times: a sample of API requests (1 in 20 unless SENTRY_TRACES_SAMPLE_RATE says otherwise;
+ * 0 turns it off) is also sent as a timing: the method, the route or procedure name, the status, how
+ * long it took and the company. Nothing else about the request. The library's own tracing of
+ * requests, database queries and outbound calls stays off, so no query text or address is collected.
  */
 export type MonitoringSettings = {
   dsn: string;
@@ -16,7 +21,20 @@ export type MonitoringSettings = {
   ingestOrigin: string;
   environment: string;
   release?: string;
+  /** Share of requests and page loads whose timing is sent, 0 to 1. */
+  tracesSampleRate: number;
 };
+
+export const DEFAULT_TRACES_SAMPLE_RATE = 0.05;
+/** A number from 0 to 1; anything else falls back to the default. */
+export function tracesSampleRate(env: NodeJS.ProcessEnv = process.env) {
+  const raw = env.SENTRY_TRACES_SAMPLE_RATE?.trim();
+  if (!raw) return DEFAULT_TRACES_SAMPLE_RATE;
+  const value = Number(raw);
+  return Number.isFinite(value) && value >= 0 && value <= 1
+    ? value
+    : DEFAULT_TRACES_SAMPLE_RATE;
+}
 
 /** The settings, or null when monitoring is off or the DSN is not a usable https Sentry address. */
 export function monitoringSettings(
@@ -45,10 +63,12 @@ export function monitoringSettings(
     release:
       (env.SENTRY_RELEASE ?? env.RAILWAY_DEPLOYMENT_ID)?.trim().slice(0, 64) ||
       undefined,
+    tracesSampleRate: tracesSampleRate(env),
   };
 }
 
 let started = false;
+let timing = false;
 
 export function initMonitoring(
   env: NodeJS.ProcessEnv = process.env,
@@ -84,7 +104,8 @@ export function initMonitoring(
       queues: false,
       stackFrameVariables: false,
     },
-    tracesSampleRate: 0,
+    // Only the timings reportTiming builds by hand: no integration here creates spans of its own.
+    tracesSampleRate: settings.tracesSampleRate,
     ...(transport ? { transport } : {}),
     maxBreadcrumbs: 0,
     integrations: [Sentry.linkedErrorsIntegration()],
@@ -95,8 +116,21 @@ export function initMonitoring(
       if (event.user) event.user = { id: event.user.id };
       return event;
     },
+    // A timing carries what reportTiming set and the library's own bookkeeping, nothing else.
+    beforeSendSpan(span) {
+      const kept = span.attributes ?? {};
+      for (const key of Object.keys(kept))
+        if (
+          !key.startsWith("sentry.") &&
+          key !== "company" &&
+          key !== "http.response.status_code"
+        )
+          delete kept[key];
+      return span;
+    },
   });
   started = true;
+  timing = settings.tracesSampleRate > 0;
   console.log(
     JSON.stringify({
       event: "monitoring_enabled",
@@ -144,6 +178,59 @@ export function reportError(error: unknown, context: ErrorContext) {
   }
 }
 
+/**
+ * A name for a request path that is the same for every job, file and person: numbers and long
+ * identifiers become ":id". Procedure names (/api/trpc/projects.list) pass through unchanged.
+ */
+export function routeName(path: string): string {
+  return path
+    .split(/[?#]/)[0]
+    .split("/")
+    .map(part =>
+      /^\d+$/.test(part) ||
+      /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(part) ||
+      (part.length >= 16 && /^[A-Za-z0-9_-]+$/.test(part) && /\d/.test(part))
+        ? ":id"
+        : part
+    )
+    .join("/")
+    .slice(0, 160);
+}
+
+export type RequestTiming = {
+  method: string;
+  /** The request path, without a query string. */
+  path: string;
+  status: number;
+  ms: number;
+  company?: string;
+};
+
+/**
+ * Send how long one finished request took. The sampling is the library's: most calls send nothing.
+ * Does nothing until monitoring has started with a sample rate above 0.
+ */
+export function reportTiming(request: RequestTiming) {
+  if (!started || !timing) return;
+  try {
+    const end = Date.now() / 1000;
+    const span = Sentry.startInactiveSpan({
+      name: `${request.method} ${routeName(request.path)}`,
+      op: "http.server",
+      startTime: end - Math.max(0, request.ms) / 1000,
+      forceTransaction: true,
+      attributes: {
+        "http.response.status_code": request.status,
+        ...(request.company ? { company: request.company } : {}),
+      },
+    });
+    span.setStatus({ code: request.status >= 500 ? 2 : 1 });
+    span.end(end);
+  } catch {
+    // Monitoring must never be the reason a request fails.
+  }
+}
+
 /** Give queued events a moment to leave before the process exits. */
 export async function flushMonitoring(timeoutMs = 2000) {
   if (!started) return;
@@ -158,5 +245,6 @@ export async function flushMonitoring(timeoutMs = 2000) {
 export async function stopMonitoring() {
   if (!started) return;
   started = false;
+  timing = false;
   await Sentry.close(500);
 }

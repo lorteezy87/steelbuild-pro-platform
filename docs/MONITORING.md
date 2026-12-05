@@ -18,10 +18,25 @@ Refused, missing and invalid requests (4xx) are not reported: those are the call
 
 **What is sent.** The error message and stack, route or procedure name, company ID, request ID and
 the signed-in user's numeric ID. **What is not.** Request and response bodies, cookies, headers,
-query strings, names, email addresses, local variable values. Session replay and performance tracing
-are off. The code is `server/_core/monitoring.ts` and `client/src/lib/monitoring.ts`; both switch off
+query strings, names, email addresses, local variable values. Session replay is off, and so is the
+library's own tracing of requests, database queries and clicks (see Response times below for the
+one timing this app sends itself). The code is `server/_core/monitoring.ts` and `client/src/lib/monitoring.ts`; both switch off
 every automatic collection the library offers. An error _message_ can still quote a value (a database
 error naming a column value, for example), so treat the Sentry project as holding customer data.
+
+**Response times.** With `SENTRY_DSN` set, a sample of activity is also sent as timings, 1 in 20 by
+default. `SENTRY_TRACES_SAMPLE_RATE` sets the share (0 to 1); `0` turns timings off and leaves error
+reports on. Timings count against the Sentry plan's span quota.
+
+| Timing         | What is sent                                                                                                              |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| An API request | Method, route or procedure name, status, how long it took, company ID                                                     |
+| A page load    | The screen (path with job and record numbers replaced by `:id`), time to first byte, DOM ready, loaded, and largest paint |
+
+Nothing else is attached, and anything the library adds by itself is removed before sending
+(`beforeSendSpan` in both files). In Sentry, open Explore > Traces and group by the name to see the
+slow procedures and screens (p50, p95). This shows which procedure is slow, not which database query
+inside it: query-level tracing is not installed, because it would collect query text.
 
 **Setup**
 

@@ -81,6 +81,16 @@ jobs:
         env:
           POSTING_TEST_MYSQL: mysql://root@127.0.0.1:33079
           E2E_BROWSER_CHANNEL: chrome
+      # What the browser has to download stays within scripts/bundle-limits.json.
+      - name: Bundle size limits
+        run: node scripts/check-bundle-size.mjs
+      # Real browser: a company with 24 jobs; the everyday screens and their data calls stay within
+      # their response-time limits. Also proves the page-speed report sends only what it should.
+      - name: Screen response times (browser)
+        run: node scripts/e2e-speed.mjs e2e-evidence
+        env:
+          POSTING_TEST_MYSQL: mysql://root@127.0.0.1:33079
+          E2E_BROWSER_CHANNEL: chrome
       # Real browser: upload a drawing, start a review, watch it run in the background and finish.
       # The AI provider is a stand-in on the runner; everything else is the built app.
       - name: Drawing review end to end (browser)

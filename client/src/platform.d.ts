@@ -14,6 +14,8 @@ declare global {
         environment: string;
         release?: string;
         company?: string;
+        /** Share of page loads whose timing is sent, 0 to 1. */
+        tracesSampleRate?: number;
       };
     };
   }

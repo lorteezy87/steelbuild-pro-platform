@@ -1,0 +1,15 @@
+{
+  "firstLoadScriptsKb": 275,
+  "firstLoadStylesKb": 26,
+  "anyOtherScriptKb": 90,
+  "heavyKb": {
+    "BarChart.js": 120,
+    "draco_decoder.js": 125,
+    "es.js": 205,
+    "esm.js": 180,
+    "exceljs.min.js": 305,
+    "glbGeometry.js": 190,
+    "ifc.worker.js": 525,
+    "pdf.js": 115
+  }
+}

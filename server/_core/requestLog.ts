@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { RequestHandler } from "express";
 import { currentTenant } from "../tenancy";
+import { reportTiming } from "./monitoring";
 import { recordRequest } from "./requestStats";
 
 type Options = {
@@ -45,6 +46,8 @@ export function requestLog(options: Options = {}): RequestHandler {
       const ms = Math.round(now() - started);
       // Counted whether or not the lines are printed: the traffic report reads these numbers.
       recordRequest(company, status, ms);
+      // A sample of these also goes to error monitoring as a timing by route (see monitoring.ts).
+      if (!aborted) reportTiming({ method, path, status, ms, company });
       if (!enabled) return;
       log(
         JSON.stringify({

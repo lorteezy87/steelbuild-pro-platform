@@ -9,6 +9,9 @@
  *                  sign-in hands off to the provider and comes back to this workspace
  *   in a browser   the front door fits a phone, the workspace's app loads and runs without script errors
  *                  or missing files
+ *   speed          how long the server took to answer and how long each page took to load, measured
+ *                  from GitHub's machine, held to the limits in SPEED below. The numbers are printed
+ *                  and saved as speed.json in the evidence, so a slow drift shows up night over night.
  *
  * It does NOT sign in, so it does not open jobs, drawings or billing on the live system. Those are covered
  * on every change by the e2e-*.mjs checks against a fresh copy of the app.
@@ -17,7 +20,7 @@
  *   NIGHTLY_SITE=https://steelbuild-pro.com  NIGHTLY_WORKSPACE=https://fmsteel-rehearsal.steelbuild-pro.com
  */
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
 
@@ -32,6 +35,18 @@ const WORKSPACE = (
 const evidence = process.argv[2] ? path.resolve(process.argv[2]) : null;
 if (evidence) mkdirSync(evidence, { recursive: true });
 
+/**
+ * Speed limits in milliseconds, as seen from the machine running this check (a data centre, not a
+ * jobsite phone). Loose enough to ride out an ordinary slow night; a miss means something changed.
+ */
+const SPEED = {
+  readyAnswerMs: 2000,
+  frontDoorFirstByteMs: 1500,
+  frontDoorLoadedMs: 4000,
+  workspaceFirstByteMs: 1500,
+  workspaceDrawnMs: 6000,
+};
+const speed = {};
 const failures = [];
 let passed = 0;
 /** Every check runs even when an earlier one fails, so one night's report lists everything that is wrong. */
@@ -179,7 +194,15 @@ await check(
 
 // ---- Workspace ----
 await check("workspace reports ready, with backups healthy", async () => {
-  const res = await get(`${WORKSPACE}/api/ready`);
+  // Best of three, so one slow hop on the way does not count against the server.
+  const tries = [];
+  let res;
+  for (let n = 0; n < 3; n++) {
+    const from = performance.now();
+    res = await get(`${WORKSPACE}/api/ready`);
+    tries.push(Math.round(performance.now() - from));
+  }
+  speed.readyAnswerMs = Math.min(...tries);
   assert.equal(res.status, 200);
   const body = JSON.parse(res.text);
   assert.equal(body.status, "ok");
@@ -253,6 +276,15 @@ const browser = await chromium.launch({
 // Only for a dry run from a machine whose outbound proxy re-signs HTTPS. Never set in the nightly workflow:
 // certificates are checked by every request above either way.
 const lax = process.env.NIGHTLY_BEHIND_PROXY === "1";
+/** What the browser measured for the page it has just loaded, from the start of the navigation. */
+const pageSpeed = (page, name) =>
+  page.evaluate(name => {
+    const nav = performance.getEntriesByType("navigation")[0];
+    return {
+      [`${name}FirstByteMs`]: Math.round(nav.responseStart),
+      [`${name}LoadedMs`]: Math.round(nav.loadEventEnd || performance.now()),
+    };
+  }, name);
 const open = async viewport => {
   const context = await browser.newContext({
     viewport,
@@ -280,6 +312,7 @@ await check(
     });
     try {
       await page.goto(`${SITE}/`, { waitUntil: "load", timeout: 45000 });
+      Object.assign(speed, await pageSpeed(page, "frontDoor"));
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth
       );
@@ -319,6 +352,11 @@ await check(
           { timeout: 30000 }
         )
         .catch(() => {});
+      speed.workspaceFirstByteMs = (await pageSpeed(page, "x")).xFirstByteMs;
+      // "Drawn": the app has put its first screen up, counted from the start of the navigation.
+      speed.workspaceDrawnMs = await page.evaluate(() =>
+        Math.round(performance.now())
+      );
       if (evidence)
         await page.screenshot({
           path: path.join(evidence, "workspace-signed-out.png"),
@@ -337,6 +375,40 @@ await check(
   }
 );
 await browser.close();
+
+// ---- Speed ----
+if (evidence)
+  writeFileSync(
+    path.join(evidence, "speed.json"),
+    JSON.stringify(
+      {
+        at: new Date().toISOString(),
+        site: SITE,
+        workspace: WORKSPACE,
+        limits: SPEED,
+        measured: speed,
+      },
+      null,
+      2
+    )
+  );
+console.log("\nspeed, ms (limit):");
+for (const [key, limit] of Object.entries(SPEED))
+  console.log(
+    `  ${key.padEnd(22)} ${String(speed[key] ?? "not measured").padStart(6)}  (${limit})`
+  );
+await check(
+  "the server and both pages answer within their speed limits",
+  async () => {
+    const slow = Object.entries(SPEED)
+      .filter(([key, limit]) => !(speed[key] <= limit))
+      .map(
+        ([key, limit]) =>
+          `${key} ${speed[key] ?? "not measured"} ms, limit ${limit}`
+      );
+    assert.deepEqual(slow, []);
+  }
+);
 
 console.log(
   `\n${passed} passed, ${failures.length} failed  (${SITE}, ${WORKSPACE})`
