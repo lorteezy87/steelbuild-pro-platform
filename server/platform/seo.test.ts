@@ -103,8 +103,8 @@ describe("what search engines are told", () => {
     const faq = data["@graph"].find(
       (n: { "@type": string }) => n["@type"] === "FAQPage"
     );
-    expect(faq.mainEntity).toHaveLength(7);
-    expect(faq.mainEntity[0].name).toBe("Is it for erectors or fabricators?");
+    expect(faq.mainEntity).toHaveLength(8);
+    expect(faq.mainEntity[0].name).toBe("What steel workflows does it cover?");
     // Answers are plain text: no markup carried over from the page.
     expect(JSON.stringify(faq)).not.toMatch(/\\u003c|<a /);
     expect(html).not.toContain('alt=""');

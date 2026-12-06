@@ -44,40 +44,63 @@ describe("the public front page", () => {
   it("states the plans as the catalog defines them", () => {
     const html = landingPage(base);
     for (const key of ["pro", "team", "enterprise"] as const) {
-      expect(html).toContain(`<b>$${LIST_PRICES[key].month}</b>`);
-      expect(html).toContain(`<b>$${LIST_PRICES[key].year}</b>`);
+      // The monthly price, and the yearly-equivalent monthly price, both ride the billing toggle.
+      const month = LIST_PRICES[key].month;
+      expect(html).toContain(`<span class="mo">${month}</span>`);
+      expect(html).toContain(
+        `<span class="yr">${((month * 10) / 12).toFixed(2)}</span>`
+      );
+      // the annual total appears in the yearly detail
+      expect(html).toContain(
+        `$${LIST_PRICES[key].year.toLocaleString("en-US")}`
+      );
       // yearly is ten months, as the page says
       expect(LIST_PRICES[key].year).toBe(LIST_PRICES[key].month * 10);
     }
-    expect(html).toContain(`From ${DEFAULT_PLANS.team.minSeats} seats`);
-    expect(html).toContain(`From ${DEFAULT_PLANS.enterprise.minSeats} seats`);
-    expect(html).toContain(`${DEFAULT_PLANS.trial.seats} seats`);
+    expect(html).toContain(`From ${DEFAULT_PLANS.team.minSeats} office seats`);
+    expect(html).toContain(
+      `From ${DEFAULT_PLANS.enterprise.minSeats} office seats`
+    );
+    expect(html).toContain(`${DEFAULT_PLANS.trial.seats} office seats`);
   });
 
-  it("shows a continuation sheet that adds up", () => {
+  it("shows the example pay application with totals that add up", () => {
     const html = landingPage(base);
-    // total scheduled 371,400; completed and stored 194,100; 5% retainage 9,705
-    expect(html).toContain("<td>371,400</td>");
-    expect(html).toContain("<td>194,100</td>");
-    expect(html).toContain("<td>177,300</td>");
-    expect(html).toContain("<td>9,705</td>");
+    // The illustrative summary: completed and stored 194,100, with 5% retainage 9,705.
+    expect(html).toContain("$194,100");
+    expect(html).toContain("$9,705.00");
+    // a couple of the line items that sum into it
+    expect(html).toContain("<td>$142,000</td>");
+    expect(html).toContain("<td>$18,500</td>");
+    // clearly labelled as an illustration, not an app screenshot
+    expect(html).toContain("not an app screenshot");
   });
 
-  it("shows the product screens from files that exist, one at a time without script", () => {
+  it("shows the four product screens from files that exist, one at a time without script", () => {
     const html = landingPage(base);
-    const shots = [
-      ...html.matchAll(
-        /src="\/site\/screens\/([a-z]+\.webp)" width="\d+" height="\d+" alt="[^"]+"/g
+    // Each screen's panel loads its own image from /site/screens.
+    const files = [
+      ...new Set(
+        [...html.matchAll(/src="\/site\/screens\/([a-z]+\.webp)"/g)].map(
+          m => m[1]
+        )
       ),
     ];
-    expect(shots).toHaveLength(4);
-    for (const [, file] of shots)
+    expect(files.sort()).toEqual([
+      "model.webp",
+      "overview.webp",
+      "report.webp",
+      "schedule.webp",
+    ]);
+    for (const file of files)
       expect(
         existsSync(join(__dirname, "../../client/public/site/screens", file))
       ).toBe(true);
-    // one radio per screen, the first one chosen
-    expect(html.match(/name="shot"/g)).toHaveLength(4);
-    expect(html.match(/name="shot" id="shot-[a-z]+" checked/g)).toHaveLength(1);
+    // one radio per screen, the first one chosen, and no script drives them
+    expect(html.match(/name="screen"/g)).toHaveLength(4);
+    expect(
+      html.match(/name="screen" id="screen-[a-z]+" checked/g)
+    ).toHaveLength(1);
   });
 
   it("escapes the contact address", () => {
