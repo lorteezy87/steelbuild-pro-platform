@@ -699,6 +699,17 @@
 .ks-print-muted {
   color: #525252;
 }
+.ks-print-none {
+  color: #525252;
+  font-size: 12px;
+  font-style: italic;
+  margin: 2px 0;
+}
+.ks-print-footnote {
+  color: #525252;
+  font-size: 11px;
+  margin-top: 4px;
+}
 
 /* Personal preferences: typography/rem layout only; never zoom/transform the shell or viewers. */
 @media screen {

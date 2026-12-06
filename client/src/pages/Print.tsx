@@ -16,6 +16,7 @@ import {
  *   lookahead/:projectId | all   3-week look-ahead (query: from, foreman)
  *   dashboard/:dashboardId       dashboard
  *   report/:reportId             saved report (query: run-time params)
+ *   fieldbrief/:projectId        field-coordination brief (query: days)
  */
 const KINDS: Record<
   string,
@@ -27,6 +28,7 @@ const KINDS: Record<
   dashboard: lazy(() => import("@/features/print/DashboardPrint")),
   report: lazy(() => import("@/features/print/ReportPrint")),
   lift: lazy(() => import("@/features/print/LiftPrint")),
+  fieldbrief: lazy(() => import("@/features/print/FieldBriefPrint")),
 };
 
 export default function Print({

@@ -21,6 +21,7 @@ import {
 import {
   ChevronDown,
   ChevronLeft,
+  ClipboardList,
   LayoutGrid,
   Pin,
   PinOff,
@@ -267,6 +268,18 @@ export default function JobLayout({
               {p.code}
             </span>
             <div className="ml-auto flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  window.open(`/print/fieldbrief/${id}`, "_blank", "noopener")
+                }
+                title="Open a printable field-coordination brief for the next two weeks"
+              >
+                <ClipboardList className="size-3.5" />
+                <span className="hidden sm:inline">Field brief</span>
+                <span className="sr-only sm:hidden">Field brief</span>
+              </Button>
               <Button
                 variant="outline"
                 size="sm"

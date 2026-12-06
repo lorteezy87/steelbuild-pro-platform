@@ -34,6 +34,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { SCHEDULE_HEALTH, COST_HEALTH } from "@shared/domain";
 import { CrewChart, RfiChart, TonsChart } from "@/features/portfolio/Charts";
+import { AttentionPanel } from "@/features/portfolio/AttentionPanel";
 
 export default function Portfolio() {
   const { ref } = useRefData();
@@ -115,6 +116,7 @@ export default function Portfolio() {
       ) : (
         d && (
           <div className="space-y-4 p-5">
+            <AttentionPanel items={d.attention} />
             <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
               <Kpi
                 label="Active jobs"

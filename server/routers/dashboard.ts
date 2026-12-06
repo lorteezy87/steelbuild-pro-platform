@@ -1,6 +1,7 @@
 import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { deliveryRisk } from "@shared/delivery";
+import { rankAttention } from "@shared/attention";
 import { inDashboardRange } from "@shared/dashboardWidgets";
 import { plannedFraction } from "../engine/projection";
 import { addCalendarDays, parseDay } from "../engine/calendar";
@@ -153,6 +154,7 @@ export const dashboardRouter = router({
           }[],
         },
         tons: [] as Awaited<ReturnType<typeof tonsCurve>>,
+        attention: [] as ReturnType<typeof rankAttention>,
       };
       // "/" remains the landing page for Logs/Timesheet-only users.
       if (!hasJobModuleAccess(s) || !visible.length) return empty;
@@ -485,8 +487,54 @@ export const dashboardRouter = router({
         hours: round2(Number(h.hours)),
       }));
 
+      // One ranked "needs attention" list from the exceptions already gathered above — no new queries.
+      const attention = rankAttention({
+        today,
+        deliveries: riskyDeliveries
+          .filter(r => r.risk === "late" || r.risk === "at_risk")
+          .map(r => ({
+            id: r.id,
+            projectId: r.projectId,
+            projectCode: r.projectCode,
+            loadNumber: r.loadNumber,
+            sequenceName: r.sequenceName,
+            fabricatorName: r.fabricatorName,
+            needDate: r.needDate,
+            risk: r.risk as "late" | "at_risk",
+          })),
+        tasks: delayedTasks.map(t => ({
+          id: t.id,
+          projectId: t.projectId,
+          projectCode: code(t.projectId),
+          name: t.name,
+          wbs: t.wbs,
+          finishDate: t.finishDate,
+          health: t.health as "delayed" | "at_risk" | "blocked",
+          isCritical: !!t.isCritical,
+        })),
+        notices: delayNotices.map(n => ({
+          id: n.id,
+          projectId: n.projectId,
+          projectCode: n.projectCode,
+          title: n.title,
+          label: n.label,
+          slaStatus: n.slaStatus,
+          slaDue: n.slaDueAt ? n.slaDueAt.toISOString().slice(0, 10) : null,
+        })),
+        milestones: milestones.map(m => ({
+          id: m.id,
+          projectId: m.projectId,
+          projectCode: code(m.projectId),
+          name: m.name,
+          finishDate: m.finishDate,
+          health: m.health,
+        })),
+        rfi: { open15to30: rfiAging[2].count, open30plus: rfiAging[3].count },
+      });
+
       return {
         today,
+        attention,
         counts: {
           active: active.length,
           draft: projRows.filter(p => p.state === "draft").length,
