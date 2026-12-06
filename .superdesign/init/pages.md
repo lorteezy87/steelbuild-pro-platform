@@ -1,0 +1,473 @@
+# Page dependency trees
+
+UI files only (.tsx, .css). Every job page also renders inside `client/src/components/shell/AppShell.tsx` and `client/src/pages/job/JobLayout.tsx`.
+
+## /jobs/:id/schedule (Schedule / Gantt)
+Entry: `client/src/pages/job/Schedule.tsx` (2206 lines)
+Dependencies:
+- client/src/components/ks/Controls.tsx
+  - client/src/components/ui/button.tsx
+  - client/src/components/ui/alert-dialog.tsx
+    - client/src/components/ui/button.tsx (see above)
+  - client/src/components/ui/input.tsx
+    - client/src/components/ui/dialog.tsx
+  - client/src/components/ui/select.tsx
+  - client/src/components/ui/sheet.tsx
+- client/src/components/ks/Layout.tsx
+  - client/src/components/ks/ScrollTabs.tsx
+- client/src/components/ui/button.tsx (see above)
+- client/src/features/tasks/TaskDrawer.tsx
+  - client/src/components/ks/Controls.tsx (see above)
+  - client/src/components/ks/Collab.tsx
+    - client/src/components/ui/button.tsx (see above)
+    - client/src/components/ui/textarea.tsx
+      - client/src/components/ui/dialog.tsx (see above)
+  - client/src/components/ks/Layout.tsx (see above)
+  - client/src/components/ks/Status.tsx
+  - client/src/features/tasks/TaskDependencies.tsx
+    - client/src/components/ui/button.tsx (see above)
+    - client/src/components/ui/input.tsx (see above)
+    - client/src/components/ks/Controls.tsx (see above)
+    - client/src/components/ks/Layout.tsx (see above)
+  - client/src/features/tasks/TaskResources.tsx
+    - client/src/components/ui/button.tsx (see above)
+    - client/src/components/ui/input.tsx (see above)
+    - client/src/components/ui/checkbox.tsx
+    - client/src/components/ks/Controls.tsx (see above)
+    - client/src/components/ks/Layout.tsx (see above)
+  - client/src/features/tasks/TaskForm.tsx
+    - client/src/components/ui/button.tsx (see above)
+    - client/src/components/ui/input.tsx (see above)
+    - client/src/components/ui/textarea.tsx (see above)
+    - client/src/components/ks/Controls.tsx (see above)
+    - client/src/components/ks/CustomFields.tsx
+      - client/src/components/ui/checkbox.tsx (see above)
+      - client/src/components/ui/input.tsx (see above)
+      - client/src/components/ui/textarea.tsx (see above)
+      - client/src/contexts/ThemeContext.tsx
+        - client/src/lib/prefs.tsx
+      - client/src/components/ks/Controls.tsx (see above)
+    - client/src/components/ks/Layout.tsx (see above)
+- client/src/features/tasks/AssignPopover.tsx
+  - client/src/components/ui/button.tsx (see above)
+  - client/src/components/ui/command.tsx
+    - client/src/components/ui/dialog.tsx (see above)
+  - client/src/components/ui/popover.tsx
+  - client/src/features/tasks/useTaskOps.tsx
+    - client/src/components/ui/alert-dialog.tsx (see above)
+- client/src/features/tasks/BulkDialogs.tsx
+  - client/src/components/ui/button.tsx (see above)
+  - client/src/components/ui/command.tsx (see above)
+  - client/src/components/ui/dialog.tsx (see above)
+  - client/src/components/ui/input.tsx (see above)
+  - client/src/features/tasks/useTaskOps.tsx (see above)
+- client/src/components/ks/FullscreenButton.tsx
+  - client/src/components/ui/button.tsx (see above)
+- client/src/features/gantt/RowControls.tsx
+  - client/src/components/ui/button.tsx (see above)
+  - client/src/components/ui/dropdown-menu.tsx
+  - client/src/components/ui/context-menu.tsx
+  - client/src/components/ui/popover.tsx (see above)
+- client/src/components/ui/popover.tsx (see above)
+- client/src/components/ui/input.tsx (see above)
+- client/src/components/ui/alert-dialog.tsx (see above)
+- client/src/features/tasks/useTaskOps.tsx (see above)
+- client/src/features/gantt/Timeline.tsx
+- client/src/features/gantt/WbsGrid.tsx
+  - client/src/components/ks/Status.tsx (see above)
+  - client/src/features/gantt/RowControls.tsx (see above)
+  - client/src/features/gantt/Readiness.tsx
+    - client/src/components/ks/Controls.tsx (see above)
+    - client/src/components/ui/button.tsx (see above)
+    - client/src/components/ui/dialog.tsx (see above)
+    - client/src/components/ui/input.tsx (see above)
+- client/src/features/gantt/Readiness.tsx (see above)
+- client/src/features/gantt/ScheduleTools.tsx
+  - client/src/components/ui/button.tsx (see above)
+  - client/src/components/ui/dialog.tsx (see above)
+  - client/src/components/ui/input.tsx (see above)
+  - client/src/components/ui/popover.tsx (see above)
+- client/src/lib/prefs.tsx
+- client/src/pages/job/JobContext.tsx
+
+## / (Portfolio)
+Entry: `client/src/pages/Portfolio.tsx` (540 lines)
+Dependencies:
+- client/src/components/ks/Layout.tsx
+  - client/src/components/ks/ScrollTabs.tsx
+- client/src/components/ks/Controls.tsx
+  - client/src/components/ui/button.tsx
+  - client/src/components/ui/alert-dialog.tsx
+    - client/src/components/ui/button.tsx (see above)
+  - client/src/components/ui/input.tsx
+    - client/src/components/ui/dialog.tsx
+  - client/src/components/ui/select.tsx
+  - client/src/components/ui/sheet.tsx
+- client/src/components/ks/Status.tsx
+- client/src/components/ui/button.tsx (see above)
+- client/src/features/portfolio/Charts.tsx
+  - client/src/components/ks/Layout.tsx (see above)
+
+## /jobs/:id/tasks (Sequences & Tasks)
+Entry: `client/src/pages/job/Tasks.tsx` (1099 lines)
+Dependencies:
+- client/src/components/ui/button.tsx
+- client/src/components/ui/input.tsx
+  - client/src/components/ui/dialog.tsx
+- client/src/components/ui/checkbox.tsx
+- client/src/components/ui/dropdown-menu.tsx
+- client/src/components/ks/Controls.tsx
+  - client/src/components/ui/button.tsx (see above)
+  - client/src/components/ui/alert-dialog.tsx
+    - client/src/components/ui/button.tsx (see above)
+  - client/src/components/ui/input.tsx (see above)
+  - client/src/components/ui/select.tsx
+  - client/src/components/ui/sheet.tsx
+- client/src/components/ks/Layout.tsx
+  - client/src/components/ks/ScrollTabs.tsx
+- client/src/components/ks/Status.tsx
+- client/src/features/tasks/GridControls.tsx
+  - client/src/components/ui/button.tsx (see above)
+  - client/src/components/ui/input.tsx (see above)
+  - client/src/components/ks/Controls.tsx (see above)
+  - client/src/components/ks/Layout.tsx (see above)
+- client/src/features/tasks/TaskDrawer.tsx
+  - client/src/components/ks/Controls.tsx (see above)
+  - client/src/components/ks/Collab.tsx
+    - client/src/components/ui/button.tsx (see above)
+    - client/src/components/ui/textarea.tsx
+      - client/src/components/ui/dialog.tsx (see above)
+  - client/src/components/ks/Layout.tsx (see above)
+  - client/src/components/ks/Status.tsx (see above)
+  - client/src/features/tasks/TaskDependencies.tsx
+    - client/src/components/ui/button.tsx (see above)
+    - client/src/components/ui/input.tsx (see above)
+    - client/src/components/ks/Controls.tsx (see above)
+    - client/src/components/ks/Layout.tsx (see above)
+  - client/src/features/tasks/TaskResources.tsx
+    - client/src/components/ui/button.tsx (see above)
+    - client/src/components/ui/input.tsx (see above)
+    - client/src/components/ui/checkbox.tsx (see above)
+    - client/src/components/ks/Controls.tsx (see above)
+    - client/src/components/ks/Layout.tsx (see above)
+  - client/src/features/tasks/TaskForm.tsx
+    - client/src/components/ui/button.tsx (see above)
+    - client/src/components/ui/input.tsx (see above)
+    - client/src/components/ui/textarea.tsx (see above)
+    - client/src/components/ks/Controls.tsx (see above)
+    - client/src/components/ks/CustomFields.tsx
+      - client/src/components/ui/checkbox.tsx (see above)
+      - client/src/components/ui/input.tsx (see above)
+      - client/src/components/ui/textarea.tsx (see above)
+      - client/src/contexts/ThemeContext.tsx
+        - client/src/lib/prefs.tsx
+      - client/src/components/ks/Controls.tsx (see above)
+    - client/src/components/ks/Layout.tsx (see above)
+- client/src/features/tasks/AssignPopover.tsx
+  - client/src/components/ui/button.tsx (see above)
+  - client/src/components/ui/command.tsx
+    - client/src/components/ui/dialog.tsx (see above)
+  - client/src/components/ui/popover.tsx
+  - client/src/features/tasks/useTaskOps.tsx
+    - client/src/components/ui/alert-dialog.tsx (see above)
+- client/src/features/tasks/BulkDialogs.tsx
+  - client/src/components/ui/button.tsx (see above)
+  - client/src/components/ui/command.tsx (see above)
+  - client/src/components/ui/dialog.tsx (see above)
+  - client/src/components/ui/input.tsx (see above)
+  - client/src/features/tasks/useTaskOps.tsx (see above)
+- client/src/features/tasks/useTaskOps.tsx (see above)
+- client/src/pages/job/JobContext.tsx
+- client/src/features/views/SavedViewsBar.tsx
+  - client/src/components/ui/button.tsx (see above)
+  - client/src/components/ui/input.tsx (see above)
+  - client/src/components/ui/dialog.tsx (see above)
+  - client/src/components/ui/dropdown-menu.tsx (see above)
+  - client/src/components/ks/Controls.tsx (see above)
+  - client/src/features/views/ColumnChooser.tsx
+    - client/src/components/ui/button.tsx (see above)
+    - client/src/components/ui/checkbox.tsx (see above)
+    - client/src/components/ui/dialog.tsx (see above)
+- client/src/features/views/ViewTable.tsx
+
+## /jobs/:id/readiness (Release readiness)
+Entry: `client/src/pages/job/Readiness.tsx` (543 lines)
+Dependencies:
+- client/src/components/ui/button.tsx
+- client/src/components/ui/input.tsx
+  - client/src/components/ui/dialog.tsx
+- client/src/components/ui/textarea.tsx
+  - client/src/components/ui/dialog.tsx (see above)
+- client/src/components/ks/CardTable.tsx
+- client/src/components/ks/Controls.tsx
+  - client/src/components/ui/button.tsx (see above)
+  - client/src/components/ui/alert-dialog.tsx
+    - client/src/components/ui/button.tsx (see above)
+  - client/src/components/ui/input.tsx (see above)
+  - client/src/components/ui/select.tsx
+  - client/src/components/ui/sheet.tsx
+- client/src/components/ks/Layout.tsx
+  - client/src/components/ks/ScrollTabs.tsx
+- client/src/components/ks/Status.tsx
+- client/src/pages/job/JobContext.tsx
+
+## /jobs/:id/lookahead (Look-ahead)
+Entry: `client/src/pages/job/Lookahead.tsx` (6 lines)
+Dependencies:
+- client/src/features/lookahead/LookaheadWorkspace.tsx
+  - client/src/components/ks/Layout.tsx
+    - client/src/components/ks/ScrollTabs.tsx
+  - client/src/components/ks/Controls.tsx
+    - client/src/components/ui/button.tsx
+    - client/src/components/ui/alert-dialog.tsx
+      - client/src/components/ui/button.tsx (see above)
+    - client/src/components/ui/input.tsx
+      - client/src/components/ui/dialog.tsx
+    - client/src/components/ui/select.tsx
+    - client/src/components/ui/sheet.tsx
+  - client/src/components/ui/button.tsx (see above)
+  - client/src/lib/prefs.tsx
+  - client/src/features/lookahead/LookaheadGrid.tsx
+- client/src/pages/job/JobContext.tsx
+
+## /jobs/:id/deliveries (Deliveries)
+Entry: `client/src/pages/job/Deliveries.tsx` (431 lines)
+Dependencies:
+- client/src/components/ks/CardTable.tsx
+- client/src/components/ui/button.tsx
+- client/src/components/ui/input.tsx
+  - client/src/components/ui/dialog.tsx
+- client/src/components/ks/Controls.tsx
+  - client/src/components/ui/button.tsx (see above)
+  - client/src/components/ui/alert-dialog.tsx
+    - client/src/components/ui/button.tsx (see above)
+  - client/src/components/ui/input.tsx (see above)
+  - client/src/components/ui/select.tsx
+  - client/src/components/ui/sheet.tsx
+- client/src/components/ks/Layout.tsx
+  - client/src/components/ks/ScrollTabs.tsx
+- client/src/components/ks/Status.tsx
+- client/src/features/deliveries/DeliveryDrawer.tsx
+  - client/src/components/ks/Controls.tsx (see above)
+  - client/src/components/ks/Layout.tsx (see above)
+  - client/src/components/ks/Status.tsx (see above)
+  - client/src/components/ui/button.tsx (see above)
+  - client/src/components/ui/input.tsx (see above)
+  - client/src/components/ui/textarea.tsx
+    - client/src/components/ui/dialog.tsx (see above)
+- client/src/pages/job/JobContext.tsx
+- client/src/features/views/SavedViewsBar.tsx
+  - client/src/components/ui/button.tsx (see above)
+  - client/src/components/ui/input.tsx (see above)
+  - client/src/components/ui/dialog.tsx (see above)
+  - client/src/components/ui/dropdown-menu.tsx
+  - client/src/components/ks/Controls.tsx (see above)
+  - client/src/features/views/ColumnChooser.tsx
+    - client/src/components/ui/button.tsx (see above)
+    - client/src/components/ui/checkbox.tsx
+    - client/src/components/ui/dialog.tsx (see above)
+- client/src/features/views/ViewTable.tsx
+
+## /jobs/:id/drawings (Drawings)
+Entry: `client/src/pages/job/Drawings.tsx` (918 lines)
+Dependencies:
+- client/src/components/ui/button.tsx
+- client/src/components/ui/checkbox.tsx
+- client/src/components/ui/input.tsx
+  - client/src/components/ui/dialog.tsx
+- client/src/components/ks/Controls.tsx
+  - client/src/components/ui/button.tsx (see above)
+  - client/src/components/ui/alert-dialog.tsx
+    - client/src/components/ui/button.tsx (see above)
+  - client/src/components/ui/input.tsx (see above)
+  - client/src/components/ui/select.tsx
+  - client/src/components/ui/sheet.tsx
+- client/src/components/ks/Layout.tsx
+  - client/src/components/ks/ScrollTabs.tsx
+- client/src/components/ks/Status.tsx
+- client/src/features/drawings/ImportDialog.tsx
+  - client/src/components/ui/button.tsx (see above)
+  - client/src/components/ui/checkbox.tsx (see above)
+  - client/src/components/ui/input.tsx (see above)
+  - client/src/components/ui/switch.tsx
+  - client/src/components/ks/Controls.tsx (see above)
+  - client/src/features/drawings/ConfirmDialog.tsx
+    - client/src/components/ui/alert-dialog.tsx (see above)
+- client/src/features/drawings/BulkBar.tsx
+  - client/src/components/ui/button.tsx (see above)
+  - client/src/components/ui/dropdown-menu.tsx
+  - client/src/features/drawings/BulkDialogs.tsx
+    - client/src/components/ui/button.tsx (see above)
+    - client/src/components/ui/input.tsx (see above)
+    - client/src/components/ui/textarea.tsx
+      - client/src/components/ui/dialog.tsx (see above)
+    - client/src/components/ui/dialog.tsx (see above)
+    - client/src/components/ui/alert-dialog.tsx (see above)
+    - client/src/components/ks/Controls.tsx (see above)
+- client/src/features/drawings/Forms.tsx
+  - client/src/components/ui/button.tsx (see above)
+  - client/src/components/ui/dialog.tsx (see above)
+  - client/src/components/ui/input.tsx (see above)
+  - client/src/components/ui/textarea.tsx (see above)
+  - client/src/components/ks/Controls.tsx (see above)
+- client/src/features/drawings/SetDrawer.tsx
+  - client/src/components/ui/button.tsx (see above)
+  - client/src/components/ks/Controls.tsx (see above)
+  - client/src/components/ks/Status.tsx (see above)
+  - client/src/features/drawings/Forms.tsx (see above)
+- client/src/features/drawings/SheetDrawer.tsx
+  - client/src/components/ui/button.tsx (see above)
+  - client/src/components/ks/Controls.tsx (see above)
+  - client/src/components/ks/Layout.tsx (see above)
+  - client/src/components/ks/Status.tsx (see above)
+  - client/src/features/drawings/Forms.tsx (see above)
+- client/src/features/drawings/viewer/SheetViewer.tsx
+  - client/src/features/drawings/viewer/MarkupLayer.tsx
+  - client/src/features/drawings/viewer/Panels.tsx
+- client/src/pages/job/JobContext.tsx
+- client/src/features/views/SavedViewsBar.tsx
+  - client/src/components/ui/button.tsx (see above)
+  - client/src/components/ui/input.tsx (see above)
+  - client/src/components/ui/dialog.tsx (see above)
+  - client/src/components/ui/dropdown-menu.tsx (see above)
+  - client/src/components/ks/Controls.tsx (see above)
+  - client/src/features/views/ColumnChooser.tsx
+    - client/src/components/ui/button.tsx (see above)
+    - client/src/components/ui/checkbox.tsx (see above)
+    - client/src/components/ui/dialog.tsx (see above)
+- client/src/features/views/ViewTable.tsx
+
+## /jobs/:id/daily (Daily reports)
+Entry: `client/src/pages/job/DailyReports.tsx` (148 lines)
+Dependencies:
+- client/src/components/ks/CardTable.tsx
+- client/src/components/ui/button.tsx
+- client/src/components/ks/Controls.tsx
+  - client/src/components/ui/button.tsx (see above)
+  - client/src/components/ui/alert-dialog.tsx
+    - client/src/components/ui/button.tsx (see above)
+  - client/src/components/ui/input.tsx
+    - client/src/components/ui/dialog.tsx
+  - client/src/components/ui/select.tsx
+  - client/src/components/ui/sheet.tsx
+- client/src/components/ks/Layout.tsx
+  - client/src/components/ks/ScrollTabs.tsx
+- client/src/components/ks/Status.tsx
+- client/src/features/daily/ReportEditor.tsx
+  - client/src/components/ks/Collab.tsx
+    - client/src/components/ui/button.tsx (see above)
+    - client/src/components/ui/textarea.tsx
+      - client/src/components/ui/dialog.tsx (see above)
+  - client/src/components/ks/Controls.tsx (see above)
+  - client/src/components/ks/Layout.tsx (see above)
+  - client/src/components/ks/Status.tsx (see above)
+  - client/src/components/ui/button.tsx (see above)
+  - client/src/components/ui/input.tsx (see above)
+  - client/src/components/ui/textarea.tsx (see above)
+  - client/src/features/daily/ReportAttachments.tsx
+    - client/src/components/ui/button.tsx (see above)
+    - client/src/components/ui/input.tsx (see above)
+    - client/src/components/ks/Layout.tsx (see above)
+  - client/src/features/daily/ReportLines.tsx
+    - client/src/components/ui/button.tsx (see above)
+    - client/src/components/ui/input.tsx (see above)
+    - client/src/components/ks/Controls.tsx (see above)
+    - client/src/components/ks/Layout.tsx (see above)
+- client/src/pages/job/JobContext.tsx
+
+## /jobs (Jobs)
+Entry: `client/src/pages/Jobs.tsx` (352 lines)
+Dependencies:
+- client/src/components/ks/CardTable.tsx
+- client/src/components/ui/button.tsx
+- client/src/components/ui/input.tsx
+  - client/src/components/ui/dialog.tsx
+- client/src/components/ks/Controls.tsx
+  - client/src/components/ui/button.tsx (see above)
+  - client/src/components/ui/alert-dialog.tsx
+    - client/src/components/ui/button.tsx (see above)
+  - client/src/components/ui/input.tsx (see above)
+  - client/src/components/ui/select.tsx
+  - client/src/components/ui/sheet.tsx
+- client/src/components/ks/Layout.tsx
+  - client/src/components/ks/ScrollTabs.tsx
+- client/src/components/ks/Status.tsx
+- client/src/features/jobs/JobFormDrawer.tsx
+  - client/src/components/ui/button.tsx (see above)
+  - client/src/components/ui/input.tsx (see above)
+  - client/src/components/ui/textarea.tsx
+    - client/src/components/ui/dialog.tsx (see above)
+  - client/src/components/ks/Controls.tsx (see above)
+  - client/src/components/ks/CustomFields.tsx
+    - client/src/components/ui/checkbox.tsx
+    - client/src/components/ui/input.tsx (see above)
+    - client/src/components/ui/textarea.tsx (see above)
+    - client/src/contexts/ThemeContext.tsx
+      - client/src/lib/prefs.tsx
+    - client/src/components/ks/Controls.tsx (see above)
+  - client/src/components/ks/Layout.tsx (see above)
+- client/src/features/views/SavedViewsBar.tsx
+  - client/src/components/ui/button.tsx (see above)
+  - client/src/components/ui/input.tsx (see above)
+  - client/src/components/ui/dialog.tsx (see above)
+  - client/src/components/ui/dropdown-menu.tsx
+  - client/src/components/ks/Controls.tsx (see above)
+  - client/src/features/views/ColumnChooser.tsx
+    - client/src/components/ui/button.tsx (see above)
+    - client/src/components/ui/checkbox.tsx (see above)
+    - client/src/components/ui/dialog.tsx (see above)
+- client/src/features/views/ViewTable.tsx
+
+## /my-work (My work)
+Entry: `client/src/pages/MyWork.tsx` (406 lines)
+Dependencies:
+- client/src/components/ks/Layout.tsx
+  - client/src/components/ks/ScrollTabs.tsx
+- client/src/components/ks/CardTable.tsx
+- client/src/components/ks/Status.tsx
+- client/src/components/ui/button.tsx
+- client/src/features/tasks/TaskDrawer.tsx
+  - client/src/components/ks/Controls.tsx
+    - client/src/components/ui/button.tsx (see above)
+    - client/src/components/ui/alert-dialog.tsx
+      - client/src/components/ui/button.tsx (see above)
+    - client/src/components/ui/input.tsx
+      - client/src/components/ui/dialog.tsx
+    - client/src/components/ui/select.tsx
+    - client/src/components/ui/sheet.tsx
+  - client/src/components/ks/Collab.tsx
+    - client/src/components/ui/button.tsx (see above)
+    - client/src/components/ui/textarea.tsx
+      - client/src/components/ui/dialog.tsx (see above)
+  - client/src/components/ks/Layout.tsx (see above)
+  - client/src/components/ks/Status.tsx (see above)
+  - client/src/features/tasks/TaskDependencies.tsx
+    - client/src/components/ui/button.tsx (see above)
+    - client/src/components/ui/input.tsx (see above)
+    - client/src/components/ks/Controls.tsx (see above)
+    - client/src/components/ks/Layout.tsx (see above)
+  - client/src/features/tasks/TaskResources.tsx
+    - client/src/components/ui/button.tsx (see above)
+    - client/src/components/ui/input.tsx (see above)
+    - client/src/components/ui/checkbox.tsx
+    - client/src/components/ks/Controls.tsx (see above)
+    - client/src/components/ks/Layout.tsx (see above)
+  - client/src/features/tasks/TaskForm.tsx
+    - client/src/components/ui/button.tsx (see above)
+    - client/src/components/ui/input.tsx (see above)
+    - client/src/components/ui/textarea.tsx (see above)
+    - client/src/components/ks/Controls.tsx (see above)
+    - client/src/components/ks/CustomFields.tsx
+      - client/src/components/ui/checkbox.tsx (see above)
+      - client/src/components/ui/input.tsx (see above)
+      - client/src/components/ui/textarea.tsx (see above)
+      - client/src/contexts/ThemeContext.tsx
+        - client/src/lib/prefs.tsx
+      - client/src/components/ks/Controls.tsx (see above)
+    - client/src/components/ks/Layout.tsx (see above)
+- client/src/features/time/shared.tsx
+  - client/src/components/ks/Controls.tsx (see above)
+  - client/src/components/ks/Layout.tsx (see above)
+  - client/src/components/ks/Status.tsx (see above)
+  - client/src/components/ui/button.tsx (see above)
+  - client/src/components/ui/textarea.tsx (see above)

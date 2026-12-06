@@ -1,6 +1,6 @@
 import { escapeHtml } from "../services/mail";
 import { FEATURE_LINKS } from "./featureLinks";
-import { accessWording, LANDING_CSS, type LandingOptions } from "./landing";
+import { accessWording, ICONS, SITE_CSS, type LandingOptions } from "./landing";
 
 /**
  * One public page per thing an erector searches for. Same look and the same no-script rule as the front page.
@@ -382,25 +382,49 @@ const item = (i: Item) =>
     ? `<li>${e(i)}</li>`
     : `<li><strong>${e(i[0])}</strong> ${e(i[1])}</li>`;
 
-/** Reading layout for a feature page, on top of the front page's own styles. */
+/** A readable document layout for the feature pages, on the front page's bright design. */
 const CSS = `
-.doc .wrap{max-width:52rem;padding-block:4.5rem 5rem}
-.doc h1.h{font-size:clamp(2.6rem,5.4vw,4.25rem);line-height:.96}
-.doc .lede{max-width:none;margin-top:1.5rem;font-size:1.125rem}
-.doc h2{font:600 1.75rem/1.05 var(--cond);letter-spacing:.02em;text-transform:uppercase;color:var(--gold);margin:3rem 0 1rem;padding-bottom:.75rem;border-bottom:1px solid var(--edge)}
-.doc p{color:var(--soft);margin-top:.875rem}
-.doc ul,.doc ol{margin:.875rem 0 0;padding-left:1.25rem;display:grid;gap:.625rem;color:var(--soft)}
-.doc li strong{color:var(--text);font-weight:600}
-.doc .sheet{margin-top:2.5rem}
-.doc .sheet img{display:block;width:100%;height:auto;background:#fff}
-.doc .qa{margin-top:1rem}
-.doc .crumb{font-size:.9375rem;color:var(--dim);margin:0 0 1.5rem}
-.doc .crumb a{color:var(--soft)}
-.doc .more{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;margin-top:1rem}
+.doc-wrap{width:min(760px,calc(100% - 48px));margin:0 auto;padding:68px 0 44px}
+.doc-crumb{font-size:13px;color:var(--muted);margin:0 0 20px}
+.doc-crumb a{color:var(--accent);font-weight:500}
+.doc-eye{margin-bottom:16px}
+.doc h1{font-size:clamp(34px,5vw,52px);font-weight:700;letter-spacing:-2px;line-height:1.05;margin:0;color:var(--ink)}
+.doc .lede{font-size:18px;color:var(--ink-2);margin-top:20px;line-height:1.6;max-width:none}
+.doc h2{font-size:24px;font-weight:650;letter-spacing:-.5px;color:var(--ink);margin:46px 0 4px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.doc h3{font-size:16px;font-weight:650;color:var(--ink);margin:0}
+.doc p{color:var(--muted);margin:14px 0 0;line-height:1.7}
+.doc ul,.doc ol{margin:18px 0 0;padding:0;list-style:none;display:grid;gap:13px}
+.doc li{position:relative;padding-left:26px;color:var(--muted);line-height:1.6}
+.doc li::before{content:"";position:absolute;left:0;top:11px;width:13px;height:2px;background:var(--accent)}
+.doc li strong{color:var(--ink);font-weight:600}
+.doc-figure{margin:30px 0 0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--white);box-shadow:0 10px 30px #10182810}
+.doc-figure img{display:block;width:100%;height:auto}
+.doc-figure figcaption{font-size:13px;color:var(--muted);padding:12px 16px;border-top:1px solid var(--line)}
+.doc .qa>div{padding:18px 0;border-bottom:1px solid var(--line)}
+.doc .qa>div:first-child{border-top:1px solid var(--line)}
+.doc .qa h3{margin-bottom:7px}
+.doc-more{display:flex;flex-wrap:wrap;gap:10px 24px;margin-top:18px}
+.doc-more a{color:var(--blue);font-weight:600;font-size:14px}
+.doc-more a:hover{color:var(--accent)}
+.doc-close{background:var(--blue);color:#fff;padding:76px 0}
+.doc-close .container{width:min(760px,calc(100% - 48px))}
+.doc-close h2{color:#fff;font-size:clamp(28px,3vw,40px);font-weight:700;letter-spacing:-1.5px;margin:0}
+.doc-close p{color:#cdd9e8;margin-top:16px;max-width:600px}
+.doc-close .cta{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:30px}
+.doc-close .fine{font-size:13px;color:#a9bace;margin-top:18px}
+.doc-close .fine a{color:#fff;text-decoration:underline}
 `;
 
 export function renderFeaturePage(page: FeaturePage, options: LandingOptions) {
-  const { primary, fine, mail } = accessWording(options);
+  const { selfServe, fine } = accessWording(options);
+  const askHref = selfServe
+    ? "/signup"
+    : `mailto:${e(options.contactEmail)}?subject=${encodeURIComponent("SteelBuild Pro access")}`;
+  const askLabel = selfServe
+    ? `Start a ${options.trialDays}-day trial`
+    : "Ask for access";
+  const askBtn = (cls: string) =>
+    `<a class="button ${cls}" href="${askHref}">${askLabel} <svg class="icon"><use href="#i-up-right"/></svg></a>`;
   const site = options.canonicalOrigin ?? options.origin ?? "";
   const url = `${site}${page.path}`;
   const data = site
@@ -449,7 +473,7 @@ export function renderFeaturePage(page: FeaturePage, options: LandingOptions) {
     })
     .join("\n");
   const shot = page.shot
-    ? `<figure class="sheet"><img src="/site/screens/${page.shot.file}.webp" width="${page.shot.w}" height="${page.shot.h}" alt="${e(page.shot.alt)}" loading="lazy"><figcaption>${e(page.shot.caption)}</figcaption></figure>`
+    ? `<figure class="doc-figure"><img src="/site/screens/${page.shot.file}.webp" width="${page.shot.w}" height="${page.shot.h}" alt="${e(page.shot.alt)}" loading="lazy"><figcaption>${e(page.shot.caption)}</figcaption></figure>`
     : "";
   const others = FEATURE_LINKS.filter(l => l.href !== page.path)
     .map(l => `<a href="${l.href}">${l.label}</a>`)
@@ -468,43 +492,41 @@ export function renderFeaturePage(page: FeaturePage, options: LandingOptions) {
 <meta property="og:image" content="${e(site)}/site/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
 ${data}
-<meta name="theme-color" content="#0B0E11">
+<meta name="theme-color" content="#1f3a5f">
 <link rel="icon" href="/site/icon.png">
-<link rel="preload" href="/site/fonts/barlow-condensed-latin-700.woff2" as="font" type="font/woff2" crossorigin>
-<style>${LANDING_CSS}${CSS}</style>
+<link rel="preload" href="/site/fonts/inter-latin-600.woff2" as="font" type="font/woff2" crossorigin>
+<style>${SITE_CSS}${CSS}</style>
 </head>
 <body>
-<a class="skip" href="#main">Skip to content</a>
-<header class="top">
-<div class="wrap">
-<a class="logo" href="/" aria-label="SteelBuild Pro home"><img src="/site/badge.webp" width="480" height="317" alt="SteelBuild Pro"></a>
-<nav aria-label="Site"><a class="link" href="/#covers">What it covers</a><a class="link" href="/#pricing">Pricing</a><a class="link" href="/#questions">Questions</a><a class="btn line small" href="/signin">Sign in</a></nav>
-</div>
-</header>
-<main id="main">
-<article class="doc band">
-<div class="wrap">
-<p class="crumb"><a href="/">SteelBuild Pro</a> / ${e(page.eye)}</p>
-<h1 class="h">${e(page.h1)}</h1>
+<a class="skip-link" href="#main">Skip to content</a>
+${ICONS}
+<header class="site-header"><div class="container header-inner">
+<input class="nav-cb" type="checkbox" id="nav-toggle" aria-label="Open the navigation menu">
+<a class="brand" href="/" aria-label="SteelBuild Pro home"><img src="/site/badge.webp" alt="SteelBuild Pro steel diamond badge" width="480" height="317"><span>SteelBuild<span class="brand-pro"> Pro</span></span></a>
+<label class="menu-toggle" for="nav-toggle" aria-hidden="true"><span></span><span></span></label>
+<nav id="primary-nav" class="primary-nav" aria-label="Main navigation"><a href="/#covers">What it covers</a><a href="/#payapp">Pay applications</a><a href="/#pricing">Pricing</a><a href="/#questions">Questions</a><div class="nav-actions"><a href="/signin" class="sign-in">Sign in</a>${askBtn("button-small button-primary")}</div></nav>
+</div></header>
+<main id="main" tabindex="-1">
+<article class="doc"><div class="doc-wrap">
+<p class="doc-crumb"><a href="/">SteelBuild Pro</a> / ${e(page.eye)}</p>
+<div class="eyebrow doc-eye"><span class="eyebrow-line"></span> ${e(page.eye.toUpperCase())}</div>
+<h1>${e(page.h1)}</h1>
 ${page.lede.map(p => `<p class="lede">${e(p)}</p>`).join("")}
 ${shot}
 ${sections}
 <h2>Common questions</h2>
 <div class="qa">${page.faqs.map(f => `<div><h3>${e(f.q)}</h3><p>${e(f.a)}</p></div>`).join("")}</div>
 <h2>More of the job on the same record</h2>
-<nav class="more" aria-label="Other parts of the product">${others}</nav>
-</div>
-</article>
-<section class="close plate" aria-labelledby="close-h">
-<div class="wrap">
-<h2 class="h" id="close-h">Put your next job on it.</h2>
-<p class="lede">SteelBuild Pro is project management for steel erectors: schedule, drawings, loads, lift plans, daily reports and pay applications on one job record.</p>
-<div class="cta">${primary}<a class="btn line" href="/#pricing">See pricing</a></div>
+<nav class="doc-more" aria-label="Other parts of the product">${others}</nav>
+</div></article>
+<section class="doc-close" aria-labelledby="close-h"><div class="container">
+<h2 id="close-h">Put your next job on it.</h2>
+<p>SteelBuild Pro is project management for steel erectors: schedule, drawings, loads, lift plans, daily reports and pay applications on one job record.</p>
+<div class="cta">${askBtn("button-white")}<a class="button button-light" href="/#pricing">See pricing</a></div>
 <p class="fine">${fine}</p>
-</div>
-</section>
+</div></section>
 </main>
-<footer><div class="wrap"><span>© ${new Date().getFullYear()} SteelBuild Pro</span><nav aria-label="Legal"><a href="/legal/terms">Terms</a><a href="/legal/privacy">Privacy</a><a href="/legal/dpa">Data processing</a><a href="${mail}">${e(options.contactEmail)}</a></nav></div></footer>
+<footer class="site-footer"><div class="container"><div class="footer-bottom"><span>\u00a9 ${new Date().getFullYear()} SteelBuild Pro. All rights reserved.</span><div><a href="/legal/terms">Terms</a><a href="/legal/privacy">Privacy</a><a href="/legal/dpa">Data processing</a><a href="mailto:${e(options.contactEmail)}">${e(options.contactEmail)}</a></div></div></div></footer>
 </body>
 </html>`;
 }

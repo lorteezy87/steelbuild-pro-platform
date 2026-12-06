@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "targets": {
+    "/jobs/:id/schedule": {
+      "targetKind": "existing-ui",
+      "projectId": "d48393b8-da3f-42a9-8e2a-823d3c31477a",
+      "baselineDraftId": "30f34eb1-769b-4635-ba2a-cf6cc14304c8",
+      "activeDraftId": "8957a104-4112-4a14-b498-6f9003e670f1",
+      "designSystemPath": ".superdesign/design-system.md",
+      "contextFiles": [
+        ".superdesign/design-system.md",
+        "client/src/pages/job/Schedule.tsx:1192:1581",
+        "client/src/pages/job/Schedule.tsx:1702:1811",
+        "client/src/pages/job/Schedule.tsx:1883:2115",
+        "client/src/features/gantt/WbsGrid.tsx",
+        "client/src/features/gantt/Timeline.tsx:73:175",
+        "client/src/features/gantt/Timeline.tsx:285:682",
+        "client/src/features/gantt/RowControls.tsx:25:217",
+        "client/src/features/gantt/editing.ts:27:38",
+        "client/src/features/gantt/model.ts:10:12",
+        "client/src/components/ui/button.tsx",
+        "client/src/index.css:6:106",
+        "client/src/index.css:315:352"
+      ],
+      "fingerprints": {
+        ".superdesign/design-system.md": "283a7d08de1b862502096abf9d8381883b3fc1a896591e855cd0c55092fee7bc",
+        "client/src/components/ui/button.tsx": "526612999ce78de4259225db76f5f2b898d48e407bf267f333d6414447c54ee7",
+        "client/src/features/gantt/RowControls.tsx": "67da84db8e0457125368eae7733d2445c7da4a074f43d786191a55eab5c5388a",
+        "client/src/features/gantt/Timeline.tsx": "fdd460d4055381558bc37b2fb3c3548589b1fbc405324b6e23f81d94ceae32f4",
+        "client/src/features/gantt/WbsGrid.tsx": "fd930d2c94c11391dff17603212579703ebd7fd7404e21c89877276b6ebb0b6a",
+        "client/src/features/gantt/editing.ts": "7ccce56cd6548032792eaf3d401a74a657910b302fa4f28ca471ee6798330432",
+        "client/src/features/gantt/model.ts": "dec2621872584e7d92815677329038b94eaa94034cae791938f78878ac34ee6f",
+        "client/src/index.css": "3c9a4500359df49b2d9ba6f3f9de3528a1dccd0428292a6cc9924a289e4140d8",
+        "client/src/pages/job/Schedule.tsx": "ff5c4732992274370b21e5dee075abe2be1e3b5fdb0860c992f4014cf3e8c3db"
+      },
+      "components": [],
+      "drafts": {
+        "30f34eb1-769b-4635-ba2a-cf6cc14304c8": {
+          "title": "Current Schedule (Gantt)",
+          "visualDirection": "faithful reproduction of the current module panel",
+          "currentVersion": 1
+        },
+        "313f3f76-a4cf-4c42-b78f-2ad0d8b7b710": {
+          "title": "Direction A",
+          "visualDirection": "grouped command bar, stat strip, filter chips, row hover actions, ghost add rows, bulk action bar",
+          "parentDraftId": "30f34eb1-769b-4635-ba2a-cf6cc14304c8",
+          "currentVersion": 1
+        },
+        "45f33027-2396-4770-b62f-e89c486505f4": {
+          "title": "Direction B: Task inspector",
+          "visualDirection": "icon toolbar, view switcher, docked task inspector, sequence group headers with + Task",
+          "parentDraftId": "30f34eb1-769b-4635-ba2a-cf6cc14304c8",
+          "currentVersion": 1
+        },
+        "8957a104-4112-4a14-b498-6f9003e670f1": {
+          "title": "Direction C: command bar + task inspector",
+          "visualDirection": "Direction A's command bar, row actions and bulk bar plus Direction B's docked task inspector; hand-merged import, no generation",
+          "parentDraftId": "313f3f76-a4cf-4c42-b78f-2ad0d8b7b710",
+          "currentVersion": 1
+        }
+      },
+      "updatedAt": "2026-11-30T06:49:43.784653+00:00"
+    }
+  }
+}

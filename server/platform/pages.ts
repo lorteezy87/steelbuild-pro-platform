@@ -23,42 +23,43 @@ ${options.refreshSeconds ? `<meta http-equiv="refresh" content="${options.refres
 <title>${e(title)} · SteelBuild Pro</title>
 <link rel="icon" href="/site/icon.png">
 <style>
-@font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(/site/fonts/barlow-condensed-latin-700.woff2) format("woff2")}
-@font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(/site/fonts/barlow-condensed-latin-600.woff2) format("woff2")}
-@font-face{font-family:Barlow;font-weight:400;font-display:swap;src:url(/site/fonts/barlow-latin-400.woff2) format("woff2")}
-@font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(/site/fonts/barlow-latin-600.woff2) format("woff2")}
-:root{color-scheme:dark;--bg:#0B0E11;--card:#12161B;--ink:#E8EAED;--muted:#9AA3AE;--line:#2A313A;--accent:#D4AF5A;--bad:#FF9C8A}
+@font-face{font-family:"Inter";font-weight:400;font-style:normal;font-display:swap;src:url(/site/fonts/inter-latin-400.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:600;font-style:normal;font-display:swap;src:url(/site/fonts/inter-latin-600.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:700;font-style:normal;font-display:swap;src:url(/site/fonts/inter-latin-700.woff2) format("woff2")}
+:root{--bg:#f5f6f8;--card:#fff;--ink:#101828;--ink-2:#344054;--muted:#5d6b7e;--line:#e3e7ec;--blue:#1f3a5f;--accent:#3b6a9a;--bad:#b42318;--soft:#eaf0f7}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.6 Barlow,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-.mark{display:block;max-width:34rem;margin:0 auto;padding:1.5rem 1.25rem 0;line-height:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 "Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+.mark{display:block;max-width:34rem;margin:0 auto;padding:1.75rem 1.25rem 0;line-height:0}
 .mark.wide{max-width:50rem}
-.mark img{height:3.75rem;width:auto}
-main{max-width:34rem;margin:0 auto;padding:1.25rem 1.25rem 2.5rem}
+.mark img{height:3rem;width:auto}
+main{max-width:34rem;margin:0 auto;padding:1.25rem 1.25rem 2.75rem}
 main.wide{max-width:50rem}
-h1{font:700 2.5rem/1 "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase;letter-spacing:.02em;color:#F2F3F5;margin:0 0 .6rem}
-h2{font-size:1.2rem;margin:1.75rem 0 .25rem}
-h3{font-size:1.05rem;margin:1.25rem 0 .25rem}
-li{margin:.2rem 0}
+h1{font-size:2rem;font-weight:700;letter-spacing:-1px;line-height:1.1;color:var(--ink);margin:0 0 .6rem}
+h2{font-size:1.2rem;font-weight:650;margin:1.75rem 0 .25rem;color:var(--ink)}
+h3{font-size:1.05rem;font-weight:600;margin:1.25rem 0 .25rem;color:var(--ink)}
+p{margin:.5rem 0;color:var(--ink-2)}
+li{margin:.2rem 0;color:var(--ink-2)}
+a{color:var(--blue);text-underline-offset:.18em}
+a:hover{color:var(--accent)}
 .table{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:.95rem}
 th,td{border:1px solid var(--line);padding:.45rem .6rem;text-align:left;vertical-align:top}
+th{background:var(--soft)}
 .docs{display:flex;flex-wrap:wrap;gap:.25rem 1rem;margin:0 0 1rem;padding:0;list-style:none;font-size:.9rem}
-.card{background:var(--card);border:1px solid var(--line);border-top:2px solid var(--accent);padding:1.75rem}
-p{margin:.5rem 0}
+.card{background:var(--card);border:1px solid var(--line);border-top:2px solid var(--blue);border-radius:8px;padding:1.75rem;box-shadow:0 10px 30px #1018280d}
 .muted{color:var(--muted);font-size:.9rem}
-label{display:block;font-weight:600;margin:1rem 0 .25rem}
-input[type=text],input[type=email],input[type=password]{width:100%;padding:.7rem .75rem;font:inherit;color:inherit;background:#0B0E11;border:1px solid #4A535E;border-radius:2px}
-input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+label{display:block;font-weight:600;margin:1rem 0 .25rem;color:var(--ink)}
+input[type=text],input[type=email],input[type=password]{width:100%;padding:.7rem .75rem;font:inherit;color:var(--ink);background:#fff;border:1px solid #cdd3db;border-radius:6px}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .addr{display:flex;align-items:center;gap:.4rem}
 .addr input{flex:1}
-.check{display:flex;gap:.6rem;align-items:flex-start;margin-top:1.1rem;font-weight:400}
-.check input{margin-top:.35rem;accent-color:#D4AF5A}
+.check{display:flex;gap:.6rem;align-items:flex-start;margin-top:1.1rem;font-weight:400;color:var(--ink-2)}
+.check input{margin-top:.35rem;accent-color:var(--blue)}
 .err{color:var(--bad);font-size:.9rem;margin:.25rem 0 0}
-.alert{border:1px solid var(--bad);border-radius:2px;padding:.6rem .75rem;color:var(--bad)}
-button,.button{display:inline-flex;align-items:center;min-height:3rem;margin-top:1.4rem;padding:0 1.6rem;font:600 1.05rem/1 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#14110A;background:linear-gradient(180deg,#E2BF68,#B8923C);border:0;border-radius:2px;cursor:pointer;text-decoration:none}
-button:hover,.button:hover{filter:brightness(1.08)}
-a{color:var(--accent);text-underline-offset:.18em}
-ol{padding-left:1.25rem}
+.alert{border:1px solid #f1b4ad;background:#fef3f2;border-radius:6px;padding:.6rem .75rem;color:var(--bad)}
+button,.button{display:inline-flex;align-items:center;justify-content:center;min-height:3rem;margin-top:1.4rem;padding:0 1.5rem;font:650 15px/1 "Inter",sans-serif;color:#fff;background:var(--blue);border:0;border-radius:6px;cursor:pointer;text-decoration:none}
+button:hover,.button:hover{background:#162b47}
+ol{padding-left:1.25rem;color:var(--ink-2)}
 </style>
 </head>
 <body><a class="mark${options.wide ? " wide" : ""}" href="/" aria-label="SteelBuild Pro home"><img src="/site/badge.webp" width="480" height="317" alt="SteelBuild Pro"></a>
