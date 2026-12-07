@@ -1,0 +1,6 @@
+/* :where keeps this default at zero specificity, so a component's class always sets the size */
+:where(.icon) {
+  display: block;
+  width: var(--icon-size);
+  height: var(--icon-size);
+}

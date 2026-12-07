@@ -1,0 +1,80 @@
+/* shared by the six cards: the glass card, its title and the muted meta text. :where keeps these at zero
+   specificity, so a card's own module always wins, whichever stylesheet loads first. */
+:where(.card) {
+  position: absolute;
+  border-radius: var(--card-radius);
+  background: var(--card-bg);
+  box-shadow: var(--card-shadow);
+  isolation: isolate;
+}
+
+/* Ferro's glass panel: a 1 px gradient rim, brightest at the top, and a short highlight on the top edge */
+:where(.card)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  z-index: 2;
+  background: var(--rim);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+:where(.card)::after {
+  content: "";
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  top: 0;
+  height: 1px;
+  pointer-events: none;
+  background: var(--rim-highlight);
+}
+
+:where(.title) {
+  position: absolute;
+  left: var(--card-pad);
+  top: var(--card-title-top);
+  font-size: var(--card-title-size);
+  font-weight: 500;
+  color: var(--text);
+  letter-spacing: var(--card-title-tracking);
+}
+
+/* top right, opposite the title */
+:where(.meta) {
+  position: absolute;
+  right: var(--card-pad);
+  top: var(--card-meta-top);
+  font-size: var(--sub-size);
+  color: var(--text-sub);
+}
+
+:where(.sub) {
+  font-size: var(--sub-size);
+  color: var(--text-sub);
+}
+
+:where(.pill) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pill-gap);
+  height: var(--pill-height);
+  padding: 0 var(--pill-pad);
+  border-radius: var(--key-radius);
+  font-size: var(--pill-size);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+:where(.dot) {
+  display: inline-block;
+  width: var(--dot-size);
+  height: var(--dot-size);
+  border-radius: 50%;
+}

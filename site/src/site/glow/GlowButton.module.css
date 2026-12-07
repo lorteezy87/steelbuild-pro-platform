@@ -1,0 +1,88 @@
+/* The button's box. Its height sets the light's scale (src/site/glow/light.ts). Not isolated: the light layers screen
+   straight over whatever is behind the button. */
+.wrap {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  height: var(--glow-height);
+  --glow-radius: calc(var(--glow-height) * var(--glow-roundness));
+}
+
+.sm {
+  --glow-height: var(--glow-sm-height);
+  --glow-pad: var(--glow-sm-pad);
+  --glow-label: var(--glow-sm-label);
+}
+.md {
+  --glow-height: var(--glow-md-height);
+  --glow-pad: var(--glow-md-pad);
+  --glow-label: var(--glow-md-label);
+}
+.lg {
+  --glow-height: var(--glow-lg-height);
+  --glow-pad: var(--glow-lg-pad);
+  --glow-label: var(--glow-lg-label);
+}
+
+/* a layer of the ring's light (its box, blur and rise are set from the button's size) */
+.light {
+  position: absolute;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  visibility: hidden;
+}
+.wrap[data-lit] .light {
+  visibility: visible;
+}
+
+/* the black fill, between the wide and the sharp light */
+.fill {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--glow-radius);
+  background: var(--glow-fill);
+  box-shadow: var(--glow-fill-edge);
+  transition: background var(--dur-quick) var(--ease-out);
+}
+
+.button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--glow-label) * 0.5);
+  height: 100%;
+  padding: 0 var(--glow-pad);
+  border-radius: var(--glow-radius);
+  font-family: var(--font-sans);
+  font-size: var(--glow-label);
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  color: var(--glow-text);
+  text-decoration: none;
+  transition: color var(--dur-quick) var(--ease-out);
+}
+
+.button:hover {
+  color: var(--text-white);
+}
+.wrap:hover .fill {
+  background: var(--glow-fill-hover);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--text-white);
+  outline-offset: 4px;
+}
+
+.spark {
+  width: calc(var(--glow-label) * 1.15);
+  height: calc(var(--glow-label) * 1.15);
+  flex: none;
+}
+.sparkBig {
+  fill: var(--glow-spark-big);
+}
+.sparkSmall {
+  fill: var(--glow-spark-small);
+}

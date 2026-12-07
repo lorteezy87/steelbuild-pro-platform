@@ -1,0 +1,104 @@
+.card {
+  left: var(--win-left);
+  top: var(--row-1-top);
+  width: var(--win-width);
+  height: var(--row-1-height);
+}
+
+.gauge {
+  display: block;
+  position: absolute;
+  left: calc((var(--win-width) - var(--gauge-width)) / 2);
+  top: var(--gauge-top);
+  width: var(--gauge-width);
+  height: var(--gauge-height);
+}
+
+.from {
+  stop-color: var(--gauge-from);
+}
+
+.mid {
+  stop-color: var(--gauge-mid);
+}
+
+.to {
+  stop-color: var(--gauge-to);
+}
+
+.track,
+.arc {
+  fill: none;
+  stroke-width: 22;
+  stroke-linecap: round;
+}
+
+.track {
+  stroke: var(--gauge-track);
+}
+
+.arc {
+  stroke-linecap: butt; /* the arc ends between two ticks of the ring */
+}
+
+.arcGlow {
+  opacity: var(--gauge-glow);
+}
+
+.tick {
+  stroke-linecap: round;
+}
+
+.lit {
+  stroke: var(--tick-lit);
+}
+
+.accent {
+  stroke: var(--champagne);
+}
+
+.unlit {
+  stroke: var(--tick-unlit);
+}
+
+.big {
+  stroke-width: 2.4;
+}
+
+/* small ticks are 70% opacity; a tick the arc hasn't reached is dimmed further every frame */
+.small {
+  stroke-width: 1.4;
+  opacity: 0.7;
+}
+
+.number {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--gauge-number-top);
+  text-align: center;
+}
+
+/* the rate, in white type */
+.value {
+  font-size: var(--gauge-number-size);
+  font-weight: 500;
+  letter-spacing: var(--gauge-number-tracking);
+  background: var(--gauge-number-fill);
+  background-clip: text;
+  color: transparent;
+}
+
+.unit {
+  font-size: var(--gauge-unit-size);
+  color: var(--text-sub);
+  margin-left: var(--gauge-unit-gap);
+}
+
+.caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--gauge-caption-top);
+  text-align: center;
+}

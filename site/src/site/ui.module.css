@@ -1,0 +1,166 @@
+/* Shared pieces of the page: the column, section headings, frosted glass, the quiet button, and the rise-in. */
+.container {
+  width: 100%;
+  max-width: calc(var(--page-max) + var(--page-gutter) * 2);
+  margin: 0 auto;
+  padding: 0 var(--page-gutter);
+}
+
+.section {
+  position: relative;
+  padding-top: var(--section-gap);
+}
+
+.eyebrow {
+  display: inline-block;
+  font-size: var(--eyebrow-size);
+  font-weight: 500;
+  letter-spacing: var(--eyebrow-tracking);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.h2 {
+  margin-top: 18px;
+  font-size: var(--display-2);
+  font-weight: var(--display-weight);
+  line-height: var(--display-leading);
+  letter-spacing: var(--display-tracking);
+  background: var(--title-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-wrap: balance;
+  padding-bottom: 0.1em; /* the gradient text's box would clip descenders */
+}
+
+.lead {
+  margin-top: 20px;
+  max-width: 600px;
+  font-size: var(--lead-size);
+  line-height: var(--lead-leading);
+  color: var(--text-lead);
+  text-wrap: pretty;
+}
+
+.head {
+  max-width: 760px;
+}
+.centered {
+  margin: 0 auto;
+  text-align: center;
+}
+.centered .lead {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* Ferro glass: the rim is a 1 px gradient, brightest at the top, cut out of a masked layer; a short highlight sits on
+   the top edge. Anything that composes .rim gets both. */
+.rim {
+  position: relative;
+  isolation: isolate;
+}
+.rim::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  box-sizing: border-box;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: var(--rim);
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+.rim::after {
+  content: "";
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  top: 0;
+  height: 1px;
+  pointer-events: none;
+  z-index: 2;
+  background: var(--rim-highlight);
+}
+
+.glass {
+  composes: rim;
+  background: var(--glass);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-edge), var(--glass-drop);
+  border-radius: var(--glass-radius);
+}
+
+/* the quiet button beside the glow button: a raised dark key */
+.ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: var(--ghost-height-md);
+  padding: 0 var(--ghost-pad);
+  border-radius: calc(var(--ghost-height-md) * var(--glow-roundness));
+  background: var(--raised-fill);
+  box-shadow: var(--raised-shadow);
+  font-size: var(--glow-md-label);
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--text);
+  text-decoration: none;
+  transition:
+    background var(--dur-quick) var(--ease-out),
+    color var(--dur-quick) var(--ease-out);
+}
+.ghost:hover {
+  background: linear-gradient(180deg, #2a2a2e, #19191c);
+  color: var(--text-white);
+}
+.ghost:focus-visible {
+  outline: 2px solid var(--text-white);
+  outline-offset: 4px;
+}
+.ghostLg {
+  height: var(--ghost-height-lg);
+  border-radius: calc(var(--ghost-height-lg) * var(--glow-roundness));
+  font-size: var(--glow-lg-label);
+  padding: 0 calc(var(--ghost-pad) + 6px);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+/* the rise-in: a block fades up as it scrolls into view (Reveal.tsx sets data-in) */
+.rise {
+  opacity: 0;
+  transform: translateY(var(--rise-distance));
+  transition:
+    opacity var(--dur-rise) var(--ease-out),
+    transform var(--dur-rise) var(--ease-out);
+  transition-delay: var(--rise-delay, 0ms);
+}
+.rise[data-in] {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rise {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .section {
+    padding-top: var(--section-gap-sm);
+  }
+}

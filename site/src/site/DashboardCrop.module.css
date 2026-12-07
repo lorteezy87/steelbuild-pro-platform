@@ -1,0 +1,27 @@
+/* the window: the dashboard's screen colour shows round what it crops */
+.crop {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  background: var(--ink);
+  border-radius: var(--crop-radius);
+  box-shadow: var(--crop-edge);
+}
+
+.bare {
+  overflow: visible;
+  background: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* the whole 1920 × 1080 dashboard, moved so the box's top left is the window's, and scaled to its width */
+.plane {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--dashboard-width);
+  height: var(--dashboard-height);
+  transform-origin: 0 0;
+  pointer-events: none;
+}

@@ -1,0 +1,173 @@
+.back {
+  position: absolute;
+  left: var(--back-left);
+  top: var(--back-top);
+  color: var(--text-dim);
+}
+
+.backIcon {
+  width: var(--back-icon);
+  height: var(--back-icon);
+}
+
+.title {
+  position: absolute;
+  left: var(--title-left);
+  top: var(--title-top);
+  font-size: var(--title-size);
+  font-weight: 500;
+  line-height: var(--title-leading);
+  letter-spacing: var(--title-tracking);
+}
+
+.search {
+  position: absolute;
+  left: var(--side-left);
+  top: var(--search-top);
+  width: var(--side-width);
+  height: var(--row-height);
+  border-radius: var(--key-radius);
+  background: var(--well-fill);
+  box-shadow: var(--well-shadow);
+  display: flex;
+  align-items: center;
+  gap: var(--search-gap);
+  padding: 0 var(--pill-pad);
+  color: var(--text-faint);
+  font-size: var(--pill-size);
+}
+
+.searchIcon {
+  width: var(--search-icon);
+  height: var(--search-icon);
+}
+
+/* the active row's light pill; its top is set every frame */
+.pill {
+  position: absolute;
+  left: var(--side-left);
+  top: var(--nav-top);
+  width: var(--side-width);
+  height: var(--row-height);
+  border-radius: var(--key-radius);
+  background: var(--light);
+  box-shadow: var(--nav-pill-shadow);
+}
+
+.chevron {
+  position: absolute;
+  right: var(--nav-chevron-inset);
+  top: var(--nav-chevron-top);
+  width: var(--nav-chevron);
+  height: var(--nav-chevron);
+  border-radius: 10px;
+  background: var(--nav-chevron-bg);
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+}
+
+.chevronIcon {
+  width: var(--nav-chevron-icon);
+  height: var(--nav-chevron-icon);
+}
+
+/* a nav row; --cover (0 – 1, set every frame) is how much the pill is under it */
+.row {
+  position: absolute;
+  left: var(--side-left);
+  height: var(--row-height);
+  width: var(--side-width);
+  display: flex;
+  align-items: center;
+  gap: var(--nav-gap);
+  padding: 0 var(--pill-pad);
+  font-size: var(--nav-size);
+  font-weight: 400;
+  color: color-mix(in srgb, var(--ink) calc(var(--cover, 0) * 100%), var(--nav-idle));
+  border-radius: var(--key-radius);
+}
+
+.add {
+  margin-left: auto;
+  color: var(--text-ghost);
+}
+
+.addIcon {
+  width: var(--nav-plus-icon);
+  height: var(--nav-plus-icon);
+}
+
+.target {
+  position: absolute;
+  left: var(--side-left);
+  bottom: var(--target-bottom);
+  width: var(--side-width);
+  height: var(--target-height);
+  border-radius: var(--target-radius);
+  background: var(--card-bg);
+  box-shadow: var(--card-shadow);
+  padding: var(--target-pad-y) var(--target-pad-x);
+}
+
+.targetLabel {
+  font-size: var(--target-label-size);
+  color: var(--text-muted);
+}
+
+.targetValue {
+  font-size: var(--target-value-size);
+  font-weight: 500;
+  margin-top: var(--target-value-gap);
+  letter-spacing: var(--target-value-tracking);
+}
+
+.targetOf {
+  font-size: var(--target-of-size);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--text-sub);
+}
+
+.targetTrack {
+  margin-top: var(--target-bar-gap);
+  height: var(--target-bar-height);
+  border-radius: var(--target-bar-radius);
+  background: var(--well-fill);
+  box-shadow: var(--well-shadow);
+}
+
+/* its width is set every frame */
+.targetBar {
+  height: 100%;
+  width: 0;
+  border-radius: var(--target-bar-radius);
+  background: var(--target-bar-fill);
+}
+
+/* the target card is a small Ferro glass panel: the same gradient rim and top highlight as the cards */
+.target::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: var(--rim);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+.target::after {
+  content: "";
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  top: 0;
+  height: 1px;
+  pointer-events: none;
+  background: var(--rim-highlight);
+}

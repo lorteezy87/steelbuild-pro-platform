@@ -1,0 +1,107 @@
+.card {
+  left: var(--ai-left);
+  top: var(--row-2-top);
+  width: var(--ai-width);
+  height: var(--row-2-height);
+}
+
+.title {
+  position: absolute;
+  left: var(--card-pad);
+  top: var(--ai-title-top);
+  display: flex;
+  align-items: center;
+  gap: var(--ai-title-gap);
+  font-size: var(--card-title-size);
+}
+
+.spark {
+  color: var(--champagne);
+}
+
+.open {
+  position: absolute;
+  right: var(--ai-button-inset);
+  top: var(--ai-button-inset);
+  width: var(--ai-button);
+  height: var(--ai-button);
+  border-radius: var(--key-radius);
+  background: var(--raised-fill);
+  box-shadow: var(--raised-shadow);
+  display: grid;
+  place-items: center;
+  color: var(--text-dim);
+}
+
+.openIcon {
+  width: var(--ai-button-icon);
+  height: var(--ai-button-icon);
+}
+
+.text {
+  position: absolute;
+  left: var(--card-pad);
+  right: var(--card-pad);
+  top: var(--ai-text-top);
+  font-size: var(--ai-text-size);
+  font-weight: 400;
+  line-height: var(--ai-text-leading);
+  letter-spacing: -0.01em;
+  color: var(--text-muted);
+}
+
+/* opacity, blur and rise are set every frame */
+.word {
+  display: inline-block;
+}
+
+.bold {
+  font-weight: 500;
+  color: var(--text-white);
+}
+
+.status {
+  position: absolute;
+  left: var(--card-pad);
+  top: var(--ai-status-top);
+  display: flex;
+  align-items: center;
+  gap: var(--pill-gap);
+  font-size: var(--ai-status-size);
+  color: var(--text-sub);
+}
+
+.statusDot {
+  background: var(--champagne);
+  box-shadow: 0 0 8px var(--mint-glow);
+}
+
+.matrix {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--ai-matrix-band);
+  background: linear-gradient(var(--ai-matrix-rule), var(--ai-matrix-rule)) center top / calc(100% - 2 * var(--card-pad)) 1px no-repeat;
+}
+
+.dots {
+  position: absolute;
+  left: var(--ai-matrix-left);
+  top: var(--ai-matrix-top);
+  width: var(--ai-matrix-svg-width);
+  height: var(--ai-matrix-svg-height);
+}
+
+.idle {
+  fill: var(--dot-idle);
+}
+
+.hot {
+  fill: var(--champagne);
+  filter: drop-shadow(0 0 4px rgb(255 255 255 / 0.45));
+}
+
+.hotLight {
+  fill: var(--champagne-light);
+}

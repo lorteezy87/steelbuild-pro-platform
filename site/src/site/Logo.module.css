@@ -1,0 +1,36 @@
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+}
+.tile {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--metal-chip);
+  box-shadow: var(--metal-chip-shadow);
+}
+.mark {
+  width: 18px;
+  height: 18px;
+}
+.core {
+  fill: var(--ink);
+}
+.name {
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  color: var(--text-bright);
+}
+
+/* "SteelBuild Pro" is twice the template's name: on a phone it shrinks so the bar keeps the trial button beside it */
+@media (max-width: 480px) {
+  .name {
+    font-size: 17px;
+  }
+}

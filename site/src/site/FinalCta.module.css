@@ -1,0 +1,52 @@
+.final {
+  overflow: hidden;
+  padding-bottom: 180px;
+  margin-top: 40px;
+}
+
+/* the beam's box: the whole section. It fades in from the page above, so the light seems to come out of the dark
+   instead of starting at a hard line, and fades out at the bottom. */
+.light {
+  position: absolute;
+  inset: 0;
+  mask-image: linear-gradient(180deg, transparent, #000 38%, #000 70%, transparent);
+}
+
+.inner {
+  position: relative;
+  padding-top: 80px;
+  text-align: center;
+}
+
+.title {
+  font-size: var(--display-1);
+}
+.line {
+  display: block;
+}
+
+/* on narrow screens the two lines flow together and balance */
+@media (max-width: 520px) {
+  .title {
+    text-wrap: balance;
+  }
+  .line {
+    display: inline;
+  }
+}
+
+.lead {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.actions {
+  justify-content: center;
+  margin-top: 40px;
+}
+
+@media (max-width: 720px) {
+  .final {
+    padding-bottom: 120px;
+  }
+}

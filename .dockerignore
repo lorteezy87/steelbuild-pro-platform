@@ -7,3 +7,4 @@ dist
 *.manus-starter-*
 local-data
 .pnpm-store
+site

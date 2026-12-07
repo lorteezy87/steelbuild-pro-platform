@@ -1,0 +1,64 @@
+.screen {
+  position: absolute;
+  left: var(--screen-left);
+  top: var(--screen-top);
+  width: var(--screen-width);
+  height: var(--screen-height);
+  border-radius: var(--screen-radius);
+  background: var(--ground);
+  box-shadow: var(--screen-shadow);
+  overflow: hidden;
+}
+
+/* Ferro's grain over everything on the screen */
+.screen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0.1;
+  mix-blend-mode: overlay;
+  background-image: var(--grain);
+}
+
+/* Ferro's soft vertical light streaks behind the cards: three boxes and the screen's ::before */
+.screen::before {
+  content: "";
+  position: absolute;
+  left: var(--streak-4-left);
+  top: var(--glow-warm-top);
+  width: var(--streak-4-width);
+  height: var(--glow-warm-height);
+  filter: blur(var(--glow-blur));
+  background: linear-gradient(180deg, var(--streak-4), transparent 95%);
+}
+
+.glow {
+  position: absolute;
+  filter: blur(var(--glow-blur));
+}
+
+.warm {
+  left: var(--glow-warm-left);
+  top: var(--glow-warm-top);
+  width: var(--glow-warm-width);
+  height: var(--glow-warm-height);
+  background: linear-gradient(180deg, var(--glow-warm), transparent 95%);
+}
+
+.cool {
+  left: var(--glow-cool-left);
+  top: var(--glow-cool-top);
+  width: var(--glow-cool-width);
+  height: var(--glow-cool-height);
+  background: linear-gradient(180deg, var(--glow-cool), transparent 95%);
+}
+
+.white {
+  left: var(--glow-white-left);
+  top: var(--glow-white-top);
+  width: var(--glow-white-width);
+  height: var(--glow-white-height);
+  background: linear-gradient(180deg, var(--glow-white), transparent 95%);
+}

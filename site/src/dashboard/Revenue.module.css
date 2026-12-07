@@ -1,0 +1,112 @@
+.card {
+  left: var(--rev-left);
+  top: var(--row-1-top);
+  width: var(--rev-width);
+  height: var(--row-1-height);
+}
+
+.total {
+  position: absolute;
+  left: var(--card-pad);
+  top: var(--rev-total-top);
+  font-size: var(--rev-total-size);
+  font-weight: 500;
+  letter-spacing: var(--rev-total-tracking);
+}
+
+.change {
+  font-size: var(--rev-change-size);
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--text);
+  background: var(--rev-change-bg);
+  box-shadow: var(--chip-shadow);
+  padding: var(--rev-change-pad);
+  border-radius: 999px;
+  vertical-align: var(--rev-change-lift);
+}
+
+.ranges {
+  position: absolute;
+  right: var(--rev-ranges-inset);
+  top: var(--rev-ranges-inset);
+  display: flex;
+  gap: var(--rev-ranges-pad);
+  padding: var(--rev-ranges-pad);
+  border-radius: var(--key-radius);
+  background: var(--well-fill);
+  box-shadow: var(--well-shadow);
+}
+
+.range {
+  height: var(--rev-range-height);
+  padding: 0 var(--rev-range-pad);
+  border-radius: calc(var(--key-radius) - 3px);
+  display: grid;
+  place-items: center;
+  font-size: var(--rev-range-size);
+  font-weight: 500;
+  color: var(--text-faint);
+}
+
+.active {
+  background: var(--raised-fill);
+  box-shadow: var(--raised-shadow);
+  color: var(--text);
+}
+
+/* its viewBox starts 4 units above the plot and is 4 units taller than the box, so the drawing is scaled 230/234 and
+   centred (as in the original) */
+.chart {
+  position: absolute;
+  left: var(--chart-left);
+  top: var(--chart-top);
+  width: var(--chart-width);
+  height: var(--chart-height);
+  overflow: visible;
+}
+
+.grid {
+  stroke: var(--chart-grid);
+}
+
+.lineFrom {
+  stop-color: var(--chart-line-from);
+}
+
+.lineMid {
+  stop-color: var(--chart-line-mid);
+}
+
+.lineTo {
+  stop-color: var(--chart-line-to);
+}
+
+.areaTop {
+  stop-color: var(--chart-area);
+  stop-opacity: 0.16;
+}
+
+.areaBottom {
+  stop-color: var(--chart-area);
+  stop-opacity: 0;
+}
+
+.line {
+  fill: none;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.end {
+  fill: var(--chart-dot-fill);
+  r: 5px;
+  stroke: rgb(255 255 255 / 0.15);
+  stroke-width: 14;
+}
+
+.month {
+  fill: var(--chart-label);
+  font-family: var(--font-sans);
+  font-size: var(--chart-label-size);
+}

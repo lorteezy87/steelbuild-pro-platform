@@ -1,0 +1,83 @@
+.hero {
+  position: relative;
+  overflow: hidden;
+  padding-top: calc(var(--site-nav-height) + var(--site-nav-top) + 96px);
+}
+
+.inner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.title {
+  font-size: var(--display-1);
+  font-weight: var(--display-weight);
+  line-height: var(--display-leading);
+  letter-spacing: var(--display-tracking);
+  background: var(--title-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  padding-bottom: 0.1em; /* the gradient text's box would clip descenders */
+}
+.line {
+  display: block;
+}
+
+/* on narrow screens the two lines flow together and balance */
+@media (max-width: 520px) {
+  .title {
+    text-wrap: balance;
+  }
+  .line {
+    display: inline;
+  }
+}
+
+.lead {
+  max-width: 620px;
+  margin-top: 26px;
+  font-size: var(--lead-size);
+  line-height: var(--lead-leading);
+  color: var(--text-lead);
+  text-wrap: pretty;
+}
+
+.actionsWrap {
+  margin-top: 40px;
+}
+.actions {
+  justify-content: center;
+}
+.note {
+  margin-top: 18px;
+  font-size: var(--small-size);
+  color: var(--text-faint);
+}
+
+.film {
+  position: relative;
+  width: 100%;
+  margin-top: 80px;
+}
+
+/* the beam's light pooling behind the device */
+.glow {
+  position: absolute;
+  inset: -6% 6% 30%;
+  border-radius: 50%;
+  background: var(--hero-device-glow);
+  filter: blur(60px);
+}
+
+@media (max-width: 720px) {
+  .hero {
+    padding-top: calc(var(--site-nav-height) + var(--site-nav-top) + 56px);
+  }
+  .film {
+    margin-top: 56px;
+  }
+}

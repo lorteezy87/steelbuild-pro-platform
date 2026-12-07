@@ -1,0 +1,82 @@
+.card {
+  left: var(--ch-left);
+  top: var(--row-2-top);
+  width: var(--ch-width);
+  height: var(--row-2-height);
+}
+
+.lead {
+  position: absolute;
+  left: var(--card-pad);
+  top: var(--ch-lead-top);
+  font-size: var(--ch-lead-size);
+  font-weight: 500;
+  letter-spacing: var(--ch-lead-tracking);
+}
+
+.unit {
+  font-size: var(--ch-unit-size);
+  letter-spacing: 0;
+  color: var(--text-sub);
+}
+
+.leadLabel {
+  font-size: var(--kpi-label-size);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.channel {
+  position: absolute;
+  left: var(--card-pad);
+  right: var(--card-pad);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--ch-row-gap);
+  font-size: var(--ch-row-size);
+  font-weight: 500;
+  color: var(--text-body);
+}
+
+.icon {
+  width: var(--ch-icon);
+  height: var(--ch-icon);
+  color: var(--text-dim);
+}
+
+.share {
+  margin-left: auto;
+  font-size: var(--ch-share-size);
+  font-weight: 400;
+  color: var(--text-sub);
+}
+
+.track {
+  margin-top: var(--ch-bar-gap);
+  height: var(--ch-bar-height);
+  border-radius: var(--ch-bar-radius);
+  background: var(--well-fill);
+  box-shadow: var(--well-shadow);
+}
+
+/* its width is set every frame */
+.bar {
+  height: 100%;
+  width: 0;
+  border-radius: var(--ch-bar-radius);
+}
+
+.email {
+  background: var(--ch-email);
+}
+
+.calls {
+  background: var(--ch-calls);
+}
+
+.messengers {
+  background: var(--ch-messengers);
+}

@@ -1,0 +1,22 @@
+.tile {
+  position: relative;
+  width: 100%;
+}
+
+/* the card's own box, w × h dashboard px, scaled from its top left to the tile's width */
+.box {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+/* the dashboard's screen colour under the card's glass, so it reads as it does on the dashboard */
+.box::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--card-radius);
+  background: var(--ink);
+}

@@ -13,6 +13,8 @@ export default tseslint.config(
       "drizzle/migrations/**",
       "client/public/**",
       "patches/**",
+      // the Ferro landing is its own Vite app with its own type-check (site/README.md)
+      "site/**",
     ],
   },
   js.configs.recommended,

@@ -1,0 +1,182 @@
+.frame {
+  position: absolute;
+  left: var(--frame-inset);
+  top: var(--frame-inset);
+  width: var(--frame-width);
+  height: var(--frame-height);
+  border-radius: var(--frame-radius);
+  background: var(--frame-bg);
+  box-shadow: var(--frame-shadow);
+}
+
+/* Ferro's brushed metal: fine vertical brushing over the frame (the still sheen is in --frame-bg) */
+.frame::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  /* Ferro blends it as an overlay at 0.35; on this darker, larger frame that vanishes, so it is drawn plain */
+  background-image: var(--brushing);
+}
+
+/* the white light on the frame's left edge */
+.frame::after {
+  content: "";
+  position: absolute;
+  left: var(--led-left);
+  top: var(--led-top);
+  width: var(--led-width);
+  height: var(--led-height);
+  border-radius: var(--led-radius);
+  background: var(--mint);
+  box-shadow: 0 0 10px var(--mint-glow);
+}
+
+.bar {
+  position: absolute;
+  left: var(--bar-inset-x);
+  right: var(--bar-inset-x);
+  top: var(--bar-top);
+  height: var(--bar-height);
+  display: flex;
+  align-items: center;
+  gap: var(--bar-gap);
+}
+
+.logo {
+  width: var(--logo-size);
+  height: var(--logo-size);
+  border-radius: var(--logo-radius);
+  background: var(--metal-chip);
+  box-shadow: var(--metal-chip-shadow);
+  display: grid;
+  place-items: center;
+}
+
+.mark {
+  width: var(--logo-mark);
+  height: var(--logo-mark);
+}
+
+
+.core {
+  fill: var(--ink);
+}
+
+.date {
+  line-height: var(--date-leading);
+}
+
+.day {
+  font-size: var(--day-size);
+  font-weight: 500;
+}
+
+.dateLine {
+  font-size: var(--date-size);
+  color: var(--text-sub);
+}
+
+.clock {
+  font-size: var(--clock-size);
+  font-weight: var(--clock-weight);
+  letter-spacing: var(--clock-tracking);
+  margin-left: var(--clock-gap);
+}
+
+.divider {
+  width: 1px;
+  height: var(--divider-height);
+  background: var(--divider);
+  margin: 0 var(--clock-gap);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pill-gap);
+  height: var(--pill-height);
+  padding: 0 var(--pill-pad);
+  border-radius: var(--key-radius);
+  font-size: var(--pill-size);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.presence {
+  border-radius: 999px;
+  background: var(--chip-fill);
+  box-shadow: var(--chip-shadow);
+  color: var(--text-soft);
+}
+
+/* the presence dot; its ping ring (spread and alpha) is set every frame */
+.online {
+  display: inline-block;
+  width: var(--dot-size);
+  height: var(--dot-size);
+  border-radius: 50%;
+  background: var(--mint);
+  box-shadow:
+    0 0 8px var(--mint-glow),
+    0 0 0 var(--ping-spread, 0px) rgb(var(--mint-rgb) / var(--ping-alpha, 0));
+}
+
+.focus {
+  position: relative;
+  background: var(--glass-2);
+  box-shadow: inset 0 0 0 1px var(--edge-4);
+  color: var(--text-muted);
+}
+
+/* the white-key fill (Ferro's raised → white crossfade) that fades in when Focus mode switches on */
+.focusFill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, var(--focus-from), var(--focus-to));
+  box-shadow: var(--focus-shadow);
+  opacity: 0;
+}
+
+.focusLabel {
+  position: relative;
+  color: var(--text-muted);
+}
+
+.focus[data-on="true"] .focusLabel {
+  color: var(--focus-ink);
+}
+
+.today {
+  background: var(--raised-fill);
+  box-shadow: var(--raised-shadow);
+  color: var(--text);
+}
+
+.week {
+  background: var(--glass-2);
+  color: var(--text-dim);
+  box-shadow: inset 0 0 0 1px var(--edge-4);
+}
+
+.buttons {
+  margin-left: auto;
+  display: flex;
+  gap: var(--round-gap);
+}
+
+.round {
+  width: var(--round-button);
+  height: var(--round-button);
+  border-radius: calc(var(--key-radius) + 2px);
+  background: var(--raised-fill);
+  box-shadow: var(--raised-shadow);
+  display: grid;
+  place-items: center;
+}
+
+.roundIcon {
+  color: var(--text-soft);
+}
