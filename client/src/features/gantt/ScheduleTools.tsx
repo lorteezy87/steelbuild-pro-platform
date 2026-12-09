@@ -21,6 +21,7 @@ import {
   type PredLink,
 } from "@shared/predecessors";
 import { READINESS_KINDS, READINESS_KIND_KEYS } from "@shared/readiness";
+import { buildMsProjectXml } from "@shared/msProjectExport";
 import {
   parseMsProject,
   toCsv,
@@ -479,13 +480,38 @@ export function scheduleCsv(data: TaskList): string {
   return toCsv(rows);
 }
 export function exportSchedule(
-  kind: "csv" | "json",
+  kind: "csv" | "json" | "msproject",
   data: TaskList,
-  jobName: string
+  jobName: string,
+  /** Name of an assignment's person, crew role, equipment or company; MS Project lists them as resources. */
+  resourceName?: (a: GanttTask["assignments"][number]) => string
 ) {
   const now = new Date();
   const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  if (kind === "csv")
+  if (kind === "msproject")
+    download(
+      `${fileSafe(jobName)}_schedule_${stamp}.xml`,
+      buildMsProjectXml({
+        title: jobName,
+        tasks: data.tasks,
+        dependencies: data.dependencies,
+        assignments: resourceName
+          ? data.tasks.flatMap(t =>
+              t.assignments.map(a => ({
+                taskId: t.id,
+                resource: resourceName(a),
+                allocationPct: a.allocationPct,
+              }))
+            )
+          : [],
+        baseline: data.baseline,
+        calendar: data.calendar,
+        today: stamp,
+        createdAt: now.toISOString(),
+      }),
+      "application/xml;charset=utf-8"
+    );
+  else if (kind === "csv")
     download(
       `${fileSafe(jobName)}_schedule_${stamp}.csv`,
       "\ufeff" + scheduleCsv(data),
