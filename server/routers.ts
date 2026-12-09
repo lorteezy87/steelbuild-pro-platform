@@ -46,9 +46,11 @@ import { boardsRouter } from "./routers/boards";
 import { printRouter } from "./routers/print";
 import { liftsRouter } from "./routers/lifts";
 import { assistantRouter } from "./routers/assistant";
+import { agentsRouter } from "./routers/agents";
 import { billingRouter } from "./routers/billing";
 
 export const appRouter = router({
+  agents: agentsRouter,
   assistant: assistantRouter,
   billing: billingRouter,
   // All API routes live under /api/ so the gateway routes them correctly.
