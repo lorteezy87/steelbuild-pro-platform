@@ -66,7 +66,7 @@ Done before paying for outside time, so the reviewer does not spend it on these.
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | P1  | Shared hosting sent no Content-Security-Policy. The policy existed but was switched on for self-hosted only.                                                                                                                               | 🟡 Medium | **Mitigated:** now sent as Report-Only on shared hosting. **Open:** set `CSP_ENFORCE=true` after 3 clean days of `csp_violation` logs.                                                                                                                                    |
 | P2  | No `Strict-Transport-Security`, `Referrer-Policy` or `X-Frame-Options` on pages (live response headers checked).                                                                                                                           | 🟡 Medium | **Fixed:** `server/_core/securityHeaders.ts`, on every response, every hostname.                                                                                                                                                                                          |
-| P3  | Core tables had no foreign keys; a bug could leave money rows pointing at nothing.                                                                                                                                                         | 🟡 Medium | **Fixed** for 72 of 169 fixed links on `main`, counted 2026-12-05 (jobs, tasks, daily reports, postings, money); 103 once the job-records pull request merges. The rest remain app-enforced; see `docs/DATA_INTEGRITY.md`.                                                |
+| P3  | Core tables had no foreign keys; a bug could leave money rows pointing at nothing.                                                                                                                                                         | 🟡 Medium | **Fixed** for 103 of 169 fixed links on `main`, counted 2026-12-05 (jobs, tasks, daily reports, postings, money, everything else under a job). The rest remain app-enforced; see `docs/DATA_INTEGRITY.md`.                                                                |
 | P4  | Permission check loaded every job on each request (slow, and a wide read on every call).                                                                                                                                                   | ⚪ Low    | **Fixed:** scoped to the job in the request.                                                                                                                                                                                                                              |
 | P5  | Dependencies: `pnpm audit --prod`.                                                                                                                                                                                                         | n/a       | **Clean** on 2026-11-30: no known vulnerabilities. Re-run before the review starts.                                                                                                                                                                                       |
 | P6  | Attempt limits. Checked in code: sign-up and access-code entry are limited to 10 an hour per address and 120 an hour overall, counted across processes; each API token is limited per hour. Wrong API tokens were not limited per address. | ⚪ Low    | **Fixed:** an address is blocked for the rest of the hour after 30 wrong tokens (`server/api/badTokenLimit.ts`). Sign-in throttling is the identity provider's. **Check:** `PLATFORM_TRUST_PROXY=true` must be set on Railway, or every caller shares one address bucket. |
@@ -88,9 +88,11 @@ small-company packages exist at the low end.
 
 Shortlist (get three quotes; pick on tenant-isolation experience and retest included, not price):
 
-1. Blaze Information Security: published fixed-price web app package.
+1. Blaze Information Security: published fixed-price web app package. Only the top tier covers
+   five user roles; retest is an add-on.
 2. Stingrai: hybrid automated plus manual testing, published starting price.
-3. SecureLayer7: fixed-price startup program.
+3. SecureLayer7: fixed-price startup program. As of Dec 2026 it runs on their AI pentest engine,
+   not a named human tester; ask for their manual service instead.
 4. Software Secured: SaaS-focused, code-assisted testing.
 5. A local or referred firm with a named tester and CREST or OSCP credentials.
 
@@ -109,7 +111,7 @@ Request-for-quote email (paste-ready):
 > - Stack: Node 22, Express, tRPC, React, MySQL 8; hosted on Railway; files on Cloudflare R2;
 >   sign-in through WorkOS; billing through Stripe.
 > - Model: one deployment, one database per company, company chosen by subdomain.
-> - Size: about 90 tables, about 50 API routers, five user roles, an API token interface.
+> - Size: about 100 tables, about 50 API routers, five user roles, an API token interface.
 > - Access given: repository read access, two test companies, one account per role in each,
 >   one API token.
 >
