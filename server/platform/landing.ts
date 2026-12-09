@@ -1,5 +1,11 @@
 import { FEATURE_LINKS } from "./featureLinks";
-import { structuredData } from "./seo";
+import {
+  HOME_DESCRIPTION,
+  HOME_TITLE,
+  SOCIAL_IMAGE_ALT,
+  SOCIAL_IMAGE_PATH,
+  structuredData,
+} from "./seo";
 import { DEFAULT_PLANS, FIELD_SEATS_PER_SEAT } from "../../shared/plans";
 import { escapeHtml } from "../services/mail";
 
@@ -1190,17 +1196,17 @@ ${ask(p.cta, `SteelBuild Pro access - ${p.name}`)}
     )
     .join("\n");
 
-  const DESC =
-    "Plan erection sequences, coordinate drawings and deliveries, capture field work, and control job cost and pay applications. Built for steel erection contractors.";
   const site = options.canonicalOrigin ?? options.origin ?? "";
   const seo = site
     ? `<link rel="canonical" href="${e(site)}/">
 <meta property="og:url" content="${e(site)}/">
 <script type="application/ld+json">${structuredData({
         origin: site,
-        description: DESC,
+        description: HOME_DESCRIPTION,
         contactEmail,
         faqs: faqs.map(f => ({ question: f.q, answer: f.a })),
+        proMonthlyPrice: LIST_PRICES.pro.month,
+        accessByRequest: !options.signupOpen || options.needsCode,
       })}</script>`
     : "";
 
@@ -1209,19 +1215,25 @@ ${ask(p.cta, `SteelBuild Pro access - ${p.name}`)}
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SteelBuild Pro: project management for steel erectors</title>
-<meta name="description" content="${DESC}">
+<title>${HOME_TITLE}</title>
+<meta name="description" content="${HOME_DESCRIPTION}">
+<meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="theme-color" content="#1f3a5f">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="SteelBuild Pro">
-<meta property="og:title" content="Steel erection. From schedule to pay app. — SteelBuild Pro">
-<meta property="og:description" content="Plan the erection work. Capture the field records. Keep approved hours, production and job cost connected.">
-<meta property="og:image" content="${e(site)}/site/og.jpg">
-<meta property="og:image:alt" content="SteelBuild Pro: project management for steel erectors">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="${HOME_TITLE}">
+<meta property="og:description" content="${HOME_DESCRIPTION}">
+<meta property="og:image" content="${e(site)}${SOCIAL_IMAGE_PATH}">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="${SOCIAL_IMAGE_ALT}">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="SteelBuild Pro — Built for steel erection contractors">
-<meta name="twitter:description" content="One job record for the erection schedule, drawings, deliveries, daily reports and financials.">
-<meta name="twitter:image" content="${e(site)}/site/og.jpg">
+<meta name="twitter:title" content="${HOME_TITLE}">
+<meta name="twitter:description" content="${HOME_DESCRIPTION}">
+<meta name="twitter:image" content="${e(site)}${SOCIAL_IMAGE_PATH}">
+<meta name="twitter:image:alt" content="${SOCIAL_IMAGE_ALT}">
 ${seo}
 <link rel="icon" href="/site/icon.png">
 <link rel="preload" href="/site/fonts/inter-latin-600.woff2" as="font" type="font/woff2" crossorigin>

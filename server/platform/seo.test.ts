@@ -1,10 +1,16 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { landingPage } from "./landing";
+import { landingPage, LIST_PRICES } from "./landing";
 import {
   canonicalHost,
+  HOME_DESCRIPTION,
+  HOME_TITLE,
   PRIVATE_ROBOTS,
   robotsTxt,
   sitemapXml,
+  SOCIAL_IMAGE_ALT,
+  SOCIAL_IMAGE_PATH,
   structuredData,
   wwwRedirect,
 } from "./seo";
@@ -59,10 +65,19 @@ describe("what search engines are told", () => {
     expect(go("www.steelbuild-pro.com", "GET", "//evil.example")).toBeNull();
   });
 
-  it("lists the front page in the sitemap", () => {
-    expect(sitemapXml("https://steelbuild-pro.com")).toContain(
-      "<loc>https://steelbuild-pro.com/</loc>"
-    );
+  it("preserves the front page and all five public feature pages in the sitemap", () => {
+    const sitemap = sitemapXml("https://steelbuild-pro.com");
+    expect(sitemap.match(/<loc>/g)).toHaveLength(6);
+    for (const path of [
+      "/",
+      "/steel-erection-daily-reports",
+      "/crane-lift-plans",
+      "/steel-erection-look-ahead-schedule",
+      "/steel-subcontractor-pay-applications",
+      "/ironworker-crew-timesheets",
+    ])
+      expect(sitemap).toContain(`<loc>https://steelbuild-pro.com${path}</loc>`);
+    expect(sitemap).not.toMatch(/signin|signup|\/api\/|#/);
   });
 
   it("describes the product as data that cannot break out of its block", () => {
@@ -71,6 +86,8 @@ describe("what search engines are told", () => {
       description: "d",
       contactEmail: "a@b.test",
       faqs: [{ question: "Q </script><b>", answer: "A" }],
+      proMonthlyPrice: LIST_PRICES.pro.month,
+      accessByRequest: true,
     });
     expect(json).not.toContain("<");
     const types = JSON.parse(json)["@graph"].map(
@@ -79,7 +96,8 @@ describe("what search engines are told", () => {
     expect(types).toEqual([
       "Organization",
       "WebSite",
-      "SoftwareApplication",
+      "WebPage",
+      "Product",
       "FAQPage",
     ]);
   });
@@ -96,7 +114,30 @@ describe("what search engines are told", () => {
     expect(html).toContain(
       '<link rel="canonical" href="https://steelbuild-pro.com/">'
     );
-    expect(html).toContain('content="https://steelbuild-pro.com/site/og.jpg"');
+    expect(html).toContain(
+      `content="https://steelbuild-pro.com${SOCIAL_IMAGE_PATH}"`
+    );
+    expect(html).toContain(`<title>${HOME_TITLE}</title>`);
+    for (const attribute of [
+      'name="description"',
+      'property="og:description"',
+      'name="twitter:description"',
+    ])
+      expect(html).toContain(
+        `<meta ${attribute} content="${HOME_DESCRIPTION}">`
+      );
+    for (const attribute of ['property="og:title"', 'name="twitter:title"'])
+      expect(html).toContain(`<meta ${attribute} content="${HOME_TITLE}">`);
+    expect(html).toContain('property="og:image:width" content="1200"');
+    expect(html).toContain('property="og:image:height" content="630"');
+    expect(html).toContain('property="og:image:type" content="image/png"');
+    expect(html).toContain(
+      `name="twitter:image:alt" content="${SOCIAL_IMAGE_ALT}"`
+    );
+    expect(html).toContain('name="twitter:card" content="summary_large_image"');
+    expect(html).toContain(
+      'name="robots" content="index, follow, max-image-preview:large"'
+    );
     const data = JSON.parse(
       /<script type="application\/ld\+json">(.*?)<\/script>/s.exec(html)![1]
     );
@@ -108,5 +149,42 @@ describe("what search engines are told", () => {
     // Answers are plain text: no markup carried over from the page.
     expect(JSON.stringify(faq)).not.toMatch(/\\u003c|<a /);
     expect(html).not.toContain('alt=""');
+    const product = data["@graph"].find(
+      (n: { "@type": string }) => n["@type"] === "Product"
+    );
+    expect(product["@id"]).toBe("https://steelbuild-pro.com/#product");
+    expect(product.brand).toEqual({ "@type": "Brand", name: "SteelBuild Pro" });
+    expect(product.offers.price).toBe(LIST_PRICES.pro.month.toFixed(2));
+    expect(product.offers.priceCurrency).toBe("USD");
+    expect(product.offers.priceSpecification).toEqual({
+      "@type": "UnitPriceSpecification",
+      price: LIST_PRICES.pro.month.toFixed(2),
+      priceCurrency: "USD",
+      billingDuration: "P1M",
+    });
+    expect(product.offers.description).toContain(
+      "one office seat, with 10 field sign-ins included"
+    );
+    expect(product.offers.description).not.toContain("by request");
+    expect(product).not.toHaveProperty("review");
+    expect(product).not.toHaveProperty("aggregateRating");
+    expect(product.offers).not.toHaveProperty("availability");
+  });
+
+  it("uses a real 1200 by 630 PNG preview asset without changing the page policy", () => {
+    const png = readFileSync(
+      join(__dirname, "../../client/public", SOCIAL_IMAGE_PATH)
+    );
+    expect(png.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+    expect(png.readUInt32BE(16)).toBe(1200);
+    expect(png.readUInt32BE(20)).toBe(630);
+    const html = landingPage({
+      signupOpen: true,
+      needsCode: true,
+      trialDays: 14,
+      contactEmail: "hello@example.test",
+      canonicalOrigin: "https://steelbuild-pro.com",
+    });
+    expect(html).toContain("Access is available by request.");
   });
 });
