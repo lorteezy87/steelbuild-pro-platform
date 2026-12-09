@@ -99,7 +99,12 @@ export function ColumnPicker({
   );
 }
 
-export type ExportKind = "pdf-tabloid" | "pdf-letter" | "csv" | "json";
+export type ExportKind =
+  | "pdf-tabloid"
+  | "pdf-letter"
+  | "msproject"
+  | "csv"
+  | "json";
 
 const EXPORTS: { kind: ExportKind; label: string; detail: string }[] = [
   {
@@ -114,6 +119,12 @@ const EXPORTS: { kind: ExportKind; label: string; detail: string }[] = [
     detail: "The same sheet on 8.5 x 11, more pages",
   },
   {
+    kind: "msproject",
+    label: "MS Project (.xml, save as .mpp)",
+    detail:
+      "Open in MS Project, then File > Save As .mpp. WBS, links, lags, constraints, crews, baseline and calendar carry over",
+  },
+  {
     kind: "csv",
     label: "CSV for a spreadsheet",
     detail: "One row per task with dates, links, float and readiness",
@@ -125,7 +136,7 @@ const EXPORTS: { kind: ExportKind; label: string; detail: string }[] = [
   },
 ];
 
-/** Export the schedule as PDF, CSV or JSON. */
+/** Export the schedule as PDF, MS Project XML, CSV or JSON. */
 export function ExportMenu({
   disabled,
   pdfBusy,
