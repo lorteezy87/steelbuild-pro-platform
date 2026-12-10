@@ -16,6 +16,7 @@ import { db } from "../../db";
 import { can, type SecurityData } from "../../security/access";
 import { hasJobModuleAccess, sec } from "../../security/guard";
 import { notifyUsers } from "../events";
+import { draftRfis } from "../assistant/drawingReview";
 
 type Ctx = Parameters<typeof sec>[0];
 type Row = typeof agentItems.$inferSelect;
@@ -36,7 +37,8 @@ export function access(
 }
 
 /** Runs an approved action. Throws with a message for the person when it cannot. */
-export async function runAction(a: AgentAction, actor: User): Promise<string> {
+export async function runAction(a: AgentAction, ctx: Ctx): Promise<string> {
+  const actor: User = ctx.user;
   switch (a.type) {
     case "notify": {
       const sent = await notifyUsers(
@@ -48,6 +50,28 @@ export async function runAction(a: AgentAction, actor: User): Promise<string> {
       if (!sent.length)
         return "No one was notified: their notification settings turn these off.";
       return `Notified ${sent.length} ${sent.length === 1 ? "person" : "people"}.`;
+    }
+    case "create_log": {
+      // Through the log's own create, as the approver: the same privilege checks, numbering and SLA clock.
+      const { appRouter } = await import("../../routers");
+      const item = await appRouter.createCaller(ctx as never).wf.create({
+        appKey: a.appKey,
+        projectId: a.projectId,
+        title: a.title,
+        description: a.description,
+        linkedDeliveryId: a.linkedDeliveryId,
+        customFields: a.customFields,
+      });
+      return `Opened ${(item as { label?: string }).label ?? "a log item"}.`;
+    }
+    case "draft_rfis": {
+      const r = await draftRfis(ctx as never, {
+        reviewId: a.reviewId,
+        findingIds: a.findingIds,
+      });
+      if (!r.created.length)
+        return `No RFIs drafted: ${r.skipped.map(x => x.why).join("; ") || "nothing to draft"}.`;
+      return `Drafted ${r.created.map(x => x.label).join(", ")}. They stay in Draft until you send them.`;
     }
   }
 }
@@ -102,7 +126,7 @@ export async function decide(
   if (decision === "dismiss")
     return { status: "dismissed" as const, result: null };
   try {
-    const result = await runAction(row.action!, ctx.user);
+    const result = await runAction(row.action!, ctx);
     await d.update(agentItems).set({ result }).where(eq(agentItems.id, id));
     return { status: "done" as const, result };
   } catch (e) {

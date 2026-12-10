@@ -21,25 +21,25 @@ export const AGENTS = {
     name: "Deliveries",
     blurb:
       "Loads with no promise date, promised after need, shipped not received, short or damaged loads.",
-    live: false,
+    live: true,
   },
   drawings: {
     name: "Drawings",
     blurb:
       "Revisions not reviewed, review findings with no RFI, sequences with no erection sheets.",
-    live: false,
+    live: true,
   },
   financial: {
     name: "Financial",
     blurb:
       "Cost over budget, production not billed, pay applications not submitted.",
-    live: false,
+    live: true,
   },
   logs: {
     name: "RFIs & submittals",
     blurb:
       "Items past due or at risk on the response clock, open RFIs holding a sequence.",
-    live: false,
+    live: true,
   },
 } as const;
 export type AgentKey = keyof typeof AGENTS;
@@ -54,16 +54,35 @@ export type AgentItemStatus =
   | "failed";
 
 /** What approving a proposal does. Every type here is handled in server/services/agents/actions.ts. */
-export type AgentAction = {
-  type: "notify";
-  /** Who gets the in-app notification (and push or email, per their own notification settings). */
-  userIds: number[];
-  title: string;
-  body: string;
-  link: string | null;
-  /** Shown on the approve button, e.g. "Remind 3 people". */
-  label: string;
-};
+export type AgentAction =
+  | {
+      type: "notify";
+      /** Who gets the in-app notification (and push or email, per their own notification settings). */
+      userIds: number[];
+      title: string;
+      body: string;
+      link: string | null;
+      /** Shown on the approve button, e.g. "Remind 3 people". */
+      label: string;
+    }
+  | {
+      /** Opens a log item (delivery issue, backcharge…) in its first state, as the approver. Nothing is sent. */
+      type: "create_log";
+      appKey: string;
+      projectId: number;
+      title: string;
+      description: string;
+      linkedDeliveryId: number | null;
+      customFields: Record<string, unknown>;
+      label: string;
+    }
+  | {
+      /** Drafts RFIs from a drawing review's findings (the drawing review's own "Draft RFIs"). Drafts only. */
+      type: "draft_rfis";
+      reviewId: number;
+      findingIds: number[];
+      label: string;
+    };
 
 /** A finding as an agent's check returns it, before it is stored. */
 export type AgentFinding = {

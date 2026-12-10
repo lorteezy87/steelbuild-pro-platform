@@ -11,11 +11,19 @@ import { db, type Db } from "../../db";
 import { orgToday } from "../calendars";
 import { scheduleAgent } from "./schedule";
 import { crewAgent } from "./crew";
+import { deliveryAgent } from "./delivery";
+import { drawingsAgent } from "./drawings";
+import { financialAgent } from "./financial";
+import { logsAgent } from "./logs";
 import type { AgentCheck, AgentContext } from "./types";
 
 export const CHECKS: Partial<Record<AgentKey, AgentCheck>> = {
   schedule: scheduleAgent,
   crew: crewAgent,
+  delivery: deliveryAgent,
+  drawings: drawingsAgent,
+  financial: financialAgent,
+  logs: logsAgent,
 };
 
 /** The agents run at most this often; the five-minute sweep calls in more often than that. */
