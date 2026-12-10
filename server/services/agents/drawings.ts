@@ -8,6 +8,15 @@ import type {
 } from "../../../shared/drawingReview";
 import { listNames, type AgentContext } from "./types";
 
+/** The party most of these sheets wait on ("EOR", "GC"), as the owner of the follow-up. */
+export const ballOwner = (rows: { ballInCourt: string | null }[]) => {
+  const n = new Map<string, number>();
+  for (const r of rows)
+    if (r.ballInCourt) n.set(r.ballInCourt, (n.get(r.ballInCourt) ?? 0) + 1);
+  const top = Array.from(n).sort((a, b) => b[1] - a[1])[0];
+  return top ? { name: top[0] } : undefined;
+};
+
 /** Sheets out for approval longer than this are chased. */
 export const APPROVAL_DAYS = 10;
 /** Sequences starting within this many days need every sheet released. */
@@ -77,6 +86,12 @@ export async function drawingsAgent(c: AgentContext): Promise<AgentFinding[]> {
         (rows.length > 10 ? `\n…and ${rows.length - 10} more` : ""),
       link: `/jobs/${projectId}/drawings`,
       needBy: today,
+      taskIds: Array.from(
+        new Set(
+          rows.map(r => r.sequenceTaskId).filter((x): x is number => x != null)
+        )
+      ),
+      owner: ballOwner(rows),
       action: job.managerId
         ? {
             type: "notify",
@@ -138,6 +153,13 @@ export async function drawingsAgent(c: AgentContext): Promise<AgentFinding[]> {
           )
           .join("\n"),
       link: `/jobs/${s.projectId}/drawings`,
+      // Fabrication needs released sheets: two weeks out is about the last day to release and still ship.
+      needBy:
+        addDays(s.startDate!, -RELEASE_WINDOW_DAYS) < today
+          ? today
+          : addDays(s.startDate!, -RELEASE_WINDOW_DAYS),
+      taskIds: [s.id],
+      owner: ballOwner(open),
     });
   }
 

@@ -74,6 +74,7 @@ export async function financialAgent(c: AgentContext): Promise<AgentFinding[]> {
           `The forecast is actual cost to date plus the remaining work at the current rate. ` +
           `Check labor productivity and equipment against the estimate, and whether extra work should be a change order.`,
         link: `/jobs/${p.id}/financials`,
+        dollars: over,
         ...fin,
       });
     }
@@ -208,6 +209,7 @@ export async function financialAgent(c: AgentContext): Promise<AgentFinding[]> {
           )
           .join("\n"),
       link: `/jobs/${projectId}/logs`,
+      dollars: total,
       ...fin,
     });
   }
@@ -250,6 +252,7 @@ export async function financialAgent(c: AgentContext): Promise<AgentFinding[]> {
           `${jobLabel(byId.get(projectId)!)} is time and material. ${hours} approved hours worth ${money(amount)} at bill rates, ` +
           `the oldest from ${fmtDay(oldest)}, have not been marked invoiced.`,
         link: `/jobs/${projectId}/financials`,
+        dollars: amount,
         ...fin,
       });
     }

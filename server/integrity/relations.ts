@@ -85,6 +85,8 @@ export const RELATIONS: Relation[] = [
     "manpower_out.createdBy",
     "activities.userId",
     "agent_items.decidedBy",
+    "agent_items.ownerUserId",
+    "agent_events.userId",
     "api_tokens.userId",
     "assistant_memories.ownerUserId",
     "assistant_usage.userId",
@@ -222,6 +224,7 @@ export const RELATIONS: Relation[] = [
     "wf_events.itemId"
   ),
   ...to("deliveries")("wf_items.linkedDeliveryId"),
+  ...to("agent_items")("agent_events.itemId"),
 
   // Columns whose target depends on a type column in the same row.
   {

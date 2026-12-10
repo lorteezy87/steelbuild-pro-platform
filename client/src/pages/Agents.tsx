@@ -4,11 +4,15 @@ import {
   CalendarClock,
   ChevronDown,
   ChevronRight,
+  CircleCheck,
+  CircleX,
   DollarSign,
   FileQuestion,
   HardHat,
   Layers,
+  Link2,
   RefreshCw,
+  SlidersHorizontal,
   Truck,
   type LucideIcon,
 } from "lucide-react";
@@ -26,7 +30,13 @@ import {
 import { Pill } from "@/components/ks/Status";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { AGENTS, type AgentItemView, type AgentKey } from "@shared/agents";
+import {
+  AGENTS,
+  CHAIN_STAGES,
+  fmtMoney,
+  type AgentItemView,
+  type AgentKey,
+} from "@shared/agents";
 
 const ICONS: Record<AgentKey, LucideIcon> = {
   schedule: CalendarClock,
@@ -35,6 +45,7 @@ const ICONS: Record<AgentKey, LucideIcon> = {
   drawings: Layers,
   financial: DollarSign,
   logs: FileQuestion,
+  chain: Link2,
 };
 
 type Tab = "needs" | "watching" | "done";
@@ -53,6 +64,8 @@ export default function Agents() {
       : "needs"
   ) as Tab;
   const agent = (params.get("agent") ?? null) as AgentKey | null;
+  // A linked risk and the findings that are its links, from "Show links" on a row.
+  const chain = params.get("chain");
   const set = (key: string, value: string | null) => {
     const p = new URLSearchParams(search);
     if (value) p.set(key, value);
@@ -71,7 +84,9 @@ export default function Agents() {
   });
   const d = q.data;
   const filter = (items: AgentItemView[]) =>
-    agent ? items.filter(i => i.agent === agent) : items;
+    items.filter(
+      i => (!agent || i.agent === agent) && (!chain || i.chainKey === chain)
+    );
   const shown = d
     ? filter(
         tab === "needs" ? d.needsYou : tab === "watching" ? d.risks : d.recent
@@ -90,17 +105,25 @@ export default function Agents() {
         }
         actions={
           isAdmin ? (
-            <Button
-              variant="outline"
-              onClick={() => run.mutate()}
-              disabled={run.isPending}
-            >
-              <RefreshCw
-                className={cn("size-4", run.isPending && "animate-spin")}
-                aria-hidden
-              />
-              Check now
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" asChild>
+                <Link href="/agents/tuning">
+                  <SlidersHorizontal className="size-4" aria-hidden />
+                  Tune and replay
+                </Link>
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => run.mutate()}
+                disabled={run.isPending}
+              >
+                <RefreshCw
+                  className={cn("size-4", run.isPending && "animate-spin")}
+                  aria-hidden
+                />
+                Check now
+              </Button>
+            </div>
           ) : undefined
         }
       />
@@ -119,7 +142,7 @@ export default function Agents() {
               <div
                 role="group"
                 aria-label="Filter by agent"
-                className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-3"
+                className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4"
               >
                 {d.agents.map(a => {
                   const Icon = ICONS[a.key];
@@ -176,6 +199,20 @@ export default function Agents() {
 
               <JobHealthBar health={d.health} />
 
+              {chain && (
+                <div className="mt-4 flex flex-wrap items-center gap-2 rounded-md border border-[var(--ks-rule)] bg-[var(--ks-bone)] px-3 py-2 text-sm">
+                  <Link2 className="size-4" aria-hidden />
+                  Showing one linked risk and its links.
+                  <Button
+                    size="sm"
+                    variant="link"
+                    onClick={() => set("chain", null)}
+                  >
+                    Show everything
+                  </Button>
+                </div>
+              )}
+
               <TabStrip
                 className="mt-6"
                 active={tab}
@@ -220,7 +257,15 @@ export default function Agents() {
                 ) : (
                   <ul className="divide-y divide-[var(--ks-rule-soft)]">
                     {shown.map(item => (
-                      <ItemRow key={item.id} item={item} />
+                      <ItemRow
+                        key={item.id}
+                        item={item}
+                        onShowChain={
+                          item.chainKey && !chain
+                            ? () => set("chain", item.chainKey)
+                            : undefined
+                        }
+                      />
                     ))}
                   </ul>
                 )}
@@ -299,7 +344,13 @@ function JobHealthBar({
   );
 }
 
-function ItemRow({ item }: { item: AgentItemView }) {
+function ItemRow({
+  item,
+  onShowChain,
+}: {
+  item: AgentItemView;
+  onShowChain?: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const utils = trpc.useUtils();
   const decide = trpc.agents.decide.useMutation({
@@ -346,8 +397,20 @@ function ItemRow({ item }: { item: AgentItemView }) {
             ) : (
               <span>All jobs</span>
             )}
-            {item.needBy && pending && (
-              <span>Need by {fmtDate(item.needBy)}</span>
+            {item.needBy && pending && <span>Due {fmtDate(item.needBy)}</span>}
+            {item.ownerName && <span>Owner {item.ownerName}</span>}
+            {item.dollarsAtRisk != null && (
+              <span className="num">
+                {fmtMoney(item.dollarsAtRisk)} at risk
+              </span>
+            )}
+            {item.costPerDay != null && (
+              <span className="num">{fmtMoney(item.costPerDay)} a day</span>
+            )}
+            {item.score > 0 && (
+              <span className="num" title={item.scoreWhy ?? undefined}>
+                Score {item.score}
+              </span>
             )}
             <span className="sr-only">Severity {item.severity}</span>
           </div>
@@ -369,10 +432,60 @@ function ItemRow({ item }: { item: AgentItemView }) {
                   : `Cleared. Decided ${fmtDateTime(item.decidedAt)}.`}
             </p>
           )}
+          {item.links && (
+            <ol
+              aria-label="Links in this risk"
+              className="mt-2 grid gap-1.5 md:grid-cols-3"
+            >
+              {item.links.map(l => (
+                <li
+                  key={l.stage}
+                  className={cn(
+                    "rounded-md border px-2.5 py-2 text-[13px]",
+                    l.ok
+                      ? "border-[var(--ks-rule)]"
+                      : "border-[var(--ks-red)] bg-[var(--ks-bone)]"
+                  )}
+                >
+                  <span className="flex items-center gap-1.5 font-semibold text-[var(--ks-ink)]">
+                    {l.ok ? (
+                      <CircleCheck
+                        className="size-4 text-[var(--ks-green)]"
+                        aria-hidden
+                      />
+                    ) : (
+                      <CircleX
+                        className="size-4 text-[var(--ks-red)]"
+                        aria-hidden
+                      />
+                    )}
+                    {CHAIN_STAGES[l.stage]}
+                    <span className="sr-only">{l.ok ? "holds" : "broken"}</span>
+                  </span>
+                  <span className="mt-0.5 block text-muted-foreground">
+                    {l.text}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
           {open && (
-            <p className="mt-2 whitespace-pre-line rounded-md bg-[var(--ks-bone)] px-3 py-2 text-[13px] leading-relaxed text-[var(--ks-ink)]">
-              {item.why}
-            </p>
+            <div className="mt-2 rounded-md bg-[var(--ks-bone)] px-3 py-2 text-[13px] leading-relaxed text-[var(--ks-ink)]">
+              <p className="whitespace-pre-line">{item.why}</p>
+              {(item.scoreWhy || item.costPerDay != null) && (
+                <p className="mt-2 text-muted-foreground">
+                  {item.scoreWhy
+                    ? `Ranked ${item.score} of 100: ${item.scoreWhy}.`
+                    : ""}
+                  {item.floatDays != null
+                    ? ` Least float on the work it holds: ${Math.round(item.floatDays)} days.`
+                    : ""}
+                  {item.costPerDay != null
+                    ? ` A day's delay costs about ${fmtMoney(item.costPerDay)} in field labor and equipment on this job.`
+                    : ""}
+                </p>
+              )}
+            </div>
           )}
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {pending && item.actionLabel && item.canDecide && (
@@ -414,6 +527,14 @@ function ItemRow({ item }: { item: AgentItemView }) {
             {item.link && (
               <Button size="sm" variant="link" asChild>
                 <Link href={item.link}>Open</Link>
+              </Button>
+            )}
+            {onShowChain && (
+              <Button size="sm" variant="ghost" onClick={onShowChain}>
+                <Link2 className="size-4" aria-hidden />
+                {item.agent === "chain"
+                  ? "Show its links"
+                  : "Part of a linked risk"}
               </Button>
             )}
           </div>

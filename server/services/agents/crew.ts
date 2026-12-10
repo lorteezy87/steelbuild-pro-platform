@@ -98,6 +98,7 @@ export async function crewAgent(c: AgentContext): Promise<AgentFinding[]> {
         `If the job was down, enter a report saying so, so the record is complete.`,
       link: `/jobs/${projectId}/daily`,
       needBy: today,
+      owner: foreman ? { userId: foreman, name: "" } : undefined,
       action: foreman
         ? {
             type: "notify",
@@ -202,6 +203,7 @@ export async function crewAgent(c: AgentContext): Promise<AgentFinding[]> {
           `Either the hours are not entered yet or the person was off and is not marked out.`,
         link: "/crew",
         needBy: today,
+        owner: { userId, name: who },
         action: {
           type: "notify",
           userIds: to,
@@ -386,6 +388,7 @@ export async function crewAgent(c: AgentContext): Promise<AgentFinding[]> {
             )
             .join("\n"),
         link: "/crew/lookahead",
+        owner: { name: "Whoever books crews" },
         viewPriv: "resource.view",
       });
     }

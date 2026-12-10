@@ -45,6 +45,9 @@ export async function logsAgent(c: AgentContext): Promise<AgentFinding[]> {
       assigneeId: wfItems.assigneeId,
       requestorId: wfItems.requestorId,
       responsibleParty: wfItems.responsibleParty,
+      costImpact: wfItems.costImpact,
+      scheduleImpactDays: wfItems.scheduleImpactDays,
+      linkedTaskId: wfItems.linkedTaskId,
       appKey: wfApps.key,
       appName: wfApps.name,
       prefix: wfApps.numberPrefix,
@@ -67,10 +70,14 @@ export async function logsAgent(c: AgentContext): Promise<AgentFinding[]> {
   if (!late.length) return [];
 
   // Which of these hold up a task that starts soon (through a readiness gate linked to the item).
-  const holding = new Map<number, { name: string; startDate: string }>();
+  const holding = new Map<
+    number,
+    { taskId: number; name: string; startDate: string }
+  >();
   const gated = await d
     .select({
       itemId: readinessRecords.linkId,
+      taskId: tasks.id,
       name: tasks.name,
       startDate: tasks.startDate,
     })
@@ -93,7 +100,11 @@ export async function logsAgent(c: AgentContext): Promise<AgentFinding[]> {
     if (g.itemId != null && g.startDate) {
       const had = holding.get(g.itemId);
       if (!had || g.startDate < had.startDate)
-        holding.set(g.itemId, { name: g.name, startDate: g.startDate });
+        holding.set(g.itemId, {
+          taskId: g.taskId,
+          name: g.name,
+          startDate: g.startDate,
+        });
     }
 
   const out: AgentFinding[] = [];
@@ -149,6 +160,19 @@ export async function logsAgent(c: AgentContext): Promise<AgentFinding[]> {
           ? today
           : addDays(hold.startDate, -3)
         : today,
+      taskIds: Array.from(
+        new Set(
+          [hold?.taskId, i.linkedTaskId].filter((x): x is number => x != null)
+        )
+      ),
+      // Whoever the item is assigned to; failing that, the party whose court the ball is in.
+      owner: i.assigneeId
+        ? { userId: i.assigneeId, name: "" }
+        : party
+          ? { name: party }
+          : undefined,
+      dollars: i.costImpact > 0 ? i.costImpact : null,
+      delayDays: i.scheduleImpactDays > 0 ? i.scheduleImpactDays : null,
       action: to.length
         ? {
             type: "notify",

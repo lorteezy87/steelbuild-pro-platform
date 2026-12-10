@@ -17,6 +17,7 @@ import { can, type SecurityData } from "../../security/access";
 import { hasJobModuleAccess, sec } from "../../security/guard";
 import { notifyUsers } from "../events";
 import { draftRfis } from "../assistant/drawingReview";
+import { logEvents } from "./index";
 
 type Ctx = Parameters<typeof sec>[0];
 type Row = typeof agentItems.$inferSelect;
@@ -34,6 +35,13 @@ export function access(
     (pid == null || can(s, "project.view", pid)) &&
     (!r.financial || (pid != null && can(s, "project.financials", pid)));
   return { see, decide: see && can(s, r.decidePriv as Privilege, pid) };
+}
+
+/** Cost per day and dollars at risk are job cost: shown only to people who see the job's financials. */
+export function seesMoney(s: SecurityData, projectId: number | null) {
+  return (
+    s.isAdmin || (projectId != null && can(s, "project.financials", projectId))
+  );
 }
 
 /** Runs an approved action. Throws with a message for the person when it cannot. */
@@ -123,11 +131,21 @@ export async function decide(
       code: "CONFLICT",
       message: "Someone already decided this item, or it has cleared.",
     });
-  if (decision === "dismiss")
+  const event = {
+    itemId: id,
+    agent: row.agent,
+    rule: row.rule,
+    userId: ctx.user.id,
+    score: row.score,
+  };
+  if (decision === "dismiss") {
+    await logEvents(d, [{ ...event, event: "dismissed" }]);
     return { status: "dismissed" as const, result: null };
+  }
   try {
     const result = await runAction(row.action!, ctx);
     await d.update(agentItems).set({ result }).where(eq(agentItems.id, id));
+    await logEvents(d, [{ ...event, event: "approved" }]);
     return { status: "done" as const, result };
   } catch (e) {
     const result =
@@ -136,6 +154,7 @@ export async function decide(
       .update(agentItems)
       .set({ status: "failed", result })
       .where(eq(agentItems.id, id));
+    await logEvents(d, [{ ...event, event: "failed" }]);
     return { status: "failed" as const, result };
   }
 }
@@ -172,6 +191,7 @@ export async function visibleItems(ctx: Ctx, agent?: AgentKey) {
   for (const { item: r, projectCode, projectName, decidedByName } of rows) {
     const a = access(s, r);
     if (!a.see) continue;
+    const money = seesMoney(s, r.projectId);
     out.push({
       id: r.id,
       agent: r.agent as AgentKey,
@@ -192,6 +212,14 @@ export async function visibleItems(ctx: Ctx, agent?: AgentKey) {
       decidedAt: r.decidedAt?.toISOString() ?? null,
       decidedByName,
       result: r.result,
+      score: r.score,
+      scoreWhy: r.scoreWhy,
+      floatDays: r.floatDays,
+      ownerName: r.ownerName,
+      costPerDay: money ? r.costPerDay : null,
+      dollarsAtRisk: money ? r.dollarsAtRisk : null,
+      chainKey: r.chainKey,
+      links: r.links ?? null,
     });
   }
   return sortItems(out);

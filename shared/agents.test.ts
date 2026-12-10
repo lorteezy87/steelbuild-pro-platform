@@ -3,6 +3,7 @@ import {
   dedupeKey,
   jobHealth,
   previousWeekday,
+  scoreFinding,
   sortItems,
   summaryLine,
 } from "./agents";
@@ -38,15 +39,17 @@ describe("agents", () => {
     expect(previousWeekday("2026-12-06")).toBe("2026-12-04");
   });
 
-  it("orders proposals by need-by date, then severity", () => {
+  it("orders by score, then need-by date, then severity", () => {
     const row = (
       id: number,
       needBy: string | null,
-      severity: "high" | "low"
+      severity: "high" | "low",
+      score = 50
     ) => ({
       id,
       needBy,
       severity,
+      score,
       firstSeenAt: "2026-12-01T00:00:00Z",
     });
     expect(
@@ -55,8 +58,46 @@ describe("agents", () => {
         row(2, "2026-12-10", "low"),
         row(3, "2026-12-10", "high"),
         row(4, "2026-12-09", "low"),
+        row(5, null, "low", 90),
       ]).map(r => r.id)
-    ).toEqual([4, 3, 2, 1]);
+    ).toEqual([5, 4, 3, 2, 1]);
+  });
+
+  it("ranks critical-path work above money, and money above nothing", () => {
+    const critical = scoreFinding({
+      severity: "medium",
+      floatDays: 0,
+      critical: true,
+      dollarsAtRisk: null,
+    });
+    const money = scoreFinding({
+      severity: "medium",
+      floatDays: 30,
+      critical: false,
+      dollarsAtRisk: 250_000,
+    });
+    const plain = scoreFinding({
+      severity: "medium",
+      floatDays: null,
+      critical: false,
+      dollarsAtRisk: null,
+    });
+    expect(critical.score).toBe(60);
+    expect(critical.reasons).toContain("on the critical path");
+    expect(money.score).toBe(35 + 15);
+    expect(money.reasons).toContain("$250,000 at risk");
+    expect(plain.score).toBe(35);
+    expect(
+      scoreFinding({
+        severity: "high",
+        floatDays: 4,
+        critical: false,
+        dollarsAtRisk: 9_000,
+      })
+    ).toEqual({
+      score: 60 + 15 + 12,
+      reasons: ["high severity", "4 days of float", "$9,000 at risk"],
+    });
   });
 
   it("keys a finding by agent, rule and subject", () => {

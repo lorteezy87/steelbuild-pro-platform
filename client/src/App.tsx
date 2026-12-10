@@ -21,6 +21,7 @@ const Join = lazy(() => import("./pages/Join"));
 const Portfolio = lazy(() => import("./pages/Portfolio"));
 const MyWork = lazy(() => import("./pages/MyWork"));
 const Agents = lazy(() => import("./pages/Agents"));
+const AgentTuning = lazy(() => import("./pages/AgentTuning"));
 const NotesPage = lazy(() => import("./pages/Notes"));
 const Jobs = lazy(() => import("./pages/Jobs"));
 const JobLayout = lazy(() => import("./pages/job/JobLayout"));
@@ -59,6 +60,7 @@ function Routes() {
         <Route path="/" component={Portfolio} />
         <Route path="/getting-started" component={GettingStarted} />
         <Route path="/my-work" component={MyWork} />
+        <Route path="/agents/tuning" component={AgentTuning} />
         <Route path="/agents" component={Agents} />
         <Route path="/notes" component={NotesPage} />
         <Route path="/procore/connect" component={ProcoreConnect} />

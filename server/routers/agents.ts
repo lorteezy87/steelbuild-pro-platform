@@ -1,4 +1,5 @@
 import { and, eq, inArray } from "drizzle-orm";
+import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { projects } from "../../drizzle/schema";
 import {
@@ -14,6 +15,8 @@ import { visibleProjectIds } from "../security/access";
 import { requireAdmin, sec } from "../security/guard";
 import { decide, visibleItems } from "../services/agents/actions";
 import { lastRunAt, runAgents } from "../services/agents";
+import { replayableJobs, replayJob } from "../services/agents/replay";
+import { ruleStats } from "../services/agents/stats";
 import { orgToday } from "../services/calendars";
 import { zId } from "./_util";
 
@@ -74,7 +77,10 @@ export const agentsRouter = router({
       },
       needsYou,
       risks,
-      recent: items.filter(i => i.decidedAt != null).slice(0, 20),
+      recent: items
+        .filter(i => i.decidedAt != null)
+        .sort((a, b) => b.decidedAt!.localeCompare(a.decidedAt!))
+        .slice(0, 20),
     };
   }),
 
@@ -86,6 +92,37 @@ export const agentsRouter = router({
   decide: protectedProcedure
     .input(z.object({ id: zId, decision: z.enum(["approve", "dismiss"]) }))
     .mutation(({ ctx, input }) => decide(ctx, input.id, input.decision)),
+
+  /** How each rule has fared in the decision log: raised, approved, dismissed, ignored. Administrators only. */
+  rules: protectedProcedure
+    .input(z.object({ days: z.number().int().min(7).max(365) }).optional())
+    .query(async ({ ctx, input }) => {
+      requireAdmin(ctx);
+      return ruleStats(await db(), input?.days ?? 90);
+    }),
+
+  /** Jobs the replay can run on. Administrators only. */
+  replayJobs: protectedProcedure.query(async ({ ctx }) => {
+    requireAdmin(ctx);
+    return replayableJobs(await db());
+  }),
+
+  /** What the agents would have flagged on a job, day by day through its history. Read-only. Administrators only. */
+  replay: protectedProcedure
+    .input(z.object({ projectId: zId }))
+    .query(async ({ ctx, input }) => {
+      requireAdmin(ctx);
+      try {
+        return await replayJob(await db(), input.projectId, {
+          today: await orgToday(),
+        });
+      } catch (e) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: e instanceof Error ? e.message : "The replay failed.",
+        });
+      }
+    }),
 
   /** Run every agent now instead of waiting for the next scheduled check. Administrators only. */
   runNow: protectedProcedure.mutation(async ({ ctx }) => {

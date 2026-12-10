@@ -1,5 +1,6 @@
 import {
   boolean,
+  double,
   index,
   int,
   json,
@@ -11,7 +12,8 @@ import {
 } from "drizzle-orm/mysql-core";
 import { day, id } from "./columns";
 import { projects } from "./jobs";
-import type { AgentAction } from "../../shared/agents";
+import { users } from "./organization";
+import type { AgentAction, ChainLink } from "../../shared/agents";
 
 /**
  * What the project agents found (shared/agents.ts). One row per agent, rule and subject: a check that finds the same
@@ -22,7 +24,7 @@ export const agentItems = mysqlTable(
   "agent_items",
   {
     id: id(),
-    /** schedule | crew | delivery | drawings | financial | logs */
+    /** schedule | crew | delivery | drawings | financial | logs | chain */
     agent: varchar("agent", { length: 16 }).notNull(),
     /** `${agent}:${rule}:${subject}`: the same finding on the next run lands on this row. */
     dedupeKey: varchar("dedupeKey", { length: 160 }).notNull(),
@@ -61,6 +63,24 @@ export const agentItems = mysqlTable(
     /** What happened when the action ran, or why it failed. */
     result: varchar("result", { length: 500 }),
     resolvedAt: timestamp("resolvedAt"),
+    /** 0-100, from severity, float on the work it holds and dollars at risk (shared/agents.ts scoreFinding). */
+    score: int("score").default(0).notNull(),
+    /** The reasons for the score, in words. */
+    scoreWhy: varchar("scoreWhy", { length: 255 }),
+    /** Least total float on the tasks it holds up, in days. Null when it holds up no task. */
+    floatDays: double("floatDays"),
+    /** Who has to act: a user, or a party (the fabricator, the EOR) with no user. */
+    ownerUserId: int("ownerUserId"),
+    ownerName: varchar("ownerName", { length: 120 }),
+    /** The job's average daily field cost (labor and equipment), from recent daily reports. */
+    costPerDay: double("costPerDay"),
+    dollarsAtRisk: double("dollarsAtRisk"),
+    /** "seq{taskId}" on a linked risk and on every finding that is one of its links. */
+    chainKey: varchar("chainKey", { length: 32 }),
+    /** Linked risks only: each link and whether it holds. */
+    links: json("links").$type<ChainLink[] | null>(),
+    /** Set once, when the need-by day passed with no decision. */
+    ignoredAt: timestamp("ignoredAt"),
   },
   t => [
     uniqueIndex("agent_item_key").on(t.dedupeKey),
@@ -70,3 +90,29 @@ export const agentItems = mysqlTable(
   ]
 );
 export type AgentItemRow = typeof agentItems.$inferSelect;
+
+/**
+ * Every turn in a finding's life, for tuning the rules: raised, approved, dismissed, ignored (need-by passed with no
+ * decision), failed (the approved action threw) and resolved (the condition cleared). Never updated, only added to.
+ */
+export const agentEvents = mysqlTable(
+  "agent_events",
+  {
+    id: id(),
+    itemId: int("itemId")
+      .notNull()
+      .references(() => agentItems.id, { onDelete: "cascade" }),
+    agent: varchar("agent", { length: 16 }).notNull(),
+    rule: varchar("rule", { length: 32 }).notNull(),
+    /** raised | approved | dismissed | ignored | failed | resolved */
+    event: varchar("event", { length: 12 }).notNull(),
+    userId: int("userId").references(() => users.id, { onDelete: "set null" }),
+    score: int("score").default(0).notNull(),
+    at: timestamp("at").defaultNow().notNull(),
+  },
+  t => [
+    index("agent_event_rule").on(t.agent, t.rule, t.at),
+    index("agent_event_item").on(t.itemId),
+  ]
+);
+export type AgentEventRow = typeof agentEvents.$inferSelect;

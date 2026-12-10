@@ -41,6 +41,12 @@ export const AGENTS = {
       "Items past due or at risk on the response clock, open RFIs holding a sequence.",
     live: true,
   },
+  chain: {
+    name: "Linked risks",
+    blurb:
+      "One sequence end to end: sheets not released hold the loads, and late loads idle the crew booked for the start.",
+    live: true,
+  },
 } as const;
 export type AgentKey = keyof typeof AGENTS;
 export const AGENT_KEYS = Object.keys(AGENTS) as AgentKey[];
@@ -100,7 +106,83 @@ export type AgentFinding = {
   viewPriv?: string;
   decidePriv?: string;
   financial?: boolean;
+  /** Schedule tasks this finding holds up: their float and critical flag rank it. */
+  taskIds?: number[];
+  /** Who has to act: a user in the app, or a party such as the fabricator or the EOR. Defaults to the job's PM. */
+  owner?: { userId?: number | null; name: string } | null;
+  /** Dollars directly at stake (a pay app not billed, a change order not priced). Overrides days x cost per day. */
+  dollars?: number | null;
+  /** Days of slip this finding stands for if nothing is done. Dollars at risk = days x the job's cost per day. */
+  delayDays?: number | null;
+  /** Linked risks only: each link in the chain and whether it holds. */
+  links?: ChainLink[] | null;
 };
+
+export type ChainStage = "drawings" | "fab" | "crew";
+export type ChainLink = { stage: ChainStage; ok: boolean; text: string };
+export const CHAIN_STAGES: Record<ChainStage, string> = {
+  drawings: "Drawings",
+  fab: "Fabrication and loads",
+  crew: "Crew",
+};
+
+/** A finding once the agents have ranked it: what the queue stores and sorts by. */
+export type ScoredFinding = AgentFinding & {
+  score: number;
+  scoreWhy: string;
+  floatDays: number | null;
+  critical: boolean;
+  ownerUserId: number | null;
+  ownerName: string | null;
+  costPerDay: number | null;
+  dollarsAtRisk: number | null;
+  chainKey: string | null;
+};
+
+const SEVERITY_POINTS: Record<AgentSeverity, number> = {
+  high: 60,
+  medium: 35,
+  low: 10,
+};
+
+const fmtFloat = (d: number) =>
+  `${Math.round(d)} ${Math.round(d) === 1 ? "day" : "days"}`;
+
+/** Whole dollars, "$12,400". */
+export const fmtMoney = (n: number) =>
+  `$${Math.round(n).toLocaleString("en-US")}`;
+
+/**
+ * Ranks a finding out of 100: severity first, then how little float the work it holds up has, then the money at
+ * stake. Float counts more than dollars: a critical-path item with no float slips the job, a big number with float
+ * can wait a day. Returns the points and the reasons in words, for the "Why?".
+ */
+export function scoreFinding(f: {
+  severity: AgentSeverity;
+  floatDays: number | null;
+  critical: boolean;
+  dollarsAtRisk: number | null;
+}): { score: number; reasons: string[] } {
+  let score = SEVERITY_POINTS[f.severity];
+  const reasons: string[] = [`${f.severity} severity`];
+  if (f.critical || (f.floatDays != null && f.floatDays <= 0)) {
+    score += 25;
+    reasons.push(
+      f.critical ? "on the critical path" : "no float on the work it holds"
+    );
+  } else if (f.floatDays != null && f.floatDays <= 5) {
+    score += 15;
+    reasons.push(`${fmtFloat(f.floatDays)} of float`);
+  } else if (f.floatDays != null && f.floatDays <= 10) {
+    score += 5;
+    reasons.push(`${fmtFloat(f.floatDays)} of float`);
+  }
+  if (f.dollarsAtRisk != null && f.dollarsAtRisk > 0) {
+    score += Math.min(15, Math.round(3 * Math.log10(1 + f.dollarsAtRisk)));
+    reasons.push(`${fmtMoney(f.dollarsAtRisk)} at risk`);
+  }
+  return { score: Math.min(100, score), reasons };
+}
 
 export const dedupeKey = (
   agent: AgentKey,
@@ -128,6 +210,15 @@ export type AgentItemView = {
   decidedAt: string | null;
   decidedByName: string | null;
   result: string | null;
+  score: number;
+  scoreWhy: string | null;
+  floatDays: number | null;
+  ownerName: string | null;
+  /** Null when unknown, and for people without the job's financials. */
+  costPerDay: number | null;
+  dollarsAtRisk: number | null;
+  chainKey: string | null;
+  links: ChainLink[] | null;
 };
 
 const SEVERITY_RANK: Record<AgentSeverity, number> = {
@@ -136,12 +227,16 @@ const SEVERITY_RANK: Record<AgentSeverity, number> = {
   low: 2,
 };
 
-/** Proposals by need-by date (soonest first, undated last), then severity, then age. */
+/** Highest score first, then need-by date (soonest first, undated last), severity and age. */
 export function sortItems<
-  T extends Pick<AgentItemView, "needBy" | "severity" | "firstSeenAt" | "id">,
+  T extends Pick<
+    AgentItemView,
+    "needBy" | "severity" | "firstSeenAt" | "id" | "score"
+  >,
 >(items: T[]): T[] {
   return [...items].sort(
     (a, b) =>
+      b.score - a.score ||
       (a.needBy ?? "9999-12-31").localeCompare(b.needBy ?? "9999-12-31") ||
       SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] ||
       a.firstSeenAt.localeCompare(b.firstSeenAt) ||

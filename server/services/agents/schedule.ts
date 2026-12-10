@@ -137,6 +137,9 @@ export async function scheduleAgent(c: AgentContext): Promise<AgentFinding[]> {
         (rows.length > 8 ? `\n…and ${rows.length - 8} more` : ""),
       link: `/jobs/${projectId}/tasks`,
       needBy: today,
+      taskIds: rows.map(r => r.id),
+      // Late work on the critical path moves the finish day for day; with float, it may not move it at all.
+      delayDays: critical ? worst : null,
       action: to.length
         ? {
             type: "notify",
@@ -173,6 +176,7 @@ export async function scheduleAgent(c: AgentContext): Promise<AgentFinding[]> {
           `${jobLabel(job)} is forecast to finish ${fmtDay(job.projectedFinish)}, ${days} calendar ${days === 1 ? "day" : "days"} after the ${fmtDay(job.deadline)} deadline. ` +
           `The forecast comes from progress entered and the schedule logic. Check the critical path for what drives it, and whether a delay notice is due.`,
         link: `/jobs/${job.id}/schedule`,
+        delayDays: days,
       });
     }
 
@@ -240,6 +244,11 @@ export async function scheduleAgent(c: AgentContext): Promise<AgentFinding[]> {
             open.join("\n"),
           link: `/jobs/${projectId}/readiness`,
           needBy,
+          taskIds: [s.id],
+          delayDays:
+            hold.holdUntil != null && hold.holdUntil >= s.startDate!
+              ? daysBetween(s.startDate!, hold.holdUntil) + 1
+              : null,
           action: to.length
             ? {
                 type: "notify",

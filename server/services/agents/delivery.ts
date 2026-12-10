@@ -34,6 +34,7 @@ export async function deliveryAgent(c: AgentContext): Promise<AgentFinding[]> {
     .select({
       id: deliveries.id,
       projectId: deliveries.projectId,
+      sequenceTaskId: deliveries.sequenceTaskId,
       loadNumber: deliveries.loadNumber,
       description: deliveries.description,
       needDate: deliveries.needDate,
@@ -82,6 +83,9 @@ export async function deliveryAgent(c: AgentContext): Promise<AgentFinding[]> {
     const pm = job.managerId;
     const load = `Load ${l.loadNumber}${l.sequence ? ` (${l.sequence})` : ""}`;
     const fab = l.fabricator ?? "the fabricator";
+    // The fabricator owns the ship date; the sequence the load feeds is what it holds up.
+    const fabOwner = { name: l.fabricator ?? "Fabricator" };
+    const taskIds = l.sequenceTaskId ? [l.sequenceTaskId] : [];
     const link = `/jobs/${l.projectId}/deliveries`;
     const received = ["received", "received_short", "damaged"].includes(
       l.status
@@ -118,6 +122,7 @@ export async function deliveryAgent(c: AgentContext): Promise<AgentFinding[]> {
           `so the fabricator has no written notice and the cost of the shortage or repair is not tracked.`,
         link,
         needBy: today,
+        taskIds,
         action: {
           type: "create_log",
           appKey: "delivery_issue",
@@ -156,6 +161,9 @@ export async function deliveryAgent(c: AgentContext): Promise<AgentFinding[]> {
           `If the crew is waiting on it, this is standby time and may need a delay notice.`,
         link,
         needBy: today,
+        taskIds,
+        owner: fabOwner,
+        delayDays: late,
         action: notifyPm(
           `${job.code ?? job.name}: ${load} is late`,
           `${load} from ${fab} was needed ${fmtDay(l.needDate)} and is not on site. Get a firm ship date and decide whether a delay notice is needed.`,
@@ -181,6 +189,8 @@ export async function deliveryAgent(c: AgentContext): Promise<AgentFinding[]> {
           `${load} shipped ${fmtDay(l.shippedDate)}, ${daysBetween(l.shippedDate, today)} days ago, and is not marked received. ` +
           `Either it arrived and the receipt was not entered, or it is held up in transit.`,
         link,
+        taskIds,
+        owner: fabOwner,
       });
     }
     if (l.promisedDate && l.promisedDate > l.needDate) {
@@ -197,6 +207,13 @@ export async function deliveryAgent(c: AgentContext): Promise<AgentFinding[]> {
           `${fab} promised ${load} for ${fmtDay(l.promisedDate)}, but ${jobLabel(job)} needs it ${fmtDay(l.needDate)}. ` +
           `Unless the date improves, the sequence it feeds will slip or the crew will stand by.`,
         link,
+        needBy:
+          addDays(l.needDate, -PROMISE_WINDOW_DAYS) < today
+            ? today
+            : addDays(l.needDate, -PROMISE_WINDOW_DAYS),
+        taskIds,
+        owner: fabOwner,
+        delayDays: days,
       });
     } else if (
       !l.promisedDate &&
@@ -217,6 +234,8 @@ export async function deliveryAgent(c: AgentContext): Promise<AgentFinding[]> {
         link,
         needBy:
           addDays(l.needDate, -3) < today ? today : addDays(l.needDate, -3),
+        taskIds,
+        owner: fabOwner,
         action: notifyPm(
           `${job.code ?? job.name}: no promise date for ${load}`,
           `${load} is needed ${fmtDay(l.needDate)}. Get a promise date from ${fab}.`,
