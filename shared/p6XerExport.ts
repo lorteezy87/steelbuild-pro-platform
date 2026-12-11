@@ -12,6 +12,7 @@
  * written as a Start On or After constraint on that date, with a note, as the MS Project export does.
  */
 import {
+  makeIsWorkDay,
   outlineRows,
   workingTimes,
   type MsProjectExportInput,
@@ -44,6 +45,7 @@ const pad = (n: number) => String(n).padStart(2, "0");
 const hhmm = (minutes: number) =>
   `${pad(Math.floor(minutes / 60))}:${pad(Math.round(minutes % 60))}`;
 /** Day number P6 uses in calendar data: days since 1899-12-30. */
+const fromUtc = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const serial = (d: string) =>
   Math.round((toUtc(d) - Date.UTC(1899, 11, 30)) / dayMs);
 const num = (n: number) => String(Math.round(n * 100) / 100);
@@ -70,6 +72,9 @@ const F = {
     "memo_type_id seq_num eps_flag proj_flag wbs_flag task_flag memo_type",
   PROJECT:
     "proj_id fy_start_month_num rsrc_self_add_flag allow_complete_flag rsrc_multi_assign_flag checkout_flag project_flag step_complete_flag cost_qty_recalc_flag batch_sum_flag name_sep_char def_complete_pct_type proj_short_name acct_id orig_proj_id source_proj_id base_type_id clndr_id sum_base_proj_id task_code_base task_code_step priority_num wbs_max_sum_level strgy_priority_num last_checksum critical_drtn_hr_cnt def_cost_per_qty last_recalc_date plan_start_date plan_end_date scd_end_date add_date last_tasksum_date fcst_start_date def_duration_type task_code_prefix guid def_qty_type add_by_name web_local_root_path proj_url def_rate_type add_act_remain_flag act_this_per_link_flag def_task_type act_pct_link_flag critical_path_type task_code_prefix_flag def_rollup_dates_flag use_project_baseline_flag rem_target_link_flag reset_planned_flag allow_neg_act_flag sum_assign_level last_fin_dates_id fintmpl_id last_baseline_update_date cr_external_key apply_actuals_date last_schedule_date location_id loaded_scope_level export_flag new_fin_dates_id baselines_to_export baseline_names_to_export next_data_date close_period_flag sum_refresh_date trsrcsum_loaded sumtask_loaded",
+  OBS: "obs_id parent_obs_id guid seq_num obs_name obs_descr",
+  SCHEDOPTIONS:
+    "schedoptions_id proj_id sched_outer_depend_type sched_open_critical_flag sched_lag_early_start_flag sched_retained_logic sched_setplantoforecast sched_float_type sched_calendar_on_relationship_lag sched_use_expect_end_flag sched_progress_override level_float_thrs_cnt level_outer_assign_flag level_outer_assign_priority level_over_alloc_pct level_within_float_flag level_keep_sched_date_flag level_all_rsrc_flag sched_use_project_end_date_for_float enable_multiple_longest_path_calc limit_multiple_longest_path_calc max_multiple_longest_path use_total_float_multiple_longest_paths key_activity_for_multiple_longest_paths LevelPriorityList",
   CALENDAR:
     "clndr_id default_flag clndr_name proj_id base_clndr_id last_chng_date clndr_type day_hr_cnt week_hr_cnt month_hr_cnt year_hr_cnt rsrc_private clndr_data",
   PROJWBS:
@@ -93,6 +98,41 @@ export function buildP6Xer(input: P6ExportInput): string {
   const dayFinish = hhmm(periods[periods.length - 1][1]);
   const at = (d: string, finish = false) =>
     `${d} ${finish ? dayFinish : dayStart}`;
+  const isWorkDay = makeIsWorkDay(cal);
+  /** Move n work days (n may be negative); n = 0 lands on the next work day. */
+  const addWork = (d: string, n: number) => {
+    let t = toUtc(d);
+    const step = n < 0 ? -dayMs : dayMs;
+    for (let i = 0; i < 400 && !isWorkDay(fromUtc(t)); i++) t += dayMs;
+    for (
+      let left = Math.abs(Math.round(n)), i = 0;
+      left > 0 && i < 20000;
+      i++
+    ) {
+      t += step;
+      if (isWorkDay(fromUtc(t))) left--;
+    }
+    return fromUtc(t);
+  };
+  const workDaysBetween = (from: string, to: string) => {
+    let n = 0;
+    for (
+      let t = toUtc(from), i = 0;
+      t <= toUtc(to) && i < 20000;
+      t += dayMs, i++
+    )
+      if (isWorkDay(fromUtc(t))) n++;
+    return n;
+  };
+  const scheduleEnd =
+    input.tasks
+      .flatMap(t => [t.finishDate, t.actualFinish])
+      .filter(isDay)
+      .sort()
+      .pop() ?? input.today;
+  const now = (input.createdAt ?? `${input.today}T00:00`)
+    .slice(0, 16)
+    .replace("T", " ");
 
   const { ordered, children } = outlineRows(input.tasks);
   const isWbs = (id: number) => !!children.get(id)?.length;
@@ -113,6 +153,7 @@ export function buildP6Xer(input: P6ExportInput): string {
     indep_remain_work_qty: 0,
     ev_compute_type: "EC_Cmp_pct",
     ev_etc_compute_type: "EE_PF_cpi",
+    obs_id: 1,
   };
   const projectCode =
     (input.projectId || input.title)
@@ -126,6 +167,9 @@ export function buildP6Xer(input: P6ExportInput): string {
     proj_node_flag: "Y",
     wbs_short_name: projectCode,
     wbs_name: input.title.slice(0, 100),
+    // In a P6 export this points at the EPS node, which is not in the file.
+    parent_wbs_id: 0,
+    guid: p6Guid(`${projectCode}|wbs|project`),
   });
   const parentWbs = (parentId: number | null) =>
     (parentId != null && wbsId.get(parentId)) || 1;
@@ -142,6 +186,7 @@ export function buildP6Xer(input: P6ExportInput): string {
       wbs_short_name: code,
       wbs_name: t.name.slice(0, 100),
       parent_wbs_id: parentWbs(t.parentId),
+      guid: p6Guid(`${projectCode}|wbs|${t.id}`),
     });
   }
 
@@ -151,6 +196,7 @@ export function buildP6Xer(input: P6ExportInput): string {
   const taskRows: Row[] = [];
   const memoRows: Row[] = [];
   const hoursById = new Map<number, number>();
+  const lateStartById = new Map<number, string>();
   const datesById = new Map<
     number,
     { start: string | null; finish: string | null }
@@ -172,8 +218,16 @@ export function buildP6Xer(input: P6ExportInput): string {
     const started = done || pct > 0 || isDay(t.actualStart);
     const hours = milestone ? 0 : Math.max(0, t.durationDays) * hpd;
     hoursById.set(t.id, hours);
-    const start = tbd ? null : t.startDate!;
-    const finish = tbd ? null : isDay(t.finishDate) ? t.finishDate : start;
+    // P6 needs dates on every activity: a TBD row is placed from the data date and says so in its notes.
+    const start = tbd ? addWork(input.today, 0) : t.startDate!;
+    const finish = tbd
+      ? addWork(
+          start,
+          Math.max(0, Math.ceil(milestone ? 0 : t.durationDays) - 1)
+        )
+      : isDay(t.finishDate)
+        ? t.finishDate
+        : start;
     datesById.set(t.id, { start, finish });
     for (const d of [start, finish, t.actualStart, t.actualFinish])
       if (isDay(d)) {
@@ -221,8 +275,18 @@ export function buildP6Xer(input: P6ExportInput): string {
           .join("<br>")}</body></html>`,
       });
 
-    const startAt = start && at(start, milestone);
-    const finishAt = finish && at(finish, true);
+    const startAt = at(start, milestone);
+    const finishAt = at(finish, true);
+    // Late dates: early dates pushed by total float (equal to early when float is unknown).
+    // Unknown float is not zero float: without it the activity is free to the last finish in the schedule.
+    const floatDays = done
+      ? 0
+      : t.totalFloat != null
+        ? Math.max(0, Math.round(t.totalFloat))
+        : Math.max(0, workDaysBetween(finish, scheduleEnd) - 1);
+    const lateStart = at(addWork(start, floatDays), milestone);
+    const lateFinish = at(addWork(finish, floatDays), true);
+    lateStartById.set(t.id, lateStart);
     const remaining = done ? 0 : started ? hours * (1 - pct / 100) : hours;
     taskRows.push({
       task_id: id,
@@ -269,6 +333,15 @@ export function buildP6Xer(input: P6ExportInput): string {
       reend_date: done ? "" : finishAt,
       target_start_date: startAt,
       target_end_date: finishAt,
+      late_start_date: lateStart,
+      late_end_date: lateFinish,
+      rem_late_start_date: done ? "" : lateStart,
+      rem_late_end_date: done ? "" : lateFinish,
+      guid: p6Guid(`${projectCode}|task|${t.id}`),
+      create_date: now,
+      update_date: now,
+      create_user: "admin",
+      update_user: "admin",
       priority_type: "PT_Normal",
       driving_path_flag: t.isCritical ? "Y" : "N",
       act_this_per_work_qty: 0,
@@ -287,6 +360,8 @@ export function buildP6Xer(input: P6ExportInput): string {
       pred_proj_id: 1,
       pred_type: PRED_TYPE[l.type] ?? "PR_FS",
       lag_hr_cnt: num(l.lagDays * hpd),
+      aref: at(input.today),
+      arls: lateStartById.get(l.successorId) ?? at(input.today),
     }));
 
   // Resources.
@@ -306,6 +381,8 @@ export function buildP6Xer(input: P6ExportInput): string {
         rsrc_seq_num: rid,
         rsrc_name: name,
         rsrc_short_name: `RSRC-${rid}`,
+        clndr_id: 1,
+        guid: p6Guid(`${projectCode}|rsrc|${name}`),
         def_qty_per_hr: 1,
         cost_qty_type: "QT_Hour",
         active_flag: "Y",
@@ -333,6 +410,11 @@ export function buildP6Xer(input: P6ExportInput): string {
       target_cost: "0.0000",
       target_start_date: d?.start ? at(d.start) : "",
       target_end_date: d?.finish ? at(d.finish, true) : "",
+      restart_date: d?.start ? at(d.start) : "",
+      reend_date: d?.finish ? at(d.finish, true) : "",
+      guid: p6Guid(`${projectCode}|taskrsrc|${a.taskId}|${name}`),
+      create_user: "admin",
+      create_date: now,
       rollup_dates_flag: "Y",
       ts_pend_act_end_flag: "N",
       rate_type: "COST_PER_QTY",
@@ -370,6 +452,33 @@ export function buildP6Xer(input: P6ExportInput): string {
   const projectStart = firstDate ?? input.today;
   const projectFinish = lastDate ?? projectStart;
   const created = `${input.today} 00:00`;
+  // The scheduling options P6 writes with every project.
+  const schedOptions: Row = {
+    schedoptions_id: 1,
+    proj_id: 1,
+    sched_outer_depend_type: "SD_Both",
+    sched_open_critical_flag: "N",
+    sched_lag_early_start_flag: "Y",
+    sched_retained_logic: "Y",
+    sched_setplantoforecast: "N",
+    sched_float_type: "FT_FF",
+    sched_calendar_on_relationship_lag: "rcal_Predecessor",
+    sched_use_expect_end_flag: "Y",
+    sched_progress_override: "N",
+    level_float_thrs_cnt: 0,
+    level_outer_assign_flag: "N",
+    level_outer_assign_priority: 5,
+    level_over_alloc_pct: 25,
+    level_within_float_flag: "N",
+    level_keep_sched_date_flag: "Y",
+    level_all_rsrc_flag: "Y",
+    sched_use_project_end_date_for_float: "Y",
+    enable_multiple_longest_path_calc: "N",
+    limit_multiple_longest_path_calc: "Y",
+    max_multiple_longest_path: 10,
+    use_total_float_multiple_longest_paths: "Y",
+    LevelPriorityList: "priority_type,ASC",
+  };
 
   return (
     [
@@ -400,6 +509,15 @@ export function buildP6Xer(input: P6ExportInput): string {
           memo_type: "Notes",
         },
       ]),
+      table("OBS", fields("OBS"), [
+        {
+          obs_id: 1,
+          guid: p6Guid(`${projectCode}|obs`),
+          seq_num: 0,
+          obs_name: "Enterprise",
+          obs_descr: "<HTML><BODY></BODY></HTML>",
+        },
+      ]),
       table("PROJECT", fields("PROJECT"), [
         {
           proj_id: 1,
@@ -425,6 +543,8 @@ export function buildP6Xer(input: P6ExportInput): string {
           def_cost_per_qty: "0.0000",
           last_recalc_date: at(input.today),
           plan_start_date: at(projectStart),
+          plan_end_date: at(projectFinish, true),
+          guid: p6Guid(`${projectCode}|project`),
           scd_end_date: at(projectFinish, true),
           add_date: created,
           def_duration_type: "DT_FixedDrtn",
@@ -454,6 +574,7 @@ export function buildP6Xer(input: P6ExportInput): string {
           default_flag: "Y",
           clndr_name: "Job calendar",
           clndr_type: "CA_Base",
+          last_chng_date: created,
           day_hr_cnt: num(hpd),
           week_hr_cnt: num(hpd * perWeek),
           month_hr_cnt: num((hpd * perWeek * 52) / 12),
@@ -462,6 +583,7 @@ export function buildP6Xer(input: P6ExportInput): string {
           clndr_data: clndrData,
         },
       ]),
+      table("SCHEDOPTIONS", fields("SCHEDOPTIONS"), [schedOptions]),
       table("PROJWBS", fields("PROJWBS"), wbsRows),
       table("RSRC", fields("RSRC"), rsrcRows),
       table("TASK", fields("TASK"), taskRows),
@@ -473,6 +595,47 @@ export function buildP6Xer(input: P6ExportInput): string {
       .filter(Boolean)
       .join("\r\n") + "\r\n"
   );
+}
+
+/**
+ * A P6 GUID: 16 bytes as 22 characters of base64. Made from a hash of the key, so the same job, task or
+ * resource gets the same GUID on every export and a re-import updates rather than duplicates.
+ */
+export function p6Guid(key: string): string {
+  // cyrb128: four 32-bit lanes.
+  let h1 = 1779033703,
+    h2 = 3144134277,
+    h3 = 1013904242,
+    h4 = 2773480762;
+  for (let i = 0; i < key.length; i++) {
+    const k = key.charCodeAt(i);
+    h1 = h2 ^ Math.imul(h1 ^ k, 597399067);
+    h2 = h3 ^ Math.imul(h2 ^ k, 2869860233);
+    h3 = h4 ^ Math.imul(h3 ^ k, 951274213);
+    h4 = h1 ^ Math.imul(h4 ^ k, 2716044179);
+  }
+  h1 = Math.imul(h3 ^ (h1 >>> 18), 597399067);
+  h2 = Math.imul(h4 ^ (h2 >>> 22), 2869860233);
+  h3 = Math.imul(h1 ^ (h3 >>> 17), 951274213);
+  h4 = Math.imul(h2 ^ (h4 >>> 19), 2716044179);
+  h1 ^= h2 ^ h3 ^ h4;
+  h2 ^= h1;
+  h3 ^= h1;
+  h4 ^= h1;
+  const bytes: number[] = [];
+  for (const h of [h1, h2, h3, h4])
+    bytes.push((h >>> 24) & 255, (h >>> 16) & 255, (h >>> 8) & 255, h & 255);
+  const abc =
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  let out = "";
+  for (let i = 0; i < 16; i += 3) {
+    const n =
+      (bytes[i] << 16) | ((bytes[i + 1] ?? 0) << 8) | (bytes[i + 2] ?? 0);
+    out += abc[(n >> 18) & 63] + abc[(n >> 12) & 63];
+    if (i + 1 < 16) out += abc[(n >> 6) & 63];
+    if (i + 2 < 16) out += abc[n & 63];
+  }
+  return out;
 }
 
 // Windows-1252 bytes 0x80–0x9F.
