@@ -13,6 +13,7 @@ import { sweepSla } from "../services/wf";
 import { retryDueDeliveries } from "../webhooks/dispatcher";
 import { runReportSchedules } from "../services/reportSchedules";
 import { runNotificationDigests } from "../services/digest";
+import { runAgents } from "../services/agents";
 import { startOffsiteBackups } from "../services/offsiteBackup";
 import { startSharedBackups } from "../services/sharedBackup";
 import { alertBackupFailure } from "../services/backupAlert";
@@ -64,6 +65,7 @@ async function tickTenant() {
         ["daily posting recovery", drainDailyPostingRecomputes, "upkeep"],
         ["report schedules", runReportSchedules, "outbound"],
         ["notification digests", runNotificationDigests, "outbound"],
+        ["project agents", runAgents, "upkeep"],
         ["Procore refresh", sweepProcore, "integrations"],
         ["calendar refresh", sweepCalendars, "integrations"],
       ] as const) {

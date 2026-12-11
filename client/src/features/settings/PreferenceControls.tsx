@@ -27,6 +27,7 @@ export const MENU_ITEMS = [
   ["/", "Portfolio"],
   ["/my-work", "My Work"],
   ["/jobs", "Jobs"],
+  ["/agents", "Agents"],
   ["/lookahead", "Look-ahead"],
   ["/logs", "Logs"],
   ["/bids", "Bids"],

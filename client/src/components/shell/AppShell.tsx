@@ -47,6 +47,7 @@ import {
   Bell,
   Briefcase,
   Calculator,
+  Bot,
   CalendarClock,
   CheckCheck,
   ClipboardList,
@@ -104,6 +105,13 @@ function useNav(customize = true): { section: string; items: NavItem[] }[] {
     enabled: !!ref,
     retry: false,
   });
+  const agents = trpc.agents.home.useQuery(undefined, {
+    staleTime: 60_000,
+    refetchInterval: 300_000,
+    enabled: !!ref && ["full", "team_member"].includes(ref.me.accessType),
+    retry: false,
+  });
+  const agentBadge = agents.data?.needsYou.length ?? 0;
   return useMemo(() => {
     const at = ref?.me.accessType ?? "full";
     const full = at === "full" || at === "team_member";
@@ -117,6 +125,12 @@ function useNav(customize = true): { section: string; items: NavItem[] }[] {
             label: "Portfolio",
             icon: <Gauge className="size-4" />,
             match: p => p === "/",
+          },
+          {
+            href: "/agents",
+            label: "Agents",
+            icon: <Bot className="size-4" />,
+            badge: agentBadge || undefined,
           },
           {
             href: "/my-work",
@@ -327,6 +341,7 @@ function useNav(customize = true): { section: string; items: NavItem[] }[] {
     canGlobal,
     isAdmin,
     approvals.data,
+    agentBadge,
     prefs.home,
     choices.data,
     customize,

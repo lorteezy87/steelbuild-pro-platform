@@ -173,6 +173,8 @@ await run.check(async ({ page, api, q, ok, origin }) => {
     "/",
     "/jobs",
     "/my-work",
+    "/agents",
+    "/agents/tuning",
     "/lookahead",
     "/timesheet",
     "/crew",

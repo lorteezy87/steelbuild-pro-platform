@@ -52,6 +52,7 @@ import {
   drawingScales,
   drawingTitleBlocks,
   drawingReviews,
+  agentItems,
   modelJobs,
   modelReads,
   equipmentBookings,
@@ -685,6 +686,7 @@ export const projectsRouter = router({
         await d
           .delete(drawingReviews)
           .where(eq(drawingReviews.projectId, p.id));
+        await d.delete(agentItems).where(eq(agentItems.projectId, p.id));
         await d.delete(modelReads).where(eq(modelReads.projectId, p.id));
         await d.delete(modelJobs).where(eq(modelJobs.projectId, p.id));
         await d.delete(drawingSheets).where(eq(drawingSheets.projectId, p.id));
