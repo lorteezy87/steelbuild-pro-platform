@@ -18,6 +18,7 @@ import { financialAgent } from "./financial";
 import { logsAgent } from "./logs";
 import { chainAgent } from "./chain";
 import { rankAll } from "./enrich";
+import { notifyRaised } from "./notifyRaised";
 import type { AgentCheck, AgentContext } from "./types";
 
 export const CHECKS: Partial<Record<AgentKey, AgentCheck>> = {
@@ -66,6 +67,8 @@ export async function logEvents(
 /** The agents run at most this often; the five-minute sweep calls in more often than that. */
 export const RUN_EVERY_MS = 15 * 60_000;
 const LAST_RUN = "agents_last_run";
+/** Company setting: false stops agent flags from notifying anyone (they still show on the Agents screen). */
+export const NOTIFY_ON_RAISE = "agents_notify_on_raise";
 
 /**
  * Stores one agent's findings: a finding seen before refreshes its row, a new one adds a row, and a row the agent no
@@ -214,7 +217,11 @@ export async function storeFindings(
       score: g.score,
     });
   await logEvents(d, events);
-  return { raised, cleared: gone.length };
+  return {
+    raised,
+    cleared: gone.length,
+    raisedIds: events.filter(e => e.event === "raised").map(e => e.itemId),
+  };
 }
 
 /**
@@ -316,9 +323,12 @@ export async function runAgents(opts: { force?: boolean } = {}) {
   }
   const out: Partial<Record<AgentKey, { raised: number; cleared: number }>> =
     {};
+  const raised: number[] = [];
   for (const [agent, list] of ranked)
     try {
-      out[agent] = await storeFindings(d, agent, list);
+      const r = await storeFindings(d, agent, list);
+      out[agent] = { raised: r.raised, cleared: r.cleared };
+      raised.push(...r.raisedIds);
     } catch (e) {
       console.warn(
         `[agents] storing ${agent} failed:`,
@@ -326,6 +336,14 @@ export async function runAgents(opts: { force?: boolean } = {}) {
       );
     }
   await markIgnored(d, c.today);
+  // Tell the owner about new high or decision-needed flags; a failure here never undoes the run.
+  if (raised.length && (await getSetting<boolean>(NOTIFY_ON_RAISE, true)))
+    await notifyRaised(d, raised).catch(e =>
+      console.warn(
+        "[agents] notifying raised flags failed:",
+        e instanceof Error ? e.message : e
+      )
+    );
   return out;
 }
 
