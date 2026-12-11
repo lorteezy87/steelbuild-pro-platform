@@ -1,10 +1,15 @@
 import { eq, inArray } from "drizzle-orm";
 import { agentItems, projects, users } from "../../../drizzle/schema";
 import type { User } from "../../../drizzle/schema";
-import { inferNotificationKind, type NotifyEvent } from "../../../shared/prefs";
+import {
+  inferNotificationKind,
+  wantsNotification,
+  type NotifyEvent,
+} from "../../../shared/prefs";
 import type { Db } from "../../db";
 import { loadSecurity } from "../../security/guard";
 import { notifyUsers } from "../events";
+import { loadPrefsFor } from "../prefs";
 import { access } from "./actions";
 
 type Row = typeof agentItems.$inferSelect;
@@ -71,20 +76,15 @@ export async function notifyRaised(
     for (const id of to) forPerson.set(id, [...(forPerson.get(id) ?? []), r]);
   }
 
-  const securityCache = new Map<
-    number,
-    Awaited<ReturnType<typeof loadSecurity>>
-  >();
+  const prefs = await loadPrefsFor(Array.from(forPerson.keys()));
   for (const [userId, list] of forPerson) {
     const person = people.get(userId);
     if (!person) continue;
-    let s = securityCache.get(userId);
-    if (!s) {
-      s = await loadSecurity(person);
-      securityCache.set(userId, s);
-    }
+    const s = await loadSecurity(person);
+    const p = prefs.get(userId);
+    // Settings first, so the "N more" line counts only categories the person still wants.
     const visible = list
-      .filter(r => access(s!, r).see)
+      .filter(r => access(s, r).see && (!p || wantsNotification(p, kindFor(r))))
       .sort((a, b) => b.score - a.score);
     if (!visible.length) continue;
     const one = visible.slice(0, MAX_PER_PERSON);

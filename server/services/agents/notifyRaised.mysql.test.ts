@@ -110,6 +110,7 @@ const url = process.env.POSTING_TEST_MYSQL;
       for (const table of [
         "agent_events",
         "agent_items",
+        "user_prefs",
         "task_assignments",
         "tasks",
         "users",
@@ -209,6 +210,32 @@ const url = process.env.POSTING_TEST_MYSQL;
       expect(titles.at(-1)).toBe("3 more agent flags raised");
       expect(titles.join()).not.toMatch(/Low thing|Margin/);
       expect(state.sent[0].kind).toBe("delivery_late");
+    });
+
+    it("leaves out flags in a category the person switched off, summary included", async () => {
+      await pool.query(
+        `INSERT INTO user_prefs(userId,prefs) VALUES(7,'{"notifications":{"events":{"delivery_late":false}}}')`
+      );
+      const values = Array.from(
+        { length: MAX_PER_PERSON + 3 },
+        (_, i) =>
+          `('delivery','k${i}','late',1,'high','Load ${i} late','w',${90 - i},NULL)`
+      );
+      values.push(
+        `('logs','r1','overdue',1,'high','RFI-001 past due','w',50,NULL)`
+      );
+      await pool.query(
+        `INSERT INTO agent_items(agent,dedupeKey,rule,projectId,severity,title,why,score,ownerUserId) VALUES ${values.join(",")}`
+      );
+      const ids = (
+        ((await pool.query("SELECT id FROM agent_items")) as any)[0] as {
+          id: number;
+        }[]
+      ).map(r => r.id);
+      await notifyRaised(state.d, ids);
+      expect(state.sent.map(s => s.title)).toEqual([
+        "Agent flag: RFI-001 past due",
+      ]);
     });
   }
 );
