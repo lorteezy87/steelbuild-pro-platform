@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type ExportTask, type MsProjectExportInput } from "./msProjectExport";
-import { buildP6Xer, xerBytes } from "./p6XerExport";
+import { buildP6Xer, p6Guid, xerBytes } from "./p6XerExport";
 
 const task = (
   id: number,
@@ -137,8 +137,10 @@ describe("Primavera P6 export", () => {
     expect(Object.keys(x)).toEqual([
       "CURRTYPE",
       "MEMOTYPE",
+      "OBS",
       "PROJECT",
       "CALENDAR",
+      "SCHEDOPTIONS",
       "PROJWBS",
       "RSRC",
       "TASK",
@@ -148,7 +150,7 @@ describe("Primavera P6 export", () => {
     ]);
     expect(x.PROJECT[0]).toMatchObject({
       proj_short_name: "2417",
-      plan_start_date: "2026-12-10 08:00",
+      plan_start_date: "2026-12-08 08:00", // the TBD row, placed from the data date
       scd_end_date: "2027-01-05 17:00",
     });
   });
@@ -162,7 +164,7 @@ describe("Primavera P6 export", () => {
         w.parent_wbs_id,
       ])
     ).toEqual([
-      ["1", "2417", "2417 Harbor & Main Parking", ""],
+      ["1", "2417", "2417 Harbor & Main Parking", "0"],
       ["2", "1", "Level 2 erection", "1"],
     ]);
     expect(
@@ -198,7 +200,16 @@ describe("Primavera P6 export", () => {
       cstr_type: "CS_MSOA",
       cstr_date: "2027-01-04 08:00",
     });
-    expect(byName("Punch list").early_start_date).toBe("");
+    // P6 needs dates on every activity: TBD is placed from the data date.
+    expect(byName("Punch list")).toMatchObject({
+      early_start_date: "2026-12-08 08:00",
+      early_end_date: "2026-12-10 17:00",
+    });
+    // Late dates carry the float: 2.5 days rounds to 3 work days after the 23rd: 24th, 28th, 29th (Christmas and the weekend off).
+    expect(byName("Deck released")).toMatchObject({
+      late_start_date: "2026-12-29 17:00",
+      late_end_date: "2026-12-29 17:00",
+    });
     const memo = (name: string) =>
       x.TASKMEMO.find(m => m.task_id === byName(name).task_id)?.task_memo;
     expect(memo("Seq 1 beams <W24>")).toBe(
@@ -269,5 +280,60 @@ describe("Primavera P6 export", () => {
       assignments: [],
     });
     expect(readXer(odd).TASK[0].task_name).toBe("Line one line two");
+  });
+
+  /**
+   * Fields a P6 export always fills, taken from a real P6 18.8 export, plus the GUIDs on tables that have one.
+   * Procore rejects a file with any of these empty ("Non-nullable field 'guid' in table 'PROJWBS'").
+   */
+  const REQUIRED: Record<string, string> = {
+    CURRTYPE:
+      "curr_id decimal_digit_cnt curr_symbol decimal_symbol digit_group_symbol pos_curr_fmt_type neg_curr_fmt_type curr_type curr_short_name group_digit_cnt base_exch_rate",
+    OBS: "obs_id seq_num obs_name obs_descr guid",
+    PROJECT:
+      "proj_id fy_start_month_num rsrc_self_add_flag allow_complete_flag rsrc_multi_assign_flag checkout_flag project_flag step_complete_flag cost_qty_recalc_flag batch_sum_flag name_sep_char def_complete_pct_type proj_short_name clndr_id task_code_base task_code_step priority_num wbs_max_sum_level strgy_priority_num critical_drtn_hr_cnt def_cost_per_qty last_recalc_date plan_start_date plan_end_date scd_end_date add_date def_duration_type task_code_prefix guid def_qty_type add_by_name def_rate_type add_act_remain_flag act_this_per_link_flag def_task_type act_pct_link_flag critical_path_type task_code_prefix_flag def_rollup_dates_flag use_project_baseline_flag rem_target_link_flag reset_planned_flag allow_neg_act_flag sum_assign_level loaded_scope_level export_flag",
+    CALENDAR:
+      "clndr_id default_flag clndr_name last_chng_date clndr_type day_hr_cnt week_hr_cnt month_hr_cnt year_hr_cnt rsrc_private clndr_data",
+    SCHEDOPTIONS:
+      "schedoptions_id proj_id sched_outer_depend_type sched_open_critical_flag sched_lag_early_start_flag sched_retained_logic sched_setplantoforecast sched_float_type sched_calendar_on_relationship_lag sched_use_expect_end_flag sched_progress_override level_float_thrs_cnt level_outer_assign_flag level_outer_assign_priority level_over_alloc_pct level_within_float_flag level_keep_sched_date_flag level_all_rsrc_flag sched_use_project_end_date_for_float enable_multiple_longest_path_calc limit_multiple_longest_path_calc max_multiple_longest_path use_total_float_multiple_longest_paths LevelPriorityList",
+    PROJWBS:
+      "wbs_id proj_id obs_id seq_num est_wt proj_node_flag sum_data_flag status_code wbs_short_name wbs_name parent_wbs_id ev_user_pct ev_etc_user_value orig_cost indep_remain_total_cost ev_compute_type ev_etc_compute_type guid",
+    TASK: "task_id proj_id wbs_id clndr_id phys_complete_pct rev_fdbk_flag est_wt lock_plan_flag auto_compute_act_flag complete_pct_type task_type duration_type status_code task_code task_name remain_drtn_hr_cnt act_work_qty remain_work_qty target_work_qty target_drtn_hr_cnt target_equip_qty act_equip_qty remain_equip_qty late_start_date late_end_date early_start_date early_end_date target_start_date target_end_date priority_type guid driving_path_flag act_this_per_work_qty act_this_per_equip_qty create_date update_date create_user update_user",
+    TASKPRED:
+      "task_pred_id task_id pred_task_id proj_id pred_proj_id pred_type lag_hr_cnt aref arls",
+    RSRC: "rsrc_id clndr_id guid rsrc_seq_num rsrc_name rsrc_short_name def_qty_per_hr cost_qty_type active_flag curr_id rsrc_type",
+    TASKRSRC:
+      "taskrsrc_id task_id proj_id rsrc_id remain_qty target_qty target_qty_per_hr guid rsrc_type create_date",
+    TASKMEMO: "memo_id task_id memo_type_id proj_id task_memo",
+    MEMOTYPE: "memo_type_id seq_num memo_type",
+  };
+
+  it("fills every field P6 always fills, on every row of every table", () => {
+    const empty: string[] = [];
+    for (const [name, required] of Object.entries(REQUIRED)) {
+      expect(x[name], name).toBeDefined();
+      for (const [i, row] of x[name].entries())
+        for (const f of required.split(" ")) {
+          expect(f in row, `${name}.${f} column`).toBe(true);
+          if (!row[f]) empty.push(`${name} row ${i + 1}: ${f}`);
+        }
+    }
+    expect(empty).toEqual([]);
+  });
+
+  it("gives every GUID P6's 22-character form, unique and the same on every export", () => {
+    const guids = Object.values(x)
+      .flat()
+      .map(r => r.guid)
+      .filter((g): g is string => g !== undefined);
+    expect(guids.length).toBeGreaterThan(10);
+    for (const g of guids) expect(g).toMatch(/^[A-Za-z0-9+/]{22}$/);
+    expect(new Set(guids).size).toBe(guids.length);
+    const again = readXer(
+      buildP6Xer({ ...input, projectId: "2417", today: "2027-02-01" })
+    );
+    expect(again.TASK.map(t => t.guid)).toEqual(x.TASK.map(t => t.guid));
+    expect(again.PROJWBS.map(w => w.guid)).toEqual(x.PROJWBS.map(w => w.guid));
+    expect(p6Guid("a")).not.toBe(p6Guid("b"));
   });
 });
