@@ -516,7 +516,8 @@ export default function Schedule() {
                   kind,
                   query.data,
                   `${job.project.code} ${job.project.name}`,
-                  assignmentLabel
+                  assignmentLabel,
+                  job.project.code ?? undefined
                 );
             }}
           />
