@@ -103,6 +103,7 @@ export type ExportKind =
   | "pdf-tabloid"
   | "pdf-letter"
   | "msproject"
+  | "p6"
   | "csv"
   | "json";
 
@@ -125,6 +126,12 @@ const EXPORTS: { kind: ExportKind; label: string; detail: string }[] = [
       "Open in MS Project, then File > Save As .mpp. WBS, links, lags, constraints, crews, baseline and calendar carry over",
   },
   {
+    kind: "p6",
+    label: "Primavera P6 (.xer) for Procore",
+    detail:
+      "Uploads to Procore's schedule tools and opens in P6. WBS, activity IDs, links, lags, constraints, progress, crews and calendar carry over",
+  },
+  {
     kind: "csv",
     label: "CSV for a spreadsheet",
     detail: "One row per task with dates, links, float and readiness",
@@ -136,7 +143,7 @@ const EXPORTS: { kind: ExportKind; label: string; detail: string }[] = [
   },
 ];
 
-/** Export the schedule as PDF, MS Project XML, CSV or JSON. */
+/** Export the schedule as PDF, MS Project XML, Primavera P6 XER, CSV or JSON. */
 export function ExportMenu({
   disabled,
   pdfBusy,

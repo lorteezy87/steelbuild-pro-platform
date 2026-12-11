@@ -39,6 +39,8 @@ export type ExportTask = {
   actualStart: string | null;
   actualFinish: string | null;
   isCritical?: boolean;
+  /** Work days. */
+  totalFloat?: number | null;
   datesTbd?: boolean;
   driver?: string | null;
   location?: string | null;
@@ -134,7 +136,7 @@ export function workingTimes(hoursPerDay: number): [number, number][] {
   ];
 }
 
-function makeIsWorkDay(cal: ExportCalendar) {
+export function makeIsWorkDay(cal: ExportCalendar) {
   const holidays = new Set(cal.holidays.map(h => h.date));
   const working = new Set(cal.workingDates ?? []);
   return (d: string) => {
@@ -142,6 +144,33 @@ function makeIsWorkDay(cal: ExportCalendar) {
     const wd = new Date(toUtc(d)).getUTCDay() || 7;
     return cal.workDays.includes(wd) && !holidays.has(d);
   };
+}
+
+/** Outline order: parents before children, siblings by sort order, as the schedule shows them. */
+export function outlineRows(tasks: ExportTask[]) {
+  const ids = new Set(tasks.map(t => t.id));
+  const children = new Map<number | null, ExportTask[]>();
+  for (const t of tasks) {
+    const parent =
+      t.parentId != null && ids.has(t.parentId) ? t.parentId : null;
+    children.set(parent, [...(children.get(parent) ?? []), t]);
+  }
+  for (const list of children.values())
+    list.sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
+  const ordered: { task: ExportTask; level: number; outline: string }[] = [];
+  const seen = new Set<number>();
+  const visit = (parent: number | null, level: number, prefix: string) => {
+    let n = 0;
+    for (const task of children.get(parent) ?? []) {
+      if (seen.has(task.id)) continue;
+      seen.add(task.id);
+      const outline = prefix ? `${prefix}.${++n}` : String(++n);
+      ordered.push({ task, level, outline });
+      visit(task.id, level + 1, outline);
+    }
+  };
+  visit(null, 1, "");
+  return { ordered, children };
 }
 
 /** Write the schedule as MS Project XML. */
@@ -165,29 +194,7 @@ export function buildMsProjectXml(input: MsProjectExportInput): string {
     return n;
   };
 
-  // Outline order: parents before children, siblings by sort order, as the schedule shows them.
-  const ids = new Set(input.tasks.map(t => t.id));
-  const children = new Map<number | null, ExportTask[]>();
-  for (const t of input.tasks) {
-    const parent =
-      t.parentId != null && ids.has(t.parentId) ? t.parentId : null;
-    children.set(parent, [...(children.get(parent) ?? []), t]);
-  }
-  for (const list of children.values())
-    list.sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
-  const ordered: { task: ExportTask; level: number; outline: string }[] = [];
-  const seen = new Set<number>();
-  const visit = (parent: number | null, level: number, prefix: string) => {
-    let n = 0;
-    for (const task of children.get(parent) ?? []) {
-      if (seen.has(task.id)) continue;
-      seen.add(task.id);
-      const outline = prefix ? `${prefix}.${++n}` : String(++n);
-      ordered.push({ task, level, outline });
-      visit(task.id, level + 1, outline);
-    }
-  };
-  visit(null, 1, "");
+  const { ordered, children } = outlineRows(input.tasks);
   const uid = new Map(ordered.map((r, i) => [r.task.id, i + 1]));
   const hasChildren = (id: number) => !!children.get(id)?.length;
 
