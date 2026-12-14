@@ -119,6 +119,16 @@ describe("the front door", () => {
     expect((await get("acme.example.test", "/")).status).toBe(418);
   });
 
+  it("sends /pricing to the pricing section of the front page", async () => {
+    // Directories and referral links ask for a pricing address; the prices live on the front page.
+    for (const path of ["/pricing", "/pricing/"]) {
+      const page = await get("example.test", path);
+      expect(page.status).toBe(302);
+      expect(page.location).toBe("/#pricing");
+    }
+    expect((await get("example.test", "/")).text).toContain('id="pricing"');
+  });
+
   it("does not offer signup when signup is closed, and fails closed without a provider", async () => {
     const page = await get("example.test", "/");
     expect(page.text).not.toContain("/signup");
