@@ -8,7 +8,12 @@ import {
 } from "./config";
 import { forbiddenReason, looksFinancial } from "./memory";
 import {
+  FIELD_MAX_STRING,
+  PAGE_SIZE,
+  pageOf,
+  RECORD_MAX_STRING,
   requestTools,
+  RESULT_MAX_CHARS,
   shrink,
   TOOL_LABELS,
   TOOLS,
@@ -121,18 +126,66 @@ describe("what memory may hold", () => {
 describe("tool results", () => {
   it("cuts long lists and strings and drops file links and secrets", () => {
     const out = shrink({
-      rows: Array.from({ length: 50 }, (_, i) => ({ i })),
+      rows: Array.from({ length: 70 }, (_, i) => ({ i })),
+      deep: { deeper: { rows: Array.from({ length: 50 }, (_, i) => i) } },
       url: "https://x",
       passwordHash: "h",
       note: "a".repeat(500),
       n: null,
     }) as any;
-    expect(out.rows).toHaveLength(41);
-    expect(out.rows[40]).toMatchObject({ _omitted: 10 });
+    expect(out.rows).toHaveLength(61);
+    expect(out.rows[60]).toMatchObject({ _omitted: 10 });
+    expect(out.deep.deeper.rows).toHaveLength(41);
     expect(out.url).toBeUndefined();
     expect(out.passwordHash).toBeUndefined();
     expect(out.note.length).toBeLessThan(450);
     expect("n" in out).toBe(false);
+  });
+  it("pages a long list and says how to get the next page", () => {
+    const list = Array.from({ length: 130 }, (_, i) => ({ i }));
+    const first = pageOf(list) as any;
+    expect(first.rows).toHaveLength(PAGE_SIZE);
+    expect(first._page).toMatchObject({ page: 1, pages: 3, total: 130 });
+    expect(first._page.next).toMatch(/page 2/);
+    const last = pageOf(list, 3) as any;
+    expect(last.rows.map((r: any) => r.i)).toEqual(
+      Array.from({ length: 10 }, (_, i) => 120 + i)
+    );
+    expect(last._page.next).toBeUndefined();
+    // Past the end gives the last page, not an empty one.
+    expect((pageOf(list, 9) as any)._page.page).toBe(3);
+    const short = [{ i: 1 }];
+    expect(pageOf(short)).toBe(short);
+    const register = pageOf(
+      { sheetCount: 100, sheets: list.slice(0, 100) },
+      2
+    ) as any;
+    expect(register.sheetCount).toBe(100);
+    expect(register.sheets).toHaveLength(40);
+    expect(register._page).toMatchObject({ page: 2, pages: 2, total: 100 });
+  });
+  it("keeps narrative text far longer than before, and one record nearly whole", () => {
+    const report = {
+      workPerformed: "w".repeat(1200),
+      delayNotes: "d".repeat(6000),
+    };
+    const list = JSON.parse(
+      toResultText(report, RESULT_MAX_CHARS, FIELD_MAX_STRING)
+    );
+    expect(list.workPerformed).toHaveLength(1200);
+    expect(list.delayNotes.length).toBeLessThan(1600);
+    const one = JSON.parse(
+      toResultText(report, RESULT_MAX_CHARS, RECORD_MAX_STRING)
+    );
+    expect(one.delayNotes).toHaveLength(6000);
+  });
+  it("offers a page argument on list lookups only", () => {
+    const schema = (n: string) =>
+      (TOOLS.find(t => t.name === n)!.input_schema as any).properties;
+    expect(schema("job_schedule").page).toBeDefined();
+    expect(schema("log_items").page).toBeDefined();
+    expect(schema("read_document").page).toBeUndefined();
+    expect(schema("calculate").page).toBeUndefined();
   });
   it("caps the total size", () => {
     expect(

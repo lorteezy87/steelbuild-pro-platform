@@ -803,6 +803,84 @@ const LOOKUPS: Lookup[] = [
   },
 ];
 
+/**
+ * How much of a lookup's result reaches the model. Narrative fields (daily report work performed, delay notes,
+ * RFI questions, task notes) are the substance of most drafts, so they are kept far longer than before; a
+ * single record (one report, one RFI) keeps its text nearly whole. Long lists come a page at a time.
+ */
+export const FIELD_MAX_STRING = 1500;
+export const RECORD_MAX_STRING = 8000;
+export const RESULT_MAX_CHARS = 32_000;
+export const PAGE_SIZE = 60;
+/** One record in full: its text fields are the answer. */
+const RECORD = new Set([
+  "task_detail",
+  "daily_report",
+  "log_item",
+  "comments",
+  "lift_plans",
+  "pay_application",
+  "drawing_reviews",
+]);
+/** Lookups that never return a long list, or page their own way (`pages` of a file). */
+const UNPAGED = new Set([
+  "read_drawing",
+  "read_document",
+  "calculate",
+  "company_profile",
+  "job_overview",
+]);
+const PAGE_PROPERTY = {
+  type: "integer",
+  description: `Page of a long list (${PAGE_SIZE} rows a page), from 1. A result that has more pages says so in _page.`,
+};
+
+/**
+ * Cut a long list to one page and say how many pages there are: the list itself when the result is a list,
+ * or each long list of a result object (e.g. a register's sheets).
+ */
+export function pageOf(value: unknown, pageInput?: unknown): unknown {
+  const want = Math.max(1, Math.floor(Number(pageInput) || 1));
+  const cut = (list: unknown[]) => {
+    const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+    const page = Math.min(want, pages);
+    return {
+      rows: list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+      info: {
+        page,
+        pages,
+        total: list.length,
+        ...(page < pages
+          ? { next: `More rows: call again with page ${page + 1}.` }
+          : {}),
+      },
+    };
+  };
+  if (Array.isArray(value)) {
+    if (value.length <= PAGE_SIZE && want === 1) return value;
+    const { rows, info } = cut(value);
+    return { _page: info, rows };
+  }
+  if (value && typeof value === "object" && !(value instanceof Date)) {
+    const entries = Object.entries(value as Record<string, unknown>);
+    const long = entries.filter(
+      ([, v]) => Array.isArray(v) && v.length > PAGE_SIZE
+    );
+    if (!long.length) return value;
+    const out: Record<string, unknown> = {};
+    const info: Record<string, unknown> = {};
+    for (const [k, v] of entries) {
+      if (Array.isArray(v) && v.length > PAGE_SIZE) {
+        const c = cut(v);
+        out[k] = c.rows;
+        info[k] = c.info;
+      } else out[k] = v;
+    }
+    return { _page: long.length === 1 ? info[long[0][0]] : info, ...out };
+  }
+  return value;
+}
+
 const MEMORY_TOOLS: ClaudeTool[] = [
   {
     name: "remember",
@@ -864,7 +942,12 @@ const MEMORY_TOOLS: ClaudeTool[] = [
 export const LOOKUP_TOOLS: ClaudeTool[] = LOOKUPS.map(t => ({
   name: t.name,
   description: t.description,
-  input_schema: obj(t.properties ?? {}, t.required ?? []),
+  input_schema: obj(
+    UNPAGED.has(t.name)
+      ? (t.properties ?? {})
+      : { ...(t.properties ?? {}), page: PAGE_PROPERTY },
+    t.required ?? []
+  ),
 }));
 
 /** Lookups over live job data, file reading, a calculator, plus the three memory actions. Nothing here changes job records. */
@@ -915,7 +998,7 @@ export function shrink(value: unknown, depth = 0, maxString = 400): unknown {
   if (value instanceof Date) return value.toISOString();
   if (depth > 6) return "(nested data omitted)";
   if (Array.isArray(value)) {
-    const max = depth === 0 ? 60 : 40;
+    const max = depth <= 1 ? PAGE_SIZE : 40;
     const out = value.slice(0, max).map(v => shrink(v, depth + 1, maxString));
     return value.length > max
       ? [
@@ -981,11 +1064,13 @@ export async function runTool(
       const api = appRouter.createCaller(ctx);
       const pid = () => int(input.projectId ?? openProjectId, "projectId");
       const raw = await lookup.run({ ctx, api, input, pid });
-      const value = transform ? transform(raw) : raw;
+      const value = pageOf(transform ? transform(raw) : raw, input.page);
       return {
         text: LONG_TEXT.has(name)
           ? toResultText(value, 18_000, 15_000)
-          : toResultText(value),
+          : RECORD.has(name)
+            ? toResultText(value, RESULT_MAX_CHARS, RECORD_MAX_STRING)
+            : toResultText(value, RESULT_MAX_CHARS, FIELD_MAX_STRING),
         isError: false,
       };
     }
