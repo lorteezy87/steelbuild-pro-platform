@@ -150,6 +150,12 @@ export function registerFrontDoor(
       );
   });
 
+  // Directories and referral links ask for a pricing address. The prices are a section of the front page,
+  // so /pricing goes there instead of answering "Page not found".
+  router.get("/pricing", (_req, res) => {
+    res.redirect(302, "/#pricing");
+  });
+
   // One page per part of the product, for the searches the front page cannot answer on its own.
   for (const feature of FEATURE_PAGES)
     router.get(feature.path, (req, res) => {
