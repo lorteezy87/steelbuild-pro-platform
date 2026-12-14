@@ -25,6 +25,8 @@ import {
 import { useRefData, type RouterOutputs } from "@/lib/ref";
 import { trpc } from "@/lib/trpc";
 import { ReportAttachments } from "./ReportAttachments";
+import { DraftFromNotes } from "./DraftFromNotes";
+import { mergeDraft } from "./aiDraft";
 import { decodeDraft, draftKey } from "./localDraft";
 import {
   ReportLines,
@@ -561,6 +563,27 @@ function ReportForm({
           </div>
         )}
       </fieldset>
+      {editable && (
+        <DraftFromNotes
+          projectId={projectId}
+          reportDate={head.reportDate || today}
+          onDraft={draft => {
+            const { form, added } = mergeDraft(
+              { head, crew, equipment, progress },
+              draft
+            );
+            setHead(h => ({ ...h, ...form.head }));
+            setCrew(form.crew);
+            setEquipment(form.equipment);
+            setProgress(form.progress);
+            return {
+              checks: draft.checks,
+              added,
+              photosRead: draft.photosRead,
+            };
+          }}
+        />
+      )}
       {taskQuery.error && <ErrorState error={taskQuery.error} />}
       <ReportLines
         crew={crew}

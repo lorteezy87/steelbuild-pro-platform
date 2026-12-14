@@ -20,16 +20,17 @@ export type ChatJobError = {
   code: AssistantError["code"] | "failed";
   message: string;
 };
-export type ChatJobView =
+export type JobView<T> =
   | { status: "running"; startedAt: number }
-  | { status: "done"; result: ChatResult }
+  | { status: "done"; result: T }
   | { status: "failed"; error: ChatJobError };
+export type ChatJobView = JobView<ChatResult>;
 
 type Job = {
   owner: string;
   startedAt: number;
   finishedAt?: number;
-  result?: ChatResult;
+  result?: unknown;
   error?: ChatJobError;
 };
 
@@ -43,7 +44,8 @@ const jobs = new Map<string, Job>();
 const running = new Set<Promise<unknown>>();
 
 /** The company and person a turn belongs to: an id from another company or person finds nothing. */
-const ownerKey = (ctx: Ctx) => `${tenantStateKey()}:user:${ctx.user.id}`;
+const ownerKey = (ctx: Ctx, kind: string) =>
+  `${tenantStateKey()}:user:${ctx.user.id}:${kind}`;
 
 function sweep(now: number) {
   for (const [id, job] of jobs) {
@@ -68,27 +70,22 @@ function toJobError(error: unknown): ChatJobError {
   };
 }
 
-type Run = (
+/**
+ * Start one piece of assistant work and answer at once with its id. One at a time per person and kind
+ * (a chat turn, a daily report draft).
+ */
+export function startJob<T>(
   ctx: Ctx,
-  input: { messages: ChatTurn[]; projectId: number | null }
-) => Promise<ChatResult>;
-
-/** Start one turn and answer at once with its id. One turn at a time per person. */
-export function startChat(
-  ctx: Ctx,
-  input: { messages: ChatTurn[]; projectId: number | null },
-  run: Run = runChat
+  kind: string,
+  run: () => Promise<T>,
+  busyMessage: string
 ): { id: string } {
   const now = Date.now();
   sweep(now);
-  const owner = ownerKey(ctx);
+  const owner = ownerKey(ctx, kind);
   for (const job of jobs.values())
     if (job.owner === owner && job.finishedAt == null)
-      throw new TRPCError({
-        code: "CONFLICT",
-        message:
-          "The assistant is still answering your last question. Wait for it, then ask again.",
-      });
+      throw new TRPCError({ code: "CONFLICT", message: busyMessage });
   if (jobs.size >= MAX_JOBS)
     throw new TRPCError({
       code: "TOO_MANY_REQUESTS",
@@ -99,7 +96,7 @@ export function startChat(
   const job: Job = { owner, startedAt: now };
   jobs.set(id, job);
   // Runs after this request has answered; the company context carries over (as for the drawing review).
-  const work: Promise<unknown> = run(ctx, input)
+  const work: Promise<unknown> = run()
     .then(result => {
       job.result = result;
     })
@@ -107,7 +104,7 @@ export function startChat(
       job.error = toJobError(error);
       if (!(error instanceof AssistantError))
         console.warn(
-          "[assistant] chat turn failed:",
+          `[assistant] ${kind} failed:`,
           (error as Error)?.name ?? "error"
         );
     })
@@ -119,11 +116,11 @@ export function startChat(
   return { id };
 }
 
-/** The turn's state for the person who started it. Unknown, expired or someone else's: not found. */
-export function getChat(ctx: Ctx, id: string): ChatJobView {
+/** The work's state for the person who started it. Unknown, expired, another kind or someone else's: not found. */
+export function getJob<T>(ctx: Ctx, kind: string, id: string): JobView<T> {
   sweep(Date.now());
   const job = jobs.get(id);
-  if (!job || job.owner !== ownerKey(ctx))
+  if (!job || job.owner !== ownerKey(ctx, kind))
     throw new TRPCError({
       code: "NOT_FOUND",
       message:
@@ -134,8 +131,29 @@ export function getChat(ctx: Ctx, id: string): ChatJobView {
   // Kept until it expires, so a poll whose reply was lost can ask again.
   return job.error
     ? { status: "failed", error: job.error }
-    : { status: "done", result: job.result! };
+    : { status: "done", result: job.result as T };
 }
+
+type Run = (
+  ctx: Ctx,
+  input: { messages: ChatTurn[]; projectId: number | null }
+) => Promise<ChatResult>;
+
+/** Start one chat turn. One turn at a time per person. */
+export const startChat = (
+  ctx: Ctx,
+  input: { messages: ChatTurn[]; projectId: number | null },
+  run: Run = runChat
+) =>
+  startJob(
+    ctx,
+    "chat",
+    () => run(ctx, input),
+    "The assistant is still answering your last question. Wait for it, then ask again."
+  );
+
+export const getChat = (ctx: Ctx, id: string): ChatJobView =>
+  getJob<ChatResult>(ctx, "chat", id);
 
 /** Tests and graceful shutdown: wait for turns still running. */
 export async function flushChats() {
