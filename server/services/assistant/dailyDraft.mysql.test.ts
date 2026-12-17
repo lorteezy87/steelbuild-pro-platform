@@ -31,6 +31,7 @@ vi.mock("../calendars", async importOriginal => ({
 }));
 import { assistantConfig } from "./config";
 import { draftDailyReport } from "./dailyDraft";
+import { draftStats, linkDraft, scoreDraftOnSubmit } from "./draftOutcome";
 
 const fetchImpl = (async (_u: unknown, init: any) => {
   const body = JSON.parse(init.body);
@@ -278,6 +279,97 @@ const url = process.env.POSTING_TEST_MYSQL;
         draft({ notes: "", reportId: 41, projectId: 2 } as any)
       ).rejects.toThrow();
       expect(state.read).toEqual([]);
+    });
+
+    it("stores the draft, links it on save for its own author only, and scores the first submit", async () => {
+      state.answers.push(
+        toolAnswer({
+          workPerformed: "Set columns.",
+          crew: [
+            { userId: 11, name: "Mike", stHours: 8, otHours: 2 },
+            { userId: 12, name: "Dan", stHours: 8, otHours: 2 },
+          ],
+          equipment: [],
+          progress: [{ taskId: 31, name: "Seq 3", tons: 12, pieces: 24 }],
+          questions: [],
+        })
+      );
+      const out = await draft();
+      const [[row]] = (await pool.query(
+        "SELECT projectId,userId,reportId,`lines` FROM daily_ai_drafts WHERE id=?",
+        [out.draftId]
+      )) as any;
+      expect(row.projectId).toBe(1);
+      expect(row.userId).toBe(1);
+      expect(row.reportId).toBeNull();
+      const lines =
+        typeof row.lines === "string" ? JSON.parse(row.lines) : row.lines;
+      expect(lines.crew).toEqual([
+        { userId: 11, stHours: 8, otHours: 2 },
+        { userId: 12, stHours: 8, otHours: 2 },
+      ]);
+
+      await pool.query(
+        "INSERT INTO daily_reports(id,projectId,reportDate,status) VALUES(42,1,'2026-12-14','draft')"
+      );
+      await linkDraft(out.draftId, 42, 1, 2); // someone else's draft: not linked
+      await linkDraft(out.draftId, 42, 2, 1); // wrong job: not linked
+      const linked = async () =>
+        (
+          (await pool.query("SELECT reportId FROM daily_ai_drafts WHERE id=?", [
+            out.draftId,
+          ])) as any
+        )[0][0].reportId;
+      expect(await linked()).toBeNull();
+      await linkDraft(out.draftId, 42, 1, 1);
+      expect(await linked()).toBe(42);
+
+      // Foreman fixed Dan's OT and added Jose; tons went in as drafted.
+      await pool.query(
+        `INSERT INTO users(id,openId,name,role,isActive) VALUES(14,'u14','Jose Ruiz','user',1)`
+      );
+      await pool.query(
+        "INSERT INTO daily_report_crew(reportId,userId,jobRoleId,stHours,otHours) VALUES(42,11,3,8,2),(42,12,4,8,1),(42,14,4,8,0)"
+      );
+      await pool.query(
+        "INSERT INTO daily_report_progress(reportId,projectId,taskId,reportDate,tons,pieces) VALUES(42,1,31,'2026-12-14',12,24)"
+      );
+      await scoreDraftOnSubmit(42);
+      const [[scored]] = (await pool.query(
+        "SELECT submittedAt,hoursKept,tonsKept,outcome FROM daily_ai_drafts WHERE id=?",
+        [out.draftId]
+      )) as any;
+      expect(scored.submittedAt).not.toBeNull();
+      expect(scored.hoursKept).toBe(0);
+      expect(scored.tonsKept).toBe(1);
+      const outcome =
+        typeof scored.outcome === "string"
+          ? JSON.parse(scored.outcome)
+          : scored.outcome;
+      expect(outcome).toMatchObject({ crewChanged: 1, linesAdded: 1 });
+
+      // A resubmit after a reopen doesn't rescore.
+      await pool.query(
+        "UPDATE daily_report_crew SET otHours=2 WHERE reportId=42"
+      );
+      await scoreDraftOnSubmit(42);
+      const [[again]] = (await pool.query(
+        "SELECT hoursKept FROM daily_ai_drafts WHERE id=?",
+        [out.draftId]
+      )) as any;
+      expect(again.hoursKept).toBe(0);
+
+      const stats = await draftStats(1);
+      expect(stats).toMatchObject({
+        saved: 1,
+        submitted: 1,
+        hoursScored: 1,
+        hoursKept: 0,
+        tonsScored: 1,
+        tonsKept: 1,
+        linesAdded: 1,
+      });
+      expect(stats.drafts).toBeGreaterThanOrEqual(1);
     });
 
     it("refuses someone who cannot write reports on the job, before any model call", async () => {

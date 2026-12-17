@@ -6,6 +6,7 @@
  *   daily: New report -> Draft from notes -> crew, equipment and progress lines filled; checks listed
  *     -> Save -> the saved report holds the lines and the photo -> nothing was submitted or approved
  *     -> Draft again on the saved report -> its attached photo is read
+ *     -> Submit -> the draft is scored (hours and tons kept) -> the job's Daily reports page shows the rate
  *
  *   pnpm build
  *   POSTING_TEST_MYSQL=mysql://root@127.0.0.1:33079 node scripts/e2e-daily-draft.mjs [evidence-dir]
@@ -278,6 +279,31 @@ try {
   assert.equal(img.source.data, png.toString("base64"));
   ok("a second draft on the saved report reads its attached photo");
 
+  // Submitting compares the report with the draft it was filled from.
+  await page.getByRole("button", { name: "Submit", exact: true }).click();
+  await page.getByText("Report submitted for approval.").waitFor();
+  const drafts = await q(
+    "SELECT reportId,submittedAt,hoursKept,tonsKept,outcome FROM daily_ai_drafts WHERE projectId=500 ORDER BY id"
+  );
+  assert.equal(drafts.length, 2);
+  assert.equal(drafts[0].reportId, report.id);
+  const scored = drafts.filter(r => r.submittedAt);
+  assert.equal(scored.length, 1, "only the latest linked draft is scored");
+  assert.equal(scored[0].hoursKept, 1);
+  assert.equal(scored[0].tonsKept, 1);
+  assert.equal(scored[0].outcome.linesAdded, 0);
+  ok("submit scores the draft: hours and tons kept as drafted");
+
+  await page.goto(`${origin}/jobs/500/daily`);
+  const tile = page
+    .locator("div")
+    .filter({ has: page.getByText("Hours kept as drafted", { exact: true }) })
+    .last();
+  await tile.getByText("100%").waitFor();
+  await tile.getByText("1 of 1 submitted").waitFor();
+  await shot("3-ai-draft-stats");
+  ok("approvers see the share of drafts kept as drafted");
+
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto(`${origin}/jobs/500/daily/new`);
   await page.getByText("Draft from notes").waitFor();
@@ -286,7 +312,17 @@ try {
   );
   assert.equal(overflow, false, "no sideways scroll at 375px");
   await shot("2-phone");
-  ok("the panel fits a 375px phone screen");
+  await page.goto(`${origin}/jobs/500/daily`);
+  await page.getByText("Hours kept as drafted", { exact: true }).waitFor();
+  assert.equal(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth + 1
+    ),
+    false,
+    "AI draft figures fit at 375px"
+  );
+  await shot("4-phone-stats");
+  ok("the panel and the AI draft figures fit a 375px phone screen");
 
   assert.deepEqual(errors, [], "no page errors");
   console.log(`\nAll steps passed. AI requests: ${sent.length}.`);

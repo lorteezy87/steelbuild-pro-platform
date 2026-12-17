@@ -12,6 +12,7 @@ import {
   Panel,
 } from "@/components/ks/Layout";
 import { Pill } from "@/components/ks/Status";
+import { AiDraftStats } from "@/features/daily/AiDraftStats";
 import { ReportEditor, reportTone } from "@/features/daily/ReportEditor";
 import { fmtDate, fmtHours, fmtTons } from "@/lib/format";
 import { useRefData } from "@/lib/ref";
@@ -50,7 +51,8 @@ export default function DailyReports() {
           )
         }
       />
-      <div className="p-5">
+      <div className="space-y-4 p-5">
+        {can("dailyreport.approve") && <AiDraftStats projectId={projectId} />}
         <Panel
           title="Field report register"
           actions={

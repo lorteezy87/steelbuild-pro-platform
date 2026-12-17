@@ -309,6 +309,13 @@
       "when": 1796944702120,
       "tag": "0043_agents_scoring",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "5",
+      "when": 1797476516006,
+      "tag": "0044_daily_ai_drafts",
+      "breakpoints": true
     }
   ]
 }

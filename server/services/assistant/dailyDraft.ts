@@ -19,6 +19,7 @@ import {
   projects,
   tasks,
   users,
+  dailyAiDrafts,
 } from "../../../drizzle/schema";
 import type { TrpcContext } from "../../_core/context";
 import { db } from "../../db";
@@ -35,6 +36,7 @@ import {
   type ToolUseBlock,
 } from "./claude";
 import { assertBudget } from "./chat";
+import { draftLines } from "./draftOutcome";
 import { storedBytes } from "./files";
 import {
   assistantConfig,
@@ -102,6 +104,8 @@ export type DailyDraft = {
   checks: string[];
   photosRead: number;
   costUsd: number;
+  /** The stored record of this draft: pass it with the save so the submit can be compared with it. */
+  draftId: number;
 };
 
 export const DRAFT_TOOL: ClaudeTool = {
@@ -269,7 +273,7 @@ const asId = (v: unknown) =>
 export function normalizeDraft(
   raw: Record<string, unknown>,
   lists: Lists
-): Omit<DailyDraft, "photosRead" | "costUsd"> {
+): Omit<DailyDraft, "photosRead" | "costUsd" | "draftId"> {
   const checks: string[] = [];
   const people = new Map(lists.roster.map(p => [p.id, p]));
   const roles = new Set(lists.roles.map(r => r.id));
@@ -688,9 +692,22 @@ export async function draftDailyReport(
         ? "The notes were too long to draft in one go. Split them and try again."
         : "The assistant did not return a report. Try again."
     );
-  return {
-    ...withSkipped(normalizeDraft(call.input, lists), attached.skipped),
+  const draft = withSkipped(
+    normalizeDraft(call.input, lists),
+    attached.skipped
+  );
+  costUsd = Math.round(costUsd * 10000) / 10000;
+  const [saved] = await d.insert(dailyAiDrafts).values({
+    projectId: input.projectId,
+    userId: ctx.user.id,
+    lines: draftLines(draft),
     photosRead: photos.length,
-    costUsd: Math.round(costUsd * 10000) / 10000,
+    costUsd,
+  });
+  return {
+    ...draft,
+    photosRead: photos.length,
+    costUsd,
+    draftId: Number(saved.insertId),
   };
 }

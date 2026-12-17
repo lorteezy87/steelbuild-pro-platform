@@ -34,6 +34,7 @@ export const RELATIONS: Relation[] = [
     "assistant_memories.projectId",
     "baselines.projectId",
     "comments.projectId",
+    "daily_ai_drafts.projectId",
     "daily_report_progress.projectId",
     "daily_reports.projectId",
     "deliveries.projectId",
@@ -91,6 +92,7 @@ export const RELATIONS: Relation[] = [
     "assistant_memories.ownerUserId",
     "assistant_usage.userId",
     "comments.userId",
+    "daily_ai_drafts.userId",
     "daily_report_crew.userId",
     "daily_report_postings.actorId",
     "daily_reports.foremanId",
@@ -140,6 +142,7 @@ export const RELATIONS: Relation[] = [
     "wf_items.linkedTaskId"
   ),
   ...to("daily_reports")(
+    "daily_ai_drafts.reportId",
     "daily_report_crew.reportId",
     "daily_report_equipment.reportId",
     "daily_report_postings.reportId",
