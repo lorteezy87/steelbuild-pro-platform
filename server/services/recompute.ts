@@ -25,6 +25,7 @@ import { CycleError, schedule, type SchedTask } from "../engine/scheduler";
 import {
   clampPct,
   earnedValue,
+  plannedPercent,
   projectHealth,
   projectPercent,
   projectTask,
@@ -35,6 +36,7 @@ import {
   type ScheduleHealth,
 } from "../engine/projection";
 import { getCalendar, orgToday } from "./calendars";
+import type { WorkCalendar } from "../engine/calendar";
 import { projectRentals } from "./equipmentRental";
 import { refreshFormulas, rollupTaskFields } from "./customFields";
 
@@ -181,27 +183,52 @@ export function evaPlan(
         plannedFinish: t.finishDate,
       };
     });
-  const sumBudget = frozenPlan.reduce((sum, t) => sum + t.budgetCost, 0);
-  const weight = (t: EvaTask) =>
-    sumBudget > 0
-      ? t.budgetCost
-      : t.kind === "milestone"
-        ? 0
-        : Math.max(1, t.durationDays);
-  const totalWeight = frozenPlan.reduce((sum, t) => sum + weight(t), 0);
   return {
     budget: baseline.budget ?? currentBudget,
     tasks: frozenPlan,
-    percentComplete:
-      totalWeight > 0
-        ? frozenPlan.reduce(
-            (sum, t) =>
-              sum +
-              weight(t) * clampPct(byTask.get(t.id)?.percentComplete ?? 0),
-            0
-          ) / totalWeight
-        : 0,
+    // Earned value uses the job's one % complete (by its progress method), not a second budget-weighted figure.
+    percentComplete: currentPercent,
   };
+}
+
+/**
+ * The job's one planned %: the active baseline's dates when there is one (the plan the job is measured against),
+ * else the current schedule, weighted like the job's % complete. Portfolio, overview and PV all use this.
+ */
+export function jobPlannedPercent(
+  rows: Pick<
+    typeof tasks.$inferSelect,
+    | "id"
+    | "kind"
+    | "isSummary"
+    | "durationDays"
+    | "effortHours"
+    | "plannedTons"
+    | "plannedPieces"
+    | "startDate"
+    | "finishDate"
+  >[],
+  method: ProgressMethod,
+  baseline: Pick<typeof baselines.$inferSelect, "taskData"> | null | undefined,
+  today: string,
+  cal: WorkCalendar
+): number {
+  const frozen = new Map(baseline?.taskData.map(t => [t.taskId, t]) ?? []);
+  const work = rows
+    .filter(t => !t.isSummary)
+    .map(t => {
+      const b = frozen.get(t.id);
+      return {
+        kind: t.kind,
+        durationDays: b?.durationDays ?? t.durationDays,
+        effortHours: b?.effortHours ?? t.effortHours,
+        plannedTons: b?.plannedTons ?? t.plannedTons,
+        plannedPieces: t.plannedPieces,
+        plannedStart: b ? b.startDate : t.startDate,
+        plannedFinish: b ? b.finishDate : t.finishDate,
+      };
+    });
+  return plannedPercent(work, method, today, cal);
 }
 
 /** The engine falls back to task budgets for BAC=0; a frozen zero BAC must stay zero. */
@@ -220,6 +247,7 @@ export function frozenBaselineEva(
     cv: -eva.ac,
     sv: 0,
     eac: 0,
+    cpiSuspect: false,
     vac: 0,
   };
 }
@@ -413,15 +441,43 @@ async function recomputeProjectTransaction(projectId: number) {
       children.get(r.parentId)!.push(r);
     }
   }
+  // Tons (or pieces) done, capped at plan, under a summary: rolled up so a summary of sequences reads the same
+  // % as the job (erected ÷ planned) instead of a duration-weighted figure.
+  const doneQty = new Map<number, number>();
   const roll = (r: (typeof rows)[number]) => {
     const kids = children.get(r.id);
     if (!kids?.length) return;
     kids.forEach(roll);
+    const qtyOf = (k: typeof r) =>
+      method === "tonnage" ? k.plannedTons : k.plannedPieces;
+    const doneOf = (k: typeof r) =>
+      doneQty.get(k.id) ??
+      (k.kind === "sequence"
+        ? Math.min(
+            method === "tonnage" ? k.erectedTons : k.erectedPieces,
+            qtyOf(k)
+          )
+        : 0);
+    const seqQty =
+      method === "tonnage" || method === "pieces"
+        ? kids.reduce(
+            (s, k) =>
+              s + (k.kind === "sequence" || doneQty.has(k.id) ? qtyOf(k) : 0),
+            0
+          )
+        : 0;
     const w = (k: typeof r) =>
       k.kind === "milestone" ? 0 : Math.max(1, k.durationDays);
     const tw = kids.reduce((s, k) => s + w(k), 0);
-    r.percentComplete =
-      tw > 0 ? kids.reduce((s, k) => s + w(k) * k.percentComplete, 0) / tw : 0;
+    if (seqQty > 0) {
+      const done = kids.reduce((s, k) => s + doneOf(k), 0);
+      doneQty.set(r.id, done);
+      r.percentComplete = clampPct((done / seqQty) * 100);
+    } else
+      r.percentComplete =
+        tw > 0
+          ? kids.reduce((s, k) => s + w(k) * k.percentComplete, 0) / tw
+          : 0;
     r.plannedTons = kids.reduce((s, k) => s + k.plannedTons, 0);
     r.erectedTons = kids.reduce((s, k) => s + k.erectedTons, 0);
     r.plannedPieces = kids.reduce((s, k) => s + k.plannedPieces, 0);
@@ -530,7 +586,8 @@ async function recomputeProjectTransaction(projectId: number) {
       plan.percentComplete,
       costs.total,
       today,
-      cal
+      cal,
+      jobPlannedPercent(rows, method, activeBaseline, today, cal)
     ),
     activeBaseline?.budget
   );

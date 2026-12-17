@@ -45,6 +45,7 @@ import {
   PROGRESS_METHODS,
   PROJECT_COMPANY_ROLES,
 } from "@shared/domain";
+import { CpiCheck } from "@/features/financials/CpiCheck";
 import { useJob } from "./JobContext";
 
 const performanceTone = (value: number | null) =>
@@ -154,9 +155,12 @@ export default function Overview() {
             label="Cost performance"
             value={<CostHealth value={p.costHealth} />}
             sub={
-              <span className="num">
-                CPI {fmtNum(earned?.cpi, 2)} · SPI {fmtNum(earned?.spi, 2)}
-              </span>
+              <>
+                <span className="num">
+                  CPI {fmtNum(earned?.cpi, 2)} · SPI {fmtNum(earned?.spi, 2)}
+                </span>
+                <CpiCheck suspect={earned?.cpiSuspect} />
+              </>
             }
             tone={p.costHealth === "overbudget" ? "red" : "gray"}
           />
@@ -181,7 +185,8 @@ export default function Overview() {
             <Kpi
               label="CPI / Cost index"
               value={fmtNum(earned.cpi, 2)}
-              tone={performanceTone(earned.cpi)}
+              tone={earned.cpiSuspect ? "amber" : performanceTone(earned.cpi)}
+              sub={earned.cpiSuspect ? "Check costs" : undefined}
             />
             <Kpi
               label="SPI / Schedule index"
@@ -191,6 +196,7 @@ export default function Overview() {
             <Kpi
               label="EAC / Est. at completion"
               value={fmtMoney(earned.eac)}
+              sub="Same as projected final cost"
             />
           </div>
         </Panel>

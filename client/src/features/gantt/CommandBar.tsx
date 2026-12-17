@@ -252,7 +252,7 @@ export function StatStrip({
       <Stat
         label="Complete"
         value={`${stats.complete}%`}
-        title="Weighted by work days"
+        title="Job % complete, by the job's progress method: the same figure as the portfolio and overview"
       />
       <Stat
         label="Late"

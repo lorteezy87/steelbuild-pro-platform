@@ -75,7 +75,7 @@ import {
 } from "../security/guard";
 import { getCalendar, orgToday } from "../services/calendars";
 import { removeJobCalendarForAll } from "../services/calendar/sync";
-import { earnedValue } from "../engine/projection";
+import { earnedValue, type ProgressMethod } from "../engine/projection";
 import {
   getDefs,
   getValues,
@@ -86,6 +86,7 @@ import { assertProjectHasNoAuditHistory } from "../services/projectRetention";
 import { emit, follow, logActivity } from "../services/events";
 import {
   evaPlan,
+  jobPlannedPercent,
   frozenBaselineEva,
   projectCosts,
   recomputeProject,
@@ -352,14 +353,23 @@ export const projectsRouter = router({
       const baseline =
         activeBaseline?.projectId === p.id ? activeBaseline : undefined;
       const plan = evaPlan(taskRows, p.budget, baseline, p.percentComplete);
+      const today = await orgToday();
+      const cal = await getCalendar(p.calendarId);
       const eva = frozenBaselineEva(
         earnedValue(
           plan.tasks,
           plan.budget,
           plan.percentComplete,
           costs?.total ?? p.actualCost,
-          await orgToday(),
-          await getCalendar(p.calendarId)
+          today,
+          cal,
+          jobPlannedPercent(
+            taskRows,
+            (p.progressMethod || "tonnage") as ProgressMethod,
+            baseline,
+            today,
+            cal
+          )
         ),
         baseline?.budget
       );

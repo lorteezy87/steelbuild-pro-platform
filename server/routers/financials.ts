@@ -1,4 +1,9 @@
-import { straightLineCost, STRAIGHT_LINE_MIN_PCT } from "../engine/projection";
+import {
+  finalCostEstimate,
+  straightLineCost,
+  CPI_SUSPECT_ABOVE,
+  STRAIGHT_LINE_MIN_PCT,
+} from "../engine/projection";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
@@ -144,10 +149,7 @@ export const financialsRouter = router({
         p.contractType === "lump_sum" ? revisedContract * pct : tmRevenue;
       // Same rule as the stored forecast (engine/projection.ts), computed live so it never lags recorded cost.
       const straightLine = straightLineCost(costs.total, p.percentComplete);
-      const eac =
-        p.budget > 0
-          ? Math.max(p.budget, costs.total, straightLine ?? 0)
-          : null;
+      const eac = finalCostEstimate(p.budget, costs.total, p.percentComplete);
       const forecast = financialForecast(eac, costs.total, revisedContract);
       const billedToDate =
         Number(inv?.bill ?? 0) + Number(expInv?.bill ?? 0) + co.coBilled;
@@ -284,10 +286,12 @@ export const financialsRouter = router({
             p.plannedValue > 0 ? round2(p.earnedValue / p.plannedValue) : null,
           sv: round2(p.earnedValue - p.plannedValue),
           cv: round2(p.earnedValue - p.actualCost),
-          eac:
-            p.actualCost > 0 && p.earnedValue > 0
-              ? round2(p.budget / (p.earnedValue / p.actualCost))
-              : null,
+          // One final-cost number: EAC is the projected final cost above, never budget ÷ a CPI built on
+          // missing costs.
+          eac: eac == null ? null : round2(eac),
+          cpiSuspect:
+            p.actualCost > 0 &&
+            p.earnedValue / p.actualCost > CPI_SUSPECT_ABOVE,
         },
         byTimeCode: byCode.map(r => ({
           code: r.code ?? "Uncoded",
