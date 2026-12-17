@@ -92,6 +92,57 @@ export function mergeDraft(form: DraftForm, draft: DailyDraft) {
   };
 }
 
+/** A photo picked in Draft from notes: the original to attach to the report, and the small copy sent to the AI. */
+export type DraftPhoto = {
+  name: string;
+  file: File;
+  /** Fixed when the photo is picked, so a retried save attaches it once. */
+  operationId: string;
+  mimeType: "image/jpeg";
+  base64: string;
+};
+
+const ATTACH_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const MAX_ATTACH_BYTES = 8 * 1024 * 1024;
+
+async function sha256Hex(bytes: Uint8Array) {
+  const hash = await crypto.subtle.digest("SHA-256", bytes as BufferSource);
+  return Array.from(new Uint8Array(hash), b =>
+    b.toString(16).padStart(2, "0")
+  ).join("");
+}
+const toBase64 = (bytes: Uint8Array) => {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+};
+
+/**
+ * What to attach to the report for one photo: the original when the report can store it (JPEG, PNG or WebP up
+ * to 8 MB), otherwise the small JPEG (an iPhone HEIC, a very large file).
+ */
+export async function photoForReport(photo: DraftPhoto) {
+  const original =
+    ATTACH_TYPES.includes(photo.file.type) &&
+    photo.file.size <= MAX_ATTACH_BYTES;
+  const bytes = original
+    ? new Uint8Array(await photo.file.arrayBuffer())
+    : Uint8Array.from(atob(photo.base64), c => c.charCodeAt(0));
+  const name = original
+    ? photo.file.name
+    : photo.file.name.replace(/\.[^.]*$/, "") + ".jpg";
+  return {
+    fileName: name.slice(0, 255) || "photo.jpg",
+    mimeType: (original ? photo.file.type : "image/jpeg") as
+      | "image/jpeg"
+      | "image/png"
+      | "image/webp",
+    base64: toBase64(bytes),
+    sha256: await sha256Hex(bytes),
+  };
+}
+
 /** Longest edge sent for a photo: enough to read a deck or a crane, small enough to send from a phone. */
 const PHOTO_EDGE = 1568;
 export const MAX_PHOTO_BASE64 = Math.ceil(1_500_000 / 3) * 4;

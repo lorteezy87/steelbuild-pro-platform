@@ -129,6 +129,7 @@ export const assistantRouter = router({
       .input(
         z.object({
           projectId: zId,
+          reportId: zId.nullable().optional(),
           reportDate: zDay,
           notes: z.string().max(12000),
           photos: z
@@ -150,7 +151,7 @@ export const assistantRouter = router({
         // Refuse at once for a job the person cannot report on, or when the month's stop is reached.
         await requireJobModule(ctx, input.projectId, "dailyreport.create");
         await assertBudget(withCompanyBudget(assistantConfig())).catch(asTrpc);
-        if (!input.notes.trim() && !input.photos.length)
+        if (!input.notes.trim() && !input.photos.length && !input.reportId)
           throw new TRPCError({
             code: "BAD_REQUEST",
             message: "Type or dictate the day's notes first.",

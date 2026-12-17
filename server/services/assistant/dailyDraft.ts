@@ -12,6 +12,8 @@ import {
   assistantUsage,
   dailyReportCrew,
   dailyReports,
+  documents,
+  documentVersions,
   equipment,
   jobRoles,
   projects,
@@ -33,6 +35,7 @@ import {
   type ToolUseBlock,
 } from "./claude";
 import { assertBudget } from "./chat";
+import { storedBytes } from "./files";
 import {
   assistantConfig,
   estimateUsageCostUsd,
@@ -46,6 +49,8 @@ type Ctx = TrpcContext & { user: NonNullable<TrpcContext["user"]> };
 export const MAX_DRAFT_PHOTOS = 6;
 /** Per photo, after the screen has shrunk it. */
 export const MAX_DRAFT_PHOTO_BYTES = 1_500_000;
+/** A photo already attached to the report is sent as stored (no resizing on the server); the provider's limit is 5 MB. */
+export const MAX_ATTACHED_PHOTO_BYTES = 3_700_000;
 const TIMEOUT_MS = 180_000;
 const OUTPUT_TOKENS = 4096;
 const MAX_TASKS = 150;
@@ -53,6 +58,8 @@ const MAX_PEOPLE = 300;
 
 export type DraftInput = {
   projectId: number;
+  /** A saved report: its attached site photos are read too. */
+  reportId?: number | null;
   reportDate: string;
   notes: string;
   photos?: Array<{
@@ -480,6 +487,92 @@ const listsText = (l: Lists, job: unknown) =>
       : "## Previous report\nNone.",
   ].join("\n\n");
 
+const withSkipped = <T extends { checks: string[] }>(
+  draft: T,
+  skipped: string[]
+) =>
+  skipped.length
+    ? {
+        ...draft,
+        checks: [
+          ...draft.checks,
+          `Photos not read (too large to send as stored): ${skipped.join(", ")}. Add a smaller copy in Draft from notes if it matters.`,
+        ],
+      }
+    : draft;
+
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+type ImageType = (typeof IMAGE_TYPES)[number];
+
+/**
+ * Site photos already attached to the report (from the field or the Photos panel), newest first. The report must
+ * be on this job; the caller has checked the person may write reports on it.
+ */
+export async function attachedPhotos(
+  projectId: number,
+  reportId: number,
+  room: number
+) {
+  const out = {
+    photos: [] as Array<{ mimeType: ImageType; base64: string }>,
+    skipped: [] as string[],
+  };
+  if (room <= 0) return out;
+  const d = await db();
+  const [report] = await d
+    .select({ id: dailyReports.id })
+    .from(dailyReports)
+    .where(
+      and(eq(dailyReports.id, reportId), eq(dailyReports.projectId, projectId))
+    )
+    .limit(1);
+  if (!report) return out;
+  const rows = await d
+    .select({
+      documentId: documents.id,
+      fileKey: documentVersions.fileKey,
+      fileName: documentVersions.fileName,
+      size: documentVersions.size,
+      mimeType: documentVersions.mimeType,
+      versionId: documentVersions.id,
+    })
+    .from(documents)
+    .innerJoin(documentVersions, eq(documentVersions.documentId, documents.id))
+    .where(
+      and(
+        eq(documents.projectId, projectId),
+        eq(documents.entityType, "dailyReport"),
+        eq(documents.entityId, report.id),
+        eq(documents.isDeleted, false),
+        inArray(documentVersions.mimeType, [...IMAGE_TYPES])
+      )
+    )
+    .orderBy(desc(documentVersions.id));
+  const seen = new Set<number>();
+  for (const row of rows) {
+    // The latest version of each photo only.
+    if (seen.has(row.documentId)) continue;
+    seen.add(row.documentId);
+    if (out.photos.length >= room) break;
+    if (row.size > MAX_ATTACHED_PHOTO_BYTES) {
+      out.skipped.push(row.fileName);
+      continue;
+    }
+    const data = await storedBytes(row.fileKey).catch(() => null);
+    if (
+      !data ||
+      !Buffer.isBuffer(data) ||
+      data.length > MAX_ATTACHED_PHOTO_BYTES
+    )
+      continue;
+    out.photos.push({
+      mimeType: row.mimeType as ImageType,
+      base64: data.toString("base64"),
+    });
+  }
+  return out;
+}
+
 /** Read the notes and photos and return the suggested report. Saves nothing but the usage record. */
 export async function draftDailyReport(
   ctx: Ctx,
@@ -490,7 +583,17 @@ export async function draftDailyReport(
   const c = withCompanyBudget(deps.config ?? assistantConfig());
   const { month } = await assertBudget(c);
   const notes = input.notes.trim();
-  const photos = (input.photos ?? []).slice(0, MAX_DRAFT_PHOTOS);
+  const attached = input.reportId
+    ? await attachedPhotos(
+        input.projectId,
+        input.reportId,
+        MAX_DRAFT_PHOTOS - Math.min(MAX_DRAFT_PHOTOS, input.photos?.length ?? 0)
+      )
+    : { photos: [], skipped: [] as string[] };
+  const photos = [...(input.photos ?? []), ...attached.photos].slice(
+    0,
+    MAX_DRAFT_PHOTOS
+  );
   if (!notes && !photos.length)
     throw new AssistantError(
       "provider",
@@ -586,7 +689,7 @@ export async function draftDailyReport(
         : "The assistant did not return a report. Try again."
     );
   return {
-    ...normalizeDraft(call.input, lists),
+    ...withSkipped(normalizeDraft(call.input, lists), attached.skipped),
     photosRead: photos.length,
     costUsd: Math.round(costUsd * 10000) / 10000,
   };

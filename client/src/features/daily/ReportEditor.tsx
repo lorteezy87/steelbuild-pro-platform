@@ -26,7 +26,7 @@ import { useRefData, type RouterOutputs } from "@/lib/ref";
 import { trpc } from "@/lib/trpc";
 import { ReportAttachments } from "./ReportAttachments";
 import { DraftFromNotes } from "./DraftFromNotes";
-import { mergeDraft } from "./aiDraft";
+import { mergeDraft, photoForReport, type DraftPhoto } from "./aiDraft";
 import { decodeDraft, draftKey } from "./localDraft";
 import {
   ReportLines,
@@ -159,6 +159,8 @@ function ReportForm({
       }))
   );
   const [reason, setReason] = useState("");
+  // Photos picked in Draft from notes; attached to the report when it is saved.
+  const [draftPhotos, setDraftPhotos] = useState<DraftPhoto[]>([]);
   const [busy, setBusy] = useState(false);
   const [localNote, setLocalNote] = useState("");
   // Only an earlier version of the app wrote these copies; most devices have none, and then nothing is shown.
@@ -256,6 +258,7 @@ function ReportForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const save = trpc.daily.save.useMutation();
+  const uploadPhoto = trpc.daily.uploadPhoto.useMutation();
   const submit = trpc.daily.submit.useMutation();
   const approve = trpc.daily.approve.useMutation();
   const reject = trpc.daily.reject.useMutation();
@@ -312,12 +315,36 @@ function ReportForm({
       equipment,
       progress,
     });
+    // The report is saved first, so a photo that fails to attach never costs the report. Each upload carries
+    // its own operation id, so a retry cannot attach the same photo twice.
+    const notAttached: string[] = [];
+    for (const photo of draftPhotos) {
+      try {
+        if (!canUpload) throw new Error("no upload access");
+        await uploadPhoto.mutateAsync({
+          operationId: photo.operationId,
+          projectId,
+          reportId: result.id,
+          file: await photoForReport(photo),
+        });
+      } catch {
+        notAttached.push(photo.name);
+      }
+    }
+    if (draftPhotos.length) {
+      setDraftPhotos([]);
+      await utils.collab.documents.invalidate();
+    }
     if (andSubmit)
       await submit.mutateAsync({
         id: result.id,
         expectedRevision: result.revision,
       });
     onSaved(result.id);
+    if (notAttached.length)
+      throw new Error(
+        `Report saved, but ${notAttached.length === 1 ? "1 photo" : `${notAttached.length} photos`} did not attach (${notAttached.join(", ")}). Add ${notAttached.length === 1 ? "it" : "them"} under Photos & attachments.`
+      );
   };
   const status = report?.status ?? "draft";
   return (
@@ -566,7 +593,10 @@ function ReportForm({
       {editable && (
         <DraftFromNotes
           projectId={projectId}
+          reportId={report?.id ?? null}
           reportDate={head.reportDate || today}
+          photos={draftPhotos}
+          setPhotos={setDraftPhotos}
           onDraft={draft => {
             const { form, added } = mergeDraft(
               { head, crew, equipment, progress },

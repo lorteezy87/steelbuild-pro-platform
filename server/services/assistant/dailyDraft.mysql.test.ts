@@ -15,8 +15,16 @@ const state = vi.hoisted(() => ({
   d: null as any,
   sent: [] as any[],
   answers: [] as unknown[],
+  read: [] as string[],
 }));
 vi.mock("../../db", () => ({ db: async () => state.d }));
+vi.mock("./files", async importOriginal => ({
+  ...(await importOriginal<typeof import("./files")>()),
+  storedBytes: async (key: string) => {
+    state.read.push(key);
+    return Buffer.from(`bytes:${key}`);
+  },
+}));
 vi.mock("../calendars", async importOriginal => ({
   ...(await importOriginal<typeof import("../calendars")>()),
   orgToday: async () => "2026-12-14",
@@ -128,6 +136,7 @@ const url = process.env.POSTING_TEST_MYSQL;
     beforeEach(() => {
       state.sent.length = 0;
       state.answers.length = 0;
+      state.read.length = 0;
     });
 
     it("sends the job's real lists and the photos, asks without forcing the tool, and returns only safe lines", async () => {
@@ -221,6 +230,54 @@ const url = process.env.POSTING_TEST_MYSQL;
       );
       expect(out.workPerformed).toBe("Set columns.");
       expect(out.checks).toEqual(["Hours for Jose?"]);
+    });
+
+    it("reads the photos already attached to the report: latest version, images only, too-large ones listed as checks", async () => {
+      await pool.query(
+        `INSERT INTO documents(id,projectId,entityType,entityId,name,isDeleted) VALUES
+         (51,1,'dailyReport',41,'L2 cols.jpg',0),
+         (52,1,'dailyReport',41,'Sheet.pdf',0),
+         (53,1,'dailyReport',41,'Deleted.jpg',1),
+         (54,1,'dailyReport',41,'Huge.png',0),
+         (55,1,'rfi',41,'Other entity.jpg',0)`
+      );
+      await pool.query(
+        `INSERT INTO document_versions(documentId,revision,fileKey,url,fileName,size,mimeType) VALUES
+         (51,'0','k/old.jpg','u','L2 cols.jpg',1000,'image/jpeg'),
+         (51,'1','k/new.jpg','u','L2 cols.jpg',1200,'image/jpeg'),
+         (52,'0','k/sheet.pdf','u','Sheet.pdf',1000,'application/pdf'),
+         (53,'0','k/deleted.jpg','u','Deleted.jpg',1000,'image/jpeg'),
+         (54,'0','k/huge.png','u','Huge.png',9000000,'image/png'),
+         (55,'0','k/other.jpg','u','Other entity.jpg',1000,'image/jpeg')`
+      );
+      state.answers.push(
+        toolAnswer({
+          workPerformed: "Set columns.",
+          crew: [],
+          equipment: [],
+          progress: [],
+          questions: [],
+        })
+      );
+      const out = await draft({ notes: "", reportId: 41 });
+      expect(state.read).toEqual(["k/new.jpg"]);
+      const images = state.sent[0].messages[0].content.filter(
+        (b: any) => b.type === "image"
+      );
+      expect(images).toHaveLength(1);
+      expect(images[0].source.data).toBe(
+        Buffer.from("bytes:k/new.jpg").toString("base64")
+      );
+      expect(out.photosRead).toBe(1);
+      expect(out.checks.join("\n")).toMatch(/Photos not read.*Huge\.png/);
+
+      // A report on another job reads nothing.
+      state.sent.length = 0;
+      state.read.length = 0;
+      await expect(
+        draft({ notes: "", reportId: 41, projectId: 2 } as any)
+      ).rejects.toThrow();
+      expect(state.read).toEqual([]);
     });
 
     it("refuses someone who cannot write reports on the job, before any model call", async () => {

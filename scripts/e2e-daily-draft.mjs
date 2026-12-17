@@ -4,7 +4,8 @@
  *
  *   chat: ask -> the answer arrives by polling (the stand-in takes a few seconds, as a real turn does)
  *   daily: New report -> Draft from notes -> crew, equipment and progress lines filled; checks listed
- *     -> Save -> the saved report holds the lines -> nothing was submitted or approved
+ *     -> Save -> the saved report holds the lines and the photo -> nothing was submitted or approved
+ *     -> Draft again on the saved report -> its attached photo is read
  *
  *   pnpm build
  *   POSTING_TEST_MYSQL=mysql://root@127.0.0.1:33079 node scripts/e2e-daily-draft.mjs [evidence-dir]
@@ -189,6 +190,15 @@ try {
     .fill(
       "Mike, Dan, Jose 10 hrs 2 OT. Set L2 cols C/3-C/6, bolted seq 3, 24 pcs ~12 tons. Grove 6 hrs, 2 standby wind. TBT tie-off."
     );
+  // A real (tiny) PNG: the panel sends a shrunk copy to the AI and attaches the original on Save.
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+    "base64"
+  );
+  await page
+    .getByLabel("Add site photos for the draft")
+    .setInputFiles({ name: "L2-cols.png", mimeType: "image/png", buffer: png });
+  await page.getByRole("button", { name: "Remove L2-cols.png" }).waitFor();
   await page.getByRole("button", { name: "Draft the report" }).click();
   await page
     .getByText(/Filled in below: 2 crew, 1 equipment and 1 progress/)
@@ -208,6 +218,10 @@ try {
   );
   assert.equal(draftRequest.tool_choice, undefined);
   assert.match(draftRequest.messages[0].content[0].text, /Mike Torres/);
+  assert.equal(
+    draftRequest.messages[0].content.filter(b => b.type === "image").length,
+    1
+  );
   ok("the provider got the roster and was not forced to a tool");
 
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -239,6 +253,30 @@ try {
   const [{ n: posted }] = await q("SELECT COUNT(*) n FROM time_entries");
   assert.equal(Number(posted), 0);
   ok("saved as a Draft with the drafted lines; nothing submitted or posted");
+
+  const photos = await q(
+    `SELECT v.fileName,v.mimeType,v.size FROM documents d JOIN document_versions v ON v.documentId=d.id
+     WHERE d.entityType='dailyReport' AND d.entityId=? AND d.isDeleted=0`,
+    [report.id]
+  );
+  assert.deepEqual(
+    photos.map(r => [r.fileName, r.mimeType, Number(r.size)]),
+    [["L2-cols.png", "image/png", png.length]]
+  );
+  ok("the photo added to the draft is attached to the saved report");
+
+  // Drafting again on the saved report reads the attached photo without picking it again.
+  const before = sent.length;
+  await page.goto(`${origin}/jobs/500/daily/${report.id}`);
+  await page.getByText("Draft from notes").waitFor();
+  await page.getByRole("button", { name: "Draft the report" }).click();
+  await page.getByText(/Filled in below/).waitFor();
+  const again = sent
+    .slice(before)
+    .find(s => s.tools?.some(t => t.name === "fill_daily_report"));
+  const img = again.messages[0].content.find(b => b.type === "image");
+  assert.equal(img.source.data, png.toString("base64"));
+  ok("a second draft on the saved report reads its attached photo");
 
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto(`${origin}/jobs/500/daily/new`);
