@@ -26,6 +26,7 @@ const to =
     });
 
 export const RELATIONS: Relation[] = [
+  ...to("safety_forms")("safety_form_signatures.formId"),
   ...to("projects")(
     "crew_roster.projectId",
     "manpower_needs.projectId",
@@ -38,6 +39,7 @@ export const RELATIONS: Relation[] = [
     "daily_report_progress.projectId",
     "daily_reports.projectId",
     "deliveries.projectId",
+    "safety_forms.projectId",
     "documents.projectId",
     "document_folders.projectId",
     "calendar_subscriptions.projectId",
@@ -75,6 +77,9 @@ export const RELATIONS: Relation[] = [
     "wf_items.projectId"
   ),
   ...to("users")(
+    "certifications.userId",
+    "safety_forms.leaderId",
+    "safety_form_signatures.userId",
     "oauth_connections.userId",
     "oauth_states.userId",
     "calendar_subscriptions.userId",
@@ -125,6 +130,7 @@ export const RELATIONS: Relation[] = [
     "wf_items.requestorId"
   ),
   ...to("tasks")(
+    "safety_forms.taskId",
     "checklist_items.taskId",
     "daily_report_crew.taskId",
     "daily_report_progress.taskId",
