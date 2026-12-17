@@ -1,13 +1,46 @@
+import type { ReactNode } from "react";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Panel, Field } from "@/components/ks/Layout";
+import { Panel } from "@/components/ks/Layout";
 import { enrollVault, unlockVault, photoFromFile } from "./store";
 
 import { ConflictReview } from "./ConflictReview";
 import { useFieldOffline } from "./useFieldOffline";
 const selectClass = "h-9 rounded border bg-background px-2 text-sm w-full";
+/** A real <label> around its box: the words name the box and tapping them puts the cursor in it. */
+function Labeled({
+  label,
+  children,
+  className,
+}: {
+  label: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <label className={`block min-w-0 space-y-1 ${className ?? ""}`}>
+      <span className="label-caps block">{label}</span>
+      {children}
+    </label>
+  );
+}
+const ROW_LABEL = {
+  stHours: "Straight time hours",
+  otHours: "Overtime hours",
+  operatingHours: "Operating hours",
+  standbyHours: "Standby hours",
+  tons: "Tons",
+  pieces: "Pieces",
+} as const;
+/** Saved times are stored in UTC; show them in the phone's own time. */
+function localTime(iso: string) {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? iso
+    : d.toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+}
 export default function FieldOffline() {
   const client = trpc.useUtils().client;
   const fo = useFieldOffline({ client });
@@ -41,23 +74,21 @@ export default function FieldOffline() {
             saved here is locked with it: if you forget it, unsent work on this
             device cannot be opened. No job information shows until you unlock.
           </p>
-          <Field label="Account ID">
+          <Labeled label="Account ID">
             <Input
-              aria-label="Account ID"
               value={fo.account}
               onChange={e => fo.setAccount(e.target.value)}
               inputMode="numeric"
             />
-          </Field>
-          <Field label="Device passphrase">
+          </Labeled>
+          <Labeled label="Device passphrase">
             <Input
-              aria-label="Device passphrase"
               type="password"
               value={fo.passphrase}
               onChange={e => fo.setPassphrase(e.target.value)}
               autoComplete="off"
             />
-          </Field>
+          </Labeled>
           <div className="flex flex-wrap gap-2">
             <Button
               disabled={fo.busy}
@@ -179,9 +210,10 @@ export default function FieldOffline() {
             </div>
             {fo.jobs.find(j => j.id === fo.jobId) && (
               <p className="text-xs">
-                Cached {fo.jobs.find(j => j.id === fo.jobId)!.cachedAt}. Cached
-                permission/reference data may be stale; the server rechecks
-                every operation.
+                Saved{" "}
+                {localTime(fo.jobs.find(j => j.id === fo.jobId)!.cachedAt)}.
+                Cached permission/reference data may be stale; the server
+                rechecks every operation.
               </p>
             )}
             <div className="flex flex-wrap gap-2">
@@ -294,32 +326,28 @@ export default function FieldOffline() {
               )}
               <fieldset disabled={fo.busy || !fo.mutable} className="space-y-4">
                 <div className="grid gap-3 sm:grid-cols-3">
-                  <Field label="Report date">
+                  <Labeled label="Report date">
                     <Input
-                      aria-label="Report date"
                       type="date"
                       value={current.payload.reportDate}
                       onChange={e => fo.update({ reportDate: e.target.value })}
                     />
-                  </Field>
-                  <Field label="Weather">
+                  </Labeled>
+                  <Labeled label="Weather">
                     <Input
-                      aria-label="Weather"
                       value={current.payload.weather}
                       onChange={e => fo.update({ weather: e.target.value })}
                     />
-                  </Field>
-                  <Field label="Temperature">
+                  </Labeled>
+                  <Labeled label="Temperature">
                     <Input
-                      aria-label="Temperature"
                       value={current.payload.temperature}
                       onChange={e => fo.update({ temperature: e.target.value })}
                     />
-                  </Field>
+                  </Labeled>
                 </div>
-                <Field label="Foreman">
+                <Labeled label="Foreman">
                   <select
-                    aria-label="Foreman"
                     className={selectClass}
                     value={current.payload.foremanId ?? ""}
                     onChange={e =>
@@ -333,92 +361,98 @@ export default function FieldOffline() {
                       </option>
                     ))}
                   </select>
-                </Field>
+                </Labeled>
                 {(["workPerformed", "safetyNotes", "delayNotes"] as const).map(
                   (key, i) => (
-                    <Field
+                    <Labeled
                       key={key}
                       label={
                         ["Work performed", "Safety notes", "Delay notes"][i]
                       }
                     >
                       <Textarea
-                        aria-label={
-                          ["Work performed", "Safety notes", "Delay notes"][i]
-                        }
                         value={current.payload[key]}
                         onChange={e => fo.update({ [key]: e.target.value })}
                       />
-                    </Field>
+                    </Labeled>
                   )
                 )}
                 <h2 className="font-semibold">Crew hours</h2>
                 {current.payload.crew.map((c, i) => (
                   <div key={i} className="grid gap-2 sm:grid-cols-5">
-                    <select
-                      aria-label={`Crew ${i + 1} person`}
-                      className={selectClass}
-                      value={c.userId || ""}
-                      onChange={e =>
-                        fo.update({
-                          crew: current.payload.crew.map((r, n) =>
-                            n === i
-                              ? { ...r, userId: Number(e.target.value) }
-                              : r
-                          ),
-                        })
-                      }
-                    >
-                      <option value="">Person</option>
-                      {fo.job?.users.map(u => (
-                        <option key={u.id} value={u.id}>
-                          {u.name ?? u.id}
-                        </option>
-                      ))}
-                    </select>
-                    <select
-                      aria-label={`Crew ${i + 1} task`}
-                      className={selectClass}
-                      value={c.taskId ?? ""}
-                      onChange={e =>
-                        fo.update({
-                          crew: current.payload.crew.map((r, n) =>
-                            n === i
-                              ? { ...r, taskId: Number(e.target.value) || null }
-                              : r
-                          ),
-                        })
-                      }
-                    >
-                      <option value="">No task</option>
-                      {fo.job?.tasks.map(t => (
-                        <option key={t.id} value={t.id}>
-                          {t.name}
-                        </option>
-                      ))}
-                    </select>
-                    {(["stHours", "otHours"] as const).map(k => (
-                      <Input
-                        key={k}
-                        aria-label={`Crew ${i + 1} ${k}`}
-                        type="number"
-                        min={0}
-                        max={24}
-                        step="0.25"
-                        value={c[k]}
+                    <Labeled label="Person" className="text-xs">
+                      <select
+                        aria-label={`Crew ${i + 1} person`}
+                        className={selectClass}
+                        value={c.userId || ""}
                         onChange={e =>
                           fo.update({
                             crew: current.payload.crew.map((r, n) =>
                               n === i
-                                ? { ...r, [k]: Number(e.target.value) }
+                                ? { ...r, userId: Number(e.target.value) }
                                 : r
                             ),
                           })
                         }
-                      />
+                      >
+                        <option value="">Person</option>
+                        {fo.job?.users.map(u => (
+                          <option key={u.id} value={u.id}>
+                            {u.name ?? u.id}
+                          </option>
+                        ))}
+                      </select>
+                    </Labeled>
+                    <Labeled label="Task" className="text-xs">
+                      <select
+                        aria-label={`Crew ${i + 1} task`}
+                        className={selectClass}
+                        value={c.taskId ?? ""}
+                        onChange={e =>
+                          fo.update({
+                            crew: current.payload.crew.map((r, n) =>
+                              n === i
+                                ? {
+                                    ...r,
+                                    taskId: Number(e.target.value) || null,
+                                  }
+                                : r
+                            ),
+                          })
+                        }
+                      >
+                        <option value="">No task</option>
+                        {fo.job?.tasks.map(t => (
+                          <option key={t.id} value={t.id}>
+                            {t.name}
+                          </option>
+                        ))}
+                      </select>
+                    </Labeled>
+                    {(["stHours", "otHours"] as const).map(k => (
+                      <Labeled key={k} label={ROW_LABEL[k]} className="text-xs">
+                        <Input
+                          aria-label={`Crew ${i + 1} ${ROW_LABEL[k].toLowerCase()}`}
+                          type="number"
+                          min={0}
+                          max={24}
+                          step="0.25"
+                          value={c[k]}
+                          onChange={e =>
+                            fo.update({
+                              crew: current.payload.crew.map((r, n) =>
+                                n === i
+                                  ? { ...r, [k]: Number(e.target.value) }
+                                  : r
+                              ),
+                            })
+                          }
+                        />
+                      </Labeled>
                     ))}
                     <Button
                       variant="outline"
+                      className="self-end"
                       onClick={() =>
                         fo.update({
                           crew: current.payload.crew.filter((_, n) => n !== i),
@@ -451,49 +485,54 @@ export default function FieldOffline() {
                 <h2 className="font-semibold">Equipment hours</h2>
                 {current.payload.equipment.map((c, i) => (
                   <div key={i} className="grid gap-2 sm:grid-cols-4">
-                    <select
-                      aria-label={`Equipment ${i + 1}`}
-                      className={selectClass}
-                      value={c.equipmentId || ""}
-                      onChange={e =>
-                        fo.update({
-                          equipment: current.payload.equipment.map((r, n) =>
-                            n === i
-                              ? { ...r, equipmentId: Number(e.target.value) }
-                              : r
-                          ),
-                        })
-                      }
-                    >
-                      <option value="">Equipment</option>
-                      {fo.job?.equipment.map(u => (
-                        <option key={u.id} value={u.id}>
-                          {u.name}
-                        </option>
-                      ))}
-                    </select>
-                    {(["operatingHours", "standbyHours"] as const).map(k => (
-                      <Input
-                        key={k}
-                        aria-label={`Equipment ${i + 1} ${k}`}
-                        type="number"
-                        min={0}
-                        max={24}
-                        step="0.25"
-                        value={c[k]}
+                    <Labeled label="Equipment" className="text-xs">
+                      <select
+                        aria-label={`Equipment ${i + 1} unit`}
+                        className={selectClass}
+                        value={c.equipmentId || ""}
                         onChange={e =>
                           fo.update({
                             equipment: current.payload.equipment.map((r, n) =>
                               n === i
-                                ? { ...r, [k]: Number(e.target.value) }
+                                ? { ...r, equipmentId: Number(e.target.value) }
                                 : r
                             ),
                           })
                         }
-                      />
+                      >
+                        <option value="">Equipment</option>
+                        {fo.job?.equipment.map(u => (
+                          <option key={u.id} value={u.id}>
+                            {u.name}
+                          </option>
+                        ))}
+                      </select>
+                    </Labeled>
+                    {(["operatingHours", "standbyHours"] as const).map(k => (
+                      <Labeled key={k} label={ROW_LABEL[k]} className="text-xs">
+                        <Input
+                          aria-label={`Equipment ${i + 1} ${ROW_LABEL[k].toLowerCase()}`}
+                          type="number"
+                          min={0}
+                          max={24}
+                          step="0.25"
+                          value={c[k]}
+                          onChange={e =>
+                            fo.update({
+                              equipment: current.payload.equipment.map(
+                                (r, n) =>
+                                  n === i
+                                    ? { ...r, [k]: Number(e.target.value) }
+                                    : r
+                              ),
+                            })
+                          }
+                        />
+                      </Labeled>
                     ))}
                     <Button
                       variant="outline"
+                      className="self-end"
                       onClick={() =>
                         fo.update({
                           equipment: current.payload.equipment.filter(
@@ -526,59 +565,65 @@ export default function FieldOffline() {
                 </p>
                 {current.payload.progress.map((p, i) => (
                   <div key={i} className="grid gap-2 sm:grid-cols-5">
-                    <select
-                      aria-label={`Production ${i + 1} task`}
-                      className={selectClass}
-                      value={p.taskId || ""}
-                      onChange={e =>
-                        fo.update({
-                          progress: current.payload.progress.map((r, n) =>
-                            n === i
-                              ? { ...r, taskId: Number(e.target.value) }
-                              : r
-                          ),
-                        })
-                      }
-                    >
-                      <option value="">Sequence / task</option>
-                      {fo.job?.tasks.map(t => (
-                        <option key={t.id} value={t.id}>
-                          {t.name}
-                        </option>
-                      ))}
-                    </select>
-                    {(["tons", "pieces"] as const).map(k => (
-                      <Input
-                        key={k}
-                        aria-label={`Production ${i + 1} ${k}`}
-                        type="number"
-                        min={0}
-                        step={k === "tons" ? "0.01" : "1"}
-                        value={p[k]}
+                    <Labeled label="Sequence / task" className="text-xs">
+                      <select
+                        aria-label={`Production ${i + 1} task`}
+                        className={selectClass}
+                        value={p.taskId || ""}
                         onChange={e =>
                           fo.update({
                             progress: current.payload.progress.map((r, n) =>
                               n === i
-                                ? { ...r, [k]: Number(e.target.value) }
+                                ? { ...r, taskId: Number(e.target.value) }
                                 : r
                             ),
                           })
                         }
-                      />
+                      >
+                        <option value="">Sequence / task</option>
+                        {fo.job?.tasks.map(t => (
+                          <option key={t.id} value={t.id}>
+                            {t.name}
+                          </option>
+                        ))}
+                      </select>
+                    </Labeled>
+                    {(["tons", "pieces"] as const).map(k => (
+                      <Labeled key={k} label={ROW_LABEL[k]} className="text-xs">
+                        <Input
+                          aria-label={`Production ${i + 1} ${ROW_LABEL[k].toLowerCase()}`}
+                          type="number"
+                          min={0}
+                          step={k === "tons" ? "0.01" : "1"}
+                          value={p[k]}
+                          onChange={e =>
+                            fo.update({
+                              progress: current.payload.progress.map((r, n) =>
+                                n === i
+                                  ? { ...r, [k]: Number(e.target.value) }
+                                  : r
+                              ),
+                            })
+                          }
+                        />
+                      </Labeled>
                     ))}
-                    <Input
-                      aria-label={`Production ${i + 1} note`}
-                      value={p.note ?? ""}
-                      onChange={e =>
-                        fo.update({
-                          progress: current.payload.progress.map((r, n) =>
-                            n === i ? { ...r, note: e.target.value } : r
-                          ),
-                        })
-                      }
-                    />
+                    <Labeled label="Note" className="text-xs">
+                      <Input
+                        aria-label={`Production ${i + 1} note`}
+                        value={p.note ?? ""}
+                        onChange={e =>
+                          fo.update({
+                            progress: current.payload.progress.map((r, n) =>
+                              n === i ? { ...r, note: e.target.value } : r
+                            ),
+                          })
+                        }
+                      />
+                    </Labeled>
                     <Button
                       variant="outline"
+                      className="self-end"
                       onClick={() =>
                         fo.update({
                           progress: current.payload.progress.filter(
@@ -604,9 +649,8 @@ export default function FieldOffline() {
                 >
                   Add production
                 </Button>
-                <Field label="Photos">
+                <Labeled label="Photos">
                   <Input
-                    aria-label="Photos"
                     type="file"
                     multiple
                     accept="image/jpeg,image/png,image/webp"
@@ -628,7 +672,7 @@ export default function FieldOffline() {
                       });
                     }}
                   />
-                </Field>
+                </Labeled>
               </fieldset>
               <div className="grid gap-3 sm:grid-cols-3">
                 {current.photos.map((p, i) => (

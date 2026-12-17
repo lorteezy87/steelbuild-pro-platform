@@ -5,6 +5,7 @@ import {
   tasks,
   wfApps,
   wfItems,
+  wfStates,
 } from "../../../drizzle/schema";
 import { addDays, fmtDay, type AgentFinding } from "../../../shared/agents";
 import { RESPONSIBLE_PARTIES } from "../../../shared/domain";
@@ -18,6 +19,19 @@ export const CHASED_APPS = [
   "delay",
   "backcharge",
   "delivery_issue",
+];
+/**
+ * States where the other party has already answered: the response date is met, and what is left is ours
+ * (review and close). The agent does not chase these as past due. Matched by state name, case-insensitive.
+ */
+export const RESPONDED_STATES = [
+  "answered",
+  "approved",
+  "approved as noted",
+  "revise & resubmit",
+  "rejected",
+  "acknowledged",
+  "accepted",
 ];
 /** An item due within this many days is at risk. */
 export const DUE_SOON_DAYS = 2;
@@ -51,9 +65,11 @@ export async function logsAgent(c: AgentContext): Promise<AgentFinding[]> {
       appKey: wfApps.key,
       appName: wfApps.name,
       prefix: wfApps.numberPrefix,
+      stateName: wfStates.name,
     })
     .from(wfItems)
     .innerJoin(wfApps, eq(wfApps.id, wfItems.appId))
+    .leftJoin(wfStates, eq(wfStates.id, wfItems.stateId))
     .where(
       and(
         inArray(wfItems.projectId, jobIds),
@@ -63,9 +79,10 @@ export async function logsAgent(c: AgentContext): Promise<AgentFinding[]> {
     );
   const late = items.filter(
     i =>
-      i.slaStatus === "delayed" ||
-      i.slaStatus === "at_risk" ||
-      (i.dueDate != null && i.dueDate <= addDays(today, DUE_SOON_DAYS))
+      !RESPONDED_STATES.includes((i.stateName ?? "").trim().toLowerCase()) &&
+      (i.slaStatus === "delayed" ||
+        i.slaStatus === "at_risk" ||
+        (i.dueDate != null && i.dueDate <= addDays(today, DUE_SOON_DAYS)))
   );
   if (!late.length) return [];
 
