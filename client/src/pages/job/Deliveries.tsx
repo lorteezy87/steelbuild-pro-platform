@@ -15,6 +15,7 @@ import {
   Panel,
 } from "@/components/ks/Layout";
 import { DeliveryRiskBadge, Pill } from "@/components/ks/Status";
+import { ReceiveLoad } from "@/features/deliveries/ReceiveLoad";
 import { DeliveryDrawer } from "@/features/deliveries/DeliveryDrawer";
 import { errMsg, fmtDateShort, fmtNum, fmtTons } from "@/lib/format";
 import { useRefData } from "@/lib/ref";
@@ -68,6 +69,14 @@ export default function Deliveries() {
     onSuccess: () => {
       refresh();
       toast.success("Load updated.");
+    },
+    onError: e => toast.error(errMsg(e)),
+  });
+  const [receiving, setReceiving] = useState<number | null>(null);
+  const undoReceive = trpc.deliveries.undoReceive.useMutation({
+    onSuccess: () => {
+      refresh();
+      toast.success("Receipt undone. The load is back to not received.");
     },
     onError: e => toast.error(errMsg(e)),
   });
@@ -369,17 +378,9 @@ export default function Deliveries() {
                                   size="sm"
                                   variant="outline"
                                   disabled={update.isPending}
-                                  onClick={() =>
-                                    update.mutate({
-                                      id: d.id,
-                                      projectId,
-                                      loadNumber: d.loadNumber,
-                                      receivedDate: today,
-                                      status: "received",
-                                    })
-                                  }
+                                  onClick={() => setReceiving(d.id)}
                                 >
-                                  Mark received
+                                  Receive…
                                 </Button>
                               )}
                             {can("log.create") &&
@@ -406,6 +407,29 @@ export default function Deliveries() {
           )}
         </Panel>
       </div>
+      {receiving !== null && loads.some(d => d.id === receiving) && (
+        <ReceiveLoad
+          projectId={projectId}
+          load={loads.find(d => d.id === receiving)!}
+          onClose={() => setReceiving(null)}
+          onReceived={r => {
+            const id = receiving;
+            setReceiving(null);
+            refresh();
+            if (r.issue) void utils.wf.list.invalidate();
+            toast.success(
+              `Load received: ${r.summary}.${r.issue ? ` ${r.issue.label} opened for the fabricator.` : ""}`,
+              {
+                duration: 10_000,
+                action: {
+                  label: "Undo",
+                  onClick: () => undoReceive.mutate({ id, projectId }),
+                },
+              }
+            );
+          }}
+        />
+      )}
       {selected !== null &&
         (selected === "new" || loads.some(d => d.id === selected)) && (
           <DeliveryDrawer

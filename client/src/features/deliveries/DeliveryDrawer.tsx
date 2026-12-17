@@ -13,8 +13,9 @@ import { DeliveryRiskBadge } from "@/components/ks/Status";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { errMsg } from "@/lib/format";
-import type { RouterOutputs } from "@/lib/ref";
+import { errMsg, fmtDate } from "@/lib/format";
+import { receiptSummary } from "@shared/receiving";
+import { useRefData, type RouterOutputs } from "@/lib/ref";
 import { trpc } from "@/lib/trpc";
 import { DELIVERY_STATUSES } from "@shared/domain";
 
@@ -74,6 +75,15 @@ export function DeliveryDrawer({
     },
     onError: e => toast.error(errMsg(e)),
   });
+  const { userName } = useRefData();
+  const undo = trpc.deliveries.undoReceive.useMutation({
+    onSuccess: () => {
+      toast.success("Receipt undone.");
+      onChanged();
+      onClose();
+    },
+    onError: e => toast.error(errMsg(e)),
+  });
   const remove = trpc.deliveries.remove.useMutation({
     onSuccess: () => {
       toast.success("Load deleted.");
@@ -114,6 +124,34 @@ export function DeliveryDrawer({
         )
       }
     >
+      {load && load.piecesCounted != null && (
+        <div
+          role="status"
+          className="mb-4 flex flex-wrap items-center gap-2 border border-[var(--ks-rule)] bg-[var(--ks-bone)] px-3 py-2 text-xs"
+        >
+          <span>
+            Received {fmtDate(load.receivedDate)}:{" "}
+            {receiptSummary({
+              piecesExpected: load.pieces,
+              piecesCounted: load.piecesCounted,
+              piecesShort: load.piecesShort ?? 0,
+              piecesDamaged: load.piecesDamaged ?? 0,
+            })}
+            {load.receivedBy ? ` · by ${userName(load.receivedBy)}` : ""}
+          </span>
+          {editable && (
+            <ConfirmButton
+              title={`Undo receipt of load ${load.loadNumber}?`}
+              body="The load goes back to not received and the count is cleared. The ticket photo and any Delivery Issue stay."
+              confirmLabel="Undo receipt"
+              disabled={undo.isPending}
+              onConfirm={() => undo.mutate({ id: load.id, projectId })}
+            >
+              Undo receipt
+            </ConfirmButton>
+          )}
+        </div>
+      )}
       <fieldset
         disabled={!editable || save.isPending}
         className="space-y-4 disabled:opacity-80"
