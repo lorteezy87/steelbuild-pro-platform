@@ -150,6 +150,11 @@ try {
     "First customer daily report from the onboarding guide"
   );
   await page.getByRole("button", { name: "Submit", exact: true }).click();
+  // A report with no crew lines is flagged before it goes; the guide's first report has none.
+  await waitText("No crew on the report.");
+  await page
+    .getByRole("button", { name: "Submit anyway", exact: true })
+    .click();
   await page.getByRole("button", { name: "Approve", exact: true }).waitFor();
   await page.getByRole("button", { name: "Approve", exact: true }).click();
   await page

@@ -25,6 +25,17 @@ import {
 import { useRefData, type RouterOutputs } from "@/lib/ref";
 import { trpc } from "@/lib/trpc";
 import { ReportAttachments } from "./ReportAttachments";
+import { reportWarnings, startFromPrevious } from "./reportChecks";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { DraftFromNotes } from "./DraftFromNotes";
 import { mergeDraft, photoForReport, type DraftPhoto } from "./aiDraft";
 import { decodeDraft, draftKey } from "./localDraft";
@@ -233,6 +244,56 @@ function ReportForm({
       setBusy(false);
     }
   };
+  // A new report starts from the last one on this job: crew, equipment and open sequences, no tons.
+  const prev = trpc.daily.previous.useQuery(
+    { projectId, before: head.reportDate || today },
+    { enabled: !data && canCreate && !!head.reportDate, staleTime: 60_000 }
+  );
+  const [prefilled, setPrefilled] = useState<{
+    date: string;
+    crew: number;
+    equipment: number;
+    sequences: number;
+  } | null>(null);
+  const [prefillDone, setPrefillDone] = useState(false);
+  useEffect(() => {
+    if (prefillDone || data || !prev.data || !taskQuery.data) return;
+    setPrefillDone(true);
+    if (crew.length || equipment.length || progress.length) return;
+    const open = new Set(
+      taskQuery.data.tasks
+        .filter(t => !t.isSummary && t.percentComplete < 100)
+        .map(t => t.id)
+    );
+    const start = startFromPrevious(prev.data, open);
+    setCrew(start.crew);
+    setEquipment(start.equipment);
+    setProgress(start.progress);
+    setPrefilled({
+      date: prev.data.reportDate,
+      crew: start.crew.length,
+      equipment: start.equipment.length,
+      sequences: start.progress.length,
+    });
+  }, [prefillDone, data, prev.data, taskQuery.data, crew, equipment, progress]);
+  const [warnings, setWarnings] = useState<string[]>([]);
+  const checkThenSubmit = () => {
+    const taskName = (id: number) => {
+      const t = taskQuery.data?.tasks.find(x => x.id === id);
+      return t ? `${t.wbs} ${t.name}` : `Sequence ${id}`;
+    };
+    const found = reportWarnings(
+      { workPerformed: head.workPerformed, crew, equipment, progress },
+      {
+        person: id => ref?.users.find(u => u.id === id)?.name ?? `Person ${id}`,
+        equipment: id =>
+          ref?.equipment.find(e => e.id === id)?.name ?? `Equipment ${id}`,
+        task: taskName,
+      }
+    );
+    if (found.length) setWarnings(found);
+    else void perform(() => saveReport(true), "Report submitted for approval.");
+  };
   const siteWeather = trpc.daily.siteWeather.useMutation();
   const [weatherNote, setWeatherNote] = useState("");
   const fillWeather = async (quiet: boolean) => {
@@ -387,6 +448,32 @@ function ReportForm({
           {localNote}
         </p>
       )}
+      {prefilled && editable && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-2 border border-[var(--ks-rule)] bg-[var(--ks-bone)] px-3 py-2 text-xs"
+        >
+          <span>
+            Started from the {fmtDate(prefilled.date)} report: {prefilled.crew}{" "}
+            crew, {prefilled.equipment} equipment, {prefilled.sequences} open
+            sequence{prefilled.sequences === 1 ? "" : "s"}. Check who is here
+            and today&apos;s hours. Tons and pieces start at 0.
+          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            className="ml-auto"
+            onClick={() => {
+              setCrew([]);
+              setEquipment([]);
+              setProgress([]);
+              setPrefilled(null);
+            }}
+          >
+            Start blank
+          </Button>
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <Pill tone={reportTone(status)}>
           {status[0].toUpperCase() + status.slice(1)}
@@ -419,18 +506,39 @@ function ReportForm({
               >
                 Save
               </Button>
-              <Button
-                size="sm"
-                disabled={busy}
-                onClick={() =>
-                  void perform(
-                    () => saveReport(true),
-                    "Report submitted for approval."
-                  )
-                }
-              >
+              <Button size="sm" disabled={busy} onClick={checkThenSubmit}>
                 Submit
               </Button>
+              <AlertDialog
+                open={warnings.length > 0}
+                onOpenChange={open => !open && setWarnings([])}
+              >
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Check before you submit</AlertDialogTitle>
+                    <AlertDialogDescription asChild>
+                      <ul className="list-disc space-y-1 pl-5 text-left">
+                        {warnings.map(w => (
+                          <li key={w}>{w}</li>
+                        ))}
+                      </ul>
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Go back and fix</AlertDialogCancel>
+                    <AlertDialogAction
+                      onClick={() =>
+                        void perform(
+                          () => saveReport(true),
+                          "Report submitted for approval."
+                        )
+                      }
+                    >
+                      Submit anyway
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
             </>
           )}
           {status === "submitted" && data?.canApprove && (
