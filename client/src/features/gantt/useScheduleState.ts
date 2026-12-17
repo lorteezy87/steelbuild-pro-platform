@@ -198,14 +198,18 @@ export function useScheduleState({
       keep.has(row.task.id)
     );
   }, [allTasks, collapsed, search, filter, filtered, today]);
+  const jobPercent = job.project.percentComplete;
   const stats = useMemo(
-    () =>
-      scheduleStats(
+    () => ({
+      ...scheduleStats(
         allTasks ?? [],
         id => !!query.data?.readiness.byTask[id]?.blocked,
         today
       ),
-    [allTasks, query.data?.readiness.byTask, today]
+      // The job's one % complete (by its progress method), the same figure as the portfolio and overview.
+      complete: Math.round(jobPercent),
+    }),
+    [allTasks, query.data?.readiness.byTask, today, jobPercent]
   );
   const summaryIds = useMemo(
     () =>

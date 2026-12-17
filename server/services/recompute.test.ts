@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { evaPlan, frozenBaselineEva, projectRecomputeOrder } from "./recompute";
+import {
+  evaPlan,
+  frozenBaselineEva,
+  jobPlannedPercent,
+  projectRecomputeOrder,
+} from "./recompute";
 import { earnedValue } from "../engine/projection";
 import { WorkCalendar } from "../engine/calendar";
 
@@ -135,7 +140,8 @@ describe("frozen baseline EVA", () => {
       budgetCost: 100,
       plannedStart: "2026-01-01",
     });
-    expect(plan.percentComplete).toBe(10);
+    // Earned value runs on the job's one % complete, not a second budget-weighted figure.
+    expect(plan.percentComplete).toBe(90);
     const eva = earnedValue(
       plan.tasks,
       plan.budget,
@@ -144,14 +150,93 @@ describe("frozen baseline EVA", () => {
       "2026-06-01",
       new WorkCalendar({ workDays: [1, 2, 3, 4, 5], hoursPerDay: 8 })
     );
-    expect(eva).toMatchObject({ bac: 1000, pv: 100, ev: 100 });
+    expect(eva).toMatchObject({ bac: 1000, pv: 100, ev: 900 });
   });
-  it("uses frozen duration weights when task budgets are zero", () => {
-    const unbudgeted = {
-      ...baseline,
-      taskData: baseline.taskData.map(t => ({ ...t, budgetCost: 0 })),
+  it("plans against the baseline dates, weighted like the job's % complete", () => {
+    const cal = new WorkCalendar({ workDays: [1, 2, 3, 4, 5], hoursPerDay: 8 });
+    const rows = [
+      // Sequences: 60 t baselined to finish before today, 40 t not started by plan.
+      {
+        id: 1,
+        kind: "sequence",
+        isSummary: false,
+        durationDays: 5,
+        effortHours: 0,
+        plannedTons: 60,
+        plannedPieces: 0,
+        startDate: "2026-12-20",
+        finishDate: "2026-12-30",
+      },
+      {
+        id: 2,
+        kind: "sequence",
+        isSummary: false,
+        durationDays: 5,
+        effortHours: 0,
+        plannedTons: 40,
+        plannedPieces: 0,
+        startDate: "2026-12-01",
+        finishDate: "2026-12-05",
+      },
+      // A long non-sequence task carries no weight under the tonnage method.
+      {
+        id: 3,
+        kind: "task",
+        isSummary: false,
+        durationDays: 90,
+        effortHours: 0,
+        plannedTons: 0,
+        plannedPieces: 0,
+        startDate: "2026-11-01",
+        finishDate: "2026-12-01",
+      },
+      {
+        id: 9,
+        kind: "task",
+        isSummary: true,
+        durationDays: 90,
+        effortHours: 0,
+        plannedTons: 100,
+        plannedPieces: 0,
+        startDate: "2026-11-01",
+        finishDate: "2027-01-01",
+      },
+    ];
+    const frozen = {
+      taskData: [
+        {
+          taskId: 1,
+          name: "s1",
+          durationDays: 5,
+          effortHours: 0,
+          budgetCost: 0,
+          plannedTons: 60,
+          startDate: "2026-12-01",
+          finishDate: "2026-12-05",
+        },
+        {
+          taskId: 2,
+          name: "s2",
+          durationDays: 5,
+          effortHours: 0,
+          budgetCost: 0,
+          plannedTons: 40,
+          startDate: "2027-01-04",
+          finishDate: "2027-01-08",
+        },
+      ],
     };
-    expect(evaPlan(current, 99, unbudgeted).percentComplete).toBe(20);
+    expect(jobPlannedPercent(rows, "tonnage", frozen, "2026-12-17", cal)).toBe(
+      60
+    );
+    // Without a baseline the current dates are the plan: s2 finished, s1 not yet started.
+    expect(jobPlannedPercent(rows, "tonnage", null, "2026-12-17", cal)).toBe(
+      40
+    );
+    // Duration method: every non-summary task weighted by work days.
+    expect(
+      jobPlannedPercent(rows, "duration", null, "2026-12-17", cal)
+    ).toBeCloseTo(((5 + 90) / 100) * 100);
   });
   it("falls back to current weights only for missing legacy snapshot fields", () => {
     const old = {
