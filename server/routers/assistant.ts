@@ -3,10 +3,11 @@ import { z } from "zod";
 import { protectedProcedure, router } from "../_core/trpc";
 import { orgToday } from "../services/calendars";
 import {
+  assertBudget,
   mayUseAssistant,
   monthSpend,
-  runChat,
 } from "../services/assistant/chat";
+import { getChat, startChat } from "../services/assistant/chatJobs";
 import { AssistantError } from "../services/assistant/claude";
 import {
   assistantConfig,
@@ -73,7 +74,11 @@ export const assistantRouter = router({
     };
   }),
 
-  chat: assistantProcedure
+  /**
+   * One chat turn, run in the background: answers at once with an id, and the panel polls chatGet. A turn
+   * with several lookups can outlast the ~60 s a proxy holds a silent request.
+   */
+  chatStart: assistantProcedure
     .input(
       z.object({
         projectId: zId.nullable(),
@@ -94,8 +99,13 @@ export const assistantRouter = router({
           code: "BAD_REQUEST",
           message: "The last message must be yours.",
         });
-      return runChat(ctx, input).catch(asTrpc);
+      // Refuse at once, not after a poll, when the month's stop is reached.
+      await assertBudget(withCompanyBudget(assistantConfig())).catch(asTrpc);
+      return startChat(ctx, input);
     }),
+  chatGet: assistantProcedure
+    .input(z.object({ id: z.string().uuid() }))
+    .query(({ ctx, input }) => getChat(ctx, input.id)),
 
   /** Drawing review (F16): read sheets, flag conflicts, draft RFIs into the log in Draft for the PM to review. */
   review: router({

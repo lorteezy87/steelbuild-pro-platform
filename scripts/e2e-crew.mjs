@@ -74,6 +74,7 @@ try {
   }
   const context = await chromium.launchPersistentContext(path.join(work, "p"), {
     channel: process.env.E2E_BROWSER_CHANNEL || undefined,
+    executablePath: process.env.E2E_CHROMIUM_PATH || undefined,
     headless: true,
     viewport: { width: 1600, height: 1000 },
     acceptDownloads: true,
@@ -461,8 +462,16 @@ try {
     "6 + 5 needed against 8 available"
   );
   ok("the shortage shows as the numbers are typed");
-  // fill next week from Monday
-  const nextMon1 = page.locator('[data-count="0:7"]');
+  // Fill next week from its first working day. The board hides holidays (Christmas, Thanksgiving...), so the
+  // columns come from the company calendar rather than assuming Monday to Friday.
+  const monday = new Date(`${today}T00:00:00Z`);
+  monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
+  const board = await api.manpower.board.query({
+    start: monday.toISOString().slice(0, 10),
+  });
+  const nextWeek = [7, 8, 9, 10, 11].filter(i => board.workDays[i]);
+  assert.ok(nextWeek.length >= 2, "next week has working days to fill");
+  const nextMon1 = page.locator(`[data-count="0:${nextWeek[0]}"]`);
   await nextMon1.fill("4");
   await page
     .getByRole("button", { name: /^Fill the week of .* for Riverside/ })
@@ -470,17 +479,15 @@ try {
     .click();
   assert.deepEqual(
     await Promise.all(
-      [7, 8, 9, 10, 11].map(i =>
-        page.locator(`[data-count="0:${i}"]`).inputValue()
-      )
+      nextWeek.map(i => page.locator(`[data-count="0:${i}"]`).inputValue())
     ),
-    ["4", "4", "4", "4", "4"]
+    nextWeek.map(() => "4")
   );
-  await page.locator('[data-count="1:7"]').fill("x");
+  await page.locator(`[data-count="1:${nextWeek[0]}"]`).fill("x");
   await page
     .getByText(/Not saved yet: fix the boxes outlined in red/)
     .waitFor();
-  await page.locator('[data-count="1:7"]').fill("3");
+  await page.locator(`[data-count="1:${nextWeek[0]}"]`).fill("3");
   await saved();
   assert.deepEqual(
     (
@@ -488,7 +495,7 @@ try {
         "SELECT projectId, headcount FROM manpower_needs ORDER BY projectId, day"
       )
     ).map(n => `${n.projectId}:${n.headcount}`),
-    ["1:4", "1:4", "1:4", "1:4", "1:4", "1:6", "2:3", "2:5"]
+    [...nextWeek.map(() => "1:4"), "1:6", "2:3", "2:5"]
   );
   ok(
     "a plan typed across two jobs, with one week filled from its Monday, is stored cell for cell without a Save button"

@@ -226,40 +226,84 @@ function Chat({
   const [text, setText] = useState("");
   const utils = trpc.useUtils();
   const endRef = useRef<HTMLDivElement>(null);
-  const chat = trpc.assistant.chat.useMutation({
+  // A turn runs on the server in the background; this polls for its answer (a long turn outlasts a held request).
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [startedAt, setStartedAt] = useState(0);
+  const fail = (e: unknown) =>
+    setMessages(m => [
+      ...m,
+      { role: "assistant", content: errMsg(e), error: true },
+    ]);
+  const start = trpc.assistant.chatStart.useMutation({
     onSuccess: r => {
+      setStartedAt(Date.now());
+      setPendingId(r.id);
+    },
+    onError: fail,
+  });
+  const turn = trpc.assistant.chatGet.useQuery(
+    { id: pendingId ?? "" },
+    {
+      enabled: !!pendingId,
+      refetchInterval: 2000,
+      refetchOnWindowFocus: false,
+      gcTime: 0,
+      retry: (count, e) =>
+        count < 5 &&
+        (e as { data?: { code?: string } })?.data?.code !== "NOT_FOUND",
+    }
+  );
+  useEffect(() => {
+    if (!pendingId) return;
+    const r = turn.data;
+    if (r?.status === "done") {
+      setPendingId(null);
       setMessages(m => [
         ...m,
         {
           role: "assistant",
-          content: r.reply,
-          tools: r.tools,
-          saved: r.saved,
-          sources: r.sources,
+          content: r.result.reply,
+          tools: r.result.tools,
+          saved: r.result.saved,
+          sources: r.result.sources,
         },
       ]);
-      if (r.saved.length) void utils.assistant.memory.invalidate();
+      if (r.result.saved.length) void utils.assistant.memory.invalidate();
       onSpend();
-    },
-    onError: e =>
+    } else if (r?.status === "failed") {
+      setPendingId(null);
       setMessages(m => [
         ...m,
-        { role: "assistant", content: errMsg(e), error: true },
-      ]),
-  });
+        { role: "assistant", content: r.error.message, error: true },
+      ]);
+      onSpend();
+    } else if (turn.error) {
+      setPendingId(null);
+      fail(turn.error);
+    } else if (Date.now() - startedAt > 10 * 60_000) {
+      setPendingId(null);
+      fail(
+        new Error(
+          "No answer after 10 minutes. Ask again, or narrow the question."
+        )
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [turn.data, turn.error, turn.dataUpdatedAt, pendingId]);
+  const busy = start.isPending || !!pendingId;
   // Braces matter: newer browsers return a Promise from scrollIntoView, and an effect must return nothing or a cleanup.
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end" });
-  }, [messages, chat.isPending]);
+  }, [messages, busy]);
 
   const send = (raw: string) => {
     const content = raw.trim();
-    if (!content || chat.isPending) return;
+    if (!content || busy) return;
     const next = [...messages, { role: "user" as const, content }];
     setMessages(next);
     setText("");
     // Errors shown in the thread are not part of the conversation sent back.
-    chat.mutate({
+    start.mutate({
       projectId,
       messages: next
         .filter(m => !m.error)
@@ -398,7 +442,7 @@ function Chat({
             </div>
           </div>
         ))}
-        {chat.isPending && (
+        {busy && (
           <p className="flex items-center gap-2 text-xs text-[var(--ks-muted)]">
             <Loader2 className="size-3 animate-spin" /> Working on it… long
             questions can take a minute.
@@ -431,7 +475,7 @@ function Chat({
         <Button
           type="submit"
           size="icon"
-          disabled={!text.trim() || chat.isPending}
+          disabled={!text.trim() || busy}
           aria-label="Send"
         >
           <Send className="size-4" />
@@ -442,7 +486,7 @@ function Chat({
             size="icon"
             variant="outline"
             aria-label="Clear conversation"
-            disabled={chat.isPending}
+            disabled={busy}
             onClick={() => setMessages([])}
           >
             <Trash2 className="size-4" />
