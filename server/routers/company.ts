@@ -30,6 +30,12 @@ const profileInput = z.object({
 export async function loadCompanyProfile(): Promise<CompanyProfile> {
   const stored = await getSetting<Partial<CompanyProfile> | null>(KEY, null);
   const profile = { ...COMPANY_PROFILE_DEFAULTS, ...(stored ?? {}) };
+  // Until someone fills in the letterhead, print the company name given at setup, never "Your Company".
+  if (!stored?.name?.trim() || stored.name === COMPANY_PROFILE_DEFAULTS.name) {
+    const org = await getSetting<{ name?: string } | null>("org", null);
+    const orgName = org?.name?.trim();
+    if (orgName && orgName !== "SteelBuild Pro") profile.name = orgName;
+  }
   if (sharedHosting()) profile.logoUrl = privateCompanyLogoUrl(profile.logoUrl);
   return profile;
 }
