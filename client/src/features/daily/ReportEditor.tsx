@@ -161,6 +161,8 @@ function ReportForm({
   const [reason, setReason] = useState("");
   // Photos picked in Draft from notes; attached to the report when it is saved.
   const [draftPhotos, setDraftPhotos] = useState<DraftPhoto[]>([]);
+  // The AI draft put into this form, linked to the report on Save so its submit can be compared with it.
+  const [aiDraftId, setAiDraftId] = useState<number | undefined>();
   const [busy, setBusy] = useState(false);
   const [localNote, setLocalNote] = useState("");
   // Only an earlier version of the app wrote these copies; most devices have none, and then nothing is shown.
@@ -314,6 +316,7 @@ function ReportForm({
       crew,
       equipment,
       progress,
+      aiDraftId,
     });
     // The report is saved first, so a photo that fails to attach never costs the report. Each upload carries
     // its own operation id, so a retry cannot attach the same photo twice.
@@ -606,6 +609,7 @@ function ReportForm({
             setCrew(form.crew);
             setEquipment(form.equipment);
             setProgress(form.progress);
+            setAiDraftId(draft.draftId);
             return {
               checks: draft.checks,
               added,

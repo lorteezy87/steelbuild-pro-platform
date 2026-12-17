@@ -57,6 +57,11 @@ import {
 } from "../security/guard";
 import { emit, logActivity, notify } from "../services/events";
 import { siteWeather, SiteWeatherError } from "../services/siteWeather";
+import {
+  draftStats,
+  linkDraft,
+  scoreDraftOnSubmit,
+} from "../services/assistant/draftOutcome";
 import { bad, getProjectOr404, round2, zDay, zId, zText } from "./_util";
 import { assertTimeUnlocked } from "./time";
 
@@ -258,6 +263,8 @@ export const dailyReportsRouter = router({
         crew: z.array(crewLine).max(200),
         equipment: z.array(equipLine).max(50),
         progress: z.array(progressLine).max(100),
+        /** The AI draft this report was filled from, if any (see draftOutcome). */
+        aiDraftId: zId.optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -267,6 +274,7 @@ export const dailyReportsRouter = router({
         id,
         operationId,
         expectedRevision,
+        aiDraftId,
         crew,
         equipment: eqLines,
         progress,
@@ -399,6 +407,11 @@ export const dailyReportsRouter = router({
         )
       );
       const { id: rid } = result.response;
+      // Measurement only: a failure here must never cost the save.
+      if (aiDraftId)
+        await linkDraft(aiDraftId, rid, input.projectId, ctx.user.id).catch(
+          () => undefined
+        );
       if (result.replayed) return result.response;
       if (!id)
         await logActivity(ctx, {
@@ -424,6 +437,14 @@ export const dailyReportsRouter = router({
       return uploadReportPhoto(ctx.user.id, input);
     }),
 
+  /** How the job's AI drafts did: how many went in with the hours and tons as drafted. For approvers. */
+  aiDraftStats: protectedProcedure
+    .input(z.object({ projectId: zId }))
+    .query(async ({ ctx, input }) => {
+      await requireJobModule(ctx, input.projectId, "dailyreport.approve");
+      return draftStats(input.projectId);
+    }),
+
   submit: protectedProcedure
     .input(z.object({ id: zId, expectedRevision: seenRevision }))
     .mutation(async ({ ctx, input }) => {
@@ -441,6 +462,7 @@ export const dailyReportsRouter = router({
           .where(eq(dailyReports.id, r.id));
         return r;
       });
+      await scoreDraftOnSubmit(r.id).catch(() => undefined);
       const p = await getProjectOr404(r.projectId);
       await notify(
         ctx,

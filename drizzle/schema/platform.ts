@@ -507,6 +507,54 @@ export const assistantUsage = mysqlTable(
   t => [index("au_month").on(t.month)]
 );
 
+/** The lines the AI proposed for one daily report draft. Kept to compare with what the foreman submits. */
+export type AiDraftLines = {
+  crew: Array<{ userId: number; stHours: number; otHours: number }>;
+  equipment: Array<{
+    equipmentId: number;
+    operatingHours: number;
+    standbyHours: number;
+  }>;
+  progress: Array<{ taskId: number; tons: number; pieces: number }>;
+};
+/** How the submitted report compares with the AI's lines, worked out once at the first submit. */
+export type AiDraftOutcome = {
+  crewChanged: number;
+  crewRemoved: number;
+  equipmentChanged: number;
+  progressChanged: number;
+  linesAdded: number;
+};
+/**
+ * One AI daily report draft. Linked to the report when the foreman saves it, scored at the first submit: the
+ * share of drafts whose hours went in as drafted is how we know the draft saves the foreman time.
+ */
+export const dailyAiDrafts = mysqlTable(
+  "daily_ai_drafts",
+  {
+    id: id(),
+    projectId: int("projectId")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    reportId: int("reportId").references(() => dailyReports.id, {
+      onDelete: "set null",
+    }),
+    userId: int("userId"),
+    lines: json("lines").$type<AiDraftLines>().notNull(),
+    photosRead: int("photosRead").default(0).notNull(),
+    costUsd: double("costUsd").default(0).notNull(),
+    createdAt: createdAt(),
+    submittedAt: timestamp("submittedAt"),
+    hoursKept: boolean("hoursKept"),
+    tonsKept: boolean("tonsKept"),
+    outcome: json("outcome").$type<AiDraftOutcome>(),
+  },
+  t => [
+    index("dad_project").on(t.projectId, t.createdAt),
+    index("dad_report").on(t.reportId),
+  ]
+);
+
 // ---------- Schedule of values and pay applications ----------
 /** One line of a job's schedule of values. `section` separates base contract lines from change order lines. */
 export const sovLines = mysqlTable(
