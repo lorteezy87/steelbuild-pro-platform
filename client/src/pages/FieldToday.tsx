@@ -69,7 +69,12 @@ export default function FieldToday() {
             />
           </Panel>
         ) : (
-          q.data.jobs.map(job => <JobToday key={job.id} job={job} />)
+          <>
+            {q.data.certs.length > 0 && <CertsDue certs={q.data.certs} />}
+            {q.data.jobs.map(job => (
+              <JobToday key={job.id} job={job} />
+            ))}
+          </>
         )}
       </div>
     </>
@@ -90,7 +95,8 @@ function JobToday({ job }: { job: Job }) {
           {job.name}
         </Link>
       </h2>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <SafetyKpi job={job} />
         <Kpi
           label="Daily report"
           tone={
@@ -288,5 +294,69 @@ function JobToday({ job }: { job: Job }) {
         </Panel>
       </div>
     </section>
+  );
+}
+
+/** Today's JHA and toolbox talk on this job: not started, waiting on sign-in, or done. */
+function SafetyKpi({ job }: { job: Job }) {
+  const base = `/jobs/${job.id}/safety`;
+  const jha = job.safety.find(f => f.kind === "jha");
+  const talk = job.safety.find(f => f.kind === "toolbox");
+  const done = !!jha && jha.status === "done";
+  return (
+    <Kpi
+      label="Today's JHA"
+      tone={done ? "green" : "amber"}
+      value={!jha ? "Not started" : done ? "Done" : "Draft"}
+      sub={
+        <span className="flex flex-col gap-0.5">
+          {job.canReport && (
+            <Link
+              className="text-[var(--ks-accent-ink)] underline"
+              href={jha ? `${base}/${jha.id}` : `${base}/new-jha`}
+            >
+              {!jha
+                ? "Start today's JHA"
+                : done
+                  ? "Open JHA"
+                  : `Sign the crew in (${jha.signed})`}
+            </Link>
+          )}
+          {job.canReport && (
+            <Link
+              className="text-[var(--ks-accent-ink)] underline"
+              href={talk ? `${base}/${talk.id}` : `${base}/new-toolbox`}
+            >
+              {talk ? "Toolbox talk" : "Hold a toolbox talk"}
+            </Link>
+          )}
+        </span>
+      }
+    />
+  );
+}
+
+type Cert = RouterOutputs["field"]["today"]["certs"][number];
+/** Expired and soon-expiring cards of the crews on these jobs. */
+function CertsDue({ certs }: { certs: Cert[] }) {
+  return (
+    <Panel title="Certifications to renew">
+      <ul className="divide-y divide-[var(--ks-rule)]">
+        {certs.slice(0, 8).map(c => (
+          <li
+            key={c.id}
+            className="flex min-h-11 flex-wrap items-center gap-2 px-4 py-2"
+          >
+            <span className="font-medium">{c.userName}</span>
+            <span>{c.label}</span>
+            <Pill tone={c.status === "expired" ? "red" : "amber"}>
+              {c.status === "expired"
+                ? `Expired ${fmtDate(c.expiresOn)}`
+                : `Expires ${fmtDate(c.expiresOn)}`}
+            </Pill>
+          </li>
+        ))}
+      </ul>
+    </Panel>
   );
 }

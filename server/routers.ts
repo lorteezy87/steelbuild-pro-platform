@@ -1,3 +1,4 @@
+import { safetyRouter } from "./routers/safety";
 import { fieldRouter } from "./routers/field";
 import { connectRouter } from "./routers/connect";
 import { googleRouter } from "./routers/calendarLink";
@@ -99,6 +100,7 @@ export const appRouter = router({
   integration: integrationRouter,
   dashboard: dashboardRouter,
   field: fieldRouter,
+  safety: safetyRouter,
   prefs: prefsRouter,
   push: pushRouter,
   procore: procoreRouter,

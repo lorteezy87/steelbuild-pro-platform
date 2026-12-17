@@ -101,6 +101,11 @@ const TABS: Tab[] = [
     component: lazy(() => import("./Lifts")),
   },
   {
+    key: "safety",
+    label: "Safety",
+    component: lazy(() => import("./Safety")),
+  },
+  {
     key: "financials",
     label: "Financials",
     component: lazy(() => import("./Financials")),
@@ -148,7 +153,7 @@ const EVERYDAY = new Set([
 ]);
 const MORE_GROUPS: { label: string; keys: string[] }[] = [
   { label: "Plan", keys: ["readiness", "board", "baselines"] },
-  { label: "Field", keys: ["lifts", "model", "notes"] },
+  { label: "Field", keys: ["safety", "lifts", "model", "notes"] },
   { label: "Records", keys: ["documents", "procore", "activity"] },
   { label: "Job", keys: ["team"] },
 ];

@@ -57,6 +57,7 @@ import {
   modelReads,
   equipmentBookings,
   liftPlans,
+  safetyForms,
   modelImports,
 } from "../../drizzle/schema";
 import { protectedProcedure, router } from "../_core/trpc";
@@ -705,6 +706,8 @@ export const projectsRouter = router({
           .delete(equipmentBookings)
           .where(eq(equipmentBookings.projectId, p.id));
         await d.delete(liftPlans).where(eq(liftPlans.projectId, p.id));
+        // Signatures go with their form (cascade).
+        await d.delete(safetyForms).where(eq(safetyForms.projectId, p.id));
         await d.delete(modelImports).where(eq(modelImports.projectId, p.id));
         await d
           .delete(roleAssignments)

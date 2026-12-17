@@ -1,8 +1,11 @@
-import { and, asc, eq, gte, inArray, lt, lte, ne, or } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lt, lte, ne, or, sql } from "drizzle-orm";
 import { addDays } from "@shared/dashboardWidgets";
 import {
+  dailyReportCrew,
   dailyReports,
   deliveries,
+  safetyForms,
+  safetyFormSignatures,
   projects,
   tasks,
   wfApps,
@@ -15,6 +18,7 @@ import { effectivePrivileges } from "../security/access";
 import { hasJobModuleAccess, sec } from "../security/guard";
 import { orgToday } from "../services/calendars";
 import { itemLabel } from "../services/wf";
+import { expiringCerts, keepsCerts } from "./safety";
 
 /** Logs a foreman raises and works from the field, in the order they show on Today. */
 export const FIELD_LOGS = ["rfi", "safety", "punch", "delivery_issue"] as const;
@@ -27,19 +31,19 @@ export const fieldRouter = router({
   today: protectedProcedure.query(async ({ ctx }) => {
     const s = await sec(ctx);
     const today = await orgToday();
-    if (!hasJobModuleAccess(s)) return { today, jobs: [] };
+    if (!hasJobModuleAccess(s)) return { today, jobs: [], certs: [] };
     const ids: number[] = [];
     s.projectWorkspace.forEach((_ws, pid) => {
       if (effectivePrivileges(s, pid).has("project.view")) ids.push(pid);
     });
-    if (!ids.length) return { today, jobs: [] };
+    if (!ids.length) return { today, jobs: [], certs: [] };
     const d = await db();
     const jobs = await d
       .select({ id: projects.id, code: projects.code, name: projects.name })
       .from(projects)
       .where(and(inArray(projects.id, ids), eq(projects.state, "active")))
       .orderBy(asc(projects.code), asc(projects.name));
-    if (!jobs.length) return { today, jobs: [] };
+    if (!jobs.length) return { today, jobs: [], certs: [] };
     const jobIds = jobs.map(j => j.id);
     const soon = addDays(today, 2);
     const [reports, loads, seqs, apps] = await Promise.all([
@@ -141,8 +145,50 @@ export const fieldRouter = router({
             )
             .orderBy(asc(wfItems.dueDate), asc(wfItems.id))
         : [];
+    // Today's JHAs and toolbox talks, and expired / expiring cards of the crews on these jobs (last two weeks).
+    const forms = await d
+      .select({
+        id: safetyForms.id,
+        projectId: safetyForms.projectId,
+        kind: safetyForms.kind,
+        title: safetyForms.title,
+        status: safetyForms.status,
+        signed: sql<number>`(select count(*) from ${safetyFormSignatures} where ${safetyFormSignatures.formId} = ${safetyForms.id})`,
+      })
+      .from(safetyForms)
+      .where(
+        and(
+          inArray(safetyForms.projectId, jobIds),
+          eq(safetyForms.formDate, today)
+        )
+      );
+    const crew = keepsCerts(s)
+      ? await d
+          .selectDistinct({ userId: dailyReportCrew.userId })
+          .from(dailyReportCrew)
+          .innerJoin(
+            dailyReports,
+            eq(dailyReports.id, dailyReportCrew.reportId)
+          )
+          .where(
+            and(
+              inArray(dailyReports.projectId, jobIds),
+              gte(dailyReports.reportDate, addDays(today, -14))
+            )
+          )
+      : [];
+    const certs = await expiringCerts(
+      Array.from(
+        new Set([
+          ctx.user.id,
+          ...crew.map(c => c.userId).filter((x): x is number => x != null),
+        ])
+      ),
+      today
+    );
     return {
       today,
+      certs,
       jobs: jobs.map(j => {
         const privs = effectivePrivileges(s, j.id);
         const rs = reports.filter(r => r.projectId === j.id);
@@ -155,6 +201,9 @@ export const fieldRouter = router({
           canReceive: privs.has("delivery.edit"),
           canLog: privs.has("log.create"),
           report: report ? { id: report.id, status: report.status } : null,
+          safety: forms
+            .filter(f => f.projectId === j.id)
+            .map(f => ({ ...f, signed: Number(f.signed) })),
           loads: loads
             .filter(l => l.projectId === j.id)
             .map(l => ({

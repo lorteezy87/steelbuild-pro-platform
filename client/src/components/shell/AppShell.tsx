@@ -221,10 +221,16 @@ function useNav(customize = true): { section: string; items: NavItem[] }[] {
           label: "Timesheet",
           icon: <Timer className="size-4" />,
         },
-        ...(ref?.me.entersCrewHours || ref?.me.plansManpower
+        ...(ref?.me.entersCrewHours ||
+        ref?.me.plansManpower ||
+        ref?.me.keepsCerts
           ? [
               {
-                href: ref?.me.entersCrewHours ? "/crew" : "/crew/lookahead",
+                href: ref?.me.entersCrewHours
+                  ? "/crew"
+                  : ref?.me.plansManpower
+                    ? "/crew/lookahead"
+                    : "/crew/certs",
                 label: "Crew & manpower",
                 icon: <UsersRound className="size-4" />,
                 match: (p: string) => p.startsWith("/crew"),
