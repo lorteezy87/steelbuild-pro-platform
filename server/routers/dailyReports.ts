@@ -10,6 +10,7 @@ import {
   inArray,
   isNull,
   isNotNull,
+  lt,
   ne,
 } from "drizzle-orm";
 import { z } from "zod";
@@ -213,6 +214,83 @@ export const dailyReportsRouter = router({
       )
       .orderBy(desc(dailyReports.reportDate));
   }),
+  /**
+   * The last report on this job before a date, as a starting point for a new one: who was on the crew,
+   * which equipment ran, and which sequences were worked. Yours first, else anyone's. No tons, pieces,
+   * notes or cost carry over: those are entered fresh each day.
+   */
+  previous: protectedProcedure
+    .input(z.object({ projectId: zId, before: zDay }))
+    .query(async ({ ctx, input }) => {
+      await requireJobModule(ctx, input.projectId, "dailyreport.create");
+      const d = await db();
+      const pick = async (mine: boolean) =>
+        (
+          await d
+            .select({
+              id: dailyReports.id,
+              reportDate: dailyReports.reportDate,
+              foremanId: dailyReports.foremanId,
+            })
+            .from(dailyReports)
+            .where(
+              and(
+                eq(dailyReports.projectId, input.projectId),
+                lt(dailyReports.reportDate, input.before),
+                ...(mine ? [eq(dailyReports.foremanId, ctx.user.id)] : [])
+              )
+            )
+            .orderBy(desc(dailyReports.reportDate), desc(dailyReports.id))
+            .limit(1)
+        )[0];
+      const r = (await pick(true)) ?? (await pick(false));
+      if (!r) return null;
+      const [crew, equipment, progress] = await Promise.all([
+        d
+          .select({
+            userId: dailyReportCrew.userId,
+            jobRoleId: dailyReportCrew.jobRoleId,
+            taskId: dailyReportCrew.taskId,
+            stHours: dailyReportCrew.stHours,
+            otHours: dailyReportCrew.otHours,
+          })
+          .from(dailyReportCrew)
+          .where(eq(dailyReportCrew.reportId, r.id)),
+        d
+          .select({
+            equipmentId: dailyReportEquipment.equipmentId,
+            operatingHours: dailyReportEquipment.operatingHours,
+            standbyHours: dailyReportEquipment.standbyHours,
+          })
+          .from(dailyReportEquipment)
+          .where(eq(dailyReportEquipment.reportId, r.id)),
+        d
+          .select({
+            taskId: dailyReportProgress.taskId,
+            productionEventId: dailyReportProgress.productionEventId,
+          })
+          .from(dailyReportProgress)
+          .where(eq(dailyReportProgress.reportId, r.id)),
+      ]);
+      return {
+        reportId: r.id,
+        reportDate: r.reportDate,
+        crew: crew.filter(c => c.userId != null) as {
+          userId: number;
+          jobRoleId: number | null;
+          taskId: number | null;
+          stHours: number;
+          otHours: number;
+        }[],
+        equipment,
+        taskIds: [
+          ...new Set(
+            progress.filter(p => !p.productionEventId).map(p => p.taskId)
+          ),
+        ],
+      };
+    }),
+
   get: protectedProcedure
     .input(z.object({ id: zId }))
     .query(async ({ ctx, input }) => {
