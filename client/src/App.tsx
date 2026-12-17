@@ -41,6 +41,7 @@ const ApiDocs = lazy(() => import("./pages/ApiDocs"));
 const Account = lazy(() => import("./pages/Account"));
 const Settings = lazy(() => import("./pages/Settings"));
 const Lookahead = lazy(() => import("./pages/Lookahead"));
+const FieldToday = lazy(() => import("./pages/FieldToday"));
 const Equipment = lazy(() => import("./pages/Equipment"));
 const Tools = lazy(() => import("./pages/Tools"));
 const ToolCalculator = lazy(() => import("./pages/tools/Calculator"));
@@ -59,6 +60,7 @@ function Routes() {
       <Switch>
         <Route path="/" component={Portfolio} />
         <Route path="/getting-started" component={GettingStarted} />
+        <Route path="/field" component={FieldToday} />
         <Route path="/my-work" component={MyWork} />
         <Route path="/agents/tuning" component={AgentTuning} />
         <Route path="/agents" component={Agents} />

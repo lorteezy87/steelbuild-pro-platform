@@ -46,3 +46,14 @@ export function useRefData() {
   }, [q.data]);
   return { ...q, ref: q.data, ...helpers };
 }
+
+/**
+ * A field seat (Team Member access) with nothing to manage or approve: lands on Today instead of the
+ * office portfolio, and gets field shortcuts on the phone bar.
+ */
+export const isFieldUser = (ref: RefData | null | undefined) =>
+  !!ref &&
+  !ref.me.isAdmin &&
+  ref.me.accessType === "team_member" &&
+  !ref.me.managesProjects &&
+  !ref.me.approves;

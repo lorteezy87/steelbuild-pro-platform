@@ -151,7 +151,10 @@ function LogRegister({
   const [assignee, setAssignee] = useState("all");
   const [jobFilter, setJobFilter] = useState("all");
   const [search, setSearch] = useState("");
-  const [creating, setCreating] = useState(false);
+  // ?new=1 (from the field Today screen) opens the new item form straight away.
+  const [creating, setCreating] = useState(
+    () => new URLSearchParams(window.location.search).get("new") === "1"
+  );
   const { ref, today } = useRefData();
   const view = useSavedViews("logs", {
     filters: { category, assignee, jobFilter, search },

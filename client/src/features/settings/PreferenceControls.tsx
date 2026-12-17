@@ -262,6 +262,7 @@ export function PreferenceControls({
   );
   const homeOptions: [string, string][] = [
     ["/", "Portfolio"],
+    ["/field", "Today (field)"],
     ["/my-work", "My Work"],
     ...(choices.data?.dashboards ?? []).map(
       b => [`/dashboards/${b.id}`, `Dashboard · ${b.name}`] as [string, string]

@@ -38,7 +38,7 @@ import {
 } from "@/components/ui/tooltip";
 import { useTheme, type Theme } from "@/contexts/ThemeContext";
 import { fmtAgo, initials } from "@/lib/format";
-import { useRefData } from "@/lib/ref";
+import { isFieldUser, useRefData } from "@/lib/ref";
 import { usePrefs } from "@/lib/prefs";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
@@ -58,6 +58,7 @@ import {
   Gauge,
   SlidersHorizontal,
   HardHat,
+  Sunrise,
   NotebookPen,
   KeyRound,
   LayoutDashboard,
@@ -120,6 +121,11 @@ function useNav(customize = true): { section: string; items: NavItem[] }[] {
       sections.push({
         section: "Operations",
         items: [
+          {
+            href: "/field",
+            label: "Today",
+            icon: <Sunrise className="size-4" />,
+          },
           {
             href: "/",
             label: "Portfolio",
@@ -230,7 +236,8 @@ function useNav(customize = true): { section: string; items: NavItem[] }[] {
           label: "Expenses",
           icon: <Receipt className="size-4" />,
         },
-        ...(full
+        // A foreman with nothing to approve never sees an empty Approvals tab.
+        ...(full && (ref?.me.approves || apCount > 0)
           ? [
               {
                 href: "/approvals",
@@ -436,11 +443,14 @@ function BottomNav({ onMenu }: { onMenu: () => void }) {
   const [path] = useLocation();
   const nav = useNav(false);
   const { prefs } = usePrefs();
+  const { ref } = useRefData();
   const all = nav.flatMap(s => s.items);
   const pick = (
     prefs.home.phoneShortcuts.length
       ? prefs.home.phoneShortcuts
-      : ["/my-work", "/jobs", "/timesheet", "/approvals"]
+      : isFieldUser(ref)
+        ? ["/field", "/jobs", "/timesheet", "/my-work"]
+        : ["/my-work", "/jobs", "/timesheet", "/approvals"]
   )
     .map(h => all.find(i => i.href === h))
     .filter((i): i is NavItem => !!i);

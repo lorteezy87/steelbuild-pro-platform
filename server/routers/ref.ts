@@ -130,6 +130,16 @@ export const refRouter = router({
           Array.from(s.projectWorkspace.keys()).some(id =>
             can(s, "time.approve", id)
           ),
+        /** Approves something (time, expenses or daily reports) on at least one job: shows Approvals. */
+        approves:
+          hasJobModuleAccess(s) &&
+          (s.isAdmin ||
+            Array.from(s.projectWorkspace.keys()).some(
+              id =>
+                can(s, "time.approve", id) ||
+                can(s, "expense.approve", id) ||
+                can(s, "dailyreport.approve", id)
+            )),
         /** May open the manpower look-ahead. */
         plansManpower:
           hasJobModuleAccess(s) &&
