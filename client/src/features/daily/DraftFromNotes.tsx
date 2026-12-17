@@ -5,11 +5,10 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { errMsg } from "@/lib/format";
 import { trpc } from "@/lib/trpc";
-import { shrinkPhoto, type DailyDraft } from "./aiDraft";
+import { shrinkPhoto, type DailyDraft, type DraftPhoto } from "./aiDraft";
 
 const MAX_PHOTOS = 6;
 
-type Photo = { name: string; mimeType: "image/jpeg"; base64: string };
 export type DraftOutcome = {
   checks: string[];
   added: { crew: number; equipment: number; progress: number; skipped: number };
@@ -22,9 +21,17 @@ export type DraftOutcome = {
  */
 export function DraftFromNotes({
   projectId,
+  reportId,
   reportDate,
+  photos,
+  setPhotos,
   onDraft,
 }: {
+  /** The saved report, if any: its attached photos are read too. */
+  reportId: number | null;
+  /** Photos picked here. The form attaches them to the report when it is saved. */
+  photos: DraftPhoto[];
+  setPhotos: (update: (p: DraftPhoto[]) => DraftPhoto[]) => void;
   projectId: number;
   reportDate: string;
   /** Puts the draft into the form and reports what was added. */
@@ -34,7 +41,6 @@ export function DraftFromNotes({
     staleTime: 5 * 60_000,
   });
   const [notes, setNotes] = useState("");
-  const [photos, setPhotos] = useState<Photo[]>([]);
   const [reading, setReading] = useState(false);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<DraftOutcome | null>(null);
@@ -88,9 +94,14 @@ export function DraftFromNotes({
       const picked = Array.from(files)
         .filter(f => f.type.startsWith("image/"))
         .slice(0, room);
-      const next: Photo[] = [];
+      const next: DraftPhoto[] = [];
       for (const file of picked)
-        next.push({ name: file.name, ...(await shrinkPhoto(file)) });
+        next.push({
+          name: file.name,
+          file,
+          operationId: crypto.randomUUID(),
+          ...(await shrinkPhoto(file)),
+        });
       setPhotos(p => [...p, ...next]);
       if (files.length > room)
         setError(`Up to ${MAX_PHOTOS} photos. The rest were left out.`);
@@ -107,6 +118,7 @@ export function DraftFromNotes({
     setOutcome(null);
     start.mutate({
       projectId,
+      reportId,
       reportDate,
       notes,
       photos: photos.map(({ mimeType, base64 }) => ({ mimeType, base64 })),
@@ -117,8 +129,11 @@ export function DraftFromNotes({
     <Panel title="Draft from notes" bodyClassName="p-3 space-y-3">
       <p className="text-xs text-muted-foreground">
         Type or dictate the day: who worked, hours, what got set, delays,
-        safety. The assistant fills the report below. Hours and tons are filled
-        only when your notes give them. Nothing is saved until you press Save.
+        safety. The assistant fills the report below
+        {reportId ? " and also looks at the photos already on this report" : ""}
+        . Hours and tons are filled only when your notes give them. Nothing is
+        saved until you press Save; photos added here are attached to the report
+        then.
       </p>
       <label className="block space-y-1">
         <span className="text-sm font-medium">Today&apos;s notes</span>
@@ -177,7 +192,7 @@ export function DraftFromNotes({
         <Button
           type="button"
           className="min-h-11"
-          disabled={busy || (!notes.trim() && !photos.length)}
+          disabled={busy || (!notes.trim() && !photos.length && !reportId)}
           onClick={draft}
         >
           {busy && !reading ? (
