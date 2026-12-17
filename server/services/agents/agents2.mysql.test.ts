@@ -216,7 +216,12 @@ const ALL = [
         (10,1,1,7,'Beam elevation at grid A',1,'2026-12-19','eor',11,0,NULL,'2026-12-10'),
         (11,2,1,2,'Added moment frames',1,NULL,NULL,NULL,30000,NULL,'2026-11-01'),
         (12,3,1,1,'L6 damaged',1,NULL,NULL,NULL,0,6,'2026-12-18'),
-        (13,4,1,1,'Touch-up paint',1,'2026-12-01',NULL,NULL,0,NULL,'2026-12-01')`
+        (13,4,1,1,'Touch-up paint',1,'2026-12-01',NULL,NULL,0,NULL,'2026-12-01'),
+        (14,1,1,8,'Embed plate size',2,'2026-12-05','eor',11,0,NULL,'2026-11-20')`
+      );
+      // RFI-008 is past due but the engineer has answered it: the ball is back with us, so it is not chased.
+      await pool.query(
+        "INSERT INTO wf_states(id,appId,name,category) VALUES(1,1,'Open','start'),(2,1,'Answered','active')"
       );
       await pool.query(
         "INSERT INTO readiness_records(id,projectId,kind,ref,linkType,linkId) VALUES(1,1,'rfi','RFI-007','log',10)"
@@ -273,7 +278,7 @@ const ALL = [
       ]);
     });
 
-    it("logs: an overdue RFI that gates a sequence is high, and punch lists are not chased", async () => {
+    it("logs: an overdue RFI that gates a sequence is high; answered RFIs and punch lists are not chased", async () => {
       expect(await of("logs")).toEqual([
         "overdue high: RFI-007 past due: Beam elevation at grid A",
       ]);
