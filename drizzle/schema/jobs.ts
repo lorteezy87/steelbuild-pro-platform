@@ -309,6 +309,12 @@ export const deliveries = mysqlTable(
     /** scheduled | shipped | received | received_short | damaged */
     status: varchar("status", { length: 16 }).default("scheduled").notNull(),
     shortageNotes: text("shortageNotes"),
+    /** Receiving count at the gate: pieces counted off the truck, short against the ticket, and damaged. */
+    piecesCounted: int("piecesCounted"),
+    piecesShort: int("piecesShort"),
+    piecesDamaged: int("piecesDamaged"),
+    receivedBy: int("receivedBy"),
+    receivedAt: timestamp("receivedAt"),
     createdBy: int("createdBy"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
