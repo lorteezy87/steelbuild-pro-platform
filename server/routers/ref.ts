@@ -20,6 +20,7 @@ import { db } from "../db";
 import { can } from "../security/access";
 import { financialChecker, hasJobModuleAccess, sec } from "../security/guard";
 import { orgToday } from "../services/calendars";
+import { keepsCerts } from "./safety";
 import { and, sql } from "drizzle-orm";
 import type { TrpcContext } from "../_core/context";
 
@@ -140,6 +141,8 @@ export const refRouter = router({
                 can(s, "expense.approve", id) ||
                 can(s, "dailyreport.approve", id)
             )),
+        /** Records and sees the crew's certification cards (server/routers/safety.ts). */
+        keepsCerts: keepsCerts(s),
         /** May open the manpower look-ahead. */
         plansManpower:
           hasJobModuleAccess(s) &&

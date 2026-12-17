@@ -10,3 +10,4 @@ export * from "./schema/platform";
 export * from "./schema/procore";
 export * from "./schema/connections";
 export * from "./schema/agents";
+export * from "./schema/safety";

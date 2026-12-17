@@ -1,4 +1,5 @@
 import { Loading, PageHeader, TabStrip } from "@/components/ks/Layout";
+import { Certifications } from "@/features/crew/Certifications";
 import { CrewHistory } from "@/features/crew/CrewHistory";
 import { CrewHours } from "@/features/crew/CrewHours";
 import { CrewRoster } from "@/features/crew/CrewRoster";
@@ -15,6 +16,7 @@ const TABS = [
     path: "/crew/lookahead",
   },
   { key: "history", label: "Hours history", path: "/crew/history" },
+  { key: "certs", label: "Certifications", path: "/crew/certs" },
 ] as const;
 
 /**
@@ -25,7 +27,11 @@ export default function Crew({ params }: { params: { tab?: string } }) {
   const [, navigate] = useLocation();
   const { ref } = useRefData();
   const tabs = TABS.filter(t =>
-    t.key === "lookahead" ? ref?.me.plansManpower : ref?.me.entersCrewHours
+    t.key === "lookahead"
+      ? ref?.me.plansManpower
+      : t.key === "certs"
+        ? ref?.me.keepsCerts
+        : ref?.me.entersCrewHours
   );
   const requested = TABS.find(t => t.key === params.tab)?.key ?? "hours";
   const active = tabs.some(t => t.key === requested)
@@ -57,7 +63,9 @@ export default function Crew({ params }: { params: { tab?: string } }) {
               ? "Everyone in the register: hours each day across all jobs, and the total for the week."
               : active === "lookahead"
                 ? "People available from the register against what each job needs, day by day for three weeks."
-                : "Every hour added, changed or removed, with who did it and when."
+                : active === "certs"
+                  ? "Each hand's training cards and when they expire. Expired cards also show at JHA and toolbox talk sign-in."
+                  : "Every hour added, changed or removed, with who did it and when."
         }
         className="border-b-0 pb-3"
       />
@@ -73,6 +81,8 @@ export default function Crew({ params }: { params: { tab?: string } }) {
         <CrewRoster />
       ) : active === "lookahead" ? (
         <ManpowerBoard />
+      ) : active === "certs" ? (
+        <Certifications />
       ) : (
         <CrewHistory />
       )}
