@@ -17,6 +17,7 @@ import { errMsg, fmtDateTime, fmtMoney, fmtNum } from "@/lib/format";
 import { useRefData } from "@/lib/ref";
 import { trpc } from "@/lib/trpc";
 import { LogFields } from "./LogFields";
+import { LogPhotos } from "./LogPhotos";
 import { useLogsInvalidate, type LogDetail, type LogDraft } from "./model";
 
 export function LogItemDrawer({
@@ -396,6 +397,11 @@ function ItemDetails({
               {data.linkedDelivery.ticketNumber ?? "—"}
             </Link>
           )}
+        </Panel>
+      )}
+      {item.projectId != null && (
+        <Panel title="Photos" bodyClassName="p-3">
+          <LogPhotos itemId={item.id} />
         </Panel>
       )}
       <Panel title="Workflow history" bodyClassName="p-3">

@@ -6,6 +6,7 @@ import { validateFormula } from "@shared/formula";
 import {
   customFieldValues,
   deliveries,
+  documentVersions,
   drawingSheets,
   projects,
   tasks,
@@ -55,6 +56,33 @@ import {
   assertStatesInApp,
 } from "./wfProcedures/shared";
 import { bidsProcedures } from "./wfProcedures/bids";
+import {
+  addLogPhoto,
+  listLogPhotos,
+  logPhotoFile,
+  removeLogPhoto,
+} from "../services/logItemPhotos";
+
+/** The job-scoped item, after checking the caller can see it. Photos need a job. */
+async function photoItem(ctx: Parameters<typeof requirePriv>[0], id: number) {
+  const item = await loadItem(id);
+  const app = await getApp(item.appId);
+  await assertItemAccess(ctx, app, item.projectId, "log.view");
+  if (app.scope === "global" || !item.projectId)
+    bad("Photos can only be added to job log items");
+  return { item, app, projectId: item.projectId! };
+}
+
+/** Anyone who can raise or edit log items on the job can add photos, like a comment. */
+async function canAddPhotos(
+  ctx: Parameters<typeof requirePriv>[0],
+  projectId: number
+) {
+  return (
+    (await hasPriv(ctx, "log.create", projectId)) ||
+    (await hasPriv(ctx, "log.edit", projectId))
+  );
+}
 
 export const wfRouter = router({
   app: protectedProcedure
@@ -418,6 +446,74 @@ export const wfRouter = router({
         comment: input.comment ?? null,
         seenStamp: input.stamp,
       });
+    }),
+
+  photos: protectedProcedure
+    .input(z.object({ itemId: zId }))
+    .query(async ({ ctx, input }) => {
+      const { projectId } = await photoItem(ctx, input.itemId);
+      const photos = await listLogPhotos(projectId, input.itemId);
+      const canAdd = await canAddPhotos(ctx, projectId);
+      const canEdit = await hasPriv(ctx, "log.edit", projectId);
+      return {
+        canAdd,
+        photos: photos.map(({ sha256: _sha, ...p }) => ({
+          ...p,
+          canRemove: canEdit || (canAdd && p.uploadedBy === ctx.user.id),
+        })),
+      };
+    }),
+
+  addPhoto: protectedProcedure
+    .input(z.object({ itemId: zId, file: logPhotoFile }))
+    .mutation(async ({ ctx, input }) => {
+      const { item, app, projectId } = await photoItem(ctx, input.itemId);
+      if (!(await canAddPhotos(ctx, projectId)))
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "You need log.create or log.edit on this job to add photos",
+        });
+      const r = await addLogPhoto(ctx.user.id, projectId, item.id, input.file);
+      if (!r.duplicate)
+        await logActivity(ctx, {
+          projectId,
+          entityType: "logItem",
+          entityId: item.id,
+          action: "photo",
+          summary: `Added a photo to ${itemLabel(app, item)}`,
+        });
+      return r;
+    }),
+
+  removePhoto: protectedProcedure
+    .input(z.object({ itemId: zId, documentId: zId }))
+    .mutation(async ({ ctx, input }) => {
+      const { item, app, projectId } = await photoItem(ctx, input.itemId);
+      const canEdit = await hasPriv(ctx, "log.edit", projectId);
+      const d = await db();
+      const [own] = await d
+        .select({ by: documentVersions.uploadedBy })
+        .from(documentVersions)
+        .where(eq(documentVersions.documentId, input.documentId))
+        .limit(1);
+      if (
+        !canEdit &&
+        !(own?.by === ctx.user.id && (await canAddPhotos(ctx, projectId)))
+      )
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message:
+            "Only the person who added it or a log editor can remove a photo",
+        });
+      await removeLogPhoto(projectId, item.id, input.documentId);
+      await logActivity(ctx, {
+        projectId,
+        entityType: "logItem",
+        entityId: item.id,
+        action: "photo.remove",
+        summary: `Removed a photo from ${itemLabel(app, item)}`,
+      });
+      return { ok: true };
     }),
 
   remove: protectedProcedure
