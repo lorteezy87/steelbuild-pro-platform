@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { Fragment, useEffect, useState } from "react";
 import { CardTable } from "@/components/ks/CardTable";
 import { Link, useLocation } from "wouter";
@@ -68,7 +69,7 @@ export default function Deliveries() {
   const update = trpc.deliveries.upsert.useMutation({
     onSuccess: () => {
       refresh();
-      toast.success("Load updated.");
+      toast.success(t("Load updated."));
     },
     onError: e => toast.error(errMsg(e)),
   });
@@ -76,7 +77,7 @@ export default function Deliveries() {
   const undoReceive = trpc.deliveries.undoReceive.useMutation({
     onSuccess: () => {
       refresh();
-      toast.success("Receipt undone. The load is back to not received.");
+      toast.success(t("Receipt undone. The load is back to not received."));
     },
     onError: e => toast.error(errMsg(e)),
   });
@@ -87,7 +88,7 @@ export default function Deliveries() {
       void utils.wf.list.invalidate();
       toast.success(`${result.label} created.`, {
         action: {
-          label: "Open notice",
+          label: t("Open notice"),
           onClick: () => navigate(`/jobs/${projectId}/logs/delay/${result.id}`),
         },
       });
@@ -134,12 +135,14 @@ export default function Deliveries() {
   return (
     <>
       <PageHeader
-        title="Fabricator deliveries"
-        subtitle="Track loads against the erection sequence need dates. Fabrication by others."
+        title={t("Fabricator deliveries")}
+        subtitle={t(
+          "Track loads against the erection sequence need dates. Fabrication by others."
+        )}
         actions={
           can("delivery.edit") && (
             <Button size="sm" onClick={() => setSelected("new")}>
-              <Plus className="size-4" /> New load
+              <Plus className="size-4" /> {t("New load")}
             </Button>
           )
         }
@@ -147,7 +150,7 @@ export default function Deliveries() {
       <div className="space-y-4 p-5">
         {notice && (
           <div className="flex items-center gap-3 border border-[var(--ks-rule)] bg-[var(--ks-paper)] px-3 py-2">
-            Delay notice created.
+            {t("Delay notice created.")}
             <Link
               className="font-medium text-[var(--ks-accent-ink)] underline"
               href={`/jobs/${projectId}/logs/delay/${notice.id}`}
@@ -157,31 +160,31 @@ export default function Deliveries() {
             <button
               className="ml-auto text-xs"
               onClick={() => setNotice(null)}
-              aria-label="Dismiss notice link"
+              aria-label={t("Dismiss notice link")}
             >
-              Dismiss
+              {t("Dismiss")}
             </button>
           </div>
         )}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Kpi
-            label="Loads late"
+            label={t("Loads late")}
             value={loads.filter(d => d.risk === "late").length}
             tone="red"
           />
           <Kpi
-            label="At risk"
+            label={t("At risk")}
             value={loads.filter(d => d.risk === "at_risk").length}
             tone="amber"
           />
           <Kpi
-            label="Received"
+            label={t("Loads received")}
             value={received.length}
-            sub={`${loads.length} loads planned`}
+            sub={t("{n} loads planned", { n: loads.length })}
             tone="green"
           />
           <Kpi
-            label="Tons received / planned"
+            label={t("Tons received / planned")}
             value={`${fmtNum(
               received.reduce((s, d) => s + d.tons, 0),
               1
@@ -189,11 +192,11 @@ export default function Deliveries() {
               loads.reduce((s, d) => s + d.tons, 0),
               1
             )}`}
-            sub="Load tonnage; shortages are noted separately."
+            sub={t("Load tonnage; shortages are noted separately.")}
           />
         </div>
         <Panel
-          title="Load register"
+          title={t("Load register")}
           actions={<span className="num text-xs">{rows.length} loads</span>}
         >
           <div className="flex flex-wrap gap-2 border-b border-[var(--ks-rule)] p-3">
@@ -202,8 +205,8 @@ export default function Deliveries() {
                 value={sequence}
                 onChange={v => setSequence(v ?? "all")}
                 options={[
-                  { value: "all", label: "All sequences" },
-                  { value: "none", label: "Unassigned sequence" },
+                  { value: "all", label: t("All sequences") },
+                  { value: "none", label: t("Unassigned sequence") },
                   ...sequences.map(s => ({
                     value: String(s.id),
                     label: s.name,
@@ -216,17 +219,17 @@ export default function Deliveries() {
                 value={risk}
                 onChange={v => setRisk(v ?? "all")}
                 options={{
-                  all: "All risk",
-                  late: "Late",
-                  at_risk: "At risk",
-                  received: "Received",
+                  all: t("All risk"),
+                  late: t("Late"),
+                  at_risk: t("At risk"),
+                  received: t("Received"),
                   ok: "OK",
                 }}
               />
             </div>
             <Input
-              aria-label="Search loads"
-              placeholder="Load, fabricator, ticket, notes…"
+              aria-label={t("Search loads")}
+              placeholder={t("Load, fabricator, ticket, notes…")}
               className="max-w-xs bg-[var(--ks-paper)]"
               value={search}
               onChange={e => setSearch(e.target.value)}
@@ -241,12 +244,16 @@ export default function Deliveries() {
             <EmptyState
               icon={<Truck className="size-6" />}
               title={
-                loads.length ? "No matching loads." : "No loads scheduled."
+                loads.length
+                  ? t("No matching loads.")
+                  : t("No loads scheduled.")
               }
               body={
                 loads.length
-                  ? "Clear the filters to show all loads."
-                  : "Add the fabricator's loads and tie each one to an erection sequence."
+                  ? t("Clear the filters to show all loads.")
+                  : t(
+                      "Add the fabricator's loads and tie each one to an erection sequence."
+                    )
               }
             />
           ) : (
@@ -275,10 +282,10 @@ export default function Deliveries() {
                         "Risk",
                         "Notes",
                       ].map(h => (
-                        <th key={h}>{h}</th>
+                        <th key={h}>{t(h)}</th>
                       ))}
                     </ViewCells>
-                    <th>Actions</th>
+                    <th>{t("Actions")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -336,9 +343,11 @@ export default function Deliveries() {
                                   : "gray"
                               }
                             >
-                              {DELIVERY_STATUSES[
-                                d.status as keyof typeof DELIVERY_STATUSES
-                              ] ?? d.status}
+                              {t(
+                                DELIVERY_STATUSES[
+                                  d.status as keyof typeof DELIVERY_STATUSES
+                                ] ?? d.status
+                              )}
                             </Pill>
                           </td>
                           <td>
@@ -369,7 +378,7 @@ export default function Deliveries() {
                                     })
                                   }
                                 >
-                                  Mark shipped
+                                  {t("Mark shipped")}
                                 </Button>
                               )}
                             {can("delivery.edit") &&
@@ -380,7 +389,7 @@ export default function Deliveries() {
                                   disabled={update.isPending}
                                   onClick={() => setReceiving(d.id)}
                                 >
-                                  Receive…
+                                  {t("Receive…")}
                                 </Button>
                               )}
                             {can("log.create") &&
@@ -393,7 +402,7 @@ export default function Deliveries() {
                                     delay.mutate({ deliveryId: d.id })
                                   }
                                 >
-                                  Create delay notice
+                                  {t("Create delay notice")}
                                 </Button>
                               )}
                           </div>
@@ -422,7 +431,7 @@ export default function Deliveries() {
               {
                 duration: 10_000,
                 action: {
-                  label: "Undo",
+                  label: t("Undo"),
                   onClick: () => undoReceive.mutate({ id, projectId }),
                 },
               }
@@ -448,7 +457,7 @@ export default function Deliveries() {
         !query.isLoading &&
         !query.error &&
         !loads.some(d => d.id === routeLoad) && (
-          <ErrorState error={{ message: "Load not found on this job." }} />
+          <ErrorState error={{ message: t("Load not found on this job.") }} />
         )}
     </>
   );

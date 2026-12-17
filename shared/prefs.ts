@@ -102,6 +102,8 @@ const formats = z.object({
   length: z.enum(["ftin", "ft", "mm"]),
   /** full = $1,250,000; k = $1,250K */
   money: z.enum(["full", "k"]),
+  /** Screen language. Spanish covers the field screens (Today, daily report, safety, receiving, offline). */
+  language: z.enum(["en", "es"]),
 });
 
 const notifications = z.object({
@@ -189,6 +191,7 @@ export const DEFAULT_PREFS: Prefs = {
     weight: "tons",
     length: "ftin",
     money: "full",
+    language: "en",
   },
   notifications: {
     events: {},

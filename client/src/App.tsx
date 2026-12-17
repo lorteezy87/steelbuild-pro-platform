@@ -7,6 +7,7 @@ import { AccessBlocked, SignIn } from "@/components/shell/SignIn";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { PrefsProvider } from "@/lib/prefs";
+import { LangScope } from "@/lib/i18n";
 import { PreferencesRuntime } from "@/features/settings/Runtime";
 import { trpc } from "@/lib/trpc";
 import NotFound from "@/pages/NotFound";
@@ -147,9 +148,11 @@ function Gate() {
   return (
     <PrefsProvider userId={user.id}>
       <PreferencesRuntime />
-      <AppShell>
-        <Routes />
-      </AppShell>
+      <LangScope>
+        <AppShell>
+          <Routes />
+        </AppShell>
+      </LangScope>
     </PrefsProvider>
   );
 }

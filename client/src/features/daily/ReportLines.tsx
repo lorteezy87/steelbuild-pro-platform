@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,10 +40,10 @@ function Remove({ onClick }: { onClick: () => void }) {
       variant="ghost"
       className="size-7 max-md:w-full max-md:justify-start max-md:gap-2 max-md:px-0 max-md:text-[var(--ks-red-strong)]"
       onClick={onClick}
-      aria-label="Remove line"
+      aria-label={t("Remove line")}
     >
       <X className="size-3.5" />
-      <span className="md:hidden">Remove</span>
+      <span className="md:hidden">{t("Remove")}</span>
     </Button>
   );
 }
@@ -81,7 +82,7 @@ export function ReportLines({
   return (
     <div className="space-y-4">
       <Panel
-        title="Crew · straight time / overtime"
+        title={t("Crew · straight time / overtime")}
         actions={
           editable && (
             <Button
@@ -101,7 +102,7 @@ export function ReportLines({
               }
             >
               <Plus className="size-3.5" />
-              Crew line
+              {t("Crew line")}
             </Button>
           )
         }
@@ -110,11 +111,11 @@ export function ReportLines({
           <CardTable className="md:min-w-[660px]">
             <thead>
               <tr>
-                <th>Person</th>
-                <th>Craft / role</th>
-                <th>ST hours</th>
-                <th>OT hours</th>
-                <th>Task / sequence</th>
+                <th>{t("Person")}</th>
+                <th>{t("Craft / role")}</th>
+                <th>{t("ST hours")}</th>
+                <th>{t("OT hours")}</th>
+                <th>{t("Task / sequence")}</th>
                 {editable && <th />}
               </tr>
             </thead>
@@ -189,7 +190,7 @@ export function ReportLines({
               {!crew.length && (
                 <tr>
                   <td colSpan={6} className="text-muted-foreground">
-                    No crew lines. Add each person's ST and OT hours.
+                    {t("No crew lines. Add each person's ST and OT hours.")}
                   </td>
                 </tr>
               )}
@@ -198,7 +199,7 @@ export function ReportLines({
         </fieldset>
       </Panel>
       <Panel
-        title="Equipment · operating / standby"
+        title={t("Equipment · operating / standby")}
         actions={
           editable && (
             <Button
@@ -212,7 +213,7 @@ export function ReportLines({
               }
             >
               <Plus className="size-3.5" />
-              Equipment line
+              {t("Equipment line")}
             </Button>
           )
         }
@@ -221,9 +222,9 @@ export function ReportLines({
           <CardTable>
             <thead>
               <tr>
-                <th>Equipment</th>
-                <th>Operating hours</th>
-                <th>Standby hours</th>
+                <th>{t("Equipment")}</th>
+                <th>{t("Operating hours")}</th>
+                <th>{t("Standby hours")}</th>
                 {editable && <th />}
               </tr>
             </thead>
@@ -274,7 +275,7 @@ export function ReportLines({
               {!equipment.length && (
                 <tr>
                   <td colSpan={4} className="text-muted-foreground">
-                    No equipment lines.
+                    {t("No equipment lines.")}
                   </td>
                 </tr>
               )}
@@ -282,12 +283,13 @@ export function ReportLines({
           </CardTable>
         </fieldset>
         <p className="border-t border-[var(--ks-rule)] px-3 py-2 text-xs text-muted-foreground">
-          Equipment cost is posted at approval. Equipment-to-task allocation is
-          not supported on daily reports.
+          {t(
+            "Equipment cost is posted at approval. Equipment-to-task allocation is not supported on daily reports."
+          )}
         </p>
       </Panel>
       <Panel
-        title="Erection progress"
+        title={t("Erection progress")}
         actions={
           editable && (
             <Button
@@ -301,7 +303,7 @@ export function ReportLines({
               }
             >
               <Plus className="size-3.5" />
-              Progress line
+              {t("Progress line")}
             </Button>
           )
         }
@@ -310,11 +312,11 @@ export function ReportLines({
           <CardTable className="md:min-w-[660px]">
             <thead>
               <tr>
-                <th>Sequence</th>
-                <th>Pieces set</th>
-                <th>Tons erected</th>
-                <th>% complete*</th>
-                <th>Field note</th>
+                <th>{t("Sequence")}</th>
+                <th>{t("Pieces set")}</th>
+                <th>{t("Tons erected")}</th>
+                <th>{t("% complete*")}</th>
+                <th>{t("Field note")}</th>
                 {editable && <th />}
               </tr>
             </thead>
@@ -401,8 +403,9 @@ export function ReportLines({
               {!progress.length && (
                 <tr>
                   <td colSpan={6} className="text-muted-foreground">
-                    No progress recorded. Add the tons and pieces erected by
-                    sequence.
+                    {t(
+                      "No progress recorded. Add the tons and pieces erected by sequence."
+                    )}
                   </td>
                 </tr>
               )}

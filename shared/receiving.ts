@@ -20,13 +20,21 @@ export function receivedStatus(
 }
 
 /** One line for the log and the delivery issue: "38 of 40 counted, 2 short, 1 damaged". */
-export function receiptSummary(c: ReceiptCount) {
+type Tr = (text: string, vars: Record<string, number>) => string;
+const fill: Tr = (text, vars) =>
+  text.replace(/\{(\w+)\}/g, (m, k: string) => String(vars[k] ?? m));
+
+/** "12 of 14 counted, 2 short". The screens pass their translator; the English text is the lookup key. */
+export function receiptSummary(c: ReceiptCount, tr: Tr = fill) {
   const parts = [
     c.piecesExpected > 0
-      ? `${c.piecesCounted} of ${c.piecesExpected} counted`
-      : `${c.piecesCounted} counted`,
+      ? tr("{counted} of {expected} counted", {
+          counted: c.piecesCounted,
+          expected: c.piecesExpected,
+        })
+      : tr("{counted} counted", { counted: c.piecesCounted }),
   ];
-  if (c.piecesShort) parts.push(`${c.piecesShort} short`);
-  if (c.piecesDamaged) parts.push(`${c.piecesDamaged} damaged`);
+  if (c.piecesShort) parts.push(tr("{n} short", { n: c.piecesShort }));
+  if (c.piecesDamaged) parts.push(tr("{n} damaged", { n: c.piecesDamaged }));
   return parts.join(", ");
 }

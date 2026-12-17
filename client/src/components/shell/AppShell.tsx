@@ -1,4 +1,5 @@
 import { PlanBanner } from "./PlanBanner";
+import { useT } from "@/lib/i18n";
 import { SetupWelcome } from "@/features/onboarding/SetupWelcome";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -366,6 +367,7 @@ function Rail({ onNavigate }: { onNavigate?: () => void }) {
   const [path] = useLocation();
   const nav = useNav();
   const { ref } = useRefData();
+  const t = useT();
   return (
     <nav className="flex h-full w-[248px] flex-col bg-[var(--ks-graphite)] text-sidebar-foreground">
       <div className="px-4 pb-4 pt-3">
@@ -389,7 +391,7 @@ function Rail({ onNavigate }: { onNavigate?: () => void }) {
         {nav.map(sec => (
           <div key={sec.section} className="mt-5 first:mt-1">
             <div className="px-2.5 pb-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-[var(--ks-sidebar-muted)]">
-              {sec.section}
+              {t(sec.section)}
             </div>
             {sec.items.map(it => {
               const active = isActive(it, path);
@@ -418,8 +420,8 @@ function Rail({ onNavigate }: { onNavigate?: () => void }) {
                   >
                     {it.icon}
                   </span>
-                  <span className="min-w-0 truncate" title={it.label}>
-                    {it.label}
+                  <span className="min-w-0 truncate" title={t(it.label)}>
+                    {t(it.label)}
                   </span>
                   {it.badge ? (
                     <span className="num ml-auto min-w-5 rounded-full bg-[var(--ks-brand)] px-1.5 text-center text-xs font-semibold leading-[18px] text-[var(--ks-graphite)]">
@@ -448,6 +450,7 @@ const isActive = (it: NavItem, path: string) =>
 function BottomNav({ onMenu }: { onMenu: () => void }) {
   const [path] = useLocation();
   const nav = useNav(false);
+  const t = useT();
   const { prefs } = usePrefs();
   const { ref } = useRefData();
   const all = nav.flatMap(s => s.items);
@@ -486,7 +489,7 @@ function BottomNav({ onMenu }: { onMenu: () => void }) {
               <span className="absolute inset-x-5 top-0 h-[2px] rounded-full bg-[var(--ks-accent-ink)]" />
             )}
             <span className="[&_svg]:size-5">{it.icon}</span>
-            {it.label}
+            {t(it.label)}
             {it.badge ? (
               <span className="num absolute right-[22%] top-1.5 min-w-4 rounded-full bg-[var(--ks-red-fill)] px-1 text-center text-xs leading-4 text-white">
                 {it.badge}
@@ -501,7 +504,7 @@ function BottomNav({ onMenu }: { onMenu: () => void }) {
         className="flex min-h-12 flex-col items-center justify-center gap-0.5 text-xs font-medium text-[var(--ks-muted)]"
       >
         <Menu className="size-5" />
-        Menu
+        {t("Menu")}
       </button>
     </nav>
   );

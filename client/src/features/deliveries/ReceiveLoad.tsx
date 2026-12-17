@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Camera, X } from "lucide-react";
@@ -77,9 +78,11 @@ export function ReceiveLoad({
   const problem = status !== "received";
   const receive = trpc.deliveries.receive.useMutation();
   const submit = async () => {
-    if (!receivedDate) return toast.error("Enter the date received.");
+    if (!receivedDate) return toast.error(t("Enter the date received."));
     if (damaged > counted)
-      return toast.error("Damaged pieces cannot be more than pieces counted.");
+      return toast.error(
+        t("Damaged pieces cannot be more than pieces counted.")
+      );
     setSending(true);
     try {
       let ticketPhoto;
@@ -116,19 +119,19 @@ export function ReceiveLoad({
     <RecordDrawer
       open
       onOpenChange={open => !open && onClose()}
-      eyebrow="Receive load"
+      eyebrow={t("Receive load")}
       title={`Load ${load.loadNumber}`}
       footer={
         <div className="flex items-center justify-end gap-2">
           <Button variant="outline" onClick={onClose} disabled={sending}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button onClick={() => void submit()} disabled={sending}>
             {sending
-              ? "Receiving…"
+              ? t("Receiving…")
               : problem
-                ? "Receive with exceptions"
-                : "Receive load"}
+                ? t("Receive with exceptions")
+                : t("Receive load")}
           </Button>
         </div>
       }
@@ -136,12 +139,12 @@ export function ReceiveLoad({
       <div className="space-y-4">
         <p className="text-xs text-muted-foreground">
           {load.sequence ? `${load.sequence.name} · ` : ""}
-          {load.fabricatorName ?? "Fabricator not set"} · Ticket says{" "}
-          <strong>{expected}</strong> pieces
+          {load.fabricatorName ?? t("Fabricator not set")} ·{" "}
+          {t("Ticket says {n} pieces", { n: expected })}
           {load.tons ? `, ${load.tons} t` : ""}.
         </p>
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Pieces counted off the truck">
+          <Field label={t("Pieces counted off the truck")}>
             <NumberInput
               min={0}
               step={1}
@@ -149,7 +152,7 @@ export function ReceiveLoad({
               onChange={v => setCounted(Math.max(0, Math.round(v ?? 0)))}
             />
           </Field>
-          <Field label="Short">
+          <Field label={t("Short")}>
             <NumberInput
               min={0}
               step={1}
@@ -160,7 +163,7 @@ export function ReceiveLoad({
               }}
             />
           </Field>
-          <Field label="Damaged">
+          <Field label={t("Damaged")}>
             <NumberInput
               min={0}
               step={1}
@@ -173,16 +176,18 @@ export function ReceiveLoad({
           role="status"
           className={`border px-3 py-2 text-xs ${problem ? "border-[color-mix(in_srgb,var(--ks-red)_35%,var(--ks-rule))] bg-[var(--ks-red-soft)]" : "border-[var(--ks-rule)] bg-[var(--ks-bone)]"}`}
         >
-          {receiptSummary(count)}.{" "}
+          {receiptSummary(count, t)}.{" "}
           {problem
-            ? `The load will show as ${status === "damaged" ? "Damaged" : "Received Short"}.`
-            : "The load will show as Received."}
+            ? status === "damaged"
+              ? t("The load will show as Damaged.")
+              : t("The load will show as Received Short.")
+            : t("The load will show as Received.")}
         </p>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Date received">
+          <Field label={t("Date received")}>
             <DateInput value={receivedDate} onChange={setReceivedDate} />
           </Field>
-          <Field label="Delivery ticket #">
+          <Field label={t("Delivery ticket #")}>
             <Input
               value={ticketNumber}
               maxLength={64}
@@ -190,20 +195,20 @@ export function ReceiveLoad({
             />
           </Field>
         </div>
-        <Field label="Ticket photo">
+        <Field label={t("Ticket photo")}>
           <div className="flex flex-wrap items-center gap-2">
             {photo ? (
               <div className="relative">
                 <img
                   src={photo.url}
-                  alt="Delivery ticket"
+                  alt={t("Delivery ticket")}
                   className="h-24 w-32 border border-[var(--ks-rule)] object-cover"
                 />
                 <Button
                   size="icon"
                   variant="secondary"
                   className="absolute top-1 right-1 size-9"
-                  aria-label="Remove ticket photo"
+                  aria-label={t("Remove ticket photo")}
                   onClick={() => setPhoto(null)}
                 >
                   <X className="size-4" />
@@ -214,7 +219,7 @@ export function ReceiveLoad({
                 <Button asChild size="sm" variant="outline">
                   <label htmlFor="ticket-photo" className="cursor-pointer">
                     <Camera className="size-4" />
-                    Photograph ticket
+                    {t("Photograph ticket")}
                   </label>
                 </Button>
                 <input
@@ -235,7 +240,7 @@ export function ReceiveLoad({
         </Field>
         {problem && (
           <>
-            <Field label="Piece marks short or damaged">
+            <Field label={t("Piece marks short or damaged")}>
               <Input
                 value={pieceMarks}
                 maxLength={500}
@@ -251,17 +256,19 @@ export function ReceiveLoad({
                 onChange={e => setOpenIssue(e.target.checked)}
               />
               <span>
-                Open a Delivery Issue for the fabricator with this count
+                {t("Open a Delivery Issue for the fabricator with this count")}
               </span>
             </label>
           </>
         )}
-        <Field label="Notes">
+        <Field label={t("Notes")}>
           <Textarea
             rows={3}
             value={notes}
             maxLength={5000}
-            placeholder="Where it was set down, who signed, what was damaged"
+            placeholder={t(
+              "Where it was set down, who signed, what was damaged"
+            )}
             onChange={e => setNotes(e.target.value)}
           />
         </Field>
