@@ -154,6 +154,49 @@ export function projectPercent(
   );
 }
 
+/** What planned progress needs of a task: the same weights as projectPercent, plus the planned window. */
+export type PlanTask = Pick<
+  HealthTask,
+  "kind" | "durationDays" | "effortHours" | "plannedTons" | "plannedPieces"
+> & { plannedStart: string | null; plannedFinish: string | null };
+
+/**
+ * Where the job should be today, weighted exactly like projectPercent: planned tons (or pieces) of the
+ * sequences under the Tonnage / Pieces methods, otherwise work days (or effort hours). Each task counts
+ * the share of its planned window that has passed. The job's one "planned %" (portfolio, overview, PV).
+ */
+export function plannedPercent(
+  work: PlanTask[],
+  method: ProgressMethod,
+  today: string,
+  cal: WorkCalendar
+): number {
+  if (!work.length) return 0;
+  const passed = (t: PlanTask) =>
+    plannedFraction(t.plannedStart, t.plannedFinish, today, cal);
+  if (method === "tonnage" || method === "pieces") {
+    const seqs = work.filter(t => t.kind === "sequence");
+    const qty = (t: PlanTask) =>
+      method === "tonnage" ? t.plannedTons : t.plannedPieces;
+    const total = seqs.reduce((s, t) => s + qty(t), 0);
+    if (total > 0)
+      return clampPct(
+        (seqs.reduce((s, t) => s + qty(t) * passed(t), 0) / total) * 100
+      );
+  }
+  const weight = (t: PlanTask) =>
+    method === "effort" && t.effortHours > 0
+      ? t.effortHours
+      : t.kind === "milestone"
+        ? 0
+        : Math.max(1, t.durationDays);
+  const total = work.reduce((s, t) => s + weight(t), 0);
+  if (total <= 0) return 0;
+  return clampPct(
+    (work.reduce((s, t) => s + weight(t) * passed(t), 0) / total) * 100
+  );
+}
+
 export type ProjectHealthInput = {
   active: boolean;
   today: string;
@@ -175,6 +218,11 @@ export type ProjectHealthOutput = {
 
 /** Cost-to-date ÷ % complete, only once it is meaningful (≥ 20% complete, cost recorded); otherwise null. */
 export const STRAIGHT_LINE_MIN_PCT = 20;
+/**
+ * A CPI above this is almost never real on a steel job: it usually means costs are missing (material, fabricator or
+ * sub invoices, time not posted) or progress is overstated. Shown as a data warning, not as good news.
+ */
+export const CPI_SUSPECT_ABOVE = 1.5;
 export function straightLineCost(
   actualCost: number,
   percentComplete: number
@@ -185,6 +233,21 @@ export function straightLineCost(
     Number.isFinite(actualCost)
     ? actualCost / (percentComplete / 100)
     : null;
+}
+
+/**
+ * The job's one final-cost number (projected final cost = EAC everywhere): the budget, raised to cost to date if
+ * that is higher, or to the straight line once the job is 20% complete and trending over. Never an underrun.
+ * No budget → null.
+ */
+export function finalCostEstimate(
+  budget: number,
+  actualCost: number,
+  percentComplete: number
+): number | null {
+  if (!(budget > 0)) return null;
+  const extrapolated = straightLineCost(actualCost, percentComplete);
+  return Math.max(budget, actualCost, extrapolated ?? 0);
 }
 
 export function projectHealth(
@@ -201,9 +264,11 @@ export function projectHealth(
   // Estimate at completion. A straight line from cost-to-date is unreliable early (little cost booked, front-loaded
   // schedule progress) and can show a near-zero final cost; it is used only from 20% complete with real cost, and
   // never to project an underrun: EAC = max(budget, actual, straight line). No budget → no estimate (null).
-  const extrapolated = straightLineCost(p.actualCost, p.percentComplete);
-  const projectedCost =
-    p.budget > 0 ? Math.max(p.budget, p.actualCost, extrapolated ?? 0) : null;
+  const projectedCost = finalCostEstimate(
+    p.budget,
+    p.actualCost,
+    p.percentComplete
+  );
 
   if (!p.active) {
     return {
@@ -279,6 +344,8 @@ export type EvaResult = {
   eac: number;
   vac: number;
   plannedPercent: number;
+  /** CPI above CPI_SUSPECT_ABOVE: treat the cost data as incomplete, not as an underrun. */
+  cpiSuspect: boolean;
 };
 
 export function plannedFraction(
@@ -302,7 +369,9 @@ export function earnedValue(
   percentComplete: number,
   actualCost: number,
   today: string,
-  cal: WorkCalendar
+  cal: WorkCalendar,
+  /** The job's planned % (plannedPercent). Without it, PV is weighted by the EVA tasks' budget or duration. */
+  planned?: number
 ): EvaResult {
   const sumBudget = tasks.reduce((s, t) => s + (t.budgetCost || 0), 0);
   const bac = budget > 0 ? budget : sumBudget;
@@ -314,23 +383,26 @@ export function earnedValue(
         : Math.max(1, t.durationDays);
   const totalW = tasks.reduce((s, t) => s + weight(t), 0);
   const plannedPercent =
-    totalW > 0
-      ? (tasks.reduce(
-          (s, t) =>
-            s +
-            weight(t) *
-              plannedFraction(t.plannedStart, t.plannedFinish, today, cal),
-          0
-        ) /
-          totalW) *
-        100
-      : 0;
+    planned != null
+      ? planned
+      : totalW > 0
+        ? (tasks.reduce(
+            (s, t) =>
+              s +
+              weight(t) *
+                plannedFraction(t.plannedStart, t.plannedFinish, today, cal),
+            0
+          ) /
+            totalW) *
+          100
+        : 0;
   const pv = (bac * plannedPercent) / 100;
   const ev = (bac * percentComplete) / 100;
   const ac = actualCost;
   const cpi = ac > 0 ? ev / ac : null;
   const spi = pv > 0 ? ev / pv : null;
-  const eac = cpi && cpi > 0 ? bac / cpi : bac;
+  // Same number as the projected final cost: a CPI built on missing costs must not shrink the forecast.
+  const eac = finalCostEstimate(bac, ac, percentComplete) ?? bac;
   return {
     bac,
     pv,
@@ -343,5 +415,6 @@ export function earnedValue(
     eac,
     vac: bac - eac,
     plannedPercent,
+    cpiSuspect: cpi != null && cpi > CPI_SUSPECT_ABOVE,
   };
 }

@@ -3,9 +3,11 @@ import { z } from "zod";
 import { deliveryRisk } from "@shared/delivery";
 import { rankAttention } from "@shared/attention";
 import { inDashboardRange } from "@shared/dashboardWidgets";
-import { plannedFraction } from "../engine/projection";
+import type { ProgressMethod } from "../engine/projection";
+import { jobPlannedPercent } from "../services/recompute";
 import { addCalendarDays, parseDay } from "../engine/calendar";
 import {
+  baselines,
   companies,
   dailyReportProgress,
   dailyReports,
@@ -52,11 +54,39 @@ export async function tonsCurve(
       )
     );
   const projRows = await d
-    .select({ id: projects.id, calendarId: projects.calendarId })
+    .select({
+      id: projects.id,
+      calendarId: projects.calendarId,
+      activeBaselineId: projects.activeBaselineId,
+    })
     .from(projects)
     .where(inArray(projects.id, projectIds));
+  // The plan line is the active baseline (as in the job's planned %), else the current schedule.
+  const baselineIds = projRows
+    .map(p => p.activeBaselineId)
+    .filter((x): x is number => x != null);
+  const frozen = new Map<
+    number,
+    { startDate: string | null; finishDate: string | null; plannedTons: number }
+  >();
+  if (baselineIds.length)
+    for (const b of await d
+      .select({ projectId: baselines.projectId, taskData: baselines.taskData })
+      .from(baselines)
+      .where(inArray(baselines.id, baselineIds)))
+      if (projectIds.includes(b.projectId))
+        for (const t of b.taskData) frozen.set(t.taskId, t);
   const planned = new Map<string, number>();
-  for (const s of seqs) {
+  for (const seq of seqs) {
+    const b = frozen.get(seq.id);
+    const s = b
+      ? {
+          ...seq,
+          startDate: b.startDate,
+          finishDate: b.finishDate,
+          plannedTons: b.plannedTons ?? seq.plannedTons,
+        }
+      : seq;
     if (!s.startDate || !s.finishDate || s.plannedTons <= 0) continue;
     const cal = await getCalendar(
       projRows.find(p => p.id === s.projectId)?.calendarId
@@ -197,7 +227,6 @@ export const dashboardRouter = router({
             .groupBy(tasks.projectId)
         : [];
 
-      // Current-plan target at today, weighted by the job's progress method.
       const planTasks = activeIds.length
         ? await d
             .select()
@@ -209,50 +238,36 @@ export const dashboardRouter = router({
               )
             )
         : [];
+      // The same planned % the job overview shows: active baseline dates, weighted by the job's progress method.
+      const activeBaselineIds = active
+        .map(p => p.activeBaselineId)
+        .filter((x): x is number => x != null);
+      const baselineRows = activeBaselineIds.length
+        ? await d
+            .select({
+              id: baselines.id,
+              projectId: baselines.projectId,
+              taskData: baselines.taskData,
+            })
+            .from(baselines)
+            .where(inArray(baselines.id, activeBaselineIds))
+        : [];
       const plannedProgress = new Map<number, number>();
       for (const p of active) {
-        const cal = await getCalendar(p.calendarId);
-        const rows = planTasks.filter(t => t.projectId === p.id);
-        const quantityTotal = rows.reduce(
-          (sum, t) =>
-            sum +
-            (t.kind === "sequence"
-              ? p.progressMethod === "pieces"
-                ? t.plannedPieces
-                : t.plannedTons
-              : 0),
-          0
+        const baseline = baselineRows.find(
+          b => b.id === p.activeBaselineId && b.projectId === p.id
         );
-        const weight = (t: (typeof rows)[number]) =>
-          p.progressMethod === "tonnage" && quantityTotal > 0
-            ? t.kind === "sequence"
-              ? t.plannedTons
-              : 0
-            : p.progressMethod === "pieces" && quantityTotal > 0
-              ? t.kind === "sequence"
-                ? t.plannedPieces
-                : 0
-              : t.kind === "milestone"
-                ? 0
-                : p.progressMethod === "effort" && t.effortHours > 0
-                  ? t.effortHours
-                  : Math.max(1, t.durationDays);
-        const total = rows.reduce((sum, t) => sum + weight(t), 0);
         plannedProgress.set(
           p.id,
-          total > 0
-            ? round2(
-                (100 *
-                  rows.reduce(
-                    (sum, t) =>
-                      sum +
-                      weight(t) *
-                        plannedFraction(t.startDate, t.finishDate, today, cal),
-                    0
-                  )) /
-                  total
-              )
-            : 0
+          round2(
+            jobPlannedPercent(
+              planTasks.filter(t => t.projectId === p.id),
+              (p.progressMethod || "tonnage") as ProgressMethod,
+              baseline,
+              today,
+              await getCalendar(p.calendarId)
+            )
+          )
         );
       }
 
