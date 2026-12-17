@@ -12,6 +12,7 @@ import { errMsg } from "@/lib/format";
 import { trpc } from "@/lib/trpc";
 import {
   SHEET_ACTIONS,
+  isReleaseAction,
   issuedRev,
   pendingRev,
   sheetActions,
@@ -146,32 +147,36 @@ export function BulkBar({
             </div>
           )}
         </div>
-        <Button
-          size="sm"
-          disabled={unavailable || !drafts.length}
-          onClick={() =>
-            revisions.mutate({
-              projectId: reg.projectId,
-              items: drafts,
-              step: "signoff",
-            })
-          }
-        >
-          Sign off {drafts.length} revisions
-        </Button>
-        <Button
-          size="sm"
-          disabled={unavailable || !checked.length}
-          onClick={() =>
-            revisions.mutate({
-              projectId: reg.projectId,
-              items: checked,
-              step: "issue",
-            })
-          }
-        >
-          Issue {checked.length} revisions
-        </Button>
+        {reg.canRelease && (
+          <>
+            <Button
+              size="sm"
+              disabled={unavailable || !drafts.length}
+              onClick={() =>
+                revisions.mutate({
+                  projectId: reg.projectId,
+                  items: drafts,
+                  step: "signoff",
+                })
+              }
+            >
+              Sign off {drafts.length} revisions
+            </Button>
+            <Button
+              size="sm"
+              disabled={unavailable || !checked.length}
+              onClick={() =>
+                revisions.mutate({
+                  projectId: reg.projectId,
+                  items: checked,
+                  step: "issue",
+                })
+              }
+            >
+              Issue {checked.length} revisions
+            </Button>
+          </>
+        )}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button size="sm" disabled={unavailable}>
@@ -182,22 +187,24 @@ export function BulkBar({
             align="end"
             className="min-w-[250px] border-[var(--ks-rule)] bg-[var(--ks-paper)] text-[var(--ks-ink)]"
           >
-            {(Object.keys(SHEET_ACTIONS) as SheetAction[]).map(a => (
-              <DropdownMenuItem
-                key={a}
-                disabled={!countFor(a)}
-                onSelect={() =>
-                  a === "hold"
-                    ? setDialog({ kind: "hold", sheets: [...sheets] })
-                    : runAction(a)
-                }
-              >
-                <span>{SHEET_ACTIONS[a]}</span>
-                <span className="num ml-auto pl-4 text-muted-foreground">
-                  {countFor(a)}
-                </span>
-              </DropdownMenuItem>
-            ))}
+            {(Object.keys(SHEET_ACTIONS) as SheetAction[])
+              .filter(a => reg.canRelease || !isReleaseAction(a))
+              .map(a => (
+                <DropdownMenuItem
+                  key={a}
+                  disabled={!countFor(a)}
+                  onSelect={() =>
+                    a === "hold"
+                      ? setDialog({ kind: "hold", sheets: [...sheets] })
+                      : runAction(a)
+                  }
+                >
+                  <span>{SHEET_ACTIONS[a]}</span>
+                  <span className="num ml-auto pl-4 text-muted-foreground">
+                    {countFor(a)}
+                  </span>
+                </DropdownMenuItem>
+              ))}
           </DropdownMenuContent>
         </DropdownMenu>
         <Button
@@ -207,13 +214,15 @@ export function BulkBar({
         >
           Edit fields…
         </Button>
-        <Button
-          size="sm"
-          disabled={unavailable || !canDelete}
-          onClick={() => setDialog({ kind: "delete", sheets: [...sheets] })}
-        >
-          Delete…
-        </Button>
+        {reg.canRelease && (
+          <Button
+            size="sm"
+            disabled={unavailable || !canDelete}
+            onClick={() => setDialog({ kind: "delete", sheets: [...sheets] })}
+          >
+            Delete…
+          </Button>
+        )}
         <Button
           size="sm"
           variant="outline"

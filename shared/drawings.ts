@@ -164,6 +164,18 @@ export const SHEET_ACTIONS = {
 } as const;
 export type SheetAction = keyof typeof SHEET_ACTIONS;
 
+/**
+ * Sheet actions that put a drawing in front of the crew as the one to build from. They need the office privilege
+ * drawing.release, as do signing off and issuing revisions and deleting sheets. The field keeps document.upload:
+ * start a revision, mark up, submit, and place a hold.
+ */
+export const RELEASE_SHEET_ACTIONS: readonly SheetAction[] = [
+  "approve",
+  "release",
+];
+export const isReleaseAction = (a: SheetAction) =>
+  RELEASE_SHEET_ACTIONS.includes(a);
+
 const BIC_FOR: Record<SheetStatus, BallInCourt> = {
   DET: "Detailer",
   REV: "GC",

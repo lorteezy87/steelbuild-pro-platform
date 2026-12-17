@@ -25,6 +25,8 @@ export const PROJECT_PRIVILEGES = {
   "time.approve": "Approve time entries",
   "expense.approve": "Approve expenses",
   "document.upload": "Upload documents & revisions",
+  "drawing.release":
+    "Sign off & issue drawing revisions, mark sheets approved, release holds, delete sheets",
   "comment.create": "Comment",
 } as const;
 
