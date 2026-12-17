@@ -7,7 +7,20 @@ import {
   mayUseAssistant,
   monthSpend,
 } from "../services/assistant/chat";
-import { getChat, startChat } from "../services/assistant/chatJobs";
+import {
+  getChat,
+  getJob,
+  startChat,
+  startJob,
+} from "../services/assistant/chatJobs";
+import {
+  draftDailyReport,
+  MAX_DRAFT_PHOTO_BYTES,
+  MAX_DRAFT_PHOTOS,
+  type DailyDraft,
+} from "../services/assistant/dailyDraft";
+import { requireJobModule } from "../security/guard";
+import { zDay } from "./_util";
 import { AssistantError } from "../services/assistant/claude";
 import {
   assistantConfig,
@@ -106,6 +119,55 @@ export const assistantRouter = router({
   chatGet: assistantProcedure
     .input(z.object({ id: z.string().uuid() }))
     .query(({ ctx, input }) => getChat(ctx, input.id)),
+
+  /**
+   * Daily report draft: the foreman's notes and photos become a suggested fill for the report form. Runs in
+   * the background like chat; nothing is saved until the foreman saves the form.
+   */
+  dailyDraft: router({
+    start: assistantProcedure
+      .input(
+        z.object({
+          projectId: zId,
+          reportDate: zDay,
+          notes: z.string().max(12000),
+          photos: z
+            .array(
+              z.object({
+                mimeType: z.enum(["image/jpeg", "image/png", "image/webp"]),
+                base64: z
+                  .string()
+                  .min(1)
+                  .max(Math.ceil(MAX_DRAFT_PHOTO_BYTES / 3) * 4)
+                  .regex(/^[A-Za-z0-9+/]+=*$/),
+              })
+            )
+            .max(MAX_DRAFT_PHOTOS)
+            .default([]),
+        })
+      )
+      .mutation(async ({ ctx, input }) => {
+        // Refuse at once for a job the person cannot report on, or when the month's stop is reached.
+        await requireJobModule(ctx, input.projectId, "dailyreport.create");
+        await assertBudget(withCompanyBudget(assistantConfig())).catch(asTrpc);
+        if (!input.notes.trim() && !input.photos.length)
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Type or dictate the day's notes first.",
+          });
+        return startJob(
+          ctx,
+          "dailyDraft",
+          () => draftDailyReport(ctx, input),
+          "A draft is already being written. Wait for it, then try again."
+        );
+      }),
+    get: assistantProcedure
+      .input(z.object({ id: z.string().uuid() }))
+      .query(({ ctx, input }) =>
+        getJob<DailyDraft>(ctx, "dailyDraft", input.id)
+      ),
+  }),
 
   /** Drawing review (F16): read sheets, flag conflicts, draft RFIs into the log in Draft for the PM to review. */
   review: router({
