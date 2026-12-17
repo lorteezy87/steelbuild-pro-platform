@@ -148,7 +148,9 @@ try {
   await page.getByRole("button", { name: "Add crew", exact: true }).click();
   await page.getByLabel("Crew 1 person", { exact: true }).selectOption("1");
   await page.getByLabel("Crew 1 task", { exact: true }).selectOption("1");
-  await page.getByLabel("Crew 1 straight time hours", { exact: true }).fill("8");
+  await page
+    .getByLabel("Crew 1 straight time hours", { exact: true })
+    .fill("8");
   await page
     .getByRole("button", { name: "Add production", exact: true })
     .click();
