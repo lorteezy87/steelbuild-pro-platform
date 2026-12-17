@@ -1,3 +1,4 @@
+import { fieldRouter } from "./routers/field";
 import { connectRouter } from "./routers/connect";
 import { googleRouter } from "./routers/calendarLink";
 import { microsoftRouter } from "./routers/microsoft";
@@ -97,6 +98,7 @@ export const appRouter = router({
   docFolders: documentFoldersRouter,
   integration: integrationRouter,
   dashboard: dashboardRouter,
+  field: fieldRouter,
   prefs: prefsRouter,
   push: pushRouter,
   procore: procoreRouter,
