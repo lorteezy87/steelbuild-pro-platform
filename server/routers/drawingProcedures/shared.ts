@@ -4,7 +4,8 @@ import { sharedHosting } from "../../tenancy";
  * Rules are in shared/drawings.ts and are enforced here against the database as it is now — the client only uses
  * them to show the actions that will succeed.
  *
- * Privileges: viewing needs project.view; sheets, revisions and holds need document.upload; drawing sets and
+ * Privileges: viewing needs project.view; sheets, revisions and holds need document.upload; signing off or issuing a
+ * revision, marking a sheet approved, releasing a hold and deleting a sheet need drawing.release (office); drawing sets and
  * recording set issues need project.edit (editors), as does renumbering or deleting a sheet a set issue sent.
  */
 import { TRPCError } from "@trpc/server";
@@ -14,6 +15,7 @@ import {
   ISSUE_PURPOSES,
   BALL_IN_COURT,
   SHEET_ACTIONS,
+  isReleaseAction,
   applyAction,
   issueEffect,
   pendingRev,
@@ -516,6 +518,25 @@ export const zSheetAction = z.enum(
   Object.keys(SHEET_ACTIONS) as [SheetAction, ...SheetAction[]]
 );
 
+/** Signing off, taking back a sign-off and issuing need drawing.release; discarding a draft stays with upload. */
+const RELEASE_REV_STEPS: ReadonlySet<string> = new Set([
+  "signoff",
+  "undo",
+  "issue",
+]);
+
+export function sheetActionPrivilege(action: SheetAction) {
+  return isReleaseAction(action)
+    ? ("drawing.release" as const)
+    : ("document.upload" as const);
+}
+
+export function revStepPrivilege(step: string) {
+  return RELEASE_REV_STEPS.has(step)
+    ? ("drawing.release" as const)
+    : ("document.upload" as const);
+}
+
 /* ------------------------------------------------------------------ */
 /* Revision steps (shared by single and bulk)                          */
 /* ------------------------------------------------------------------ */
@@ -538,7 +559,7 @@ export async function revStep(
   const sheetId = expected?.sheetId ?? r0!.sheetId;
   const pre = await sheetOr404(sheetId);
   const projectId = expected?.projectId ?? pre.projectId;
-  await requireJobModule(ctx, projectId, "document.upload");
+  await requireJobModule(ctx, projectId, revStepPrivilege(step));
   const today = await orgToday();
   const out = await d.transaction(async tx => {
     await lockProject(tx, projectId);

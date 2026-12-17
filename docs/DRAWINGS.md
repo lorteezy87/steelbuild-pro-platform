@@ -87,7 +87,7 @@ Uploaders can select individual sheets, use the header's **Select all visible sh
 
 The sticky toolbar includes revision sign-off/issue, **Review status** (submit, record GC/EOR approval, revise & resubmit, hold with a reason/optional open RFI, release hold), **Edit fields…**, and **Delete…**. Review menu items show eligible counts and disable at zero. Every edit field defaults to **Leave unchanged**; sets, sequences and review dates can be explicitly cleared. Delete confirmation lists the count and first sheet numbers and requires typing `DELETE` if issued revisions are included. Sheets sent on set issues still require `project.edit` to delete; an uploader's mixed batch skips those protected sheets.
 
-New procedures (maximum 500 unique sheets per batch, `document.upload` required):
+New procedures (maximum 500 unique sheets per batch). `bulkAction` needs `document.upload` for submit/revise/hold and `drawing.release` for approve/release hold; revision sign-off/issue and `bulkRemove` need `drawing.release`:
 
 - `drawings.bulkAction({ projectId, action, items: [{ sheetId, expectedRevisionId? }], holdReason?, holdRfiId? })`
 - `drawings.bulkEdit({ projectId, sheetIds, patch: { setId?, sequenceTaskId?, ballInCourt?, sentDate?, returnedDate? } })` — omitted fields stay unchanged; nullable fields clear with `null`; status cannot be edited.
@@ -101,12 +101,13 @@ Bulk verification (2026-11-06): `npx tsc --noEmit` passed; `pnpm test` passed 31
 
 ## Privileges
 
-| Action                                                     | Privilege                                                |
-| ---------------------------------------------------------- | -------------------------------------------------------- |
-| View                                                       | `project.view` (Full / Team Member tiers; not Logs-only) |
-| Sheets, revisions, sign-off, issue revision, holds, import | `document.upload`                                        |
-| Drawing sets, recording set issues                         | `project.edit`                                           |
-| Renumber or delete a sheet already sent on a set issue     | `project.edit`                                           |
+| Action                                                                                             | Privilege                                                                                                                            |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| View                                                                                               | `project.view` (Full / Team Member tiers; not Logs-only)                                                                             |
+| Sheets, start/discard revisions, submit, revise, hold, import                                      | `document.upload`                                                                                                                    |
+| Sign off / undo sign-off / issue a revision, record GC/EOR approval, release a hold, delete sheets | `drawing.release` (office only: PM, superintendent and operations presets on a full seat; never Foreman or a Team Member/field seat) |
+| Drawing sets, recording set issues                                                                 | `project.edit`                                                                                                                       |
+| Renumber or delete a sheet already sent on a set issue                                             | `project.edit`                                                                                                                       |
 
 ## Deploying
 
