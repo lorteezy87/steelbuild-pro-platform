@@ -53,7 +53,7 @@ export const NAV = {
 };
 
 /** The one slogan. site/index.html repeats it in the page title: change both together. */
-export const SLOGAN = "Built by those who have built, for those who build.";
+export const SLOGAN = "Built by ironworkers, for ironworkers.";
 
 export const HERO = {
   title: ["Know what is holding up", "the iron"],
