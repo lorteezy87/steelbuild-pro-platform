@@ -7,11 +7,13 @@ import {
   ChevronRight,
   CircleCheck,
   CircleX,
+  Construction,
   DollarSign,
   FileQuestion,
   HardHat,
   Layers,
   Link2,
+  ShieldCheck,
   Truck,
   UserRoundCheck,
   type LucideIcon,
@@ -51,6 +53,8 @@ export const AGENT_ICONS: Record<AgentKey, LucideIcon> = {
   financial: DollarSign,
   logs: FileQuestion,
   chain: Link2,
+  equipment: Construction,
+  safety: ShieldCheck,
 };
 
 export type SnoozeChoice = { label: string; until: string };

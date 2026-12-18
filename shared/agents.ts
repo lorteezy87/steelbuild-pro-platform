@@ -8,7 +8,7 @@ export const AGENTS = {
   schedule: {
     name: "Schedule",
     blurb:
-      "Tasks past finish, jobs forecast past deadline, sequences about to start with gates open.",
+      "Tasks past finish, jobs forecast past deadline, sequences about to start with gates open, a late predecessor or nobody assigned.",
     live: true,
   },
   crew: {
@@ -45,6 +45,18 @@ export const AGENTS = {
     name: "Linked risks",
     blurb:
       "One sequence end to end: sheets not released hold the loads, and late loads idle the crew booked for the start.",
+    live: true,
+  },
+  equipment: {
+    name: "Equipment",
+    blurb:
+      "Cranes and other equipment on a task with no booking for its dates, and one piece booked twice.",
+    live: true,
+  },
+  safety: {
+    name: "Safety",
+    blurb:
+      "Certifications expired or about to expire on crew rostered to a job.",
     live: true,
   },
 } as const;
