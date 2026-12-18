@@ -1,6 +1,11 @@
-import { gte, sql } from "drizzle-orm";
+import { and, eq, gte, isNotNull, sql } from "drizzle-orm";
 import { agentEvents } from "../../../drizzle/schema";
-import { AGENTS, type AgentKey } from "../../../shared/agents";
+import {
+  AGENTS,
+  DISMISS_REASONS,
+  type AgentKey,
+  type DismissReason,
+} from "../../../shared/agents";
 import type { Db } from "../../db";
 
 export type RuleStat = {
@@ -18,6 +23,8 @@ export type RuleStat = {
   /** Median hours from raised to approved or dismissed. */
   medianHoursToDecide: number | null;
   hint: string | null;
+  /** Dismissals by the reason given (shared/agents.ts DISMISS_REASONS). Dismissals with no reason are not here. */
+  reasons: Partial<Record<DismissReason, number>>;
 };
 
 /** The fewest decisions before a rule gets a tuning hint. */
@@ -25,8 +32,41 @@ export const MIN_DECISIONS_FOR_HINT = 5;
 
 type Counts = Omit<
   RuleStat,
-  "agent" | "agentName" | "rule" | "actedRate" | "medianHoursToDecide" | "hint"
+  | "agent"
+  | "agentName"
+  | "rule"
+  | "actedRate"
+  | "medianHoursToDecide"
+  | "hint"
+  | "reasons"
 >;
+
+/**
+ * What the reasons people gave say, when one reason accounts for most of the dismissals. Says more than the counts
+ * alone, so it is shown ahead of `tuningHint`.
+ */
+export function reasonHint(
+  reasons: Partial<Record<DismissReason, number>>,
+  dismissed: number
+): string | null {
+  if (dismissed < MIN_DECISIONS_FOR_HINT) return null;
+  const top = (Object.entries(reasons) as [DismissReason, number][]).sort(
+    (a, b) => b[1] - a[1]
+  )[0];
+  if (!top || top[1] / dismissed < 0.5) return null;
+  switch (top[0]) {
+    case "too_tight":
+      return "Mostly dismissed as flagged too early or too often: loosen this rule's threshold.";
+    case "handled":
+      return "Mostly dismissed as already handled: it is raised after people have acted. Raise it earlier, or not at all.";
+    case "not_applicable":
+      return "Mostly dismissed as not applying to the job: it fits some jobs and not others.";
+    case "wrong_person":
+      return "Mostly dismissed as not theirs to decide: it is reaching the wrong person.";
+    default:
+      return null;
+  }
+}
 
 /** What the numbers say about a rule's threshold, in a sentence, or null when there is too little to go on. */
 export function tuningHint(c: Counts): string | null {
@@ -92,6 +132,31 @@ export async function ruleStats(
     if (r.event in c) (c as Record<string, unknown>)[r.event] = Number(r.n);
     byRule.set(k, c);
   }
+  const reasonRows = await d
+    .select({
+      agent: agentEvents.agent,
+      rule: agentEvents.rule,
+      reason: agentEvents.reason,
+      n: sql<number>`count(*)`,
+    })
+    .from(agentEvents)
+    .where(
+      and(
+        gte(agentEvents.at, since),
+        eq(agentEvents.event, "dismissed"),
+        isNotNull(agentEvents.reason)
+      )
+    )
+    .groupBy(agentEvents.agent, agentEvents.rule, agentEvents.reason);
+  const reasonsBy = new Map<string, Partial<Record<DismissReason, number>>>();
+  for (const r of reasonRows) {
+    if (!r.reason || !(r.reason in DISMISS_REASONS)) continue;
+    const k = key(r.agent, r.rule);
+    reasonsBy.set(k, {
+      ...(reasonsBy.get(k) ?? {}),
+      [r.reason]: Number(r.n),
+    });
+  }
   const waitBy = new Map<string, number[]>();
   for (const w of waits[0] ?? [])
     if (w.minutes != null)
@@ -104,13 +169,15 @@ export async function ruleStats(
     .map(c => {
       const chose = c.approved + c.dismissed + c.ignored;
       const m = median(waitBy.get(key(c.agent, c.rule)) ?? []);
+      const reasons = reasonsBy.get(key(c.agent, c.rule)) ?? {};
       return {
         ...c,
         agent: c.agent as AgentKey,
         agentName: AGENTS[c.agent as AgentKey].name,
         actedRate: chose ? c.approved / chose : null,
         medianHoursToDecide: m == null ? null : Math.round(m * 10) / 10,
-        hint: tuningHint(c),
+        hint: reasonHint(reasons, c.dismissed) ?? tuningHint(c),
+        reasons,
       };
     })
     .sort((a, b) => b.raised - a.raised || a.rule.localeCompare(b.rule));

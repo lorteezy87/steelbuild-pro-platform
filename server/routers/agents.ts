@@ -5,15 +5,26 @@ import { projects } from "../../drizzle/schema";
 import {
   AGENT_KEYS,
   AGENTS,
+  DISMISS_REASON_KEYS,
   jobHealth,
+  queues,
+  snoozeChoices,
+  type DismissReason,
   summaryLine,
   type AgentKey,
 } from "../../shared/agents";
 import { protectedProcedure, router } from "../_core/trpc";
 import { db } from "../db";
-import { visibleProjectIds } from "../security/access";
+import { can, visibleProjectIds } from "../security/access";
 import { requireAdmin, sec } from "../security/guard";
-import { decide, visibleItems } from "../services/agents/actions";
+import {
+  assign,
+  assignees,
+  decide,
+  reopen,
+  snooze,
+  visibleItems,
+} from "../services/agents/actions";
 import { lastRunAt, runAgents } from "../services/agents";
 import { replayableJobs, replayJob } from "../services/agents/replay";
 import { ruleStats } from "../services/agents/stats";
@@ -22,17 +33,18 @@ import { zId } from "./_util";
 
 const zAgent = z.enum(AGENT_KEYS as [AgentKey, ...AgentKey[]]);
 const DAY_MS = 86_400_000;
+const zDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const zReason = z.enum(
+  DISMISS_REASON_KEYS as [DismissReason, ...DismissReason[]]
+);
 
 export const agentsRouter = router({
   /** The agents home: the opening line, a card per agent, job health and what needs a decision. */
   home: protectedProcedure.query(async ({ ctx }) => {
     const items = await visibleItems(ctx);
-    const open = items.filter(
-      i => i.status === "open" || i.status === "failed"
-    );
-    const needsYou = open.filter(i => i.actionLabel && i.canDecide);
+    const today = await orgToday();
     // Proposals someone else decides are still risks to this person: they see them, they cannot act on them.
-    const risks = open.filter(i => !(i.actionLabel && i.canDecide));
+    const { open, needsYou, risks, snoozed } = queues(items, today);
     const dayAgo = Date.now() - DAY_MS;
     const carriedOut = items.filter(
       i =>
@@ -52,7 +64,8 @@ export const agentsRouter = router({
       : [];
     const activeSet = new Set(active);
     return {
-      today: await orgToday(),
+      today,
+      snoozeChoices: snoozeChoices(today),
       lastRunAt: await lastRunAt(),
       line: summaryLine({
         carriedOut: carriedOut.length,
@@ -77,6 +90,7 @@ export const agentsRouter = router({
       },
       needsYou,
       risks,
+      snoozed,
       recent: items
         .filter(i => i.decidedAt != null)
         .sort((a, b) => b.decidedAt!.localeCompare(a.decidedAt!))
@@ -89,9 +103,76 @@ export const agentsRouter = router({
     .input(z.object({ agent: zAgent }))
     .query(({ ctx, input }) => visibleItems(ctx, input.agent)),
 
+  /** One job's open findings for its Risks tab: what needs this person, what is watched, what is snoozed. */
+  forJob: protectedProcedure
+    .input(z.object({ projectId: zId }))
+    .query(async ({ ctx, input }) => {
+      const s = await sec(ctx);
+      if (!s.isAdmin && !can(s, "project.view", input.projectId))
+        throw new TRPCError({ code: "NOT_FOUND", message: "Job not found" });
+      const today = await orgToday();
+      const items = (await visibleItems(ctx)).filter(
+        i => i.projectId === input.projectId
+      );
+      const q = queues(items, today);
+      const health = jobHealth([input.projectId], q.open);
+      return {
+        today,
+        snoozeChoices: snoozeChoices(today),
+        health: health.at_risk
+          ? ("at_risk" as const)
+          : health.watch
+            ? ("watch" as const)
+            : ("healthy" as const),
+        needsYou: q.needsYou,
+        risks: q.risks,
+        snoozed: q.snoozed,
+      };
+    }),
+
   decide: protectedProcedure
-    .input(z.object({ id: zId, decision: z.enum(["approve", "dismiss"]) }))
-    .mutation(({ ctx, input }) => decide(ctx, input.id, input.decision)),
+    .input(
+      z.object({
+        id: zId,
+        decision: z.enum(["approve", "dismiss"]),
+        reason: zReason.optional(),
+        note: z.string().trim().max(255).optional(),
+      })
+    )
+    .mutation(({ ctx, input }) =>
+      decide(ctx, input.id, input.decision, {
+        reason: input.reason,
+        note: input.note,
+      })
+    ),
+
+  /** Hide a card until a day; `until: null` wakes it now. Past the need-by day needs `pastNeedBy`. */
+  snooze: protectedProcedure
+    .input(
+      z.object({
+        id: zId,
+        until: zDay.nullable(),
+        pastNeedBy: z.boolean().optional(),
+      })
+    )
+    .mutation(({ ctx, input }) =>
+      snooze(ctx, input.id, input.until, input.pastNeedBy ?? false)
+    ),
+
+  /** Who a card can be handed to: active people who can decide it. */
+  assignees: protectedProcedure
+    .input(z.object({ id: zId }))
+    .query(({ ctx, input }) => assignees(ctx, input.id)),
+
+  /** Hand a card to someone who can decide it; `userId: null` takes it back. */
+  assign: protectedProcedure
+    .input(z.object({ id: zId, userId: zId.nullable() }))
+    .mutation(({ ctx, input }) => assign(ctx, input.id, input.userId)),
+
+  /** Undo a dismissal, for a few minutes after it. */
+  reopen: protectedProcedure
+    .input(z.object({ id: zId }))
+    .mutation(({ ctx, input }) => reopen(ctx, input.id)),
 
   /** How each rule has fared in the decision log: raised, approved, dismissed, ignored. Administrators only. */
   rules: protectedProcedure

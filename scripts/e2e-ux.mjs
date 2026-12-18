@@ -185,6 +185,8 @@ await run.check(async ({ page, api, q, ok, origin }) => {
     "/logs",
     "/expenses",
     "/approvals",
+    "/approvals?tab=time",
+    `${job}/risks`,
     "/reports",
     "/dashboards",
     "/resources",

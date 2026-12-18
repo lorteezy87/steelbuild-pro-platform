@@ -1,10 +1,15 @@
 import { and, desc, eq, gte, inArray, or } from "drizzle-orm";
+import { alias } from "drizzle-orm/mysql-core";
 import { TRPCError } from "@trpc/server";
 import { agentItems, projects, users } from "../../../drizzle/schema";
 import type { User } from "../../../drizzle/schema";
 import {
   AGENT_KEYS,
+  REOPEN_MINUTES,
+  SNOOZE_MAX_DAYS,
+  addDays,
   sortItems,
+  type DismissReason,
   type AgentAction,
   type AgentItemStatus,
   type AgentItemView,
@@ -14,7 +19,8 @@ import {
 import type { Privilege } from "../../../shared/domain";
 import { db } from "../../db";
 import { can, type SecurityData } from "../../security/access";
-import { hasJobModuleAccess, sec } from "../../security/guard";
+import { hasJobModuleAccess, loadSecurity, sec } from "../../security/guard";
+import { orgToday } from "../calendars";
 import { notifyUsers } from "../events";
 import { draftRfis } from "../assistant/drawingReview";
 import { logEvents } from "./index";
@@ -91,7 +97,8 @@ export async function runAction(a: AgentAction, ctx: Ctx): Promise<string> {
 export async function decide(
   ctx: Ctx,
   id: number,
-  decision: "approve" | "dismiss"
+  decision: "approve" | "dismiss",
+  why: { reason?: DismissReason; note?: string } = {}
 ) {
   const d = await db();
   const [row] = await d
@@ -122,6 +129,13 @@ export async function decide(
       decidedBy: ctx.user.id,
       decidedAt: now,
       result: decision === "approve" ? "Running" : null,
+      decisionReason: decision === "dismiss" ? (why.reason ?? null) : null,
+      decisionNote:
+        decision === "dismiss" && why.note?.trim()
+          ? why.note.trim().slice(0, 255)
+          : null,
+      // A decision ends a snooze: the card is answered, not waiting.
+      snoozedUntil: null,
     })
     .where(
       and(eq(agentItems.id, id), inArray(agentItems.status, ["open", "failed"]))
@@ -139,7 +153,9 @@ export async function decide(
     score: row.score,
   };
   if (decision === "dismiss") {
-    await logEvents(d, [{ ...event, event: "dismissed" }]);
+    await logEvents(d, [
+      { ...event, event: "dismissed", reason: why.reason ?? null },
+    ]);
     return { status: "dismissed" as const, result: null };
   }
   try {
@@ -163,16 +179,19 @@ export async function decide(
 export async function visibleItems(ctx: Ctx, agent?: AgentKey) {
   const d = await db();
   const weekAgo = new Date(Date.now() - 7 * 86_400_000);
+  const assignee = alias(users, "assignee");
   const rows = await d
     .select({
       item: agentItems,
       projectCode: projects.code,
       projectName: projects.name,
       decidedByName: users.name,
+      assignedName: assignee.name,
     })
     .from(agentItems)
     .leftJoin(projects, eq(projects.id, agentItems.projectId))
     .leftJoin(users, eq(users.id, agentItems.decidedBy))
+    .leftJoin(assignee, eq(assignee.id, agentItems.assignedUserId))
     .where(
       and(
         agent
@@ -188,7 +207,14 @@ export async function visibleItems(ctx: Ctx, agent?: AgentKey) {
     .limit(1000);
   const s = await sec(ctx);
   const out: AgentItemView[] = [];
-  for (const { item: r, projectCode, projectName, decidedByName } of rows) {
+  const reopenFrom = Date.now() - REOPEN_MINUTES * 60_000;
+  for (const {
+    item: r,
+    projectCode,
+    projectName,
+    decidedByName,
+    assignedName,
+  } of rows) {
     const a = access(s, r);
     if (!a.see) continue;
     const money = seesMoney(s, r.projectId);
@@ -220,7 +246,204 @@ export async function visibleItems(ctx: Ctx, agent?: AgentKey) {
       dollarsAtRisk: money ? r.dollarsAtRisk : null,
       chainKey: r.chainKey,
       links: r.links ?? null,
+      snoozedUntil: r.snoozedUntil,
+      assignedUserId: r.assignedUserId,
+      assignedName: r.assignedUserId != null ? assignedName : null,
+      assignedToMe: r.assignedUserId === ctx.user.id,
+      decisionReason: (r.decisionReason as DismissReason | null) ?? null,
+      decisionNote: r.decisionNote,
+      canReopen:
+        a.decide &&
+        r.status === "dismissed" &&
+        r.decidedAt != null &&
+        r.decidedAt.getTime() >= reopenFrom,
     });
   }
   return sortItems(out);
+}
+
+/** The row, checked: the person can see it, can decide it, and it is still waiting. */
+async function openRow(ctx: Ctx, id: number) {
+  const d = await db();
+  const [row] = await d
+    .select()
+    .from(agentItems)
+    .where(eq(agentItems.id, id))
+    .limit(1);
+  const s = await sec(ctx);
+  if (!row || !access(s, row).see)
+    throw new TRPCError({ code: "NOT_FOUND", message: "Item not found" });
+  if (!access(s, row).decide)
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "You cannot decide this item on this job.",
+    });
+  if (row.status !== "open" && row.status !== "failed")
+    throw new TRPCError({
+      code: "CONFLICT",
+      message: "Someone already decided this item, or it has cleared.",
+    });
+  return { d, row };
+}
+
+const eventOf = (row: Row, userId: number) => ({
+  itemId: row.id,
+  agent: row.agent,
+  rule: row.rule,
+  userId,
+  score: row.score,
+});
+
+/**
+ * Hides a card until `until`. A snooze past the need-by day needs `pastNeedBy`, so nobody sleeps through a deadline
+ * by accident. It comes back early if its severity rises (storeFindings), and a null `until` wakes it now.
+ */
+export async function snooze(
+  ctx: Ctx,
+  id: number,
+  until: string | null,
+  pastNeedBy = false
+) {
+  const { d, row } = await openRow(ctx, id);
+  if (until != null) {
+    const today = await orgToday();
+    if (until <= today)
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: "Pick a day after today.",
+      });
+    if (until > addDays(today, SNOOZE_MAX_DAYS))
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: `A card can be snoozed for ${SNOOZE_MAX_DAYS} days at most.`,
+      });
+    if (row.needBy && until > row.needBy && !pastNeedBy)
+      throw new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message: "That is after the day a decision is needed by.",
+      });
+  }
+  await d
+    .update(agentItems)
+    .set({ snoozedUntil: until })
+    .where(
+      and(eq(agentItems.id, id), inArray(agentItems.status, ["open", "failed"]))
+    );
+  await logEvents(d, [
+    { ...eventOf(row, ctx.user.id), event: until ? "snoozed" : "reopened" },
+  ]);
+  return { snoozedUntil: until };
+}
+
+/** Active people who could decide this row: who a card can be handed to. */
+export async function assignees(ctx: Ctx, id: number) {
+  const { d, row } = await openRow(ctx, id);
+  const people = await d
+    .select()
+    .from(users)
+    .where(eq(users.isActive, true))
+    .orderBy(users.name);
+  const out: { id: number; name: string }[] = [];
+  for (const u of people) {
+    if (!access(await loadSecurity(u as User), row).decide) continue;
+    out.push({ id: u.id, name: u.name ?? u.email ?? `User ${u.id}` });
+  }
+  return out;
+}
+
+/**
+ * Hands a card to someone who can decide it, or takes it back with a null `userId`. They answer for it until it
+ * clears, ahead of the owner the agents worked out, and they are told.
+ */
+export async function assign(ctx: Ctx, id: number, userId: number | null) {
+  const { d, row } = await openRow(ctx, id);
+  let name: string | null = null;
+  if (userId != null) {
+    const [to] = await d
+      .select()
+      .from(users)
+      .where(and(eq(users.id, userId), eq(users.isActive, true)))
+      .limit(1);
+    if (!to || !access(await loadSecurity(to as User), row).decide)
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: "That person cannot decide this item on this job.",
+      });
+    name = to.name ?? to.email ?? null;
+  }
+  await d
+    .update(agentItems)
+    .set({
+      assignedUserId: userId,
+      assignedBy: userId != null ? ctx.user.id : null,
+      // Handing a card over is asking for an answer now: a snooze does not travel with it.
+      ...(userId != null ? { snoozedUntil: null } : {}),
+    })
+    .where(
+      and(eq(agentItems.id, id), inArray(agentItems.status, ["open", "failed"]))
+    );
+  await logEvents(d, [{ ...eventOf(row, ctx.user.id), event: "assigned" }]);
+  if (userId != null && userId !== ctx.user.id)
+    await notifyUsers(
+      [userId],
+      {
+        title: `Handed to you: ${row.title}`.slice(0, 255),
+        body: row.detail ?? row.why.slice(0, 500),
+        link: row.link ?? "/agents",
+      },
+      "assignment",
+      ctx.user
+    ).catch(e =>
+      console.warn(
+        "[agents] hand-off notification failed:",
+        e instanceof Error ? e.message : e
+      )
+    );
+  return { assignedUserId: userId, assignedName: name };
+}
+
+/**
+ * Puts a dismissed proposal back, within `REOPEN_MINUTES` of the dismissal. An approved one is not undone: its
+ * notification or log item already exists.
+ */
+export async function reopen(ctx: Ctx, id: number) {
+  const d = await db();
+  const [row] = await d
+    .select()
+    .from(agentItems)
+    .where(eq(agentItems.id, id))
+    .limit(1);
+  const s = await sec(ctx);
+  if (!row || !access(s, row).see)
+    throw new TRPCError({ code: "NOT_FOUND", message: "Item not found" });
+  if (!access(s, row).decide)
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "You cannot decide this item on this job.",
+    });
+  const from = new Date(Date.now() - REOPEN_MINUTES * 60_000);
+  const claimed = await d
+    .update(agentItems)
+    .set({
+      status: "open",
+      decision: null,
+      decidedBy: null,
+      decidedAt: null,
+      decisionReason: null,
+      decisionNote: null,
+    })
+    .where(
+      and(
+        eq(agentItems.id, id),
+        eq(agentItems.status, "dismissed"),
+        gte(agentItems.decidedAt, from)
+      )
+    );
+  if ((claimed as unknown as [{ affectedRows: number }])[0].affectedRows !== 1)
+    throw new TRPCError({
+      code: "CONFLICT",
+      message: `A dismissal can be undone for ${REOPEN_MINUTES} minutes. This one has passed, or the item has cleared.`,
+    });
+  await logEvents(d, [{ ...eventOf(row, ctx.user.id), event: "reopened" }]);
+  return { status: "open" as const };
 }
