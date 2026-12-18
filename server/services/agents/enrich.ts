@@ -1,3 +1,4 @@
+import { THRESHOLDS } from "../../../shared/agentRules";
 import { and, gte, inArray, lt } from "drizzle-orm";
 import {
   dailyReportCrew,
@@ -20,7 +21,7 @@ import type { Db } from "../../db";
 import type { AgentContext } from "./types";
 
 /** Cost per day looks back this far for daily reports. */
-export const COST_LOOKBACK_DAYS = 30;
+export const COST_LOOKBACK_DAYS = THRESHOLDS.COST_LOOKBACK_DAYS.def;
 
 export type DayCost = { day: string; labor: number; equipment: number };
 
@@ -43,13 +44,14 @@ export function averageDayCost(days: DayCost[]): number | null {
 export async function jobCostPerDay(
   d: Db,
   jobIds: number[],
-  today: string
+  today: string,
+  lookbackDays: number = COST_LOOKBACK_DAYS
 ): Promise<Map<number, number>> {
   const out = new Map<number, number>();
   const byJob = await loadDayCosts(
     d,
     jobIds,
-    addDays(today, -COST_LOOKBACK_DAYS),
+    addDays(today, -lookbackDays),
     today
   );
   for (const [job, days] of byJob) {
@@ -274,7 +276,8 @@ export async function rankAll(
     jobCostPerDay(
       d,
       jobs.map(j => j.id),
-      today
+      today,
+      c.t.COST_LOOKBACK_DAYS
     ),
   ]);
   const userNames = new Map(names.map(u => [u.id, u.name ?? `User ${u.id}`]));

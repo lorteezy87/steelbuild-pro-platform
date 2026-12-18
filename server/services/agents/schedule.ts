@@ -1,3 +1,4 @@
+import { THRESHOLDS } from "../../../shared/agentRules";
 import { createHash } from "node:crypto";
 import { and, eq, gte, inArray, lt, lte, ne } from "drizzle-orm";
 import {
@@ -24,7 +25,7 @@ const short = (ids: number[]) =>
   createHash("sha1").update(ids.join(",")).digest("hex").slice(0, 12);
 
 /** Sequences that start within this many days are checked for open gates and release items. */
-export const SEQUENCE_WINDOW_DAYS = 7;
+export const SEQUENCE_WINDOW_DAYS = THRESHOLDS.SEQUENCE_WINDOW_DAYS.def;
 
 /**
  * Schedule agent.
@@ -76,7 +77,7 @@ export async function scheduleAgent(c: AgentContext): Promise<AgentFinding[]> {
         eq(tasks.status, "not_started"),
         eq(tasks.datesTbd, false),
         gte(tasks.startDate, today),
-        lte(tasks.startDate, addDays(today, SEQUENCE_WINDOW_DAYS))
+        lte(tasks.startDate, addDays(today, c.t.SEQUENCE_WINDOW_DAYS))
       )
     );
   const taskIds = [...late.map(t => t.id), ...seqs.map(t => t.id)];

@@ -351,6 +351,13 @@
       "when": 1797612682799,
       "tag": "0049_agent_card_controls",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "5",
+      "when": 1797620114349,
+      "tag": "0050_agent_rule_settings",
+      "breakpoints": true
     }
   ]
 }

@@ -1,3 +1,4 @@
+import { THRESHOLDS } from "../../../shared/agentRules";
 import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import {
   companies,
@@ -19,9 +20,9 @@ import { ballOwner } from "./drawings";
 import { listNames, type AgentContext } from "./types";
 
 /** Sequences starting within this many days are traced end to end. */
-export const CHAIN_WINDOW_DAYS = 21;
+export const CHAIN_WINDOW_DAYS = THRESHOLDS.CHAIN_WINDOW_DAYS.def;
 /** A load needed within this many days with no promise date is a broken link. */
-export const CHAIN_PROMISE_DAYS = 7;
+export const CHAIN_PROMISE_DAYS = THRESHOLDS.CHAIN_PROMISE_DAYS.def;
 
 const daysBetween = (a: string, b: string) =>
   Math.round(
@@ -53,6 +54,8 @@ export type ChainInput = {
   loads: ChainLoad[];
   /** Headcount the look-ahead needs on the start day, and people rostered to the job that week. */
   crew: { needed: number | null; rostered: number };
+  /** A load needed within this many days with no promise date is a broken link. Defaults to `CHAIN_PROMISE_DAYS`. */
+  promiseDays?: number;
 };
 
 /**
@@ -61,6 +64,7 @@ export type ChainInput = {
  * still to ship or a crew is booked, or loads at risk while a crew is booked. Pure: the replay runs the same function.
  */
 export function evaluateChain(i: ChainInput): AgentFinding | null {
+  const promiseDays = i.promiseDays ?? CHAIN_PROMISE_DAYS;
   const { today, seq } = i;
   const start = seq.startDate;
   const days = daysBetween(today, start);
@@ -101,7 +105,7 @@ export function evaluateChain(i: ChainInput): AgentFinding | null {
     else if (
       !l.promisedDate &&
       !l.shippedDate &&
-      need <= addDays(today, CHAIN_PROMISE_DAYS)
+      need <= addDays(today, promiseDays)
     )
       atRisk.push({
         load: l,
@@ -177,9 +181,9 @@ export function evaluateChain(i: ChainInput): AgentFinding | null {
         : ""),
     link: `/jobs/${seq.projectId}/deliveries`,
     needBy:
-      addDays(start, -CHAIN_PROMISE_DAYS) < today
+      addDays(start, -promiseDays) < today
         ? today
-        : addDays(start, -CHAIN_PROMISE_DAYS),
+        : addDays(start, -promiseDays),
     taskIds: [seq.id],
     owner,
     delayDays: slip > 0 ? slip : booked ? 1 : null,
@@ -221,7 +225,7 @@ export async function chainAgent(c: AgentContext): Promise<AgentFinding[]> {
         eq(tasks.status, "not_started"),
         eq(tasks.datesTbd, false),
         gte(tasks.startDate, today),
-        lte(tasks.startDate, addDays(today, CHAIN_WINDOW_DAYS))
+        lte(tasks.startDate, addDays(today, c.t.CHAIN_WINDOW_DAYS))
       )
     );
   if (!seqs.length) return [];
@@ -295,6 +299,7 @@ export async function chainAgent(c: AgentContext): Promise<AgentFinding[]> {
     const job = byId.get(s.projectId)!;
     const f = evaluateChain({
       today,
+      promiseDays: c.t.CHAIN_PROMISE_DAYS,
       seq: { ...s, startDate: s.startDate! },
       managerId: job.managerId,
       jobCode: job.code ?? job.name,

@@ -1,3 +1,4 @@
+import { THRESHOLDS } from "../../../shared/agentRules";
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { companies, deliveries, tasks, wfItems } from "../../../drizzle/schema";
 import {
@@ -9,9 +10,9 @@ import {
 import { jobLabel, type AgentContext } from "./types";
 
 /** Loads needed within this many days must have a promise date. */
-export const PROMISE_WINDOW_DAYS = 7;
+export const PROMISE_WINDOW_DAYS = THRESHOLDS.PROMISE_WINDOW_DAYS.def;
 /** Shipped this many days ago and still not received. */
-export const IN_TRANSIT_DAYS = 3;
+export const IN_TRANSIT_DAYS = THRESHOLDS.IN_TRANSIT_DAYS.def;
 
 const daysBetween = (a: string, b: string) =>
   Math.round(
@@ -175,7 +176,7 @@ export async function deliveryAgent(c: AgentContext): Promise<AgentFinding[]> {
     }
     if (
       l.shippedDate &&
-      l.shippedDate <= addDays(today, -IN_TRANSIT_DAYS) &&
+      l.shippedDate <= addDays(today, -c.t.IN_TRANSIT_DAYS) &&
       !l.receivedDate
     ) {
       out.push({
@@ -200,7 +201,9 @@ export async function deliveryAgent(c: AgentContext): Promise<AgentFinding[]> {
         subject: `d${l.id}`,
         projectId: l.projectId,
         severity:
-          l.needDate <= addDays(today, PROMISE_WINDOW_DAYS) ? "high" : "medium",
+          l.needDate <= addDays(today, c.t.PROMISE_WINDOW_DAYS)
+            ? "high"
+            : "medium",
         title: `${load} promised ${days} ${days === 1 ? "day" : "days"} after need`,
         detail: `Need ${fmtDay(l.needDate)}, promised ${fmtDay(l.promisedDate)}`,
         why:
@@ -208,9 +211,9 @@ export async function deliveryAgent(c: AgentContext): Promise<AgentFinding[]> {
           `Unless the date improves, the sequence it feeds will slip or the crew will stand by.`,
         link,
         needBy:
-          addDays(l.needDate, -PROMISE_WINDOW_DAYS) < today
+          addDays(l.needDate, -c.t.PROMISE_WINDOW_DAYS) < today
             ? today
-            : addDays(l.needDate, -PROMISE_WINDOW_DAYS),
+            : addDays(l.needDate, -c.t.PROMISE_WINDOW_DAYS),
         taskIds,
         owner: fabOwner,
         delayDays: days,
@@ -218,7 +221,7 @@ export async function deliveryAgent(c: AgentContext): Promise<AgentFinding[]> {
     } else if (
       !l.promisedDate &&
       l.status === "scheduled" &&
-      l.needDate <= addDays(today, PROMISE_WINDOW_DAYS)
+      l.needDate <= addDays(today, c.t.PROMISE_WINDOW_DAYS)
     ) {
       const days = daysBetween(today, l.needDate);
       out.push({

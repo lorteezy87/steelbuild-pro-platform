@@ -1,5 +1,5 @@
 import { Link, useLocation, useSearch } from "wouter";
-import { Link2, RefreshCw, SlidersHorizontal } from "lucide-react";
+import { Link2, ListChecks, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { useRefData } from "@/lib/ref";
@@ -84,6 +84,12 @@ export default function Agents() {
         actions={
           isAdmin ? (
             <div className="flex flex-wrap gap-2">
+              <Button variant="outline" asChild>
+                <Link href="/agents/rules">
+                  <ListChecks className="size-4" aria-hidden />
+                  Rules
+                </Link>
+              </Button>
               <Button variant="outline" asChild>
                 <Link href="/agents/tuning">
                   <SlidersHorizontal className="size-4" aria-hidden />

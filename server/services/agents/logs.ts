@@ -1,3 +1,4 @@
+import { THRESHOLDS } from "../../../shared/agentRules";
 import { and, eq, gte, inArray, isNull, lte, ne } from "drizzle-orm";
 import {
   readinessRecords,
@@ -34,9 +35,9 @@ export const RESPONDED_STATES = [
   "accepted",
 ];
 /** An item due within this many days is at risk. */
-export const DUE_SOON_DAYS = 2;
+export const DUE_SOON_DAYS = THRESHOLDS.DUE_SOON_DAYS.def;
 /** An open item that gates a task starting within this many days is raised to high. */
-export const GATE_WINDOW_DAYS = 14;
+export const GATE_WINDOW_DAYS = THRESHOLDS.GATE_WINDOW_DAYS.def;
 
 /**
  * RFIs & submittals agent: open log items past due or close to it, by their due date or response clock, and
@@ -82,7 +83,7 @@ export async function logsAgent(c: AgentContext): Promise<AgentFinding[]> {
       !RESPONDED_STATES.includes((i.stateName ?? "").trim().toLowerCase()) &&
       (i.slaStatus === "delayed" ||
         i.slaStatus === "at_risk" ||
-        (i.dueDate != null && i.dueDate <= addDays(today, DUE_SOON_DAYS)))
+        (i.dueDate != null && i.dueDate <= addDays(today, c.t.DUE_SOON_DAYS)))
   );
   if (!late.length) return [];
 
@@ -110,7 +111,7 @@ export async function logsAgent(c: AgentContext): Promise<AgentFinding[]> {
         ),
         ne(tasks.status, "done"),
         gte(tasks.startDate, today),
-        lte(tasks.startDate, addDays(today, GATE_WINDOW_DAYS))
+        lte(tasks.startDate, addDays(today, c.t.GATE_WINDOW_DAYS))
       )
     );
   for (const g of gated)
