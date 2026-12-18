@@ -1,3 +1,4 @@
+import { THRESHOLDS } from "../../../shared/agentRules";
 import { and, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { drawingReviews, drawingSheets, tasks } from "../../../drizzle/schema";
 import { addDays, fmtDay, type AgentFinding } from "../../../shared/agents";
@@ -18,9 +19,9 @@ export const ballOwner = (rows: { ballInCourt: string | null }[]) => {
 };
 
 /** Sheets out for approval longer than this are chased. */
-export const APPROVAL_DAYS = 10;
+export const APPROVAL_DAYS = THRESHOLDS.APPROVAL_DAYS.def;
 /** Sequences starting within this many days need every sheet released. */
-export const RELEASE_WINDOW_DAYS = 14;
+export const RELEASE_WINDOW_DAYS = THRESHOLDS.RELEASE_WINDOW_DAYS.def;
 
 /**
  * Drawings agent. It reads the drawing register and the drawing reviews; it never runs a review itself (that is
@@ -58,7 +59,7 @@ export async function drawingsAgent(c: AgentContext): Promise<AgentFinding[]> {
     if (
       s.status === "REV" &&
       s.sentDate &&
-      s.sentDate <= addDays(today, -APPROVAL_DAYS)
+      s.sentDate <= addDays(today, -c.t.APPROVAL_DAYS)
     )
       waiting.set(s.projectId, [...(waiting.get(s.projectId) ?? []), s]);
   for (const [projectId, rows] of waiting) {
@@ -69,13 +70,13 @@ export async function drawingsAgent(c: AgentContext): Promise<AgentFinding[]> {
       subject: `p${projectId}`,
       projectId,
       severity: "medium",
-      title: `${rows.length} ${rows.length === 1 ? "sheet" : "sheets"} in review over ${APPROVAL_DAYS} days`,
+      title: `${rows.length} ${rows.length === 1 ? "sheet" : "sheets"} in review over ${c.t.APPROVAL_DAYS} days`,
       detail: listNames(
         rows.map(r => r.sheetNumber),
         5
       ),
       why:
-        `These sheets went out for approval more than ${APPROVAL_DAYS} days ago and have not come back:\n` +
+        `These sheets went out for approval more than ${c.t.APPROVAL_DAYS} days ago and have not come back:\n` +
         rows
           .slice(0, 10)
           .map(
@@ -97,7 +98,7 @@ export async function drawingsAgent(c: AgentContext): Promise<AgentFinding[]> {
             type: "notify",
             userIds: [job.managerId],
             title: `${job.code ?? job.name}: drawings waiting on approval`,
-            body: `${rows.length} sheets have been in review more than ${APPROVAL_DAYS} days: ${listNames(
+            body: `${rows.length} sheets have been in review more than ${c.t.APPROVAL_DAYS} days: ${listNames(
               rows.map(r => r.sheetNumber),
               8
             )}. Follow up with the reviewer.`,
@@ -124,7 +125,7 @@ export async function drawingsAgent(c: AgentContext): Promise<AgentFinding[]> {
         ne(tasks.status, "done"),
         eq(tasks.datesTbd, false),
         gte(tasks.startDate, today),
-        lte(tasks.startDate, addDays(today, RELEASE_WINDOW_DAYS))
+        lte(tasks.startDate, addDays(today, c.t.RELEASE_WINDOW_DAYS))
       )
     );
   for (const s of seqs) {
@@ -155,9 +156,9 @@ export async function drawingsAgent(c: AgentContext): Promise<AgentFinding[]> {
       link: `/jobs/${s.projectId}/drawings`,
       // Fabrication needs released sheets: two weeks out is about the last day to release and still ship.
       needBy:
-        addDays(s.startDate!, -RELEASE_WINDOW_DAYS) < today
+        addDays(s.startDate!, -c.t.RELEASE_WINDOW_DAYS) < today
           ? today
-          : addDays(s.startDate!, -RELEASE_WINDOW_DAYS),
+          : addDays(s.startDate!, -c.t.RELEASE_WINDOW_DAYS),
       taskIds: [s.id],
       owner: ballOwner(open),
     });

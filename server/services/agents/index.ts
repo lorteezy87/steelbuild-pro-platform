@@ -33,6 +33,8 @@ import { chainAgent } from "./chain";
 import { rankAll } from "./enrich";
 import { notifyRaised } from "./notifyRaised";
 import { remindOpen } from "./remind";
+import { loadMutes, loadOffRules, loadThresholds } from "./settings";
+import { isMuted, ruleKey } from "../../../shared/agentRules";
 import type { AgentCheck, AgentContext } from "./types";
 
 export const CHECKS: Partial<Record<AgentKey, AgentCheck>> = {
@@ -317,7 +319,33 @@ export async function loadContext(d: Db): Promise<AgentContext> {
     })
     .from(projects)
     .where(eq(projects.state, "active"));
-  return { d, today, jobs };
+  const [t, off, mutes] = await Promise.all([
+    loadThresholds(),
+    loadOffRules(d),
+    loadMutes(d, today),
+  ]);
+  return { d, today, jobs, t, off, mutes };
+}
+
+/**
+ * Drops what the company switched off and what a job muted, before anything is ranked or stored. A finding dropped
+ * here is not found as far as the store goes, so its open card resolves on this run.
+ */
+export function allowed(
+  c: Pick<AgentContext, "today" | "off" | "mutes">,
+  agent: AgentKey,
+  findings: AgentFinding[]
+): AgentFinding[] {
+  if (!c.off.size && !c.mutes.length) return findings;
+  return findings.filter(
+    f =>
+      !c.off.has(ruleKey(agent, f.rule)) &&
+      !isMuted(
+        c.mutes,
+        { projectId: f.projectId, agent, rule: f.rule },
+        c.today
+      )
+  );
 }
 
 /**
@@ -337,7 +365,7 @@ export async function runAgents(opts: { force?: boolean } = {}) {
   ][]) {
     if (!AGENTS[agent].live) continue;
     try {
-      found.set(agent, await check(c));
+      found.set(agent, allowed(c, agent, await check(c)));
     } catch (e) {
       console.warn(
         `[agents] ${agent} failed:`,

@@ -131,3 +131,68 @@ export const agentEvents = mysqlTable(
   ]
 );
 export type AgentEventRow = typeof agentEvents.$inferSelect;
+
+/**
+ * A rule the company has switched off (shared/agentRules.ts RULES). No row means the rule is on: switching a rule
+ * back on keeps the row, with `enabled` true, so the record of who last changed it stays.
+ */
+export const agentRuleSettings = mysqlTable(
+  "agent_rule_settings",
+  {
+    id: id(),
+    agent: varchar("agent", { length: 16 }).notNull(),
+    rule: varchar("rule", { length: 32 }).notNull(),
+    enabled: boolean("enabled").default(true).notNull(),
+    updatedBy: int("updatedBy").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    updatedAt: timestamp("updatedAt").defaultNow().notNull(),
+  },
+  t => [uniqueIndex("agent_rule_setting_key").on(t.agent, t.rule)]
+);
+export type AgentRuleSettingRow = typeof agentRuleSettings.$inferSelect;
+
+/**
+ * Every change to how the agents are set up: a rule switched, a threshold changed, reminders changed, a job muted or
+ * unmuted. Never updated, only added to.
+ */
+export const agentRuleChanges = mysqlTable(
+  "agent_rule_changes",
+  {
+    id: id(),
+    /** rule | threshold | reminder | mute */
+    kind: varchar("kind", { length: 12 }).notNull(),
+    /** `agent:rule`, a threshold key, a reminder setting, or `job{id}:agent[:rule]`. */
+    subject: varchar("subject", { length: 80 }).notNull(),
+    before: json("before").$type<unknown>(),
+    after: json("after").$type<unknown>(),
+    userId: int("userId").references(() => users.id, { onDelete: "set null" }),
+    at: timestamp("at").defaultNow().notNull(),
+  },
+  t => [index("agent_rule_change_at").on(t.at)]
+);
+export type AgentRuleChangeRow = typeof agentRuleChanges.$inferSelect;
+
+/**
+ * An agent, or one of its rules, muted on one job. While it stands, the agents raise nothing for it on that job and
+ * it is left out of the job's health. `rule` null mutes the whole agent; `until` null mutes until someone lifts it.
+ */
+export const agentJobMutes = mysqlTable(
+  "agent_job_mutes",
+  {
+    id: id(),
+    projectId: int("projectId")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    agent: varchar("agent", { length: 16 }).notNull(),
+    rule: varchar("rule", { length: 32 }),
+    /** The last day it is muted. */
+    until: day("until"),
+    mutedBy: int("mutedBy").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    at: timestamp("at").defaultNow().notNull(),
+  },
+  t => [index("agent_job_mute_project").on(t.projectId)]
+);
+export type AgentJobMuteRow = typeof agentJobMutes.$inferSelect;

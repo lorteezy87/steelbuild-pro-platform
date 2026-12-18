@@ -28,12 +28,47 @@ import {
 import { lastRunAt, runAgents } from "../services/agents";
 import { replayableJobs, replayJob } from "../services/agents/replay";
 import { ruleStats } from "../services/agents/stats";
+import {
+  loadMutes,
+  muteJob,
+  muteRow,
+  REMIND_ADMIN_MAX_DAYS,
+  ruleSettings,
+  setReminders,
+  setRule,
+  setThresholds,
+  unmuteJob,
+} from "../services/agents/settings";
+import {
+  agentName,
+  ruleLabel,
+  RULES,
+  THRESHOLD_KEYS,
+  type ThresholdKey,
+} from "../../shared/agentRules";
 import { orgToday } from "../services/calendars";
 import { zId } from "./_util";
 
 const zAgent = z.enum(AGENT_KEYS as [AgentKey, ...AgentKey[]]);
 const DAY_MS = 86_400_000;
 const zDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const zThreshold = z.enum(THRESHOLD_KEYS as [ThresholdKey, ...ThresholdKey[]]);
+
+/** May this person change how the agents behave on this job (mute and unmute)? */
+async function requireJobEdit(
+  ctx: Parameters<typeof sec>[0],
+  projectId: number
+) {
+  const s = await sec(ctx);
+  if (!s.isAdmin && !can(s, "project.view", projectId))
+    throw new TRPCError({ code: "NOT_FOUND", message: "Job not found" });
+  if (!s.isAdmin && !can(s, "project.edit", projectId))
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "You cannot change the agents on this job.",
+    });
+}
+
 const zReason = z.enum(
   DISMISS_REASON_KEYS as [DismissReason, ...DismissReason[]]
 );
@@ -116,8 +151,26 @@ export const agentsRouter = router({
       );
       const q = queues(items, today);
       const health = jobHealth([input.projectId], q.open);
+      const mutes = await loadMutes(await db(), today, input.projectId);
       return {
         today,
+        canMute: s.isAdmin || can(s, "project.edit", input.projectId),
+        mutes: mutes.map(m => ({
+          id: m.id,
+          agent: m.agent,
+          agentName: agentName(m.agent),
+          rule: m.rule,
+          ruleLabel: m.rule ? ruleLabel(m.agent, m.rule) : null,
+          until: m.until,
+        })),
+        muteChoices: AGENT_KEYS.map(agent => ({
+          agent,
+          name: AGENTS[agent].name,
+          rules: Object.entries(RULES[agent]).map(([rule, label]) => ({
+            rule,
+            label,
+          })),
+        })),
         snoozeChoices: snoozeChoices(today),
         health: health.at_risk
           ? ("at_risk" as const)
@@ -173,6 +226,97 @@ export const agentsRouter = router({
   reopen: protectedProcedure
     .input(z.object({ id: zId }))
     .mutation(({ ctx, input }) => reopen(ctx, input.id)),
+
+  /** Mute an agent, or one of its rules, on one job. `until` null mutes it until someone lifts it. */
+  muteJob: protectedProcedure
+    .input(
+      z.object({
+        projectId: zId,
+        agent: zAgent,
+        rule: z.string().max(32).nullable(),
+        until: zDay.nullable(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      await requireJobEdit(ctx, input.projectId);
+      return muteJob(await db(), ctx.user.id, await orgToday(), input);
+    }),
+
+  unmuteJob: protectedProcedure
+    .input(z.object({ id: zId }))
+    .mutation(async ({ ctx, input }) => {
+      const d = await db();
+      const row = await muteRow(d, input.id);
+      if (!row)
+        throw new TRPCError({ code: "NOT_FOUND", message: "Mute not found" });
+      await requireJobEdit(ctx, row.projectId);
+      await unmuteJob(d, ctx.user.id, input.id);
+      return { ok: true };
+    }),
+
+  /** Every rule with its switch, every threshold, the reminder settings and recent changes. Administrators only. */
+  settings: protectedProcedure.query(async ({ ctx }) => {
+    requireAdmin(ctx);
+    return ruleSettings(await db());
+  }),
+
+  setRule: protectedProcedure
+    .input(
+      z.object({
+        agent: zAgent,
+        rule: z.string().max(32),
+        enabled: z.boolean(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      requireAdmin(ctx);
+      return setRule(
+        await db(),
+        ctx.user.id,
+        input.agent,
+        input.rule,
+        input.enabled
+      );
+    }),
+
+  /** Save a group of thresholds; a null value puts that one back to its default. */
+  setThresholds: protectedProcedure
+    .input(
+      z.object({
+        values: z
+          .array(
+            z.object({ key: zThreshold, value: z.number().int().nullable() })
+          )
+          .min(1)
+          .max(THRESHOLD_KEYS.length),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      requireAdmin(ctx);
+      return setThresholds(
+        await db(),
+        ctx.user.id,
+        Object.fromEntries(input.values.map(v => [v.key, v.value]))
+      );
+    }),
+
+  setReminders: protectedProcedure
+    .input(
+      z.object({
+        open: z.boolean().optional(),
+        adminDays: z
+          .number()
+          .int()
+          .min(0)
+          .max(REMIND_ADMIN_MAX_DAYS)
+          .optional(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      requireAdmin(ctx);
+      await setReminders(await db(), ctx.user.id, input);
+      return { ok: true };
+    }),
 
   /** How each rule has fared in the decision log: raised, approved, dismissed, ignored. Administrators only. */
   rules: protectedProcedure

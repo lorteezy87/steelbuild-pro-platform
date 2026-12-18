@@ -1,3 +1,4 @@
+import { THRESHOLDS } from "../../../shared/agentRules";
 import { and, eq, inArray, isNull, lte } from "drizzle-orm";
 import {
   payApps,
@@ -11,13 +12,13 @@ import { addDays, fmtDay, type AgentFinding } from "../../../shared/agents";
 import { jobLabel, type AgentContext } from "./types";
 
 /** From this day of the month, a job with a schedule of values and no application for the month is flagged. */
-export const PAY_APP_FROM_DAY = 20;
+export const PAY_APP_FROM_DAY = THRESHOLDS.PAY_APP_FROM_DAY.def;
 /** The day applications are commonly due to the GC. Used as the need-by date. */
-export const PAY_APP_DUE_DAY = 25;
+export const PAY_APP_DUE_DAY = THRESHOLDS.PAY_APP_DUE_DAY.def;
 /** Change orders open longer than this count toward exposure. */
-export const CO_OPEN_DAYS = 14;
+export const CO_OPEN_DAYS = THRESHOLDS.CO_OPEN_DAYS.def;
 /** Approved T&M time older than this and not invoiced. */
-export const UNBILLED_DAYS = 14;
+export const UNBILLED_DAYS = THRESHOLDS.UNBILLED_DAYS.def;
 
 export const money = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
 const lastOfMonth = (day: string) => {
@@ -65,7 +66,7 @@ export async function financialAgent(c: AgentContext): Promise<AgentFinding[]> {
         rule: "over_budget",
         subject: `p${p.id}`,
         projectId: p.id,
-        severity: pct > 5 ? "high" : "medium",
+        severity: pct > c.t.OVER_BUDGET_HIGH_PCT ? "high" : "medium",
         title: `Forecast ${money(over)} over budget (${pct.toFixed(1)}%)`,
         detail: `Budget ${money(p.budget)}, forecast ${money(p.projectedCost)}`,
         why:
@@ -131,11 +132,11 @@ export async function financialAgent(c: AgentContext): Promise<AgentFinding[]> {
           ...fin,
         });
     if (
-      dayOfMonth >= PAY_APP_FROM_DAY &&
+      dayOfMonth >= c.t.PAY_APP_FROM_DAY &&
       !own.some(a => a.periodTo >= monthStart)
     ) {
       const next = Math.max(0, ...own.map(a => a.number)) + 1;
-      const due = `${today.slice(0, 8)}${String(PAY_APP_DUE_DAY).padStart(2, "0")}`;
+      const due = `${today.slice(0, 8)}${String(c.t.PAY_APP_DUE_DAY).padStart(2, "0")}`;
       out.push({
         rule: "pay_app",
         subject: `p${projectId}:${today.slice(0, 7)}`,
@@ -145,7 +146,7 @@ export async function financialAgent(c: AgentContext): Promise<AgentFinding[]> {
         detail: `Application #${next}, period to ${fmtDay(lastOfMonth(today))}`,
         why:
           `${jobLabel(job)} bills on a schedule of values and has no application for this month yet. ` +
-          `Most GCs want the pencil draft around the ${PAY_APP_DUE_DAY}th; a late application usually waits a full month to be paid.`,
+          `Most GCs want the pencil draft around the ${c.t.PAY_APP_DUE_DAY}th; a late application usually waits a full month to be paid.`,
         link: `/jobs/${projectId}/financials`,
         needBy: today > due ? today : due,
         action: job.managerId
@@ -184,7 +185,7 @@ export async function financialAgent(c: AgentContext): Promise<AgentFinding[]> {
       )
     );
   const cutoff = new Date(
-    Date.parse(`${addDays(today, -CO_OPEN_DAYS)}T23:59:59Z`)
+    Date.parse(`${addDays(today, -c.t.CO_OPEN_DAYS)}T23:59:59Z`)
   );
   const coByJob = new Map<number, typeof cos>();
   for (const x of cos)
@@ -196,11 +197,11 @@ export async function financialAgent(c: AgentContext): Promise<AgentFinding[]> {
       rule: "change_orders",
       subject: `p${projectId}`,
       projectId,
-      severity: total >= 25_000 ? "high" : "medium",
-      title: `${money(total)} in change orders open over ${CO_OPEN_DAYS} days`,
+      severity: total >= c.t.CO_HIGH_DOLLARS ? "high" : "medium",
+      title: `${money(total)} in change orders open over ${c.t.CO_OPEN_DAYS} days`,
       detail: `${rows.length} ${rows.length === 1 ? "change order" : "change orders"}`,
       why:
-        `These change orders have cost on them and have been open more than ${CO_OPEN_DAYS} days. ` +
+        `These change orders have cost on them and have been open more than ${c.t.CO_OPEN_DAYS} days. ` +
         `Work done ahead of a signed change order is at risk of not being paid:\n` +
         rows
           .map(
@@ -229,7 +230,7 @@ export async function financialAgent(c: AgentContext): Promise<AgentFinding[]> {
         and(
           inArray(timeEntries.projectId, tm),
           eq(timeEntries.state, "approved"),
-          lte(timeEntries.entryDate, addDays(today, -UNBILLED_DAYS))
+          lte(timeEntries.entryDate, addDays(today, -c.t.UNBILLED_DAYS))
         )
       );
     const byJob = new Map<number, typeof rows>();
@@ -245,7 +246,7 @@ export async function financialAgent(c: AgentContext): Promise<AgentFinding[]> {
         rule: "unbilled",
         subject: `p${projectId}`,
         projectId,
-        severity: amount >= 10_000 ? "high" : "medium",
+        severity: amount >= c.t.UNBILLED_HIGH_DOLLARS ? "high" : "medium",
         title: `${money(amount)} of approved T&M time not invoiced`,
         detail: `${hours} h, oldest ${fmtDay(oldest)}`,
         why:

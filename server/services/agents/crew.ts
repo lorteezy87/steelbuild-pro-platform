@@ -1,3 +1,4 @@
+import { THRESHOLDS } from "../../../shared/agentRules";
 import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import {
   crewRoster,
@@ -19,13 +20,13 @@ import { getSetting } from "../../bootstrap";
 import { jobLabel, listNames, people, type AgentContext } from "./types";
 
 /** A job counts as working in the field when it has had a daily report this many days back. */
-export const FIELD_ACTIVE_DAYS = 14;
+export const FIELD_ACTIVE_DAYS = THRESHOLDS.FIELD_ACTIVE_DAYS.def;
 /** Saved time older than this many days is a reminder to submit. */
-export const UNSUBMITTED_DAYS = 3;
+export const UNSUBMITTED_DAYS = THRESHOLDS.UNSUBMITTED_DAYS.def;
 /** Submitted time older than this many days is a reminder to approve. */
-export const UNAPPROVED_DAYS = 3;
+export const UNAPPROVED_DAYS = THRESHOLDS.UNAPPROVED_DAYS.def;
 /** How far ahead to look for crew shortages. */
-export const SHORTAGE_DAYS = 5;
+export const SHORTAGE_DAYS = THRESHOLDS.SHORTAGE_DAYS.def;
 
 const weekday = (day: string) => {
   const wd = new Date(`${day}T00:00:00Z`).getUTCDay();
@@ -69,7 +70,10 @@ export async function crewAgent(c: AgentContext): Promise<AgentFinding[]> {
     .where(
       and(
         inArray(dailyReports.projectId, jobIds),
-        gte(dailyReports.reportDate, addDays(lastWorkday, -FIELD_ACTIVE_DAYS)),
+        gte(
+          dailyReports.reportDate,
+          addDays(lastWorkday, -c.t.FIELD_ACTIVE_DAYS)
+        ),
         lte(dailyReports.reportDate, lastWorkday)
       )
     );
@@ -93,7 +97,7 @@ export async function crewAgent(c: AgentContext): Promise<AgentFinding[]> {
       title: `No daily report for ${dayName(lastWorkday)}`,
       detail: `Last report ${fmtDay(latest.reportDate)}`,
       why:
-        `${jobLabel(job)} has daily reports in the last ${FIELD_ACTIVE_DAYS} days, the latest on ${fmtDay(latest.reportDate)}, ` +
+        `${jobLabel(job)} has daily reports in the last ${c.t.FIELD_ACTIVE_DAYS} days, the latest on ${fmtDay(latest.reportDate)}, ` +
         `but none for ${fmtDay(lastWorkday)}. If the crew worked, the report is missing; hours, production and delays from that day are not recorded yet. ` +
         `If the job was down, enter a report saying so, so the record is complete.`,
       link: `/jobs/${projectId}/daily`,
@@ -233,7 +237,7 @@ export async function crewAgent(c: AgentContext): Promise<AgentFinding[]> {
         inArray(timeEntries.state, ["saved", "submitted"]),
         lte(
           timeEntries.entryDate,
-          addDays(today, -Math.min(UNSUBMITTED_DAYS, UNAPPROVED_DAYS))
+          addDays(today, -Math.min(c.t.UNSUBMITTED_DAYS, c.t.UNAPPROVED_DAYS))
         )
       )
     );
@@ -252,11 +256,14 @@ export async function crewAgent(c: AgentContext): Promise<AgentFinding[]> {
   const unappr = new Map<number, typeof stale>();
   for (const s of stale) {
     if (s.projectId == null) continue;
-    if (s.state === "saved" && s.day <= addDays(today, -UNSUBMITTED_DAYS)) {
+    if (s.state === "saved" && s.day <= addDays(today, -c.t.UNSUBMITTED_DAYS)) {
       const k = `${s.userId}:${s.projectId}`;
       unsub.set(k, [...(unsub.get(k) ?? []), s]);
     }
-    if (s.state === "submitted" && s.day <= addDays(today, -UNAPPROVED_DAYS))
+    if (
+      s.state === "submitted" &&
+      s.day <= addDays(today, -c.t.UNAPPROVED_DAYS)
+    )
       unappr.set(s.projectId, [...(unappr.get(s.projectId) ?? []), s]);
   }
   for (const [k, rows] of unsub) {
@@ -328,7 +335,7 @@ export async function crewAgent(c: AgentContext): Promise<AgentFinding[]> {
   });
   if (setting.roleIds?.length) {
     const days: string[] = [];
-    for (let i = 1; days.length < SHORTAGE_DAYS && i < 14; i++)
+    for (let i = 1; days.length < c.t.SHORTAGE_DAYS && i < 14; i++)
       if (weekday(addDays(today, i))) days.push(addDays(today, i));
     const pool = await d
       .select({ id: users.id })
