@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { and, eq, gte, inArray, lt, lte, ne } from "drizzle-orm";
 import { alias } from "drizzle-orm/mysql-core";
 import {
+  projects,
   sequenceReleases,
   taskAssignments,
   taskDependencies,
@@ -16,6 +17,8 @@ import {
 } from "../../../shared/agents";
 import { RELEASE_GATES, type ReleaseGate } from "../../../shared/release";
 import { gateHold } from "../../../shared/readiness";
+import { WorkCalendar } from "../../engine/calendar";
+import { getCalendar } from "../calendars";
 import { loadReadiness } from "../readiness";
 import { jobLabel, listNames, type AgentContext } from "./types";
 
@@ -273,7 +276,16 @@ export async function scheduleAgent(c: AgentContext): Promise<AgentFinding[]> {
   return out;
 }
 
-/** True when a predecessor will not be finished by the time its successor starts. */
+/** The part of a work calendar the check needs: a date's working-day index. */
+export type WorkIndex = {
+  toIndex(date: string, roll?: "forward" | "backward"): number;
+};
+
+/**
+ * True when a predecessor will not be finished by the time its successor starts. Lag is counted the way the scheduler
+ * counts it: in working days on the job's calendar, signed, so a lead (negative lag) lets the two overlap. A
+ * finish-to-start successor may start on working day `finish + lag + 1` at the earliest.
+ */
 export function holdsUp(
   pred: {
     status: string;
@@ -282,12 +294,29 @@ export function holdsUp(
   },
   succStart: string,
   lagDays: number,
-  today: string
+  today: string,
+  cal: WorkIndex
 ): boolean {
   if (pred.status === "done" || pred.percentComplete >= 100) return false;
-  // No finish date, already late, or finishing (plus its lag) on or after the day the next work starts.
+  // No finish date, or already past its finish and still open.
   if (!pred.finishDate || pred.finishDate < today) return true;
-  return addDays(pred.finishDate, Math.max(0, Math.ceil(lagDays))) >= succStart;
+  return (
+    cal.toIndex(succStart) <=
+    cal.toIndex(pred.finishDate, "backward") + Math.round(lagDays || 0)
+  );
+}
+
+const WEEKDAYS = new WorkCalendar({
+  workDays: [1, 2, 3, 4, 5],
+  hoursPerDay: 8,
+});
+/** A job's work calendar; Monday to Friday when it cannot be loaded. */
+async function calendarOf(calendarId: number | null): Promise<WorkIndex> {
+  try {
+    return await getCalendar(calendarId);
+  } catch {
+    return WEEKDAYS;
+  }
 }
 
 async function blockedWork(c: AgentContext, out: AgentFinding[]) {
@@ -324,6 +353,16 @@ async function blockedWork(c: AgentContext, out: AgentFinding[]) {
         eq(pred.datesTbd, false)
       )
     );
+  if (!rows.length) return;
+  // Lag is in working days on each job's own calendar.
+  const cals = new Map<number, WorkIndex>();
+  for (const j of await d
+    .select({ id: projects.id, calendarId: projects.calendarId })
+    .from(projects)
+    .where(
+      inArray(projects.id, Array.from(new Set(rows.map(r => r.projectId))))
+    ))
+    cals.set(j.id, await calendarOf(j.calendarId));
   const bySucc = new Map<number, typeof rows>();
   for (const r of rows)
     if (
@@ -335,7 +374,8 @@ async function blockedWork(c: AgentContext, out: AgentFinding[]) {
         },
         r.startDate!,
         r.lagDays,
-        today
+        today,
+        cals.get(r.projectId) ?? WEEKDAYS
       )
     )
       bySucc.set(r.id, [...(bySucc.get(r.id) ?? []), r]);

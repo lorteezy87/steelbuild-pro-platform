@@ -12,11 +12,11 @@ Five rules and two agents, all switchable and mutable like every other rule (see
 
 How each is judged:
 
-- **blocked.** A predecessor holds work up when it is not done and has no finish date, is already past its finish, or finishes (plus its lag) on or after the successor's start. Only finish-to-start links are read. One finding per successor, naming every predecessor that holds it.
+- **blocked.** A predecessor holds work up when it is not done and has no finish date, is already past its finish, or finishes too late for the successor's start. Lag is counted as the scheduler counts it: signed, in working days on the job's calendar, so a successor may start on working day finish + lag + 1 at the earliest. Only finish-to-start links are read. One finding per successor, naming every predecessor that holds it.
 - **unassigned.** Equipment alone does not count as someone doing the work. Assignments on tasks directly under the sequence count for the sequence.
 - **unbooked.** Several bookings back to back cover a task; a gap of one day does not. Cancelled and released bookings hold nothing. One finding per task and machine.
 - **overlap.** Uses the equipment calendar's own definition of a conflict (`shared/equipmentCal.ts`). One finding per pair of bookings, placed on an active job; the other job's PM is told by the reminder.
-- **cert_expiring.** One finding per person per job, listing every card. Seen and decided only by people with `time.approve` on the job, the same people who keep certifications. Cards with no expiry date are ignored.
+- **cert_expiring.** One finding per person per job, listing every card. Seen and decided only by people with `time.approve` on the job, the same people who keep certifications. The job's PM is the card's owner, so the raise notification and reminders reach someone who can see it. Cards with no expiry date are ignored.
 
 Not built yet from the blueprint's list of nine: schedule-of-values lines with no task, idle bookings, lift plans, missing safety forms, and the equipment stage in the linked-risk chain. None of the five new rules is replayed under Tune and replay.
 

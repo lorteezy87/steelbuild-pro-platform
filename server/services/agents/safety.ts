@@ -93,7 +93,8 @@ export async function safetyAgent(c: AgentContext): Promise<AgentFinding[]> {
         `\nWork that needs the card cannot be given to them once it lapses; renewals take lead time.`,
       link: `/crew/certs`,
       needBy: expired.length ? today : sorted[0].expiresOn,
-      owner: { userId: r.userId, name: who },
+      // No owner set: the job's PM answers for it. The person named usually cannot see the card (below), and a
+      // card whose owner cannot see it reaches nobody when it is raised.
       // The same people who keep certifications see this: whoever approves time on the job. The person named
       // is told by the reminder, and sees their own cards under Crew.
       viewPriv: "time.approve",

@@ -349,6 +349,11 @@ const url = process.env.POSTING_TEST_MYSQL;
     expect(
       rows[0].action.userIds.sort((a: number, b: number) => a - b)
     ).toEqual([7, 11]);
+    // The PM answers for it, not the person named: they can see the card, the person usually cannot.
+    const [[owner]] = (await pool.query(
+      "SELECT ownerUserId FROM agent_items WHERE agent='safety' AND status='open'"
+    )) as unknown as [{ ownerUserId: number | null }[]];
+    expect(owner.ownerUserId).toBe(7);
     const rulesSeen = async () => {
       const j = await pat.forJob({ projectId: 1 });
       return [...j.needsYou, ...j.risks].map(i => i.rule);
