@@ -12,6 +12,7 @@ import {
   projectSnapshots,
   projects,
   taskAssignments,
+  crewMembers,
   taskDependencies,
   tasks,
   timeEntries,
@@ -20,6 +21,7 @@ import { db } from "../db";
 import { withDatabaseTransaction } from "../transactionContext";
 import { deliveryRisk } from "@shared/delivery";
 import { gateHold } from "@shared/readiness";
+import { expandAssignments } from "@shared/workload";
 import { loadReadiness } from "./readiness";
 import { CycleError, schedule, type SchedTask } from "../engine/scheduler";
 import {
@@ -275,15 +277,28 @@ async function recomputeProjectTransaction(projectId: number) {
         .from(taskAssignments)
         .where(inArray(taskAssignments.taskId, ids))
     : [];
+  // Effort units per task (1 = one person full time): crews expand to their members, a person on
+  // a task twice counts once, and equipment and outside companies carry no crew effort.
+  const crewIds = Array.from(
+    new Set(assigns.map(a => a.crewId).filter((c): c is number => !!c))
+  );
+  const members = crewIds.length
+    ? await d
+        .select()
+        .from(crewMembers)
+        .where(inArray(crewMembers.crewId, crewIds))
+    : [];
+  const linesByTask = new Map<number, typeof assigns>();
+  for (const a of assigns)
+    linesByTask.set(a.taskId, [...(linesByTask.get(a.taskId) ?? []), a]);
   const alloc = new Map<number, number>();
-  for (const a of assigns) {
-    // Equipment and outside companies are on the task but are not crew effort.
-    if (a.equipmentId || a.companyId) continue;
+  for (const [taskId, lines] of Array.from(linesByTask.entries()))
     alloc.set(
-      a.taskId,
-      (alloc.get(a.taskId) ?? 0) + (a.allocationPct || 0) / 100
+      taskId,
+      expandAssignments(lines, crewId =>
+        members.filter(m => m.crewId === crewId).map(m => m.userId)
+      ).units
     );
-  }
 
   const parentIds = new Set(
     rows.filter(r => r.parentId != null).map(r => r.parentId!)

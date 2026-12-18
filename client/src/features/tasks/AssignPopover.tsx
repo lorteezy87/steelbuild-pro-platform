@@ -27,6 +27,7 @@ import {
   Truck,
   User,
   UserPlus,
+  Users,
   X,
 } from "lucide-react";
 import { COMPANY_TYPES } from "@shared/domain";
@@ -38,6 +39,7 @@ export type AssignmentLike = {
   jobRoleId: number | null;
   equipmentId: number | null;
   companyId?: number | null;
+  crewId?: number | null;
   allocationPct: number;
 };
 export type RollupItem = { key: string; ref: AssignmentLike; count: number };
@@ -92,14 +94,26 @@ export function buildRollups(
   return out;
 }
 
+/** "Raising gang · crew of 5": a crew reads as a crew, never as a person. */
+export function useCrewLabel() {
+  const { ref } = useRefData();
+  return (crewId: number) => {
+    const crew = ref?.crews.find(c => c.id === crewId);
+    if (!crew) return "Deleted crew";
+    return `${crew.name} · crew of ${crew.memberIds.length}`;
+  };
+}
+
 export function useAssignmentLabel() {
   const { userName, jobRoleName, equipmentName, companyName } = useRefData();
+  const crewLabel = useCrewLabel();
   return (
     a: Pick<
       AssignmentLike,
-      "userId" | "jobRoleId" | "equipmentId" | "companyId"
+      "userId" | "jobRoleId" | "equipmentId" | "companyId" | "crewId"
     >
   ) => {
+    if (a.crewId) return crewLabel(a.crewId);
     if (a.companyId) return companyName(a.companyId);
     if (a.userId)
       return a.jobRoleId
@@ -114,16 +128,18 @@ function KindIcon({
   a,
   className,
 }: {
-  a: Pick<AssignmentLike, "userId" | "equipmentId" | "companyId">;
+  a: Pick<AssignmentLike, "userId" | "equipmentId" | "companyId" | "crewId">;
   className?: string;
 }) {
-  const Icon = a.companyId
-    ? Building2
-    : a.userId
-      ? User
-      : a.equipmentId
-        ? Truck
-        : HardHat;
+  const Icon = a.crewId
+    ? Users
+    : a.companyId
+      ? Building2
+      : a.userId
+        ? User
+        : a.equipmentId
+          ? Truck
+          : HardHat;
   return (
     <Icon
       className={cn("size-3.5 shrink-0 text-muted-foreground", className)}
@@ -207,6 +223,9 @@ export function AssignPopover({
   const total = rollup.leafIds.length;
   const single = total === 1 && !rollup.summary && taskIds.length === 1;
   const users = (ref?.users ?? []).filter(u => u.isActive);
+  const crewList = ref?.crews ?? [];
+  const userName = (id: number | null) =>
+    (ref?.users ?? []).find(u => u.id === id)?.name ?? "";
   const roles = (ref?.jobRoles ?? []).filter(r => r.isActive);
   const gear = (ref?.equipment ?? []).filter(e => e.isActive);
   // General contractors lead the list: they are the company most often named on a task.
@@ -343,7 +362,7 @@ export function AssignPopover({
           </div>
         )}
         <Command>
-          <CommandInput placeholder="Search people, roles, equipment, companies…" />
+          <CommandInput placeholder="Search crews, people, roles, equipment, companies…" />
           <div className="flex items-center gap-2 border-b border-[var(--ks-rule)] px-3 py-1.5 text-xs text-muted-foreground">
             New assignments at
             <AllocInput
@@ -357,6 +376,35 @@ export function AssignPopover({
           </div>
           <CommandList className="max-h-64">
             <CommandEmpty>No match.</CommandEmpty>
+            {crewList.length > 0 && (
+              <CommandGroup heading="Crews (every member at this %)">
+                {crewList.map(c => {
+                  const match = (a: AssignmentLike) => a.crewId === c.id;
+                  const lead = userName(c.leadUserId);
+                  return (
+                    <CommandItem
+                      key={`c${c.id}`}
+                      value={`crew ${c.name} ${lead} k${c.id}`}
+                      disabled={busy || !c.memberIds.length}
+                      onSelect={() =>
+                        void pick(match, { crewId: c.id }, c.name)
+                      }
+                    >
+                      <Users className="size-3.5 text-[var(--ks-accent-ink)]" />
+                      <span className="flex-1 truncate font-medium">
+                        {c.name}
+                      </span>
+                      <span className="truncate text-xs text-muted-foreground">
+                        {c.memberIds.length
+                          ? `${c.memberIds.length} ${c.memberIds.length === 1 ? "person" : "people"}${lead ? ` · lead ${lead}` : ""}`
+                          : "No members yet"}
+                      </span>
+                      {status(match)}
+                    </CommandItem>
+                  );
+                })}
+              </CommandGroup>
+            )}
             {users.length > 0 && (
               <CommandGroup heading="People">
                 {users.map(u => {
@@ -439,7 +487,7 @@ export function AssignPopover({
                     c.type;
                   return (
                     <CommandItem
-                      key={`c${c.id}`}
+                      key={`co${c.id}`}
                       value={`company ${c.name} ${kind} c${c.id}`}
                       disabled={busy}
                       onSelect={() =>

@@ -41,13 +41,15 @@ export function TaskCard({
   onDragStart: (event: DragEvent<HTMLElement>) => void;
   onDragEnd: () => void;
 }) {
-  const { userName, jobRoleName, equipmentName } = useRefData();
+  const { ref, userName, jobRoleName, equipmentName } = useRefData();
   const assignees = task.assignments.map(a =>
-    a.userId
-      ? userName(a.userId)
-      : a.jobRoleId
-        ? jobRoleName(a.jobRoleId)
-        : equipmentName(a.equipmentId)
+    a.crewId
+      ? `${ref?.crews.find(c => c.id === a.crewId)?.name ?? "Crew"} (crew)`
+      : a.userId
+        ? userName(a.userId)
+        : a.jobRoleId
+          ? jobRoleName(a.jobRoleId)
+          : equipmentName(a.equipmentId)
   );
   return (
     <article

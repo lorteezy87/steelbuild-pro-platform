@@ -20,6 +20,7 @@ type Assignment = {
   jobRoleId: number | null;
   equipmentId: number | null;
   companyId?: number | null;
+  crewId?: number | null;
   allocationPct: number;
 };
 export function TaskResources({
@@ -76,8 +77,8 @@ export function TaskResources({
     >
       {!assignments.length && (
         <p className="text-[12px] text-muted-foreground">
-          No resources assigned. Add a person, job-role demand, equipment or a
-          company.
+          No resources assigned. Add a crew, a person, job-role demand,
+          equipment or a company.
         </p>
       )}
       {assignments.map((a, i) => (
@@ -90,7 +91,12 @@ export function TaskResources({
               <UserSelect
                 value={a.userId}
                 onChange={v =>
-                  update(i, v ? { userId: v, companyId: null } : { userId: v })
+                  update(
+                    i,
+                    v
+                      ? { userId: v, companyId: null, crewId: null }
+                      : { userId: v }
+                  )
                 }
                 includePassive
               />
@@ -99,6 +105,38 @@ export function TaskResources({
             )}
           </Field>
           <div className="space-y-2">
+            {/* A crew stands on its own line too: every member carries the line's allocation. */}
+            <Field label="Crew">
+              {canEdit ? (
+                <SimpleSelect
+                  value={a.crewId ? String(a.crewId) : null}
+                  onChange={v =>
+                    update(
+                      i,
+                      v
+                        ? {
+                            crewId: Number(v),
+                            userId: null,
+                            jobRoleId: null,
+                            equipmentId: null,
+                            companyId: null,
+                          }
+                        : { crewId: null }
+                    )
+                  }
+                  options={(ref?.crews ?? []).map(c => ({
+                    value: String(c.id),
+                    label: `${c.name} (${c.memberIds.length})`,
+                  }))}
+                  allowNone
+                  size="sm"
+                />
+              ) : a.crewId ? (
+                (ref?.crews.find(c => c.id === a.crewId)?.name ?? "Crew")
+              ) : (
+                "—"
+              )}
+            </Field>
             <Field label="Job role">
               {canEdit ? (
                 <SimpleSelect
@@ -107,7 +145,11 @@ export function TaskResources({
                     update(
                       i,
                       v
-                        ? { jobRoleId: Number(v), companyId: null }
+                        ? {
+                            jobRoleId: Number(v),
+                            companyId: null,
+                            crewId: null,
+                          }
                         : { jobRoleId: null }
                     )
                   }
@@ -130,7 +172,11 @@ export function TaskResources({
                     update(
                       i,
                       v
-                        ? { equipmentId: Number(v), companyId: null }
+                        ? {
+                            equipmentId: Number(v),
+                            companyId: null,
+                            crewId: null,
+                          }
                         : { equipmentId: null }
                     )
                   }
@@ -159,6 +205,7 @@ export function TaskResources({
                             userId: null,
                             jobRoleId: null,
                             equipmentId: null,
+                            crewId: null,
                           }
                         : { companyId: null }
                     )
@@ -209,7 +256,8 @@ export function TaskResources({
                   (!a.userId &&
                     !a.jobRoleId &&
                     !a.equipmentId &&
-                    !a.companyId) ||
+                    !a.companyId &&
+                    !a.crewId) ||
                   a.allocationPct < 1 ||
                   a.allocationPct > 400
               )

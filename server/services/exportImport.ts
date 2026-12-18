@@ -30,6 +30,8 @@ export const TABLE_MAP: Record<string, string> = {
   companies: "companies",
   contacts: "contacts",
   equipment: "equipment",
+  crews: "crews",
+  crew_members: "crew_members",
   time_codes: "time_codes",
   expense_codes: "expense_codes",
   workflow_apps: "wf_apps",

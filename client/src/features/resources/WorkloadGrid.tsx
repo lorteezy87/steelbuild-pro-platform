@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { Fragment, useState } from "react";
 import { Link } from "wouter";
+import { CrewChip, ViaLabel } from "./crewBits";
 
 type Workload = RouterOutputs["resources"]["workload"];
 type Conflicts = RouterOutputs["resources"]["equipmentConflicts"];
@@ -22,6 +23,8 @@ export function WorkloadGrid({
 }) {
   const { jobRoleName } = useRefData();
   const [expanded, setExpanded] = useState<number[]>([]);
+  const crewName = (id: number) =>
+    data.crews.find(c => c.id === id)?.name ?? "Crew";
   const rangeEnd = addDays(data.weeks[data.weeks.length - 1], 6);
   const rangeConflicts = conflicts.filter(
     conflict => conflict.from <= rangeEnd && conflict.to >= data.weeks[0]
@@ -41,11 +44,11 @@ export function WorkloadGrid({
   return (
     <div className="space-y-4">
       <Panel
-        title="Crew capacity heat map"
+        title="People: capacity heat map"
         actions={
           <div className="flex gap-2">
             <Pill tone="red" hazard>
-              Overload
+              Over on a day
             </Pill>
             <Pill tone="green">At capacity</Pill>
             <Pill>Under-allocated</Pill>
@@ -82,14 +85,23 @@ export function WorkloadGrid({
                           ) : (
                             <ChevronRight className="size-3.5" />
                           )}
-                          <div>
+                          <div className="min-w-0">
                             <div className="font-semibold">{person.name}</div>
                             <div className="text-xs text-muted-foreground">
                               {jobRoleName(person.jobRoleId)}
                               {person.accessType === "passive"
                                 ? " · Passive resource"
-                                : ""}
+                                : person.accessType === "timesheet"
+                                  ? " · Timesheet only"
+                                  : ""}
                             </div>
+                            {person.crewIds.length > 0 && (
+                              <div className="mt-1 flex flex-wrap gap-1">
+                                {person.crewIds.map(id => (
+                                  <CrewChip key={id} name={crewName(id)} />
+                                ))}
+                              </div>
+                            )}
                           </div>
                         </button>
                       </td>
@@ -105,7 +117,7 @@ export function WorkloadGrid({
                                 ? "bg-[var(--ks-green-soft)]"
                                 : "bg-[var(--ks-gray-soft)] text-muted-foreground"
                           )}
-                          title={`${person.name}: ${fmtHours(hours)} allocated / ${fmtHours(person.capacity[i])} capacity`}
+                          title={`${person.name}: ${fmtHours(hours)} allocated / ${fmtHours(person.capacity[i])} capacity${person.overloaded[i] ? " · over their hours on at least one day this week" : ""}`}
                         >
                           <div className="font-semibold">
                             {fmtNum(hours, 1)}{" "}
@@ -116,7 +128,9 @@ export function WorkloadGrid({
                           <div className="text-xs">
                             {person.capacity[i] === 0 && hours > 0
                               ? "No capacity"
-                              : `${person.utilization[i]}%`}
+                              : person.overloaded[i]
+                                ? `${person.utilization[i]}% · over`
+                                : `${person.utilization[i]}%`}
                           </div>
                         </td>
                       ))}
@@ -138,6 +152,10 @@ export function WorkloadGrid({
                                 </span>{" "}
                                 · {task.name}
                               </Link>
+                              <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                                <ViaLabel via={task.via} />
+                                <span className="num">{task.pct}%</span>
+                              </div>
                             </td>
                             {task.hours.map((hours, i) => (
                               <td
