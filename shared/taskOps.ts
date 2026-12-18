@@ -310,17 +310,22 @@ export type ResourceRef = {
   jobRoleId?: number | null;
   equipmentId?: number | null;
   companyId?: number | null;
+  /** A crew assigned as one unit (expanded to its members by shared/workload.ts). */
+  crewId?: number | null;
 };
 export type AssignmentRow = {
   userId: number | null;
   jobRoleId: number | null;
   equipmentId: number | null;
   companyId?: number | null;
+  crewId?: number | null;
   allocationPct: number;
 };
 
 export function resourceKey(r: ResourceRef): string {
-  return `${r.userId ?? 0}:${r.jobRoleId ?? 0}:${r.equipmentId ?? 0}:${r.companyId ?? 0}`;
+  const base = `${r.userId ?? 0}:${r.jobRoleId ?? 0}:${r.equipmentId ?? 0}:${r.companyId ?? 0}`;
+  // Older keys stay the same so existing rows still match; crews add a suffix.
+  return r.crewId ? `${base}:c${r.crewId}` : base;
 }
 
 /** Apply add / remove / replace of resources to one task's current rows. */
@@ -336,6 +341,7 @@ export function mergeAssignments(
     jobRoleId: r.jobRoleId ?? null,
     equipmentId: r.equipmentId ?? null,
     companyId: r.companyId ?? null,
+    crewId: r.crewId ?? null,
     allocationPct: r.allocationPct ?? 100,
   });
   if (mode === "replace") {

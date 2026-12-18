@@ -86,6 +86,9 @@ export const RELATIONS: Relation[] = [
     "calendar_events.userId",
     "crew_roster.userId",
     "crew_roster.createdBy",
+    "crews.leadUserId",
+    "crews.createdBy",
+    "crew_members.userId",
     "manpower_needs.updatedBy",
     "manpower_out.userId",
     "manpower_out.createdBy",
@@ -200,6 +203,7 @@ export const RELATIONS: Relation[] = [
     "task_assignments.equipmentId"
   ),
   ...to("companies")("task_assignments.companyId"),
+  ...to("crews")("crew_members.crewId", "task_assignments.crewId"),
   ...to("job_roles")(
     "daily_report_crew.jobRoleId",
     "task_assignments.jobRoleId",

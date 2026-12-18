@@ -136,6 +136,7 @@ export function useTaskOps({
           jobRoleId: r.jobRoleId ?? null,
           equipmentId: r.equipmentId ?? null,
           companyId: r.companyId ?? null,
+          crewId: r.crewId ?? null,
           allocationPct: r.allocationPct ?? 100,
         })),
       });

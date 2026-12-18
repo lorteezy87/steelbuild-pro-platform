@@ -1,5 +1,13 @@
 import { NumberInput, SimpleSelect } from "@/components/ks/Controls";
-import { ErrorState, Kpi, Loading, PageHeader } from "@/components/ks/Layout";
+import {
+  ErrorState,
+  Kpi,
+  Loading,
+  PageHeader,
+  TabStrip,
+} from "@/components/ks/Layout";
+import { CrewManager } from "@/features/resources/CrewManager";
+import { OverAllocation } from "@/features/resources/OverAllocation";
 import { WorkloadGrid } from "@/features/resources/WorkloadGrid";
 import { WeekPicker, sum } from "@/features/time/shared";
 import { fmtHours, weekStart } from "@/lib/format";
@@ -12,12 +20,14 @@ export default function Resources() {
   const [start, setStart] = useState<string | null>(null);
   const [weeks, setWeeks] = useState(8);
   const [role, setRole] = useState<string | null>(null);
+  const [tab, setTab] = useState<"people" | "crews">("people");
   const selectedWeek = start ?? weekStart(today);
   const query = trpc.resources.workload.useQuery(
     {
       weekStart: selectedWeek,
       weeks,
-      jobRoleId: role ? Number(role) : undefined,
+      // Crew members' load is shown whatever their role, so the crews tab ignores the role filter.
+      jobRoleId: role && tab === "people" ? Number(role) : undefined,
     },
     { enabled: !!ref }
   );
@@ -36,10 +46,35 @@ export default function Resources() {
       <PageHeader
         eyebrow="Crew / crane planning"
         title="Resource workload"
-        subtitle="Weekly allocated hours against each person's working calendar. Unassigned role demand is shown separately."
+        subtitle="Hours each person carries, directly or through a crew, against their own working calendar. A day over their hours is flagged with the tasks behind it."
         actions={
           <WeekPicker value={selectedWeek} today={today} onChange={setStart} />
         }
+      />
+      <TabStrip
+        className="px-6"
+        active={tab}
+        onSelect={key => setTab(key as "people" | "crews")}
+        tabs={[
+          {
+            key: "people",
+            label: "People",
+            badge: overload ? (
+              <span className="num rounded-full bg-[var(--ks-red-soft)] px-1.5 text-xs text-[var(--ks-red-strong)]">
+                {overload}
+              </span>
+            ) : undefined,
+          },
+          {
+            key: "crews",
+            label: "Crews",
+            badge: data?.crews.length ? (
+              <span className="num text-xs text-muted-foreground">
+                {data.crews.length}
+              </span>
+            ) : undefined,
+          },
+        ]}
       />
       <div className="space-y-4 p-6">
         <div className="flex flex-wrap items-end gap-4">
@@ -61,7 +96,7 @@ export default function Resources() {
               }}
             />
           </div>
-          <div className="w-56">
+          <div className={tab === "people" ? "w-56" : "hidden"}>
             <label className="label-caps mb-1 block">Job role</label>
             <SimpleSelect
               value={role}
@@ -75,42 +110,56 @@ export default function Resources() {
             />
           </div>
           <span className="text-xs text-muted-foreground">
-            Expand a person to inspect job and task allocations.
+            {tab === "people"
+              ? "Expand a person to see each task and whether they are on it directly or through a crew."
+              : "Each member's hours across every crew and direct assignment."}
           </span>
         </div>
-        <div className="grid gap-3 sm:grid-cols-4">
-          <Kpi label="Allocated crew hours" value={fmtHours(allocated)} />
-          <Kpi
-            label="Available capacity"
-            value={fmtHours(capacity)}
-            sub={`${data?.people.length ?? 0} people · ${weeks} weeks`}
-          />
-          <Kpi
-            label="People overloaded"
-            value={overload}
-            tone={overload ? "red" : "green"}
-            sub="Above capacity in at least one week"
-          />
-          <Kpi
-            label="Unassigned role demand"
-            value={fmtHours(
-              data?.roleDemand.reduce((n, role) => n + sum(role.hours), 0) ?? 0
-            )}
-            tone="amber"
-          />
-        </div>
-        {query.isLoading || !ref ? (
-          <Loading />
-        ) : query.error ? (
-          <ErrorState error={query.error} />
-        ) : data ? (
-          <WorkloadGrid
-            data={data}
-            conflicts={conflicts.data ?? []}
-            conflictsLoading={conflicts.isLoading}
-            conflictsError={conflicts.error}
-          />
-        ) : null}
+        {tab === "crews" ? (
+          <CrewManager data={data} />
+        ) : (
+          <>
+            <div className="grid gap-3 sm:grid-cols-4">
+              <Kpi label="Allocated crew hours" value={fmtHours(allocated)} />
+              <Kpi
+                label="Available capacity"
+                value={fmtHours(capacity)}
+                sub={`${data?.people.length ?? 0} people · ${weeks} weeks`}
+              />
+              <Kpi
+                label="People overloaded"
+                value={overload}
+                tone={overload ? "red" : "green"}
+                sub="Over their hours on at least one day"
+              />
+              <Kpi
+                label="Unassigned role demand"
+                value={fmtHours(
+                  data?.roleDemand.reduce(
+                    (n, role) => n + sum(role.hours),
+                    0
+                  ) ?? 0
+                )}
+                tone="amber"
+              />
+            </div>
+            {query.isLoading || !ref ? (
+              <Loading />
+            ) : query.error ? (
+              <ErrorState error={query.error} />
+            ) : data ? (
+              <>
+                <OverAllocation data={data} />
+                <WorkloadGrid
+                  data={data}
+                  conflicts={conflicts.data ?? []}
+                  conflictsLoading={conflicts.isLoading}
+                  conflictsError={conflicts.error}
+                />
+              </>
+            ) : null}
+          </>
+        )}
       </div>
     </>
   );

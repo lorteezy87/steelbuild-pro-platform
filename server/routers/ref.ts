@@ -4,6 +4,8 @@ import {
   calendars,
   companies,
   contacts,
+  crewMembers,
+  crews,
   equipment,
   expenseCodes,
   jobRoles,
@@ -110,6 +112,11 @@ export const refRouter = router({
       getSetting<string[]>("projectTypes", []),
       orgToday(),
     ]);
+    // Crews are small reference lists (a crew and its members) used by the assign picker.
+    const [crewRows, crewMemberRows] = await Promise.all([
+      d.select().from(crews).orderBy(asc(crews.name)),
+      d.select().from(crewMembers),
+    ]);
     const globalPrivs = (
       Object.keys(GLOBAL_PRIVILEGES) as GlobalPrivilege[]
     ).filter(p => can(s, p, null));
@@ -167,6 +174,14 @@ export const refRouter = router({
         dailyRate: canSeeRates ? e.dailyRate : null,
         weeklyRate: canSeeRates ? e.weeklyRate : null,
         monthlyRate: canSeeRates ? e.monthlyRate : null,
+      })),
+      crews: crewRows.map(c => ({
+        id: c.id,
+        name: c.name,
+        leadUserId: c.leadUserId,
+        memberIds: crewMemberRows
+          .filter(m => m.crewId === c.id)
+          .map(m => m.userId),
       })),
       timeCodes: tc,
       expenseCodes: ec,

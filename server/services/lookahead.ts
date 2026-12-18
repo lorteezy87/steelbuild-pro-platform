@@ -9,6 +9,7 @@ import {
   projects,
   taskAssignments,
   companies,
+  crews,
   tasks,
   users,
   wfApps,
@@ -178,11 +179,14 @@ export async function loadLookahead(
             roleName: jobRoles.name,
             companyId: taskAssignments.companyId,
             companyName: companies.name,
+            crewName: crews.name,
+            crewLeadId: crews.leadUserId,
           })
           .from(taskAssignments)
           .leftJoin(users, eq(users.id, taskAssignments.userId))
           .leftJoin(jobRoles, eq(jobRoles.id, taskAssignments.jobRoleId))
           .leftJoin(companies, eq(companies.id, taskAssignments.companyId))
+          .leftJoin(crews, eq(crews.id, taskAssignments.crewId))
           .where(inArray(taskAssignments.taskId, tids))
       : [],
     reports.length
@@ -204,6 +208,7 @@ export async function loadLookahead(
     ...new Set(
       [
         ...assignments.map(a => a.userId),
+        ...assignments.map(a => a.crewLeadId),
         ...reports.map(r => r.foremanId),
       ].filter((id): id is number => id != null)
     ),
@@ -245,7 +250,9 @@ export async function loadLookahead(
         const assigned = assignments.filter(a => related.has(a.taskId));
         const matchesForeman =
           !input.foreman ||
-          assigned.some(a => a.userId === input.foreman) ||
+          assigned.some(
+            a => a.userId === input.foreman || a.crewLeadId === input.foreman
+          ) ||
           reports.some(r => {
             if (r.projectId !== p.id || r.foremanId !== input.foreman)
               return false;
@@ -263,11 +270,15 @@ export async function loadLookahead(
           assignees: Array.from(
             new Map(
               assigned.map(a => [
-                `${a.userId ?? (a.companyId ? "company" : "role")}:${a.name ?? a.roleName ?? a.companyName}`,
+                `${a.userId ?? (a.crewName ? "crew" : a.companyId ? "company" : "role")}:${a.name ?? a.crewName ?? a.roleName ?? a.companyName}`,
                 {
-                  id: a.userId,
+                  id: a.userId ?? (a.crewName ? a.crewLeadId : null),
                   name:
-                    a.name ?? a.roleName ?? a.companyName ?? "Unassigned crew",
+                    a.name ??
+                    a.crewName ??
+                    a.roleName ??
+                    a.companyName ??
+                    "Unassigned crew",
                 },
               ])
             ).values()

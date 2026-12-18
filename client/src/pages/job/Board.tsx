@@ -31,7 +31,8 @@ const STATUS_COLORS: Record<TaskStatus, string> = {
 
 export default function Board() {
   const { projectId, can } = useJob();
-  const { userName, jobRoleName, equipmentName } = useRefData();
+  const { ref, userName, jobRoleName, equipmentName } = useRefData();
+  const crews = ref?.crews;
   const invalidate = useJobInvalidate();
   const query = trpc.tasks.list.useQuery({ projectId });
   const taskParam = useSearchParam("task");
@@ -69,6 +70,11 @@ export default function Board() {
     for (const task of leaves)
       for (const a of task.assignments) {
         if (a.userId) options.set(`u:${a.userId}`, userName(a.userId));
+        if (a.crewId)
+          options.set(
+            `k:${a.crewId}`,
+            `Crew: ${crews?.find(c => c.id === a.crewId)?.name ?? "Crew"}`
+          );
         if (a.jobRoleId)
           options.set(`r:${a.jobRoleId}`, `Role: ${jobRoleName(a.jobRoleId)}`);
         if (a.equipmentId)
@@ -84,7 +90,7 @@ export default function Board() {
         .sort((a, b) => a[1].localeCompare(b[1]))
         .map(([value, label]) => ({ value, label })),
     ];
-  }, [leaves, userName, jobRoleName, equipmentName]);
+  }, [leaves, crews, userName, jobRoleName, equipmentName]);
   const filtered = useMemo(
     () =>
       leaves.filter(t => {
@@ -96,9 +102,11 @@ export default function Board() {
         return t.assignments.some(a =>
           type === "u"
             ? a.userId === id
-            : type === "r"
-              ? a.jobRoleId === id
-              : a.equipmentId === id
+            : type === "k"
+              ? a.crewId === id
+              : type === "r"
+                ? a.jobRoleId === id
+                : a.equipmentId === id
         );
       }),
     [leaves, kind, assignee]

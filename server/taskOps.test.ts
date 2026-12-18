@@ -244,6 +244,7 @@ describe("mergeAssignments", () => {
         jobRoleId: 2,
         equipmentId: null,
         companyId: null,
+        crewId: null,
         allocationPct: 400,
       },
     ]);
@@ -256,6 +257,7 @@ describe("mergeAssignments", () => {
       jobRoleId: null,
       equipmentId: null,
       companyId: 7,
+      crewId: null,
       allocationPct: 100,
     });
     expect(mergeAssignments(once, [{ companyId: 7 }], "add")).toHaveLength(3);
@@ -283,8 +285,28 @@ describe("mergeAssignments", () => {
         jobRoleId: null,
         equipmentId: null,
         companyId: null,
+        crewId: null,
         allocationPct: 100,
       },
     ]);
+  });
+  it("adds a crew once, as its own line, and removes it again", () => {
+    const once = mergeAssignments(
+      current,
+      [{ crewId: 5, allocationPct: 50 }],
+      "add"
+    );
+    expect(once).toHaveLength(3);
+    expect(once[2]).toEqual({
+      userId: null,
+      jobRoleId: null,
+      equipmentId: null,
+      companyId: null,
+      crewId: 5,
+      allocationPct: 50,
+    });
+    expect(mergeAssignments(once, [{ crewId: 5 }], "add")).toHaveLength(3);
+    expect(mergeAssignments(once, [{ crewId: 6 }], "add")).toHaveLength(4);
+    expect(mergeAssignments(once, [{ crewId: 5 }], "remove")).toEqual(current);
   });
 });

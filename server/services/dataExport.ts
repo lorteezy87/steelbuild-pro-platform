@@ -169,7 +169,9 @@ export const EXPORT_GROUPS = [
   {
     name: "assignments",
     table: "taskAssignments",
-    columns: columns("id taskId userId jobRoleId equipmentId allocationPct"),
+    columns: columns(
+      "id taskId userId jobRoleId equipmentId companyId crewId allocationPct"
+    ),
   },
   {
     name: "baselines_summary",
@@ -360,6 +362,16 @@ export const EXPORT_GROUPS = [
     columns: columns(
       "id name type capacity ownership vendorCompanyId hourlyRate standbyRate chargeBasis dailyRate weeklyRate monthlyRate quantity isActive"
     ),
+  },
+  {
+    name: "crews",
+    table: "crews",
+    columns: columns("id name leadUserId createdBy createdAt updatedAt"),
+  },
+  {
+    name: "crew_members",
+    table: "crewMembers",
+    columns: columns("id crewId userId createdAt"),
   },
   {
     name: "equipment_bookings",

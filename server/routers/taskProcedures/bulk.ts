@@ -3,6 +3,7 @@ import { eq, inArray, or } from "drizzle-orm";
 import { z } from "zod";
 import {
   companies,
+  crews,
   equipment,
   jobRoles,
   taskAssignments,
@@ -240,6 +241,7 @@ export const bulkProcedures = {
               jobRoleId: zId.nullable().optional(),
               equipmentId: zId.nullable().optional(),
               companyId: zId.nullable().optional(),
+              crewId: zId.nullable().optional(),
               allocationPct: z.number().min(1).max(400).default(100),
             })
           )
@@ -249,14 +251,25 @@ export const bulkProcedures = {
     .mutation(async ({ ctx, input }) => {
       await requireJobModule(ctx, input.projectId, "task.edit");
       if (input.mode !== "replace" && !input.resources.length)
-        bad("Pick at least one person, crew role, equipment or company");
+        bad("Pick at least one person, crew, crew role, equipment or company");
       for (const r of input.resources) {
-        if (!r.userId && !r.jobRoleId && !r.equipmentId && !r.companyId)
+        if (
+          !r.userId &&
+          !r.jobRoleId &&
+          !r.equipmentId &&
+          !r.companyId &&
+          !r.crewId
+        )
           bad(
-            "Each assignment needs a person, a crew role, equipment or a company"
+            "Each assignment needs a person, a crew, a crew role, equipment or a company"
           );
         if (r.companyId && (r.userId || r.jobRoleId || r.equipmentId))
           bad("A company is assigned on its own line");
+        if (
+          r.crewId &&
+          (r.userId || r.jobRoleId || r.equipmentId || r.companyId)
+        )
+          bad("A crew is assigned on its own line");
       }
       const d = await db();
       const rows = await d
@@ -285,7 +298,10 @@ export const bulkProcedures = {
       const companyIds = input.resources
         .map(r => r.companyId)
         .filter((u): u is number => !!u);
-      const [uRows, rRows, eRows, cRows] = await Promise.all([
+      const crewIds = input.resources
+        .map(r => r.crewId)
+        .filter((u): u is number => !!u);
+      const [uRows, rRows, eRows, cRows, crewRows] = await Promise.all([
         userIds.length
           ? d
               .select({ id: users.id, name: users.name })
@@ -310,15 +326,22 @@ export const bulkProcedures = {
               .from(companies)
               .where(inArray(companies.id, companyIds))
           : [],
+        crewIds.length
+          ? d
+              .select({ id: crews.id, name: crews.name })
+              .from(crews)
+              .where(inArray(crews.id, crewIds))
+          : [],
       ]);
       if (
         uRows.length !== new Set(userIds).size ||
         rRows.length !== new Set(roleIds).size ||
         eRows.length !== new Set(equipIds).size ||
-        cRows.length !== new Set(companyIds).size
+        cRows.length !== new Set(companyIds).size ||
+        crewRows.length !== new Set(crewIds).size
       ) {
         bad(
-          "A selected person, crew role, equipment or company no longer exists"
+          "A selected person, crew, crew role, equipment or company no longer exists"
         );
       }
       const existing = await d
@@ -331,6 +354,7 @@ export const bulkProcedures = {
           jobRoleId: number | null;
           equipmentId: number | null;
           companyId?: number | null;
+          crewId?: number | null;
           allocationPct: number;
         }[]
       ) =>
@@ -401,9 +425,13 @@ export const bulkProcedures = {
       resetSec(ctx);
       if (changes.length) {
         await recomputeWithDownstream(input.projectId);
-        const labels = [...uRows, ...rRows, ...eRows, ...cRows].map(
-          x => x.name ?? "resource"
-        );
+        const labels = [
+          ...uRows,
+          ...crewRows,
+          ...rRows,
+          ...eRows,
+          ...cRows,
+        ].map(x => x.name ?? "resource");
         const who =
           input.mode === "replace" && !labels.length
             ? "all resources"
@@ -444,6 +472,7 @@ export const bulkProcedures = {
               jobRoleId: zId.nullable().optional(),
               equipmentId: zId.nullable().optional(),
               companyId: zId.nullable().optional(),
+              crewId: zId.nullable().optional(),
               allocationPct: z.number().min(1).max(400).default(100),
             })
           )
@@ -454,14 +483,38 @@ export const bulkProcedures = {
       const t = await getTaskOr404(input.taskId);
       await requireJobModule(ctx, t.projectId, "task.edit");
       for (const a of input.assignments) {
-        if (!a.userId && !a.jobRoleId && !a.equipmentId && !a.companyId)
+        if (
+          !a.userId &&
+          !a.jobRoleId &&
+          !a.equipmentId &&
+          !a.companyId &&
+          !a.crewId
+        )
           bad(
-            "Each assignment needs a person, a job role, equipment or a company"
+            "Each assignment needs a person, a crew, a job role, equipment or a company"
           );
         if (a.companyId && (a.userId || a.jobRoleId || a.equipmentId))
           bad("A company is assigned on its own line");
+        if (
+          a.crewId &&
+          (a.userId || a.jobRoleId || a.equipmentId || a.companyId)
+        )
+          bad("A crew is assigned on its own line");
       }
+      // The same person, crew or resource twice on one task would be counted twice.
+      const lines = mergeAssignments([], input.assignments, "replace");
       const d = await db();
+      const wantedCrews = Array.from(
+        new Set(lines.map(a => a.crewId).filter((c): c is number => !!c))
+      );
+      if (wantedCrews.length) {
+        const found = await d
+          .select({ id: crews.id })
+          .from(crews)
+          .where(inArray(crews.id, wantedCrews));
+        if (found.length !== wantedCrews.length)
+          bad("A selected crew no longer exists");
+      }
       const wanted = Array.from(
         new Set(
           input.assignments
@@ -482,14 +535,15 @@ export const bulkProcedures = {
         .from(taskAssignments)
         .where(eq(taskAssignments.taskId, t.id));
       await d.delete(taskAssignments).where(eq(taskAssignments.taskId, t.id));
-      if (input.assignments.length) {
+      if (lines.length) {
         await d.insert(taskAssignments).values(
-          input.assignments.map(a => ({
+          lines.map(a => ({
             taskId: t.id,
-            userId: a.userId ?? null,
-            jobRoleId: a.jobRoleId ?? null,
-            equipmentId: a.equipmentId ?? null,
+            userId: a.userId,
+            jobRoleId: a.jobRoleId,
+            equipmentId: a.equipmentId,
             companyId: a.companyId ?? null,
+            crewId: a.crewId ?? null,
             allocationPct: a.allocationPct,
           }))
         );

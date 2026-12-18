@@ -12,7 +12,13 @@ import {
   varchar,
 } from "drizzle-orm/mysql-core";
 import { id, createdAt, updatedAt, day } from "./columns";
-import { calendars, companies, equipment, jobRoles } from "./organization";
+import {
+  calendars,
+  companies,
+  crews,
+  equipment,
+  jobRoles,
+} from "./organization";
 
 /* ------------------------------------------------------------------ */
 /* Projects (jobs) & tasks                                             */
@@ -200,12 +206,17 @@ export const taskAssignments = mysqlTable(
     companyId: int("companyId").references(() => companies.id, {
       onDelete: "restrict",
     }),
+    /** A crew assigned as one unit: every member carries `allocationPct`. Deleting the crew removes the line. */
+    crewId: int("crewId").references(() => crews.id, {
+      onDelete: "cascade",
+    }),
     allocationPct: double("allocationPct").default(100).notNull(),
   },
   t => [
     index("ta_task").on(t.taskId),
     index("ta_user").on(t.userId),
     index("ta_company").on(t.companyId),
+    index("ta_crew").on(t.crewId),
   ]
 );
 

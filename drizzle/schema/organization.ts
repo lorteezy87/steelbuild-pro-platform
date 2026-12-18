@@ -142,6 +142,46 @@ export const equipment = mysqlTable("equipment", {
   isActive: boolean("isActive").default(true).notNull(),
 });
 
+/**
+ * A named group of field people (e.g. "Raising gang 1") that is assigned to tasks as one unit.
+ * Membership is live: a crew assignment counts toward whoever is on the crew when workload is read.
+ */
+export const crews = mysqlTable(
+  "crews",
+  {
+    id: id(),
+    name: varchar("name", { length: 128 }).notNull(),
+    /** Optional crew lead (foreman); always one of the members. */
+    leadUserId: int("leadUserId").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdBy: int("createdBy").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  t => [uniqueIndex("crews_name_uq").on(t.name)]
+);
+
+export const crewMembers = mysqlTable(
+  "crew_members",
+  {
+    id: id(),
+    crewId: int("crewId")
+      .notNull()
+      .references(() => crews.id, { onDelete: "cascade" }),
+    userId: int("userId")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+  },
+  t => [
+    uniqueIndex("crew_members_uq").on(t.crewId, t.userId),
+    index("crew_members_user").on(t.userId),
+  ]
+);
+
 /* ------------------------------------------------------------------ */
 /* Security                                                            */
 /* ------------------------------------------------------------------ */

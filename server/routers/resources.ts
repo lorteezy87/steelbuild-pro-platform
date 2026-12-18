@@ -1,7 +1,9 @@
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import { z } from "zod";
 import { addCalendarDays } from "../engine/calendar";
 import {
+  crewMembers,
+  crews,
   equipment,
   jobRoles,
   projects,
@@ -15,14 +17,22 @@ import { hasJobModuleAccess, sec } from "../security/guard";
 import { can, effectivePrivileges } from "../security/access";
 import { getCalendar } from "../services/calendars";
 import { bad, round2, zDay, zId } from "./_util";
-
-type WeekCell = { hours: number };
+import {
+  byWeek,
+  expandAssignments,
+  isOverloaded,
+  nextDay,
+  personLoads,
+  type CrewInfo,
+  type WorkloadAssignment,
+  type WorkloadTask,
+} from "@shared/workload";
 
 export const resourcesRouter = router({
   /**
-   * Weekly workload: allocated hours vs capacity per person, unassigned job-role
-   * demand, and equipment days. Effort-driven tasks spread effort evenly over
-   * their work days; others use allocation % × calendar hours.
+   * Workload: allocated hours vs capacity per person, worked out per day (shared/workload.ts) and
+   * summed into weeks, with each over-allocated date range and the tasks and crews behind it.
+   * Also unassigned job-role demand, equipment days, and the crews with their members.
    */
   workload: protectedProcedure
     .input(
@@ -45,7 +55,10 @@ export const resourcesRouter = router({
       const weeks = Array.from({ length: input.weeks }, (_, i) =>
         addCalendarDays(input.weekStart, i * 7)
       );
-      const rangeEnd = addCalendarDays(input.weekStart, input.weeks * 7 - 1);
+      const days = Array.from({ length: input.weeks * 7 }, (_, i) =>
+        addCalendarDays(input.weekStart, i)
+      );
+      const rangeEnd = days[days.length - 1];
 
       const rows = visibleIds.length
         ? await d
@@ -79,73 +92,133 @@ export const resourcesRouter = router({
           r.t.startDate <= rangeEnd
       );
 
-      const allocSum = new Map<number, number>();
-      for (const r of live)
-        if (!r.a.equipmentId)
-          allocSum.set(r.t.id, (allocSum.get(r.t.id) ?? 0) + r.a.allocationPct);
+      const [crewRows, memberRows] = await Promise.all([
+        d.select().from(crews).orderBy(asc(crews.name)),
+        d.select().from(crewMembers),
+      ]);
+      const crewList: (CrewInfo & { leadUserId: number | null })[] =
+        crewRows.map(c => ({
+          id: c.id,
+          name: c.name,
+          leadUserId: c.leadUserId,
+          memberIds: memberRows
+            .filter(m => m.crewId === c.id)
+            .map(m => m.userId),
+        }));
+      const crewMemberIds = (id: number) =>
+        crewList.find(c => c.id === id)?.memberIds ?? [];
 
-      const hoursByWeek = async (r: (typeof live)[number]) => {
-        const cal = await getCalendar(r.p.calendarId);
-        const taskDays = Math.max(
-          1,
-          cal.workDaysBetween(r.t.startDate!, r.t.finishDate!)
-        );
-        const remaining = 1 - Math.min(100, r.t.percentComplete) / 100;
-        const perDay =
-          r.t.effortHours > 0
-            ? ((r.t.effortHours * remaining) / taskDays) *
-              (r.a.allocationPct / Math.max(1, allocSum.get(r.t.id) ?? 100))
-            : cal.hoursPerDay * (r.a.allocationPct / 100);
-        return weeks.map(ws => {
-          const we = addCalendarDays(ws, 6);
-          const a = r.t.startDate! > ws ? r.t.startDate! : ws;
-          const b = r.t.finishDate! < we ? r.t.finishDate! : we;
-          const days = b >= a ? cal.workDaysBetween(a, b) : 0;
-          return { days, hours: round2(days * perDay) };
+      // One entry per task, with all of its assignment lines.
+      const byTask = new Map<
+        number,
+        { r: (typeof live)[number]; lines: WorkloadAssignment[] }
+      >();
+      for (const r of live) {
+        const hit = byTask.get(r.t.id);
+        if (hit) hit.lines.push(r.a);
+        else byTask.set(r.t.id, { r, lines: [r.a] });
+      }
+      const workloadTasks: WorkloadTask[] = [];
+      for (const { r, lines } of Array.from(byTask.values()))
+        workloadTasks.push({
+          id: r.t.id,
+          name: r.t.name,
+          projectId: r.p.id,
+          projectCode: r.p.code,
+          startDate: r.t.startDate!,
+          finishDate: r.t.finishDate!,
+          effortHours: r.t.effortHours,
+          percentComplete: r.t.percentComplete,
+          calendar: await getCalendar(r.p.calendarId),
+          assignments: lines,
         });
-      };
+
+      // People on a task directly or through a crew, so timesheet-only field hands who are
+      // scheduled still show. Other timesheet-only users have no schedule to show.
+      const scheduled = new Set<number>();
+      for (const t of workloadTasks)
+        for (const p of expandAssignments(t.assignments, crewMemberIds).people)
+          scheduled.add(p.userId);
+      for (const c of crewList) for (const u of c.memberIds) scheduled.add(u);
 
       const allUsers = await d
         .select()
         .from(users)
         .where(eq(users.isActive, true));
-      const roleRows = await d.select().from(jobRoles);
-      const people = new Map<
-        number,
-        {
-          userId: number;
-          name: string;
-          jobRoleId: number | null;
-          accessType: string;
-          capacity: number[];
-          allocated: number[];
-          tasks: {
-            taskId: number;
-            name: string;
-            projectId: number;
-            projectCode: string | null;
-            hours: number[];
-          }[];
-        }
-      >();
-      for (const u of allUsers) {
-        if (u.accessType === "timesheet") continue;
-        if (input.jobRoleId && u.jobRoleId !== input.jobRoleId) continue;
-        const cal = await getCalendar(u.calendarId);
-        people.set(u.id, {
+      const listed = allUsers.filter(
+        u =>
+          (u.accessType !== "timesheet" || scheduled.has(u.id)) &&
+          (!input.jobRoleId || u.jobRoleId === input.jobRoleId)
+      );
+      const loads = personLoads({
+        days,
+        tasks: workloadTasks,
+        people: await Promise.all(
+          listed.map(async u => ({
+            userId: u.id,
+            calendar: await getCalendar(u.calendarId),
+          }))
+        ),
+        crews: crewList,
+      });
+      const crewName = new Map(crewList.map(c => [c.id, c.name]));
+      const withCrewNames = (via: { direct: boolean; crewIds: number[] }) => ({
+        direct: via.direct,
+        crews: via.crewIds.map(id => ({
+          id,
+          name: crewName.get(id) ?? "Crew",
+        })),
+      });
+
+      const list = listed.map(u => {
+        const load = loads.get(u.id)!;
+        const allocated = byWeek(load.allocated, input.weeks);
+        const capacity = byWeek(load.capacity, input.weeks);
+        return {
           userId: u.id,
           name: u.name ?? `User ${u.id}`,
           jobRoleId: u.jobRoleId,
           accessType: u.accessType,
-          capacity: weeks.map(ws =>
-            round2(
-              cal.workDaysBetween(ws, addCalendarDays(ws, 6)) * cal.hoursPerDay
-            )
+          crewIds: crewList
+            .filter(c => c.memberIds.includes(u.id))
+            .map(c => c.id),
+          capacity,
+          allocated,
+          /** A week is over when any one day in it is over the person's hours for that day. */
+          overloaded: weeks.map((_, w) =>
+            load.allocated
+              .slice(w * 7, w * 7 + 7)
+              .some((h, i) => isOverloaded(h, load.capacity[w * 7 + i]))
           ),
-          allocated: weeks.map(() => 0),
-          tasks: [],
-        });
-      }
+          utilization: allocated.map((h, i) =>
+            capacity[i] > 0 ? Math.round((h / capacity[i]) * 100) : 0
+          ),
+          tasks: load.tasks.map(t => ({
+            taskId: t.taskId,
+            name: t.name,
+            projectId: t.projectId,
+            projectCode: t.projectCode,
+            pct: t.pct,
+            via: withCrewNames(t.via),
+            hours: byWeek(t.daily, input.weeks),
+          })),
+          conflicts: load.conflicts.map(c => ({
+            ...c,
+            tasks: c.tasks.map(t => ({ ...t, via: withCrewNames(t.via) })),
+          })),
+        };
+      });
+      list.sort(
+        (a, b) =>
+          Number(b.conflicts.length > 0) - Number(a.conflicts.length > 0) ||
+          b.allocated.reduce((x, y) => x + y, 0) -
+            a.allocated.reduce((x, y) => x + y, 0) ||
+          a.name.localeCompare(b.name)
+      );
+
+      // Unnamed crew-role demand and equipment days, on the job's calendar.
+      const roleRows = await d.select().from(jobRoles);
+      const eqRows = await d.select().from(equipment);
       const roleDemand = new Map<
         number,
         {
@@ -169,78 +242,75 @@ export const resourcesRouter = router({
           }[];
         }
       >();
-      const eqRows = await d.select().from(equipment);
-
-      for (const r of live) {
-        const wk = await hoursByWeek(r);
-        if (r.a.userId) {
-          const p = people.get(r.a.userId);
-          if (!p) continue;
-          wk.forEach(
-            (c, i) => (p.allocated[i] = round2(p.allocated[i] + c.hours))
-          );
-          p.tasks.push({
-            taskId: r.t.id,
-            name: r.t.name,
-            projectId: r.p.id,
-            projectCode: r.p.code,
-            hours: wk.map(c => c.hours),
-          });
-        } else if (r.a.jobRoleId) {
-          if (input.jobRoleId && r.a.jobRoleId !== input.jobRoleId) continue;
-          const jr = roleRows.find(x => x.id === r.a.jobRoleId);
-          if (!roleDemand.has(r.a.jobRoleId))
-            roleDemand.set(r.a.jobRoleId, {
-              jobRoleId: r.a.jobRoleId,
-              name: jr?.name ?? "Role",
-              hours: weeks.map(() => 0),
-              tasks: [],
+      for (const t of workloadTasks) {
+        const cal = t.calendar;
+        const taskDays = Math.max(
+          1,
+          countDays(t.startDate, t.finishDate, x => cal.isWorkDay(x))
+        );
+        const { units } = expandAssignments(t.assignments, crewMemberIds);
+        const remaining = 1 - Math.min(100, t.percentComplete) / 100;
+        const weekDays = weeks.map(ws => {
+          const we = addCalendarDays(ws, 6);
+          const a = t.startDate > ws ? t.startDate : ws;
+          const b = t.finishDate < we ? t.finishDate : we;
+          return b >= a ? countDays(a, b, x => cal.isWorkDay(x)) : 0;
+        });
+        for (const a of t.assignments) {
+          if (a.jobRoleId && !a.userId && !a.equipmentId && !a.crewId) {
+            if (input.jobRoleId && a.jobRoleId !== input.jobRoleId) continue;
+            const perDay =
+              t.effortHours > 0
+                ? ((t.effortHours * remaining) / taskDays) *
+                  (a.allocationPct / 100 / Math.max(units, 0.01))
+                : cal.hoursPerDay * (a.allocationPct / 100);
+            const jr = roleRows.find(x => x.id === a.jobRoleId);
+            if (!roleDemand.has(a.jobRoleId))
+              roleDemand.set(a.jobRoleId, {
+                jobRoleId: a.jobRoleId,
+                name: jr?.name ?? "Role",
+                hours: weeks.map(() => 0),
+                tasks: [],
+              });
+            const g = roleDemand.get(a.jobRoleId)!;
+            weekDays.forEach(
+              (n, i) => (g.hours[i] = round2(g.hours[i] + n * perDay))
+            );
+            g.tasks.push({
+              taskId: t.id,
+              name: t.name,
+              projectCode: t.projectCode,
             });
-          const g = roleDemand.get(r.a.jobRoleId)!;
-          wk.forEach(
-            (c: WeekCell, i) => (g.hours[i] = round2(g.hours[i] + c.hours))
-          );
-          g.tasks.push({
-            taskId: r.t.id,
-            name: r.t.name,
-            projectCode: r.p.code,
-          });
-        } else if (r.a.equipmentId) {
-          const e = eqRows.find(x => x.id === r.a.equipmentId);
-          if (!equip.has(r.a.equipmentId))
-            equip.set(r.a.equipmentId, {
-              equipmentId: r.a.equipmentId,
-              name: e?.name ?? "Equipment",
-              days: weeks.map(() => 0),
-              tasks: [],
+          } else if (a.equipmentId) {
+            const e = eqRows.find(x => x.id === a.equipmentId);
+            if (!equip.has(a.equipmentId))
+              equip.set(a.equipmentId, {
+                equipmentId: a.equipmentId,
+                name: e?.name ?? "Equipment",
+                days: weeks.map(() => 0),
+                tasks: [],
+              });
+            const g = equip.get(a.equipmentId)!;
+            weekDays.forEach((n, i) => (g.days[i] += n));
+            g.tasks.push({
+              taskId: t.id,
+              name: t.name,
+              projectCode: t.projectCode,
+              days: weekDays,
             });
-          const g = equip.get(r.a.equipmentId)!;
-          wk.forEach((c, i) => (g.days[i] += c.days));
-          g.tasks.push({
-            taskId: r.t.id,
-            name: r.t.name,
-            projectCode: r.p.code,
-            days: wk.map(c => c.days),
-          });
+          }
         }
       }
 
-      const list = Array.from(people.values()).map(p => ({
-        ...p,
-        overloaded: p.allocated.map((h, i) => h > p.capacity[i] + 0.01),
-        utilization: p.allocated.map((h, i) =>
-          p.capacity[i] > 0 ? Math.round((h / p.capacity[i]) * 100) : 0
-        ),
-      }));
-      list.sort(
-        (a, b) =>
-          b.allocated.reduce((x, y) => x + y, 0) -
-            a.allocated.reduce((x, y) => x + y, 0) ||
-          a.name.localeCompare(b.name)
-      );
       return {
         weeks,
         people: list,
+        crews: crewList.map(c => ({
+          id: c.id,
+          name: c.name,
+          leadUserId: c.leadUserId,
+          memberIds: c.memberIds,
+        })),
         roleDemand: Array.from(roleDemand.values()),
         equipment: Array.from(equip.values()).map(e => ({
           ...e,
@@ -320,3 +390,10 @@ export const resourcesRouter = router({
     }));
   }),
 });
+
+/** Inclusive count of dates from a to b that pass `keep`. */
+function countDays(a: string, b: string, keep: (d: string) => boolean) {
+  let n = 0;
+  for (let d = a; d <= b; d = nextDay(d)) if (keep(d)) n++;
+  return n;
+}
