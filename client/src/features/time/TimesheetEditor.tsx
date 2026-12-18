@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import {
   ConfirmButton,
   RecordDrawer,
@@ -95,7 +96,7 @@ export function TimesheetEditor({
       ? (data.projects.find(j => j.id === row.projectId)?.name ??
         `Job ${row.projectId}`)
       : field === "timeCode"
-        ? (data.codes.find(c => c.id === row.timeCodeId)?.name ?? "Uncoded")
+        ? (data.codes.find(c => c.id === row.timeCodeId)?.name ?? t("Uncoded"))
         : field === "total"
           ? sum(row.hours)
           : (row as unknown as Record<string, unknown>)[field];
@@ -139,7 +140,7 @@ export function TimesheetEditor({
       if (submitWeek) await submit.mutateAsync({ weekStart: start });
       setDirty(false);
       onDirty(false);
-      toast.success(submitWeek ? "Week submitted." : "Timesheet saved.");
+      toast.success(submitWeek ? t("Week submitted.") : t("Timesheet saved."));
       await Promise.all([
         utils.time.week.invalidate({ weekStart: start }),
         utils.ref.badges.invalidate(),
@@ -198,8 +199,9 @@ export function TimesheetEditor({
             . Closed-period cells are read-only. Invoicing remains available.
             {lockedUnsubmitted && (
               <div className="mt-1">
-                This week contains unsubmitted locked time. An admin must unlock
-                the period before the week can be submitted.
+                {t(
+                  "This week contains unsubmitted locked time. An admin must unlock the period before the week can be submitted."
+                )}
               </div>
             )}
           </div>
@@ -207,25 +209,25 @@ export function TimesheetEditor({
       )}
       <div className="grid gap-3 sm:grid-cols-3">
         <Kpi
-          label="Week total"
+          label={t("Week total")}
           value={fmtHours(total)}
           sub={`${fmtDate(start)} – ${fmtDate(addDays(start, 6))}`}
           tone={total > capacity ? "amber" : "gray"}
         />
         <Kpi
-          label="Calendar capacity"
+          label={t("Calendar capacity")}
           value={fmtHours(capacity)}
-          sub="Includes working-day exceptions and holidays"
+          sub={t("Includes working-day exceptions and holidays")}
         />
         <Kpi
-          label="Remaining capacity"
+          label={t("Remaining capacity")}
           value={fmtHours(capacity - total)}
           tone={total > capacity ? "amber" : "green"}
-          sub={dirty ? "Unsaved changes" : "All changes saved"}
+          sub={dirty ? t("Unsaved changes") : t("All changes saved")}
         />
       </div>
       <Panel
-        title={phone ? "Hours by day" : "Weekly entry grid"}
+        title={phone ? t("Hours by day") : t("Weekly entry grid")}
         actions={
           <>
             {!phone && (
@@ -236,7 +238,7 @@ export function TimesheetEditor({
                 onClick={() => setAdding(true)}
               >
                 <Plus className="size-3.5" />
-                Add row
+                {t("Add row")}
               </Button>
             )}
             <Button
@@ -246,12 +248,14 @@ export function TimesheetEditor({
               onClick={() => persist(false)}
             >
               <Save className="size-3.5" />
-              Save
+              {t("Save")}
             </Button>
             <ConfirmButton
-              title="Submit this week?"
-              body="Saved time will be sent for approval and locked until an approver returns it."
-              confirmLabel="Submit week"
+              title={t("Submit this week?")}
+              body={t(
+                "Saved time will be sent for approval and locked until an approver returns it."
+              )}
+              confirmLabel={t("Submit week")}
               variant="default"
               disabled={
                 !valid || busy || lockedUnsubmitted || editableHours <= 0
@@ -259,7 +263,7 @@ export function TimesheetEditor({
               onConfirm={() => persist(true)}
             >
               <Send className="size-3.5" />
-              Submit week
+              {t("Submit week")}
             </ConfirmButton>
           </>
         }
@@ -269,7 +273,9 @@ export function TimesheetEditor({
             role="alert"
             className="border-b bg-[var(--ks-red-soft)] p-3 text-[var(--ks-red-strong)]"
           >
-            Each day must total 24 hours or less. Maximum 60 editable rows.
+            {t(
+              "Each day must total 24 hours or less. Maximum 60 editable rows."
+            )}
           </div>
         )}
         {phone ? (
@@ -304,7 +310,7 @@ export function TimesheetEditor({
                     value={String(config.filters.jobFilter ?? "all")}
                     onChange={v => view.setFilters({ jobFilter: v ?? "all" })}
                     options={[
-                      { value: "all", label: "All jobs" },
+                      { value: "all", label: t("All jobs") },
                       ...data.projects.map(j => ({
                         value: String(j.id),
                         label: `${j.code ?? ""} · ${j.name}`,
@@ -331,19 +337,19 @@ export function TimesheetEditor({
                       view={view}
                       sortable
                     >
-                      <th className="min-w-64">Job / task / log item</th>
-                      <th>Time code</th>
+                      <th className="min-w-64">{t("Job / task / log item")}</th>
+                      <th>{t("Time code")}</th>
                       {data.days.map(day => (
                         <th key={day} className="right min-w-24">
                           {dow(day)}
                           <div className="num text-xs">{fmtDate(day)}</div>
                           {!!data.timeLockedThrough &&
                             day <= data.timeLockedThrough && (
-                              <span className="text-xs">Locked</span>
+                              <span className="text-xs">{t("Locked")}</span>
                             )}
                         </th>
                       ))}
-                      <th className="right">Total</th>
+                      <th className="right">{t("Total")}</th>
                     </ViewCells>
                     <th />
                   </tr>
@@ -381,7 +387,7 @@ export function TimesheetEditor({
                                   ? `${task.wbs} · ${task.name}`
                                   : item
                                     ? `#${item.number} · ${item.title}`
-                                    : "Job-level time"}
+                                    : t("Job-level time")}
                               </div>
                               {row.source === "daily_report" ? (
                                 <Link
@@ -389,14 +395,14 @@ export function TimesheetEditor({
                                   href={`/jobs/${row.projectId}/daily/${row.sourceId}`}
                                 >
                                   <LockKeyhole className="size-3" />
-                                  Daily report · read-only
+                                  {t("Daily report · read-only")}
                                 </Link>
                               ) : row.editable ? (
                                 <Input
                                   className="mt-1 h-6 border-0 bg-transparent px-0 text-xs"
-                                  aria-label="Row notes"
+                                  aria-label={t("Row notes")}
                                   maxLength={500}
-                                  placeholder="Notes (optional)"
+                                  placeholder={t("Notes (optional)")}
                                   disabled={busy}
                                   value={row.notes}
                                   onChange={e =>
@@ -411,14 +417,14 @@ export function TimesheetEditor({
                                 />
                               ) : (
                                 <span className="text-xs text-muted-foreground">
-                                  Locked
+                                  {t("Locked")}
                                 </span>
                               )}
                             </td>
                             <td>
                               {data.codes.find(
                                 code => code.id === row.timeCodeId
-                              )?.name ?? "Uncoded"}
+                              )?.name ?? t("Uncoded")}
                             </td>
                             {row.hours.map((hours, di) => (
                               <td
@@ -434,7 +440,7 @@ export function TimesheetEditor({
                                     max={24}
                                     step="0.25"
                                     className="num h-8 w-20 text-right"
-                                    aria-label={`${job?.name ?? "Job"}, ${dow(data.days[di])} hours`}
+                                    aria-label={`${job?.name ?? t("Job")}, ${dow(data.days[di])} ${t("hours")}`}
                                     disabled={busy}
                                     value={hours || ""}
                                     onFocus={e => e.target.select()}
@@ -498,7 +504,7 @@ export function TimesheetEditor({
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                aria-label="Remove row"
+                                aria-label={t("Remove row")}
                                 disabled={busy}
                                 onClick={() =>
                                   update(rows.filter(r => r.key !== row.key))
@@ -516,7 +522,9 @@ export function TimesheetEditor({
                 <tfoot>
                   <tr className="border-t bg-[var(--ks-bone)]">
                     <ViewCells ids={columnIds} columns={config.columns}>
-                      <td className="font-semibold">Day totals / capacity</td>
+                      <td className="font-semibold">
+                        {t("Day totals / capacity")}
+                      </td>
                       <td />
                       {totals.map((hours, i) => (
                         <td key={i} className="right num">
@@ -543,8 +551,10 @@ export function TimesheetEditor({
             </div>
             {!rows.length && (
               <EmptyState
-                title="No hours in this week."
-                body="Add a job, task or log item, then enter daily ST or OT hours."
+                title={t("No hours in this week.")}
+                body={t(
+                  "Add a job, task or log item, then enter daily ST or OT hours."
+                )}
               />
             )}
           </>
@@ -552,14 +562,16 @@ export function TimesheetEditor({
       </Panel>
       {phone ? (
         <p className="text-sm text-muted-foreground">
-          Hours from an approved daily report are already counted. Do not enter
-          them again.
+          {t(
+            "Hours from an approved daily report are already counted. Do not enter them again."
+          )}
         </p>
       ) : (
         <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-          <Pill>Entry</Pill>Tab moves between cells. Enter moves to the next
-          day. Alt + arrow keys move through the grid. Field-report hours are
-          already posted; do not enter them again.
+          <Pill>{t("Entry")}</Pill>
+          {t(
+            "Tab moves between cells. Enter moves to the next day. Alt + arrow keys move through the grid. Field-report hours are already posted; do not enter them again."
+          )}
         </div>
       )}
       {adding && (
@@ -576,7 +588,7 @@ export function TimesheetEditor({
                 r.timeCodeId === row.timeCodeId
             );
             if (existing) {
-              toast.info("This row already exists.");
+              toast.info(t("This row already exists."));
               return;
             }
             update([...rows, row]);
@@ -611,7 +623,7 @@ function AddTimeRow({
     <RecordDrawer
       open
       onOpenChange={o => !o && onClose()}
-      title="Add timesheet row"
+      title={t("Add timesheet row")}
       eyebrow="Loggable work"
       width={520}
       footer={
@@ -637,12 +649,12 @@ function AddTimeRow({
             })
           }
         >
-          Add row
+          {t("Add row")}
         </Button>
       }
     >
       <div className="space-y-4">
-        <Field label="Job">
+        <Field label={t("Job")}>
           <SimpleSelect
             value={project}
             onChange={value => {
@@ -655,13 +667,13 @@ function AddTimeRow({
             }))}
           />
         </Field>
-        <Field label="Task or log item">
+        <Field label={t("Task or log item")}>
           <SimpleSelect
             value={target}
             onChange={setTarget}
             disabled={!project}
             options={[
-              { value: "job", label: "Job-level time" },
+              { value: "job", label: t("Job-level time") },
               ...tasks.map(task => ({
                 value: `task:${task.id}`,
                 label: `${task.wbs} · ${task.name}`,
@@ -673,7 +685,7 @@ function AddTimeRow({
             ]}
           />
         </Field>
-        <Field label="Time code">
+        <Field label={t("Time code")}>
           <SimpleSelect
             value={code}
             onChange={setCode}

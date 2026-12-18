@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { HardHat, Plus, Search } from "lucide-react";
@@ -50,14 +51,16 @@ export default function Safety() {
   return (
     <>
       <PageHeader
-        title="Safety: JHAs and toolbox talks"
-        subtitle="Plan the day's hazards and controls, hold the toolbox talk, and sign the crew in on your phone."
+        title={t("Safety: JHAs and toolbox talks")}
+        subtitle={t(
+          "Plan the day's hazards and controls, hold the toolbox talk, and sign the crew in on your phone."
+        )}
         actions={
           canWrite && (
             <div className="flex flex-wrap gap-2">
               <Button size="sm" onClick={() => navigate(`${base}/new-jha`)}>
                 <Plus className="size-4" />
-                New JHA
+                {t("New JHA")}
               </Button>
               <Button
                 size="sm"
@@ -65,7 +68,7 @@ export default function Safety() {
                 onClick={() => navigate(`${base}/new-toolbox`)}
               >
                 <Plus className="size-4" />
-                New toolbox talk
+                {t("New toolbox talk")}
               </Button>
             </div>
           )
@@ -73,7 +76,7 @@ export default function Safety() {
       />
       <div className="space-y-4 p-5">
         <Panel
-          title="Safety forms"
+          title={t("Safety forms")}
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <label className="relative flex items-center">
@@ -82,7 +85,7 @@ export default function Safety() {
                   className="absolute left-2 size-4 text-[var(--ks-muted)]"
                 />
                 <span className="sr-only sm:not-sr-only sm:mr-2 sm:text-[13px]">
-                  Search
+                  {t("Search")}
                 </span>
                 <Input
                   className="h-9 w-48 pl-8 sm:pl-2"
@@ -95,9 +98,9 @@ export default function Safety() {
                   value={kind}
                   onChange={v => setKind(v ?? "all")}
                   options={{
-                    all: "All forms",
-                    jha: "JHAs",
-                    toolbox: "Toolbox talks",
+                    all: t("All forms"),
+                    jha: t("JHAs"),
+                    toolbox: t("Toolbox talks"),
                   }}
                 />
               </div>
@@ -113,13 +116,15 @@ export default function Safety() {
               icon={<HardHat className="size-6" />}
               title={
                 q.data?.forms.length
-                  ? "Nothing matches."
-                  : "No safety forms yet."
+                  ? t("Nothing matches.")
+                  : t("No safety forms yet.")
               }
               body={
                 q.data?.forms.length
-                  ? "Clear the search or pick All forms."
-                  : "Start today's JHA from a steel erection template, or pick a toolbox talk topic."
+                  ? t("Clear the search or pick All forms.")
+                  : t(
+                      "Start today's JHA from a steel erection template, or pick a toolbox talk topic."
+                    )
               }
             />
           ) : (
@@ -127,13 +132,13 @@ export default function Safety() {
               <CardTable>
                 <thead>
                   <tr>
-                    <th>Date</th>
-                    <th>Form</th>
-                    <th>Work or topic</th>
-                    <th>Sequence</th>
-                    <th>Status</th>
-                    <th className="right">Signed in</th>
-                    <th>Led by</th>
+                    <th>{t("Date")}</th>
+                    <th>{t("Form")}</th>
+                    <th>{t("Work or topic")}</th>
+                    <th>{t("Sequence")}</th>
+                    <th>{t("Status")}</th>
+                    <th className="right">{t("Signed in")}</th>
+                    <th>{t("Led by")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -151,12 +156,12 @@ export default function Safety() {
                           {fmtDate(f.formDate)}
                         </button>
                       </td>
-                      <td>{f.kind === "jha" ? "JHA" : "Toolbox talk"}</td>
+                      <td>{f.kind === "jha" ? t("JHA") : t("Toolbox talk")}</td>
                       <td>{f.title}</td>
                       <td>{f.taskName ?? "—"}</td>
                       <td>
                         <Pill tone={f.status === "done" ? "green" : "amber"}>
-                          {f.status === "done" ? "Done" : "Draft"}
+                          {f.status === "done" ? t("Done") : t("Draft")}
                         </Pill>
                       </td>
                       <td className="right num">{f.signed}</td>
@@ -181,7 +186,7 @@ export default function Safety() {
         />
       )}
       {params.a && !id && !newKind && (
-        <ErrorState error={{ message: "That safety form was not found." }} />
+        <ErrorState error={{ message: t("That safety form was not found.") }} />
       )}
     </>
   );

@@ -1,3 +1,5 @@
+import { currentLang, t } from "@/lib/i18n";
+import { JHA_TEMPLATES_ES, TOOLBOX_TOPICS_ES } from "@/locales/safety-es";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Check, Copy, Plus, TriangleAlert, UserPlus, X } from "lucide-react";
@@ -31,6 +33,12 @@ import {
 type Draft = Omit<SafetyFormInput, "projectId">;
 
 const blankStep = (): JhaStep => ({ step: "", hazards: "", controls: "" });
+
+/** jhaProblems() text is English from shared/; numbered step lines are matched so they translate too. */
+function problemText(p: string) {
+  const m = /^Step (\d+) (has no .*)$/.exec(p);
+  return m ? t(`Step {n} ${m[2]}`, { n: m[1] }) : t(p);
+}
 
 function startDraft(kind: SafetyFormKind, today: string): Draft {
   return {
@@ -103,7 +111,7 @@ function Checks({
                 onChange(on ? [...value, o] : value.filter(x => x !== o))
               }
             />
-            {o}
+            {t(o)}
           </label>
         ))}
       </div>
@@ -138,6 +146,7 @@ export function SafetyFormEditor({
   const list = trpc.safety.forms.list.useQuery({ projectId });
   const tasksQ = trpc.tasks.list.useQuery({ projectId });
   const { userName } = useRefData();
+  const es_ = currentLang() === "es";
   const [draft, setDraft] = useState<Draft | null>(
     newKind ? startDraft(newKind, today) : null
   );
@@ -169,7 +178,7 @@ export function SafetyFormEditor({
     onSuccess: r => {
       setDirty(false);
       refresh();
-      toast.success("Saved.");
+      toast.success(t("Saved."));
       if (r.id !== formId) onSaved(r.id);
     },
     onError: e => toast.error(errMsg(e)),
@@ -193,7 +202,7 @@ export function SafetyFormEditor({
   const complete = trpc.safety.forms.complete.useMutation({
     onSuccess: () => {
       refresh();
-      toast.success("Marked done.");
+      toast.success(t("Marked done."));
     },
     onError: e => toast.error(errMsg(e)),
   });
@@ -230,9 +239,9 @@ export function SafetyFormEditor({
     if (
       dirty &&
       !(await confirmAction({
-        title: "Leave without saving?",
-        body: "Your changes to this form are not saved.",
-        confirmLabel: "Discard changes",
+        title: t("Leave without saving?"),
+        body: t("Your changes to this form are not saved."),
+        confirmLabel: t("Discard changes"),
         destructive: true,
       }))
     )
@@ -266,35 +275,51 @@ export function SafetyFormEditor({
       <div className="space-y-5">
         {!formId && (
           <div className="space-y-3 rounded border border-[var(--ks-rule)] p-3">
-            <L label={kind === "jha" ? "Start from a template" : "Topic"}>
+            <L label={kind === "jha" ? t("Start from a template") : t("Topic")}>
               <SimpleSelect
                 value={null}
                 placeholder={
-                  kind === "jha" ? "Pick the work…" : "Pick a topic…"
+                  kind === "jha" ? t("Pick the work…") : t("Pick a topic…")
                 }
                 onChange={key => {
                   if (kind === "jha") {
-                    const t = JHA_TEMPLATES.find(x => x.key === key);
-                    if (t)
+                    const tpl = JHA_TEMPLATES.find(x => x.key === key);
+                    const es = es_ && key ? JHA_TEMPLATES_ES[key] : undefined;
+                    if (tpl)
                       set({
-                        title: t.title,
-                        steps: t.steps,
-                        ppe: t.ppe,
-                        permits: t.permits,
+                        title: es?.title ?? tpl.title,
+                        steps: es?.steps ?? tpl.steps,
+                        ppe: tpl.ppe,
+                        permits: tpl.permits,
                       });
                   } else {
-                    const t = TOOLBOX_TOPICS.find(x => x.key === key);
-                    if (t) set({ title: t.title, notes: t.points });
+                    const tpl = TOOLBOX_TOPICS.find(x => x.key === key);
+                    const es = es_ && key ? TOOLBOX_TOPICS_ES[key] : undefined;
+                    if (tpl)
+                      set({
+                        title: es?.title ?? tpl.title,
+                        notes: es?.points ?? tpl.points,
+                      });
                   }
                 }}
                 options={(kind === "jha" ? JHA_TEMPLATES : TOOLBOX_TOPICS).map(
-                  t => ({ value: t.key, label: t.title })
+                  x => ({
+                    value: x.key,
+                    label:
+                      (es_
+                        ? (kind === "jha"
+                            ? JHA_TEMPLATES_ES
+                            : TOOLBOX_TOPICS_ES)[x.key]?.title
+                        : undefined) ?? x.title,
+                  })
                 )}
               />
             </L>
             {earlier.length > 0 && (
               <div className="space-y-1">
-                <span className="label-caps block">Or copy a recent one</span>
+                <span className="label-caps block">
+                  {t("Or copy a recent one")}
+                </span>
                 <div className="flex flex-wrap gap-2">
                   {earlier.slice(0, 4).map(f => (
                     <Button
@@ -317,7 +342,7 @@ export function SafetyFormEditor({
         )}
         <fieldset disabled={locked} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-[160px_1fr]">
-            <L label="Date">
+            <L label={t("Date")}>
               <Input
                 type="date"
                 className="num"
@@ -325,7 +350,7 @@ export function SafetyFormEditor({
                 onChange={e => set({ formDate: e.target.value })}
               />
             </L>
-            <L label={kind === "jha" ? "Work" : "Topic"}>
+            <L label={kind === "jha" ? t("Work") : t("Topic")}>
               <Input
                 value={draft.title}
                 onChange={e => set({ title: e.target.value })}
@@ -333,11 +358,11 @@ export function SafetyFormEditor({
             </L>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <L label="Sequence" hint="(optional)">
+            <L label={t("Sequence")} hint={t("(optional)")}>
               <SimpleSelect
                 value={draft.taskId != null ? String(draft.taskId) : null}
                 allowNone
-                noneLabel="Not tied to a sequence"
+                noneLabel={t("Not tied to a sequence")}
                 onChange={v => set({ taskId: v ? Number(v) : null })}
                 options={sequences.map(t => ({
                   value: String(t.id),
@@ -346,10 +371,10 @@ export function SafetyFormEditor({
                 disabled={locked}
               />
             </L>
-            <L label="Location" hint="(optional)">
+            <L label={t("Location")} hint={t("(optional)")}>
               <Input
                 value={draft.location}
-                placeholder="Grid lines, level"
+                placeholder={t("Grid lines, level")}
                 onChange={e => set({ location: e.target.value })}
               />
             </L>
@@ -357,7 +382,7 @@ export function SafetyFormEditor({
           {kind === "jha" ? (
             <>
               <h3 className="text-[15px] font-semibold">
-                Steps, hazards and controls
+                {t("Steps, hazards and controls")}
               </h3>
               {draft.steps.map((st, i) => (
                 <div
@@ -365,18 +390,20 @@ export function SafetyFormEditor({
                   className="space-y-2 rounded border border-[var(--ks-rule)] p-3"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="label-caps">Step {i + 1}</span>
+                    <span className="label-caps">
+                      {t("Step {n}", { n: i + 1 })}
+                    </span>
                     {!locked && draft.steps.length > 1 && (
                       <Button
                         size="sm"
                         variant="ghost"
-                        aria-label={`Remove step ${i + 1}`}
+                        aria-label={t("Remove step {n}", { n: i + 1 })}
                         onClick={() =>
                           set({ steps: draft.steps.filter((_, n) => n !== i) })
                         }
                       >
                         <X className="size-4" />
-                        Remove
+                        {t("Remove")}
                       </Button>
                     )}
                   </div>
@@ -385,10 +412,10 @@ export function SafetyFormEditor({
                       key={k}
                       label={
                         k === "step"
-                          ? "Task step"
+                          ? t("Task step")
                           : k === "hazards"
-                            ? "Hazards"
-                            : "Controls"
+                            ? t("Hazards")
+                            : t("Controls")
                       }
                     >
                       <Textarea
@@ -412,32 +439,32 @@ export function SafetyFormEditor({
                   onClick={() => set({ steps: [...draft.steps, blankStep()] })}
                 >
                   <Plus className="size-4" />
-                  Add step
+                  {t("Add step")}
                 </Button>
               )}
               <Checks
-                legend="PPE"
+                legend={t("PPE")}
                 options={PPE_ITEMS}
                 value={draft.ppe}
                 onChange={ppe => set({ ppe })}
                 disabled={locked}
               />
               <Checks
-                legend="Permits and plans in place"
+                legend={t("Permits and plans in place")}
                 options={PERMITS}
                 value={draft.permits}
                 onChange={permits => set({ permits })}
                 disabled={locked}
               />
-              <L label="Stop-work items" hint="(optional)">
+              <L label={t("Stop-work items")} hint={t("(optional)")}>
                 <Textarea
                   rows={2}
                   value={draft.stopWork}
-                  placeholder="Wind over 30 mph, lightning within 10 miles"
+                  placeholder={t("Wind over 30 mph, lightning within 10 miles")}
                   onChange={e => set({ stopWork: e.target.value })}
                 />
               </L>
-              <L label="Notes" hint="(optional)">
+              <L label={t("Notes")} hint={t("(optional)")}>
                 <Textarea
                   rows={2}
                   value={draft.notes}
@@ -446,7 +473,7 @@ export function SafetyFormEditor({
               </L>
             </>
           ) : (
-            <L label="Talking points">
+            <L label={t("Talking points")}>
               <Textarea
                 rows={8}
                 value={draft.notes}
@@ -497,7 +524,10 @@ export function SafetyFormEditor({
                         className="flex w-full items-center gap-1 text-[12px] text-[var(--ks-red)]"
                       >
                         <TriangleAlert aria-hidden className="size-3.5" />
-                        {e.label} expired {fmtDate(e.expiresOn)}
+                        {t("{card} expired {date}", {
+                          card: t(e.label),
+                          date: fmtDate(e.expiresOn),
+                        })}
                       </span>
                     ))}
                   </li>
@@ -509,7 +539,7 @@ export function SafetyFormEditor({
                 {recent.length > 0 && (
                   <div className="space-y-1">
                     <span className="label-caps block">
-                      On this job lately: tap to sign in
+                      {t("On this job lately: tap to sign in")}
                     </span>
                     <div className="flex flex-wrap gap-2">
                       {recent.map(id => (
@@ -527,7 +557,10 @@ export function SafetyFormEditor({
                   </div>
                 )}
                 <div className="flex flex-wrap items-end gap-2">
-                  <L label="Anyone in the register" className="min-w-56 flex-1">
+                  <L
+                    label={t("Anyone in the register")}
+                    className="min-w-56 flex-1"
+                  >
                     <UserSelect
                       value={pick}
                       onChange={setPick}
@@ -543,22 +576,25 @@ export function SafetyFormEditor({
                       setPick(null);
                     }}
                   >
-                    Sign in
+                    {t("Sign in")}
                   </Button>
                 </div>
                 <div className="flex flex-wrap items-end gap-2">
-                  <L label="Visitor or other trade" className="min-w-40 flex-1">
+                  <L
+                    label={t("Visitor or other trade")}
+                    className="min-w-40 flex-1"
+                  >
                     <Input
                       value={visitor.name}
-                      placeholder="Name"
+                      placeholder={t("Name")}
                       onChange={e =>
                         setVisitor(v => ({ ...v, name: e.target.value }))
                       }
                     />
                   </L>
                   <L
-                    label="Company"
-                    hint="(optional)"
+                    label={t("Company")}
+                    hint={t("(optional)")}
                     className="min-w-40 flex-1"
                   >
                     <Input
@@ -576,7 +612,7 @@ export function SafetyFormEditor({
                       setVisitor({ name: "", company: "" });
                     }}
                   >
-                    Sign in
+                    {t("Sign in")}
                   </Button>
                 </div>
               </div>
@@ -586,7 +622,7 @@ export function SafetyFormEditor({
         {!locked && problems.length > 0 && (
           <ul className="space-y-1 text-[13px] text-[var(--ks-muted)]">
             {problems.map(p => (
-              <li key={p}>{p}</li>
+              <li key={p}>{problemText(p)}</li>
             ))}
           </ul>
         )}
@@ -609,7 +645,7 @@ export function SafetyFormEditor({
             save.mutate({ ...draft, id: formId ?? undefined, projectId })
           }
         >
-          {formId ? "Save" : "Save and sign the crew in"}
+          {formId ? t("Save") : t("Save and sign the crew in")}
         </Button>
       )}
       {formId && !locked && (
@@ -622,14 +658,14 @@ export function SafetyFormEditor({
           }
           title={
             dirty
-              ? "Save first"
+              ? t("Save first")
               : !data?.signatures.length
-                ? "Sign the crew in first"
+                ? t("Sign the crew in first")
                 : undefined
           }
           onClick={() => complete.mutate({ id: formId })}
         >
-          Mark done
+          {t("Mark done")}
         </Button>
       )}
       {formId && data?.form.status === "done" && (
@@ -638,12 +674,12 @@ export function SafetyFormEditor({
           onClick={() => copy.mutate({ id: formId, formDate: today })}
         >
           <Copy className="size-4" />
-          Use again today
+          {t("Use again today")}
         </Button>
       )}
       {formId && data?.form.status === "done" && data.canReopen && (
         <Button variant="outline" onClick={() => reopen.mutate({ id: formId })}>
-          Reopen
+          {t("Reopen")}
         </Button>
       )}
       {formId && !locked && (
@@ -653,16 +689,18 @@ export function SafetyFormEditor({
           onClick={async () => {
             if (
               await confirmAction({
-                title: "Delete this form?",
-                body: "The form and its sign-in are removed. This cannot be undone.",
-                confirmLabel: "Delete form",
+                title: t("Delete this form?"),
+                body: t(
+                  "The form and its sign-in are removed. This cannot be undone."
+                ),
+                confirmLabel: t("Delete form"),
                 destructive: true,
               })
             )
               remove.mutate({ id: formId });
           }}
         >
-          Delete
+          {t("Delete")}
         </Button>
       )}
     </div>
@@ -675,14 +713,14 @@ export function SafetyFormEditor({
         if (!o) void close();
       }}
       width={760}
-      eyebrow={SAFETY_FORM_KINDS[kind]}
+      eyebrow={t(SAFETY_FORM_KINDS[kind])}
       title={
         <span className="flex flex-wrap items-center gap-2">
           {draft?.title ||
             (formId ? "…" : `New ${SAFETY_FORM_KINDS[kind].toLowerCase()}`)}
           {data && (
             <Pill tone={data.form.status === "done" ? "green" : "amber"}>
-              {data.form.status === "done" ? "Done" : "Draft"}
+              {data.form.status === "done" ? t("Done") : t("Draft")}
             </Pill>
           )}
         </span>

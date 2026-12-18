@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { COST_HEALTH, PRIORITIES, SCHEDULE_HEALTH } from "@shared/domain";
 
@@ -177,7 +178,9 @@ export function ScheduleHealth({
   className?: string;
 }) {
   if (!value) return <span className="text-muted-foreground">—</span>;
-  const label = SCHEDULE_HEALTH[value as keyof typeof SCHEDULE_HEALTH] ?? value;
+  const label = t(
+    SCHEDULE_HEALTH[value as keyof typeof SCHEDULE_HEALTH] ?? value
+  );
   // Nothing to act on yet: plain text, so the pills left in a column are the ones worth reading.
   if (QUIET_HEALTH.has(value))
     return (

@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { useState } from "react";
 import { toast } from "sonner";
 import { BadgeCheck, Plus, Search } from "lucide-react";
@@ -53,7 +54,7 @@ export function Certifications() {
     onSuccess: () => {
       done();
       setEditing(null);
-      toast.success("Saved.");
+      toast.success(t("Saved."));
     },
     onError: e => toast.error(errMsg(e)),
   });
@@ -91,7 +92,7 @@ export function Certifications() {
   return (
     <div className="space-y-4 p-5">
       <Panel
-        title="Certifications"
+        title={t("Certifications")}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <label className="relative flex items-center">
@@ -100,7 +101,7 @@ export function Certifications() {
                 className="absolute left-2 size-4 text-[var(--ks-muted)]"
               />
               <span className="sr-only sm:not-sr-only sm:mr-2 sm:text-[13px]">
-                Search
+                {t("Search")}
               </span>
               <Input
                 className="h-9 w-48 pl-8 sm:pl-2"
@@ -113,15 +114,17 @@ export function Certifications() {
                 value={status}
                 onChange={v => setStatus(v ?? "all")}
                 options={{
-                  all: "All cards",
-                  attention: `Expired or due in ${CERT_EXPIRING_DAYS} days`,
+                  all: t("All cards"),
+                  attention: t("Expired or due in {n} days", {
+                    n: CERT_EXPIRING_DAYS,
+                  }),
                 }}
               />
             </div>
             {canEdit && (
               <Button size="sm" onClick={() => setEditing({ kind: "osha10" })}>
                 <Plus className="size-4" />
-                Add card
+                {t("Add card")}
               </Button>
             )}
           </div>
@@ -136,13 +139,15 @@ export function Certifications() {
             icon={<BadgeCheck className="size-6" />}
             title={
               q.data?.certs.length
-                ? "Nothing matches."
-                : "No certifications recorded."
+                ? t("Nothing matches.")
+                : t("No certifications recorded.")
             }
             body={
               q.data?.certs.length
-                ? "Clear the search or show all cards."
-                : "Add each hand's OSHA, rigging, signal, fall protection and operator cards with their expiry dates."
+                ? t("Clear the search or show all cards.")
+                : t(
+                    "Add each hand's OSHA, rigging, signal, fall protection and operator cards with their expiry dates."
+                  )
             }
           />
         ) : (
@@ -150,11 +155,11 @@ export function Certifications() {
             <CardTable>
               <thead>
                 <tr>
-                  <th>Person</th>
-                  <th>Certification</th>
-                  <th>Card number</th>
-                  <th>Expires</th>
-                  <th>Status</th>
+                  <th>{t("Person")}</th>
+                  <th>{t("Certification")}</th>
+                  <th>{t("Card number")}</th>
+                  <th>{t("Expires")}</th>
+                  <th>{t("Status")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -185,7 +190,7 @@ export function Certifications() {
                         c.userName
                       )}
                     </td>
-                    <td>{c.label}</td>
+                    <td>{t(c.label)}</td>
                     <td className="num">{c.number || "—"}</td>
                     <td className="num">
                       {c.expiresOn ? fmtDate(c.expiresOn) : "—"}
@@ -199,7 +204,7 @@ export function Certifications() {
                     </td>
                     <td>
                       <Pill tone={STATUS[c.status].tone}>
-                        {STATUS[c.status].label}
+                        {t(STATUS[c.status].label)}
                       </Pill>
                     </td>
                   </tr>
@@ -213,8 +218,8 @@ export function Certifications() {
         <RecordDrawer
           open
           onOpenChange={o => !o && setEditing(null)}
-          eyebrow="Certification"
-          title={e.id ? "Edit card" : "Add card"}
+          eyebrow={t("Certification")}
+          title={e.id ? t("Edit card") : t("Add card")}
           footer={
             <div className="flex flex-wrap gap-2">
               <Button
@@ -232,10 +237,10 @@ export function Certifications() {
                   })
                 }
               >
-                Save card
+                {t("Save card")}
               </Button>
               <Button variant="outline" onClick={() => setEditing(null)}>
-                Cancel
+                {t("Cancel")}
               </Button>
               {e.id && (
                 <Button
@@ -244,15 +249,15 @@ export function Certifications() {
                   onClick={async () => {
                     if (
                       await confirmAction({
-                        title: "Delete this card?",
-                        body: "The record of this certification is removed.",
-                        confirmLabel: "Delete card",
+                        title: t("Delete this card?"),
+                        body: t("The record of this certification is removed."),
+                        confirmLabel: t("Delete card"),
                       })
                     )
                       remove.mutate({ id: e.id! });
                   }}
                 >
-                  Delete
+                  {t("Delete")}
                 </Button>
               )}
             </div>
@@ -260,7 +265,7 @@ export function Certifications() {
         >
           <div className="space-y-4">
             <label className="block space-y-1">
-              <span className="label-caps block">Person</span>
+              <span className="label-caps block">{t("Person")}</span>
               <UserSelect
                 value={e.userId ?? null}
                 onChange={v => setEditing({ ...e, userId: v ?? undefined })}
@@ -269,13 +274,13 @@ export function Certifications() {
               />
             </label>
             <label className="block space-y-1">
-              <span className="label-caps block">Certification</span>
+              <span className="label-caps block">{t("Certification")}</span>
               <SimpleSelect
                 value={e.kind ?? null}
                 onChange={v => setEditing({ ...e, kind: v ?? undefined })}
                 options={CERT_KINDS.map(k => ({
                   value: k.key,
-                  label: k.label,
+                  label: t(k.label),
                 }))}
               />
             </label>
@@ -283,13 +288,13 @@ export function Certifications() {
               [
                 [
                   "name",
-                  e.kind === "other" ? "Name" : "Detail",
+                  e.kind === "other" ? t("Name") : t("Detail"),
                   e.kind === "other"
                     ? undefined
-                    : "(optional) crane type, weld process",
+                    : t("(optional) crane type, weld process"),
                 ],
-                ["number", "Card number", "(optional)"],
-                ["issuer", "Issued by", "(optional)"],
+                ["number", t("Card number"), t("(optional)")],
+                ["issuer", t("Issued by"), t("(optional)")],
               ] as const
             ).map(([k, label, hint]) => (
               <label key={k} className="block space-y-1">
@@ -310,8 +315,8 @@ export function Certifications() {
             <div className="grid gap-3 sm:grid-cols-2">
               {(
                 [
-                  ["issuedOn", "Issued"],
-                  ["expiresOn", "Expires"],
+                  ["issuedOn", t("Issued")],
+                  ["expiresOn", t("Expires")],
                 ] as const
               ).map(([k, label]) => (
                 <label key={k} className="block space-y-1">

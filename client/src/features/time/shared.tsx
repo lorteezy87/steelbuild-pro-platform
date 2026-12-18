@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { DateInput, RecordDrawer } from "@/components/ks/Controls";
 import { Field } from "@/components/ks/Layout";
 import { Pill } from "@/components/ks/Status";
@@ -43,7 +44,7 @@ export function WeekPicker({
       <Button
         variant="outline"
         size="icon"
-        aria-label="Previous week"
+        aria-label={t("Previous week")}
         disabled={disabled}
         onClick={() => onChange(addDays(value, -7))}
       >
@@ -51,7 +52,7 @@ export function WeekPicker({
       </Button>
       <div className="w-36">
         <DateInput
-          aria-label="Week starting"
+          aria-label={t("Week starting")}
           value={value}
           disabled={disabled}
           onChange={day => day && onChange(weekStart(day))}
@@ -63,7 +64,7 @@ export function WeekPicker({
       <Button
         variant="outline"
         size="icon"
-        aria-label="Next week"
+        aria-label={t("Next week")}
         disabled={disabled}
         onClick={() => onChange(addDays(value, 7))}
       >
@@ -75,7 +76,7 @@ export function WeekPicker({
         disabled={disabled}
         onClick={() => onChange(weekStart(today))}
       >
-        This week
+        {t("This week")}
       </Button>
     </div>
   );
@@ -106,26 +107,26 @@ export function RejectDrawer({
       footer={
         <div className="flex justify-end gap-2">
           <Button variant="outline" disabled={busy} onClick={onClose}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button
             variant="destructive"
             disabled={busy || !reason.trim()}
             onClick={() => onReject(reason.trim())}
           >
-            Reject
+            {t("Reject")}
           </Button>
         </div>
       }
     >
-      <Field label="Reason required">
+      <Field label={t("Reason required")}>
         <Textarea
           autoFocus
           rows={5}
           maxLength={maxLength}
           value={reason}
           onChange={e => setReason(e.target.value)}
-          placeholder="State what must be corrected before resubmission."
+          placeholder={t("State what must be corrected before resubmission.")}
         />
       </Field>
     </RecordDrawer>

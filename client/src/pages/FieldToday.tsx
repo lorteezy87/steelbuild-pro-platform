@@ -1,4 +1,6 @@
 import { Link } from "wouter";
+import { useT } from "@/lib/i18n";
+import { LanguageToggle } from "@/components/ks/LanguageToggle";
 import {
   ClipboardList,
   HardHat,
@@ -33,21 +35,27 @@ const NEW_LOG: Record<string, { label: string; icon: React.ReactNode }> = {
  * screen where the work is done (daily report, receiving, log item).
  */
 export default function FieldToday() {
+  const t = useT();
   const q = trpc.field.today.useQuery(undefined, { refetchInterval: 300_000 });
   return (
     <>
       <PageHeader
-        eyebrow="Field"
-        title="Today"
+        eyebrow={t("Field")}
+        title={t("Today")}
         subtitle={
           q.data
-            ? `${fmtDate(q.data.today)} · your daily report, loads coming in, sequences being set and open field items.`
-            : "Your daily report, loads coming in, sequences being set and open field items."
+            ? `${fmtDate(q.data.today)} · ${t("your daily report, loads coming in, sequences being set and open field items.")}`
+            : t(
+                "Your daily report, loads coming in, sequences being set and open field items."
+              )
         }
         actions={
-          <Button size="sm" variant="outline" asChild>
-            <Link href="/">Office portfolio</Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <LanguageToggle />
+            <Button size="sm" variant="outline" asChild>
+              <Link href="/">{t("Office portfolio")}</Link>
+            </Button>
+          </div>
         }
       />
       <div className="space-y-6 p-4 sm:p-6">
@@ -59,11 +67,13 @@ export default function FieldToday() {
           <Panel>
             <EmptyState
               icon={<HardHat className="size-6" />}
-              title="No active jobs assigned to you"
-              body="Ask your PM to add you to the job you are running. Until then, Jobs lists what you can see."
+              title={t("No active jobs assigned to you")}
+              body={t(
+                "Ask your PM to add you to the job you are running. Until then, Jobs lists what you can see."
+              )}
               action={
                 <Button size="sm" asChild>
-                  <Link href="/jobs">Open jobs</Link>
+                  <Link href="/jobs">{t("Open jobs")}</Link>
                 </Button>
               }
             />
@@ -82,6 +92,7 @@ export default function FieldToday() {
 }
 
 function JobToday({ job }: { job: Job }) {
+  const t = useT();
   const base = `/jobs/${job.id}`;
   const late = job.loads.filter(l => l.late).length;
   const openLogs = job.logs.reduce((s, l) => s + l.open, 0);
@@ -98,7 +109,7 @@ function JobToday({ job }: { job: Job }) {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <SafetyKpi job={job} />
         <Kpi
-          label="Daily report"
+          label={t("Daily report")}
           tone={
             !report
               ? "amber"
@@ -110,10 +121,10 @@ function JobToday({ job }: { job: Job }) {
           }
           value={
             !report
-              ? "Not started"
+              ? t("Not started")
               : report.status === "rejected"
-                ? "Returned"
-                : report.status[0].toUpperCase() + report.status.slice(1)
+                ? t("Returned")
+                : t(report.status[0].toUpperCase() + report.status.slice(1))
           }
           sub={
             job.canReport && (
@@ -125,29 +136,29 @@ function JobToday({ job }: { job: Job }) {
               >
                 {report
                   ? report.status === "draft" || report.status === "rejected"
-                    ? "Finish today's report"
-                    : "Open report"
-                  : "Start today's report"}
+                    ? t("Finish today's report")
+                    : t("Open report")
+                  : t("Start today's report")}
               </Link>
             )
           }
         />
         <Kpi
-          label="Loads in the next 2 days"
+          label={t("Loads in the next 2 days")}
           tone={late ? "red" : job.loads.length ? "amber" : "gray"}
           value={job.loads.length}
-          sub={late ? `${late} late` : undefined}
+          sub={late ? t("{n} late", { n: late }) : undefined}
         />
         <Kpi
-          label="Sequences in progress"
+          label={t("Sequences in progress")}
           value={job.sequences.length}
           tone="gray"
         />
         <Kpi
-          label="Open field items"
+          label={t("Open field items")}
           tone={overdueLogs ? "red" : "gray"}
           value={openLogs}
-          sub={overdueLogs ? `${overdueLogs} past due` : undefined}
+          sub={overdueLogs ? t("{n} past due", { n: overdueLogs }) : undefined}
         />
       </div>
       {job.canLog && (
@@ -156,7 +167,7 @@ function JobToday({ job }: { job: Job }) {
             <Button key={key} size="sm" variant="outline" asChild>
               <Link href={`${base}/logs/${key}?new=1`}>
                 {v.icon}
-                New {v.label}
+                {t("New {label}", { label: t(v.label) })}
               </Link>
             </Button>
           ))}
@@ -164,13 +175,13 @@ function JobToday({ job }: { job: Job }) {
       )}
       <div className="grid gap-3 lg:grid-cols-2">
         <Panel
-          title="Loads coming in"
+          title={t("Loads coming in")}
           actions={
             <Link
               className="text-xs text-[var(--ks-accent-ink)] underline"
               href={`${base}/deliveries`}
             >
-              All loads
+              {t("All loads")}
             </Link>
           }
         >
@@ -184,14 +195,16 @@ function JobToday({ job }: { job: Job }) {
                   >
                     <Truck className="size-4 shrink-0 text-[var(--ks-muted)]" />
                     <span className="min-w-0 flex-1">
-                      Load {l.loadNumber}
+                      {t("Load {n}", { n: l.loadNumber })}
                       <span className="block text-xs text-[var(--ks-muted)]">
-                        {l.pieces} pcs · {fmtTons(l.tons)} ·{" "}
-                        {l.status === "shipped" ? "Shipped" : "Scheduled"}
+                        {t("{n} pcs", { n: l.pieces })} · {fmtTons(l.tons)} ·{" "}
+                        {l.status === "shipped" ? t("Shipped") : t("Scheduled")}
                       </span>
                     </span>
                     {l.late ? (
-                      <Pill tone="red">Late · {fmtDate(l.due)}</Pill>
+                      <Pill tone="red">
+                        {t("Late")} · {fmtDate(l.due)}
+                      </Pill>
                     ) : (
                       <span className="num text-xs">{fmtDate(l.due)}</span>
                     )}
@@ -201,47 +214,47 @@ function JobToday({ job }: { job: Job }) {
             </ul>
           ) : (
             <p className="p-3 text-[var(--ks-muted)]">
-              No loads due in the next 2 days.
+              {t("No loads due in the next 2 days.")}
             </p>
           )}
         </Panel>
         <Panel
-          title="Sequences in progress"
+          title={t("Sequences in progress")}
           actions={
             <Link
               className="text-xs text-[var(--ks-accent-ink)] underline"
               href={`${base}/schedule`}
             >
-              Schedule
+              {t("Schedule")}
             </Link>
           }
         >
           {job.sequences.length ? (
             <ul className="divide-y divide-[var(--ks-rule)]">
-              {job.sequences.map(t => (
-                <li key={t.id} className="space-y-1 px-3 py-2">
+              {job.sequences.map(s => (
+                <li key={s.id} className="space-y-1 px-3 py-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="min-w-0 truncate">
-                      {t.wbs} · {t.name}
+                      {s.wbs} · {s.name}
                     </span>
                     <span className="num text-xs">
-                      {fmtPct(t.percentComplete)}
+                      {fmtPct(s.percentComplete)}
                     </span>
                   </div>
-                  <ProgressBar value={t.percentComplete} />
+                  <ProgressBar value={s.percentComplete} />
                   <div className="text-xs text-[var(--ks-muted)]">
-                    Finish {fmtDate(t.finishDate)}
+                    {t("Finish {date}", { date: fmtDate(s.finishDate) })}
                   </div>
                 </li>
               ))}
             </ul>
           ) : (
             <p className="p-3 text-[var(--ks-muted)]">
-              No sequences scheduled for today.
+              {t("No sequences scheduled for today.")}
             </p>
           )}
         </Panel>
-        <Panel title="Open field items">
+        <Panel title={t("Open field items")}>
           <ul className="divide-y divide-[var(--ks-rule)]">
             {job.logs.map(l => (
               <li key={l.key}>
@@ -249,12 +262,12 @@ function JobToday({ job }: { job: Job }) {
                   href={`${base}/logs/${l.key}`}
                   className="flex min-h-11 items-center justify-between gap-3 px-3 py-2 hover:bg-[var(--ks-bone)]"
                 >
-                  <span>{l.name}</span>
+                  <span>{t(l.name)}</span>
                   <span className="num text-xs">
-                    {l.open} open
+                    {t("{n} open", { n: l.open })}
                     {l.overdue ? (
                       <span className="ml-2 text-[var(--ks-red-strong)]">
-                        {l.overdue} past due
+                        {t("{n} past due", { n: l.overdue })}
                       </span>
                     ) : null}
                   </span>
@@ -263,7 +276,7 @@ function JobToday({ job }: { job: Job }) {
             ))}
           </ul>
         </Panel>
-        <Panel title="Assigned to you">
+        <Panel title={t("Assigned to you")}>
           {job.mine.length ? (
             <ul className="divide-y divide-[var(--ks-rule)]">
               {job.mine.map(i => (
@@ -279,7 +292,7 @@ function JobToday({ job }: { job: Job }) {
                     <span
                       className={`text-xs ${i.overdue ? "text-[var(--ks-red-strong)]" : "text-[var(--ks-muted)]"}`}
                     >
-                      {i.state}
+                      {t(i.state)}
                       {i.dueDate ? ` · ${fmtDate(i.dueDate)}` : ""}
                     </span>
                   </Link>
@@ -288,7 +301,7 @@ function JobToday({ job }: { job: Job }) {
             </ul>
           ) : (
             <p className="p-3 text-[var(--ks-muted)]">
-              Nothing assigned to you on this job.
+              {t("Nothing assigned to you on this job.")}
             </p>
           )}
         </Panel>
@@ -299,15 +312,16 @@ function JobToday({ job }: { job: Job }) {
 
 /** Today's JHA and toolbox talk on this job: not started, waiting on sign-in, or done. */
 function SafetyKpi({ job }: { job: Job }) {
+  const t = useT();
   const base = `/jobs/${job.id}/safety`;
   const jha = job.safety.find(f => f.kind === "jha");
   const talk = job.safety.find(f => f.kind === "toolbox");
   const done = !!jha && jha.status === "done";
   return (
     <Kpi
-      label="Today's JHA"
+      label={t("Today's JHA")}
       tone={done ? "green" : "amber"}
-      value={!jha ? "Not started" : done ? "Done" : "Draft"}
+      value={!jha ? t("Not started") : done ? t("Done") : t("Draft")}
       sub={
         <span className="flex flex-col gap-0.5">
           {job.canReport && (
@@ -316,10 +330,10 @@ function SafetyKpi({ job }: { job: Job }) {
               href={jha ? `${base}/${jha.id}` : `${base}/new-jha`}
             >
               {!jha
-                ? "Start today's JHA"
+                ? t("Start today's JHA")
                 : done
-                  ? "Open JHA"
-                  : `Sign the crew in (${jha.signed})`}
+                  ? t("Open JHA")
+                  : t("Sign the crew in ({n})", { n: jha.signed })}
             </Link>
           )}
           {job.canReport && (
@@ -327,7 +341,7 @@ function SafetyKpi({ job }: { job: Job }) {
               className="text-[var(--ks-accent-ink)] underline"
               href={talk ? `${base}/${talk.id}` : `${base}/new-toolbox`}
             >
-              {talk ? "Toolbox talk" : "Hold a toolbox talk"}
+              {talk ? t("Toolbox talk") : t("Hold a toolbox talk")}
             </Link>
           )}
         </span>
@@ -339,8 +353,9 @@ function SafetyKpi({ job }: { job: Job }) {
 type Cert = RouterOutputs["field"]["today"]["certs"][number];
 /** Expired and soon-expiring cards of the crews on these jobs. */
 function CertsDue({ certs }: { certs: Cert[] }) {
+  const t = useT();
   return (
-    <Panel title="Certifications to renew">
+    <Panel title={t("Certifications to renew")}>
       <ul className="divide-y divide-[var(--ks-rule)]">
         {certs.slice(0, 8).map(c => (
           <li
@@ -348,11 +363,11 @@ function CertsDue({ certs }: { certs: Cert[] }) {
             className="flex min-h-11 flex-wrap items-center gap-2 px-4 py-2"
           >
             <span className="font-medium">{c.userName}</span>
-            <span>{c.label}</span>
+            <span>{t(c.label)}</span>
             <Pill tone={c.status === "expired" ? "red" : "amber"}>
               {c.status === "expired"
-                ? `Expired ${fmtDate(c.expiresOn)}`
-                : `Expires ${fmtDate(c.expiresOn)}`}
+                ? t("Expired {date}", { date: fmtDate(c.expiresOn) })
+                : t("Expires {date}", { date: fmtDate(c.expiresOn) })}
             </Pill>
           </li>
         ))}

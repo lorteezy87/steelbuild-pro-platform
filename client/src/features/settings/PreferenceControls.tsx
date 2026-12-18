@@ -586,6 +586,20 @@ export function PreferenceControls({
             v => onChange({ formats: { money: v as typeof f.money } })
           )
         )}
+        {field(
+          "Language",
+          f.language,
+          df.language,
+          select(
+            "Language",
+            f.language,
+            [
+              ["en", "English"],
+              ["es", "Español (field screens)"],
+            ],
+            v => onChange({ formats: { language: v as typeof f.language } })
+          )
+        )}
       </div>
       {!company && (
         <div className="rounded border border-[var(--ks-rule)] bg-[var(--ks-surface)] p-3 text-sm">

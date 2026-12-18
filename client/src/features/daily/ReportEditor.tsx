@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { PRINT_TAB } from "@/lib/links";
 import { useEffect, useState } from "react";
 import { CloudSun } from "lucide-react";
@@ -84,10 +85,10 @@ export function ReportEditor({
       width={1000}
       title={
         reportId
-          ? `Daily report · ${q.data ? fmtDate(q.data.report.reportDate) : "Loading…"}`
-          : "New daily field report"
+          ? `${t("Daily report")} · ${q.data ? fmtDate(q.data.report.reportDate) : t("Loading…")}`
+          : t("New daily field report")
       }
-      eyebrow="Field record"
+      eyebrow={t("Field record")}
       onOpenChange={open => !open && onClose()}
     >
       {reportId && q.isLoading ? (
@@ -95,7 +96,7 @@ export function ReportEditor({
       ) : q.error ? (
         <ErrorState error={q.error} />
       ) : wrongJob ? (
-        <ErrorState error={{ message: "Report belongs to another job." }} />
+        <ErrorState error={{ message: t("Report belongs to another job.") }} />
       ) : (
         <ReportForm
           key={`${reportId ?? "new"}-${q.data?.report.updatedAt?.toISOString() ?? ""}`}
@@ -199,7 +200,7 @@ function ReportForm({
   }, [myId, projectId, savedReportId]);
   const localScope = () => {
     if (!ref?.me.id)
-      throw new Error("Wait for your account to load, then try again.");
+      throw new Error(t("Wait for your account to load, then try again."));
     return {
       origin: window.location.origin,
       userId: ref.me.id,
@@ -215,12 +216,12 @@ function ReportForm({
       if (action === "clear") {
         window.localStorage.removeItem(key);
         setHasSavedCopy(false);
-        setLocalNote("Saved copy deleted from this device.");
+        setLocalNote(t("Saved copy deleted from this device."));
       } else {
         const raw = window.localStorage.getItem(key);
         if (!raw)
           throw new Error(
-            "There is no saved copy of this report on this device."
+            t("There is no saved copy of this report on this device.")
           );
         decodeDraft(raw, scope);
         const url = URL.createObjectURL(
@@ -232,7 +233,9 @@ function ReportForm({
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         setLocalNote(
-          "Saved copy downloaded. It is not added to the report automatically, and it holds no photos."
+          t(
+            "Saved copy downloaded. It is not added to the report automatically, and it holds no photos."
+          )
         );
       }
     } catch (error) {
@@ -292,7 +295,8 @@ function ReportForm({
       }
     );
     if (found.length) setWarnings(found);
-    else void perform(() => saveReport(true), "Report submitted for approval.");
+    else
+      void perform(() => saveReport(true), t("Report submitted for approval."));
   };
   const siteWeather = trpc.daily.siteWeather.useMutation();
   const [weatherNote, setWeatherNote] = useState("");
@@ -306,7 +310,9 @@ function ReportForm({
         temperature: quiet && h.temperature ? h.temperature : now.temperature,
       }));
       setWeatherNote(
-        `From weather station ${now.station}. Edit if the site differs.`
+        t("From weather station {station}. Edit if the site differs.", {
+          station: now.station,
+        })
       );
     } catch (error) {
       if (quiet) setWeatherNote("");
@@ -360,14 +366,16 @@ function ReportForm({
     }
   };
   const saveReport = async (andSubmit: boolean) => {
-    if (!head.reportDate) throw new Error("Enter a report date.");
+    if (!head.reportDate) throw new Error(t("Enter a report date."));
     if (
       crew.some(c => !c.userId) ||
       equipment.some(e => !e.equipmentId) ||
       progress.some(p => !p.taskId)
     )
       throw new Error(
-        "Choose a person, equipment or sequence on every line, or remove empty lines."
+        t(
+          "Choose a person, equipment or sequence on every line, or remove empty lines."
+        )
       );
     const result = await save.mutateAsync({
       id: report?.id,
@@ -407,7 +415,12 @@ function ReportForm({
     onSaved(result.id);
     if (notAttached.length)
       throw new Error(
-        `Report saved, but ${notAttached.length === 1 ? "1 photo" : `${notAttached.length} photos`} did not attach (${notAttached.join(", ")}). Add ${notAttached.length === 1 ? "it" : "them"} under Photos & attachments.`
+        t(
+          notAttached.length === 1
+            ? "Report saved, but 1 photo did not attach ({names}). Add it under Photos & attachments."
+            : "Report saved, but {n} photos did not attach ({names}). Add them under Photos & attachments.",
+          { n: notAttached.length, names: notAttached.join(", ") }
+        )
       );
   };
   const status = report?.status ?? "draft";
@@ -415,13 +428,13 @@ function ReportForm({
     <div className="space-y-4">
       {hasSavedCopy && (
         <Panel
-          title="Older saved copy on this device"
+          title={t("Older saved copy on this device")}
           bodyClassName="p-3 space-y-2"
         >
           <p className="text-xs text-muted-foreground">
-            This device still holds a copy of this report saved by an earlier
-            version of the app. Download it if you need anything from it, then
-            delete it. The report on the server is not affected.
+            {t(
+              "This device still holds a copy of this report saved by an earlier version of the app. Download it if you need anything from it, then delete it. The report on the server is not affected."
+            )}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button
@@ -430,7 +443,7 @@ function ReportForm({
               disabled={busy}
               onClick={() => void localAction("download")}
             >
-              Download saved copy
+              {t("Download saved copy")}
             </Button>
             <Button
               size="sm"
@@ -438,7 +451,7 @@ function ReportForm({
               disabled={busy}
               onClick={() => void localAction("clear")}
             >
-              Delete saved copy
+              {t("Delete saved copy")}
             </Button>
           </div>
         </Panel>
@@ -454,10 +467,17 @@ function ReportForm({
           className="flex flex-wrap items-center gap-2 border border-[var(--ks-rule)] bg-[var(--ks-bone)] px-3 py-2 text-xs"
         >
           <span>
-            Started from the {fmtDate(prefilled.date)} report: {prefilled.crew}{" "}
-            crew, {prefilled.equipment} equipment, {prefilled.sequences} open
-            sequence{prefilled.sequences === 1 ? "" : "s"}. Check who is here
-            and today&apos;s hours. Tons and pieces start at 0.
+            {t(
+              prefilled.sequences === 1
+                ? "Started from the {date} report: {crew} crew, {equipment} equipment, 1 open sequence. Check who is here and today's hours. Tons and pieces start at 0."
+                : "Started from the {date} report: {crew} crew, {equipment} equipment, {n} open sequences. Check who is here and today's hours. Tons and pieces start at 0.",
+              {
+                date: fmtDate(prefilled.date),
+                crew: prefilled.crew,
+                equipment: prefilled.equipment,
+                n: prefilled.sequences,
+              }
+            )}
           </span>
           <Button
             size="sm"
@@ -470,17 +490,21 @@ function ReportForm({
               setPrefilled(null);
             }}
           >
-            Start blank
+            {t("Start blank")}
           </Button>
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2">
         <Pill tone={reportTone(status)}>
-          {status[0].toUpperCase() + status.slice(1)}
+          {t(status[0].toUpperCase() + status.slice(1))}
         </Pill>
         <span className="num text-xs text-muted-foreground">
-          {fmtHours(crew.reduce((s, c) => s + c.stHours + c.otHours, 0))} crew ·{" "}
-          {fmtTons(progress.reduce((s, p) => s + p.tons, 0))} erected
+          {t("{hours} crew · {tons} erected", {
+            hours: fmtHours(
+              crew.reduce((s, c) => s + c.stHours + c.otHours, 0)
+            ),
+            tons: fmtTons(progress.reduce((s, p) => s + p.tons, 0)),
+          })}
         </span>
         <div className="ml-auto flex flex-wrap gap-2">
           {report && (
@@ -488,9 +512,9 @@ function ReportForm({
               <a
                 href={`/print/daily/${report.id}`}
                 target={PRINT_TAB}
-                title="Prints the saved report; save edits first"
+                title={t("Prints the saved report; save edits first")}
               >
-                Print / PDF
+                {t("Print / PDF")}
               </a>
             </Button>
           )}
@@ -501,13 +525,13 @@ function ReportForm({
                 variant="outline"
                 disabled={busy}
                 onClick={() =>
-                  void perform(() => saveReport(false), "Report saved.")
+                  void perform(() => saveReport(false), t("Report saved."))
                 }
               >
-                Save
+                {t("Save")}
               </Button>
               <Button size="sm" disabled={busy} onClick={checkThenSubmit}>
-                Submit
+                {t("Submit")}
               </Button>
               <AlertDialog
                 open={warnings.length > 0}
@@ -515,7 +539,9 @@ function ReportForm({
               >
                 <AlertDialogContent>
                   <AlertDialogHeader>
-                    <AlertDialogTitle>Check before you submit</AlertDialogTitle>
+                    <AlertDialogTitle>
+                      {t("Check before you submit")}
+                    </AlertDialogTitle>
                     <AlertDialogDescription asChild>
                       <ul className="list-disc space-y-1 pl-5 text-left">
                         {warnings.map(w => (
@@ -525,16 +551,18 @@ function ReportForm({
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
-                    <AlertDialogCancel>Go back and fix</AlertDialogCancel>
+                    <AlertDialogCancel>
+                      {t("Go back and fix")}
+                    </AlertDialogCancel>
                     <AlertDialogAction
                       onClick={() =>
                         void perform(
                           () => saveReport(true),
-                          "Report submitted for approval."
+                          t("Report submitted for approval.")
                         )
                       }
                     >
-                      Submit anyway
+                      {t("Submit anyway")}
                     </AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
@@ -543,9 +571,11 @@ function ReportForm({
           )}
           {status === "submitted" && data?.canApprove && (
             <ConfirmButton
-              title="Approve and post this report?"
-              body="Approval posts ST / OT crew hours to approved time entries, equipment cost to this job, and erected tons / pieces to sequences. Review the field lines before posting."
-              confirmLabel="Approve & post"
+              title={t("Approve and post this report?")}
+              body={t(
+                "Approval posts ST / OT crew hours to approved time entries, equipment cost to this job, and erected tons / pieces to sequences. Review the field lines before posting."
+              )}
+              confirmLabel={t("Approve & post")}
               disabled={busy}
               onConfirm={() =>
                 void perform(
@@ -554,17 +584,19 @@ function ReportForm({
                       id: report!.id,
                       expectedRevision: report!.revision,
                     }),
-                  "Report approved. Hours and progress posted."
+                  t("Report approved. Hours and progress posted.")
                 )
               }
             >
-              Approve
+              {t("Approve")}
             </ConfirmButton>
           )}
           {status === "approved" && data?.canApprove && (
             <ConfirmButton
-              title="Reopen approved report?"
-              body="This reverses posted crew time and sequence progress. Invoiced hours cannot be reopened."
+              title={t("Reopen approved report?")}
+              body={t(
+                "This reverses posted crew time and sequence progress. Invoiced hours cannot be reopened."
+              )}
               disabled={busy}
               onConfirm={() =>
                 void perform(
@@ -573,17 +605,17 @@ function ReportForm({
                       id: report!.id,
                       expectedRevision: report!.revision,
                     }),
-                  "Report reopened. Posted hours and progress reversed."
+                  t("Report reopened. Posted hours and progress reversed.")
                 )
               }
             >
-              Reopen
+              {t("Reopen")}
             </ConfirmButton>
           )}
           {report && canCreate && ["draft", "rejected"].includes(status) && (
             <ConfirmButton
               destructive
-              title="Delete this daily report?"
+              title={t("Delete this daily report?")}
               disabled={busy}
               onConfirm={() =>
                 void perform(
@@ -592,12 +624,12 @@ function ReportForm({
                       id: report.id,
                       expectedRevision: report.revision,
                     }),
-                  "Report deleted.",
+                  t("Report deleted."),
                   true
                 )
               }
             >
-              Delete
+              {t("Delete")}
             </ConfirmButton>
           )}
         </div>
@@ -606,23 +638,31 @@ function ReportForm({
         className={`border border-[var(--ks-rule)] px-3 py-2 text-xs ${status === "approved" ? "bg-[var(--ks-green-soft)]" : "bg-[var(--ks-bone)]"}`}
       >
         {status === "approved"
-          ? `Posted to time entries and sequences · Approved by ${userName(report?.approvedBy)} ${fmtDateTime(report?.approvedAt)}`
-          : "Approval posts crew hours to time entries, equipment cost to the job, and tons / pieces erected to sequences. Draft and submitted reports do not post progress."}
+          ? t(
+              "Posted to time entries and sequences · Approved by {who} {when}",
+              {
+                who: userName(report?.approvedBy),
+                when: fmtDateTime(report?.approvedAt),
+              }
+            )
+          : t(
+              "Approval posts crew hours to time entries, equipment cost to the job, and tons / pieces erected to sequences. Draft and submitted reports do not post progress."
+            )}
       </div>
       {report?.rejectReason && (
         <div className="border border-[color-mix(in_srgb,var(--ks-red)_35%,var(--ks-rule))] bg-[var(--ks-red-soft)] p-3">
-          <div className="label-caps">Returned for correction</div>
+          <div className="label-caps">{t("Returned for correction")}</div>
           <p className="mt-1 whitespace-pre-wrap">{report.rejectReason}</p>
         </div>
       )}
       {status === "submitted" && data?.canApprove && (
         <div className="flex gap-2">
           <Input
-            aria-label="Reason for rejecting report"
+            aria-label={t("Reason for rejecting report")}
             value={reason}
             onChange={e => setReason(e.target.value)}
             maxLength={1000}
-            placeholder="Reason for returning this report…"
+            placeholder={t("Reason for returning this report…")}
           />
           <Button
             size="sm"
@@ -636,11 +676,11 @@ function ReportForm({
                     reason: reason.trim(),
                     expectedRevision: report!.revision,
                   }),
-                "Report returned to foreman."
+                t("Report returned to foreman.")
               )
             }
           >
-            Reject with reason
+            {t("Reject with reason")}
           </Button>
         </div>
       )}
@@ -648,28 +688,28 @@ function ReportForm({
         disabled={!editable || busy}
         className="grid gap-3 sm:grid-cols-4"
       >
-        <Field label="Report date">
+        <Field label={t("Report date")}>
           <DateInput
             value={head.reportDate}
             onChange={v => setHead(h => ({ ...h, reportDate: v ?? "" }))}
           />
         </Field>
-        <Field label="Foreman">
+        <Field label={t("Foreman")}>
           <UserSelect
             value={head.foremanId}
             includePassive
             onChange={v => setHead(h => ({ ...h, foremanId: v }))}
           />
         </Field>
-        <Field label="Weather">
+        <Field label={t("Weather")}>
           <Input
             value={head.weather}
             maxLength={128}
             onChange={e => setHead(h => ({ ...h, weather: e.target.value }))}
-            placeholder="Clear, windy…"
+            placeholder={t("Clear, windy…")}
           />
         </Field>
-        <Field label="Temperature">
+        <Field label={t("Temperature")}>
           <Input
             value={head.temperature}
             maxLength={32}
@@ -690,8 +730,8 @@ function ReportForm({
             >
               <CloudSun className="size-3.5" />
               {siteWeather.isPending
-                ? "Getting weather…"
-                : "Fill weather from the site"}
+                ? t("Getting weather…")
+                : t("Fill weather from the site")}
             </Button>
             {weatherNote && (
               <span role="status" className="text-xs text-muted-foreground">
@@ -740,7 +780,7 @@ function ReportForm({
       />
       {!!data?.progress.some(p => p.productionEventId) && (
         <Panel
-          title="Linked model production · read only"
+          title={t("Linked model production · read only")}
           bodyClassName="p-3 space-y-2"
         >
           {data.progress
@@ -748,17 +788,18 @@ function ReportForm({
             .map(p => (
               <p key={p.id}>
                 Sequence #{p.taskId} · {p.pieces} pieces ·{" "}
-                {p.tons > 0 ? fmtTons(p.tons) : "Weight unknown"} · {p.note}
+                {p.tons > 0 ? fmtTons(p.tons) : t("Weight unknown")} · {p.note}
               </p>
             ))}
           <p className="text-xs">
-            These quantities are preserved separately. Correct them through the
-            production workflow; do not duplicate them in manual lines.
+            {t(
+              "These quantities are preserved separately. Correct them through the production workflow; do not duplicate them in manual lines."
+            )}
           </p>
         </Panel>
       )}
       <fieldset disabled={!editable || busy} className="space-y-3">
-        <Field label="Work performed">
+        <Field label={t("Work performed")}>
           <Textarea
             rows={4}
             maxLength={20000}
@@ -768,7 +809,7 @@ function ReportForm({
             }
           />
         </Field>
-        <Field label="Safety notes">
+        <Field label={t("Safety notes")}>
           <Textarea
             rows={3}
             maxLength={20000}
@@ -778,7 +819,7 @@ function ReportForm({
             }
           />
         </Field>
-        <Field label="Delay / standby notes">
+        <Field label={t("Delay / standby notes")}>
           <Textarea
             rows={3}
             maxLength={20000}
@@ -789,20 +830,20 @@ function ReportForm({
       </fieldset>
       {report ? (
         <>
-          <Panel title="Photos & attachments" bodyClassName="p-3">
+          <Panel title={t("Photos & attachments")} bodyClassName="p-3">
             <ReportAttachments
               projectId={projectId}
               reportId={report.id}
               canUpload={canUpload}
             />
           </Panel>
-          <Panel title="Comments" bodyClassName="p-3">
+          <Panel title={t("Comments")} bodyClassName="p-3">
             <CommentsPanel entityType="dailyReport" entityId={report.id} />
           </Panel>
         </>
       ) : (
         <p className="text-xs text-muted-foreground">
-          Save the report to attach field photos and add comments.
+          {t("Save the report to attach field photos and add comments.")}
         </p>
       )}
     </div>
