@@ -81,6 +81,19 @@ export const agentItems = mysqlTable(
     links: json("links").$type<ChainLink[] | null>(),
     /** Set once, when the need-by day passed with no decision. */
     ignoredAt: timestamp("ignoredAt"),
+    /** Hidden from the queues until this day. Cleared early when the finding's severity rises. */
+    snoozedUntil: day("snoozedUntil"),
+    /** Handed to this person by `assignedBy`: they answer for it until it clears, ahead of the computed owner. */
+    assignedUserId: int("assignedUserId").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    assignedBy: int("assignedBy"),
+    /** Why it was dismissed (shared/agents.ts DISMISS_REASONS), with an optional note. */
+    decisionReason: varchar("decisionReason", { length: 24 }),
+    decisionNote: varchar("decisionNote", { length: 255 }),
+    /** Reminders already sent for this proposal: 0 none, 1 the day before need-by, 2 past need-by. */
+    remindStage: int("remindStage").default(0).notNull(),
+    remindedAt: timestamp("remindedAt"),
   },
   t => [
     uniqueIndex("agent_item_key").on(t.dedupeKey),
@@ -104,8 +117,10 @@ export const agentEvents = mysqlTable(
       .references(() => agentItems.id, { onDelete: "cascade" }),
     agent: varchar("agent", { length: 16 }).notNull(),
     rule: varchar("rule", { length: 32 }).notNull(),
-    /** raised | approved | dismissed | ignored | failed | resolved */
+    /** raised | approved | dismissed | ignored | failed | resolved | snoozed | assigned | reopened | reminded */
     event: varchar("event", { length: 12 }).notNull(),
+    /** Dismissals only: the reason given, so a rule's statistics can say why people set it aside. */
+    reason: varchar("reason", { length: 24 }),
     userId: int("userId").references(() => users.id, { onDelete: "set null" }),
     score: int("score").default(0).notNull(),
     at: timestamp("at").defaultNow().notNull(),

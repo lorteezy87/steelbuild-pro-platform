@@ -1,9 +1,22 @@
-import { and, eq, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
+import {
+  and,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  ne,
+  or,
+  sql,
+} from "drizzle-orm";
 import { agentEvents, agentItems, projects } from "../../../drizzle/schema";
 import {
   AGENTS,
   dedupeKey,
+  severityRose,
   type AgentFinding,
+  type AgentSeverity,
   type AgentKey,
   type ScoredFinding,
 } from "../../../shared/agents";
@@ -19,6 +32,7 @@ import { logsAgent } from "./logs";
 import { chainAgent } from "./chain";
 import { rankAll } from "./enrich";
 import { notifyRaised } from "./notifyRaised";
+import { remindOpen } from "./remind";
 import type { AgentCheck, AgentContext } from "./types";
 
 export const CHECKS: Partial<Record<AgentKey, AgentCheck>> = {
@@ -37,7 +51,11 @@ export type AgentEvent =
   | "dismissed"
   | "ignored"
   | "failed"
-  | "resolved";
+  | "resolved"
+  | "snoozed"
+  | "assigned"
+  | "reopened"
+  | "reminded";
 
 /** Adds to the decision log (agent_events). */
 export async function logEvents(
@@ -49,6 +67,7 @@ export async function logEvents(
     event: AgentEvent;
     userId?: number | null;
     score?: number;
+    reason?: string | null;
   }[]
 ) {
   if (!rows.length) return;
@@ -60,6 +79,7 @@ export async function logEvents(
       event: r.event,
       userId: r.userId ?? null,
       score: r.score ?? 0,
+      reason: r.reason ?? null,
     }))
   );
 }
@@ -150,6 +170,14 @@ export async function storeFindings(
           result: null,
           resolvedAt: null,
           ignoredAt: null,
+          // It cleared and came back: a new finding, with nobody's snooze, hand-off or reason on it.
+          snoozedUntil: null,
+          assignedUserId: null,
+          assignedBy: null,
+          decisionReason: null,
+          decisionNote: null,
+          remindStage: 0,
+          remindedAt: null,
         })
         .where(eq(agentItems.id, row.id));
       events.push({
@@ -170,6 +198,11 @@ export async function storeFindings(
             row.needBy && (!fields.needBy || row.needBy < fields.needBy)
               ? row.needBy
               : fields.needBy,
+          // A snooze was a call on the finding as it stood. Worse than that, it comes back now.
+          ...(row.snoozedUntil &&
+          severityRose(row.severity as AgentSeverity, f.severity)
+            ? { snoozedUntil: null }
+            : {}),
         })
         .where(eq(agentItems.id, row.id));
     else
@@ -243,7 +276,9 @@ export async function markIgnored(d: Db, today: string) {
         isNotNull(agentItems.action),
         sql`JSON_TYPE(${agentItems.action}) <> 'NULL'`,
         isNull(agentItems.ignoredAt),
-        lt(agentItems.needBy, today)
+        lt(agentItems.needBy, today),
+        // Snoozed past its need-by on purpose is a decision to wait, not a card nobody looked at.
+        or(isNull(agentItems.snoozedUntil), lte(agentItems.snoozedUntil, today))
       )
     );
   if (!rows.length) return 0;
@@ -335,6 +370,13 @@ export async function runAgents(opts: { force?: boolean } = {}) {
         e instanceof Error ? e.message : e
       );
     }
+  // Before the ignored mark: a proposal gets its past-due reminder on the run that finds it past due.
+  await remindOpen(d, c.today).catch(e =>
+    console.warn(
+      "[agents] reminders failed:",
+      e instanceof Error ? e.message : e
+    )
+  );
   await markIgnored(d, c.today);
   // Tell the owner about new high or decision-needed flags; a failure here never undoes the run.
   if (raised.length && (await getSetting<boolean>(NOTIFY_ON_RAISE, true)))

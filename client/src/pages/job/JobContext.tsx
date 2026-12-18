@@ -8,7 +8,7 @@ export type JobData = RouterOutputs["projects"]["get"];
 export type JobParams = {
   /** Job (project) id */
   id: number;
-  /** Tab key: overview | schedule | tasks | board | deliveries | daily | logs | drawings | model | financials | documents | baselines | team | activity */
+  /** Tab key: overview | risks | schedule | tasks | board | deliveries | daily | logs | drawings | model | financials | documents | baselines | team | activity */
   tab: string;
   /** First sub-segment, e.g. daily report id or log app key */
   a?: string;

@@ -509,7 +509,7 @@ export const timeRouter = router({
         required.flat().map(u => u.id),
         {
           title: `Timesheet submitted: ${ctx.user.name ?? "User"} — week of ${days[0]}`,
-          link: "/approvals",
+          link: "/approvals?tab=time",
         },
         "approval"
       );

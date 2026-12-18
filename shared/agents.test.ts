@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   dedupeKey,
+  isSnoozed,
   jobHealth,
+  queues,
+  severityRose,
+  snoozeChoices,
   previousWeekday,
   scoreFinding,
   sortItems,
@@ -104,5 +108,66 @@ describe("agents", () => {
     expect(
       dedupeKey("crew", { rule: "no_hours", subject: "u5:2026-12-07" })
     ).toBe("crew:no_hours:u5:2026-12-07");
+  });
+
+  it("offers snooze days that are always after today", () => {
+    // 2026-12-09 is a Wednesday.
+    expect(snoozeChoices("2026-12-09")).toEqual([
+      { label: "Tomorrow", until: "2026-12-10" },
+      { label: "In 3 days", until: "2026-12-12" },
+      { label: "Next Monday", until: "2026-12-14" },
+    ]);
+    // On a Monday, next Monday is a week out, not today.
+    expect(snoozeChoices("2026-12-14")[2].until).toBe("2026-12-21");
+    // On a Sunday it is the next day.
+    expect(snoozeChoices("2026-12-13")[2].until).toBe("2026-12-14");
+  });
+
+  it("treats a card as snoozed until its day, and back on that day", () => {
+    expect(isSnoozed({ snoozedUntil: null }, "2026-12-09")).toBe(false);
+    expect(isSnoozed({ snoozedUntil: "2026-12-10" }, "2026-12-09")).toBe(true);
+    expect(isSnoozed({ snoozedUntil: "2026-12-09" }, "2026-12-09")).toBe(false);
+    expect(isSnoozed({ snoozedUntil: "2026-12-01" }, "2026-12-09")).toBe(false);
+  });
+
+  it("knows when a finding got worse", () => {
+    expect(severityRose("medium", "high")).toBe(true);
+    expect(severityRose("low", "medium")).toBe(true);
+    expect(severityRose("high", "high")).toBe(false);
+    expect(severityRose("high", "medium")).toBe(false);
+  });
+
+  it("sorts what a person sees into needs you, watching and snoozed", () => {
+    const base = {
+      status: "open" as const,
+      snoozedUntil: null,
+      actionLabel: "Remind 2 people",
+      canDecide: true,
+      assignedUserId: null,
+      assignedToMe: false,
+    };
+    const items = [
+      { id: 1, ...base },
+      // A risk with no action is watched.
+      { id: 2, ...base, actionLabel: null },
+      // Someone else decides it.
+      { id: 3, ...base, canDecide: false },
+      // Handed to someone else: watched, not waiting on this person.
+      { id: 4, ...base, assignedUserId: 12 },
+      // Handed to this person.
+      { id: 5, ...base, assignedUserId: 7, assignedToMe: true },
+      // Snoozed until tomorrow.
+      { id: 6, ...base, snoozedUntil: "2026-12-10" },
+      // Snooze day reached: back in the queue.
+      { id: 7, ...base, snoozedUntil: "2026-12-09" },
+      // Decided and cleared rows are in none of the queues.
+      { id: 8, ...base, status: "dismissed" as const },
+      { id: 9, ...base, status: "failed" as const },
+    ];
+    const q = queues(items, "2026-12-09");
+    expect(q.needsYou.map(i => i.id)).toEqual([1, 5, 7, 9]);
+    expect(q.risks.map(i => i.id)).toEqual([2, 3, 4]);
+    expect(q.snoozed.map(i => i.id)).toEqual([6]);
+    expect(q.open.map(i => i.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 9]);
   });
 });

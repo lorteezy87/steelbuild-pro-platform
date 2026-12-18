@@ -45,6 +45,10 @@ function appRouterCaller(ctx: TrpcContext) {
           .createCaller(ctx)
           .pending(),
     },
+    agents: {
+      home: async () =>
+        (await import("./agents")).agentsRouter.createCaller(ctx).home(),
+    },
   };
 }
 
@@ -222,17 +226,23 @@ export const refRouter = router({
   /** Counts for the shell's Approvals badge (same scoping as the approval queues). */
   badges: protectedProcedure.query(async ({ ctx }) => {
     const caller = appRouterCaller(ctx);
-    const [t, e, dr] = await Promise.all([
+    const [t, e, dr, ag] = await Promise.all([
       caller.time.approvals({ state: "submitted" }).catch(() => []),
       caller.expenses.approvals().catch(() => []),
       caller.daily.pending().catch(() => []),
+      // Agent proposals waiting on this person: the first tab of Approvals.
+      caller.agents
+        .home()
+        .then(h => h.needsYou.length)
+        .catch(() => 0),
     ]);
     const time = t.filter(entry => entry.canDecide).length;
     return {
       time,
       expenses: e.length,
       daily: dr.length,
-      total: time + e.length + dr.length,
+      agents: ag,
+      total: time + e.length + dr.length + ag,
     };
   }),
 

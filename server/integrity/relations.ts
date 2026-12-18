@@ -95,6 +95,8 @@ export const RELATIONS: Relation[] = [
     "activities.userId",
     "agent_items.decidedBy",
     "agent_items.ownerUserId",
+    "agent_items.assignedUserId",
+    "agent_items.assignedBy",
     "agent_events.userId",
     "api_tokens.userId",
     "assistant_memories.ownerUserId",

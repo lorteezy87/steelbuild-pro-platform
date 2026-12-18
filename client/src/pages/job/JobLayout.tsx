@@ -57,6 +57,7 @@ const TABS: Tab[] = [
     label: "Overview",
     component: lazy(() => import("./Overview")),
   },
+  { key: "risks", label: "Risks", component: lazy(() => import("./Risks")) },
   {
     key: "schedule",
     label: "Schedule",
@@ -143,6 +144,7 @@ const TABS: Tab[] = [
  */
 const EVERYDAY = new Set([
   "overview",
+  "risks",
   "schedule",
   "lookahead",
   "tasks",

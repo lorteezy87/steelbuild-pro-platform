@@ -90,6 +90,42 @@ export type AgentAction =
       label: string;
     };
 
+/** Why someone set a proposal aside. One tap on dismiss; the rule's statistics count them. */
+export const DISMISS_REASONS = {
+  handled: "Already handled",
+  not_applicable: "Does not apply to this job",
+  too_tight: "Flagged too early or too often",
+  wrong_person: "Not mine to decide",
+  other: "Other",
+} as const;
+export type DismissReason = keyof typeof DISMISS_REASONS;
+export const DISMISS_REASON_KEYS = Object.keys(
+  DISMISS_REASONS
+) as DismissReason[];
+
+/** A dismissed proposal can be put back for this long. */
+export const REOPEN_MINUTES = 10;
+
+/** The longest a card can be snoozed. */
+export const SNOOZE_MAX_DAYS = 30;
+
+/** The snooze choices on a card, from the company's today. Next Monday is always at least a day away. */
+export function snoozeChoices(
+  today: string
+): { label: string; until: string }[] {
+  const wd = new Date(`${today}T00:00:00Z`).getUTCDay();
+  const toMonday = (8 - wd) % 7 || 7;
+  return [
+    { label: "Tomorrow", until: addDays(today, 1) },
+    { label: "In 3 days", until: addDays(today, 3) },
+    { label: "Next Monday", until: addDays(today, toMonday) },
+  ];
+}
+
+/** Snoozed means hidden today: the day it comes back is the day in `snoozedUntil`. */
+export const isSnoozed = (i: { snoozedUntil: string | null }, today: string) =>
+  i.snoozedUntil != null && i.snoozedUntil > today;
+
 /** A finding as an agent's check returns it, before it is stored. */
 export type AgentFinding = {
   rule: string;
@@ -219,7 +255,48 @@ export type AgentItemView = {
   dollarsAtRisk: number | null;
   chainKey: string | null;
   links: ChainLink[] | null;
+  /** The day a snoozed card comes back. Null when it was never snoozed; in the past once it is back. */
+  snoozedUntil: string | null;
+  /** Who it was handed to, when someone handed it off. */
+  assignedUserId: number | null;
+  assignedName: string | null;
+  /** True when it was handed to the person looking at it. */
+  assignedToMe: boolean;
+  decisionReason: DismissReason | null;
+  decisionNote: string | null;
+  /** True while a dismissal can still be undone by this person. */
+  canReopen: boolean;
 };
+
+/**
+ * Splits what a person can see into the queues every agents screen shows. A proposal is "theirs" when they can
+ * decide it and nobody else was handed it; one handed to someone else is something they watch. Snoozed cards leave
+ * both queues until their day, and still count against the job's health.
+ */
+export function queues<
+  T extends Pick<
+    AgentItemView,
+    | "status"
+    | "snoozedUntil"
+    | "actionLabel"
+    | "canDecide"
+    | "assignedUserId"
+    | "assignedToMe"
+  >,
+>(items: T[], today: string) {
+  const open = items.filter(i => i.status === "open" || i.status === "failed");
+  const awake = open.filter(i => !isSnoozed(i, today));
+  const mine = (i: T) =>
+    !!i.actionLabel &&
+    i.canDecide &&
+    (i.assignedUserId == null || i.assignedToMe);
+  return {
+    open,
+    needsYou: awake.filter(mine),
+    risks: awake.filter(i => !mine(i)),
+    snoozed: open.filter(i => isSnoozed(i, today)),
+  };
+}
 
 const SEVERITY_RANK: Record<AgentSeverity, number> = {
   high: 0,
@@ -310,6 +387,10 @@ export function previousWeekday(today: string): string {
   while ([0, 6].includes(new Date(t).getUTCDay())) t -= 86_400_000;
   return new Date(t).toISOString().slice(0, 10);
 }
+
+/** True when `to` is a more serious severity than `from`. */
+export const severityRose = (from: AgentSeverity, to: AgentSeverity) =>
+  SEVERITY_RANK[to] < SEVERITY_RANK[from];
 
 export function addDays(day: string, n: number): string {
   return new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000)
