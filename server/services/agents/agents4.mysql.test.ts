@@ -161,7 +161,7 @@ const finding = (over: Partial<AgentFinding> = {}): AgentFinding => ({
       state.d = drizzle(pool);
       for (const file of readdirSync("drizzle")
         .filter(f => /^\d+.*\.sql$/.test(f))
-        .sort())
+        .sort((a, b) => a - b))
         for (const statement of readFileSync("drizzle/" + file, "utf8")
           .split("--> statement-breakpoint")
           .filter(s => s.trim()))
@@ -256,9 +256,9 @@ const finding = (over: Partial<AgentFinding> = {}): AgentFinding => ({
 
     it("hands a card only to someone who can decide it, and tells them", async () => {
       const id = await raise();
-      expect((await pat.assignees({ id })).map(p => p.id).sort()).toEqual([
-        1, 7, 12,
-      ]);
+      expect(
+        (await pat.assignees({ id })).map(p => p.id).sort((a, b) => a - b)
+      ).toEqual([1, 7, 12]);
       // Alex sees no job; user 13 is inactive.
       await expect(pat.assign({ id, userId: 11 })).rejects.toMatchObject({
         code: "BAD_REQUEST",
@@ -440,7 +440,9 @@ const finding = (over: Partial<AgentFinding> = {}): AgentFinding => ({
       await pat.assign({ id, userId: 12 });
       state.sent = [];
       await remindOpen(state.d, "2026-12-09");
-      expect(state.sent.map(s => s.userIds[0]).sort()).toEqual([7, 12]);
+      expect(state.sent.map(s => s.userIds[0]).sort((a, b) => a - b)).toEqual([
+        7, 12,
+      ]);
     });
 
     it("leaves snoozed cards, watched risks and switched-off reminders alone", async () => {
