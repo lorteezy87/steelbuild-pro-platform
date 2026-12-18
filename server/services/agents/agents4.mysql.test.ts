@@ -161,7 +161,7 @@ const finding = (over: Partial<AgentFinding> = {}): AgentFinding => ({
       state.d = drizzle(pool);
       for (const file of readdirSync("drizzle")
         .filter(f => /^\d+.*\.sql$/.test(f))
-        .sort((a, b) => a - b))
+        .sort())
         for (const statement of readFileSync("drizzle/" + file, "utf8")
           .split("--> statement-breakpoint")
           .filter(s => s.trim()))
