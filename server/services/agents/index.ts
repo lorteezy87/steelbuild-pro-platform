@@ -30,6 +30,8 @@ import { drawingsAgent } from "./drawings";
 import { financialAgent } from "./financial";
 import { logsAgent } from "./logs";
 import { chainAgent } from "./chain";
+import { equipmentAgent } from "./equipment";
+import { safetyAgent } from "./safety";
 import { rankAll } from "./enrich";
 import { notifyRaised } from "./notifyRaised";
 import { remindOpen } from "./remind";
@@ -45,6 +47,8 @@ export const CHECKS: Partial<Record<AgentKey, AgentCheck>> = {
   financial: financialAgent,
   logs: logsAgent,
   chain: chainAgent,
+  equipment: equipmentAgent,
+  safety: safetyAgent,
 };
 
 export type AgentEvent =

@@ -1,9 +1,11 @@
 import { THRESHOLDS } from "../../../shared/agentRules";
 import { createHash } from "node:crypto";
 import { and, eq, gte, inArray, lt, lte, ne } from "drizzle-orm";
+import { alias } from "drizzle-orm/mysql-core";
 import {
   sequenceReleases,
   taskAssignments,
+  taskDependencies,
   tasks,
 } from "../../../drizzle/schema";
 import {
@@ -32,6 +34,8 @@ export const SEQUENCE_WINDOW_DAYS = THRESHOLDS.SEQUENCE_WINDOW_DAYS.def;
  * - overdue: open tasks whose finish date has passed (one finding per job, for the set of tasks late today).
  * - deadline: the job's forecast finish is after its deadline.
  * - sequence: a sequence starts within a week with readiness gates or release-checklist items still open.
+ * - blocked: work starts soon and a finish-to-start predecessor is not done and will not be by then.
+ * - unassigned: a sequence starts soon with no person, crew, role or company on it or on its tasks.
  */
 export async function scheduleAgent(c: AgentContext): Promise<AgentFinding[]> {
   const { d, today, jobs } = c;
@@ -264,5 +268,220 @@ export async function scheduleAgent(c: AgentContext): Promise<AgentFinding[]> {
       }
     }
   }
+  await blockedWork(c, out);
+  await unassignedSequences(c, out);
   return out;
+}
+
+/** True when a predecessor will not be finished by the time its successor starts. */
+export function holdsUp(
+  pred: {
+    status: string;
+    percentComplete: number;
+    finishDate: string | null;
+  },
+  succStart: string,
+  lagDays: number,
+  today: string
+): boolean {
+  if (pred.status === "done" || pred.percentComplete >= 100) return false;
+  // No finish date, already late, or finishing (plus its lag) on or after the day the next work starts.
+  if (!pred.finishDate || pred.finishDate < today) return true;
+  return addDays(pred.finishDate, Math.max(0, Math.ceil(lagDays))) >= succStart;
+}
+
+async function blockedWork(c: AgentContext, out: AgentFinding[]) {
+  const { d, today, jobs } = c;
+  const jobIds = jobs.map(j => j.id);
+  const byId = new Map(jobs.map(j => [j.id, j]));
+  const pred = alias(tasks, "pred");
+  const rows = await d
+    .select({
+      id: tasks.id,
+      projectId: tasks.projectId,
+      name: tasks.name,
+      startDate: tasks.startDate,
+      isCritical: tasks.isCritical,
+      lagDays: taskDependencies.lagDays,
+      predId: pred.id,
+      predName: pred.name,
+      predStatus: pred.status,
+      predPct: pred.percentComplete,
+      predFinish: pred.finishDate,
+    })
+    .from(taskDependencies)
+    .innerJoin(tasks, eq(tasks.id, taskDependencies.successorId))
+    .innerJoin(pred, eq(pred.id, taskDependencies.predecessorId))
+    .where(
+      and(
+        inArray(tasks.projectId, jobIds),
+        eq(taskDependencies.type, "FS"),
+        eq(tasks.isSummary, false),
+        eq(tasks.datesTbd, false),
+        eq(tasks.status, "not_started"),
+        gte(tasks.startDate, today),
+        lte(tasks.startDate, addDays(today, c.t.BLOCKED_WINDOW_DAYS)),
+        eq(pred.datesTbd, false)
+      )
+    );
+  const bySucc = new Map<number, typeof rows>();
+  for (const r of rows)
+    if (
+      holdsUp(
+        {
+          status: r.predStatus,
+          percentComplete: r.predPct,
+          finishDate: r.predFinish,
+        },
+        r.startDate!,
+        r.lagDays,
+        today
+      )
+    )
+      bySucc.set(r.id, [...(bySucc.get(r.id) ?? []), r]);
+  if (!bySucc.size) return;
+  const ids = Array.from(
+    new Set(
+      Array.from(bySucc.values()).flatMap(list => [
+        list[0].id,
+        ...list.map(r => r.predId),
+      ])
+    )
+  );
+  const assigned = new Map<number, number[]>();
+  for (const a of await d
+    .select({ taskId: taskAssignments.taskId, userId: taskAssignments.userId })
+    .from(taskAssignments)
+    .where(inArray(taskAssignments.taskId, ids)))
+    if (a.userId != null)
+      assigned.set(a.taskId, [...(assigned.get(a.taskId) ?? []), a.userId]);
+  for (const [id, list] of bySucc) {
+    const t = list[0];
+    const job = byId.get(t.projectId)!;
+    const days = daysBetween(today, t.startDate!);
+    const to = Array.from(
+      new Set([
+        ...(assigned.get(id) ?? []),
+        ...list.flatMap(r => assigned.get(r.predId) ?? []),
+        ...(job.managerId ? [job.managerId] : []),
+      ])
+    );
+    const lines = list.map(
+      r =>
+        `${r.predName}: ${Math.round(r.predPct)}% complete, ${
+          r.predFinish
+            ? r.predFinish < today
+              ? `finish was ${fmtDay(r.predFinish)}`
+              : `finishes ${fmtDay(r.predFinish)}`
+            : "no finish date"
+        }`
+    );
+    const needBy =
+      addDays(t.startDate!, -2) < today ? today : addDays(t.startDate!, -2);
+    out.push({
+      rule: "blocked",
+      subject: `t${id}`,
+      projectId: t.projectId,
+      severity: days <= 3 || t.isCritical ? "high" : "medium",
+      title: `${t.name} starts in ${days} ${days === 1 ? "day" : "days"} behind ${list.length === 1 ? list[0].predName : `${list.length} unfinished tasks`}`,
+      detail: listNames(list.map(r => r.predName)),
+      why:
+        `${t.name} is set to start ${fmtDay(t.startDate)} and follows work that is not finished and will not be by then. ` +
+        `Either the predecessor finishes sooner, or this start moves and whoever is booked for it needs to know.\n` +
+        lines.join("\n"),
+      link: `/jobs/${t.projectId}/schedule`,
+      needBy,
+      taskIds: [id],
+      action: to.length
+        ? {
+            type: "notify",
+            userIds: to,
+            title: `${job.code ?? job.name}: ${t.name} starts ${fmtDay(t.startDate)} behind unfinished work`,
+            body: `Not finished ahead of it: ${listNames(
+              list.map(r => r.predName),
+              6
+            )}.`,
+            link: `/jobs/${t.projectId}/schedule`,
+            label: `Notify ${to.length} ${to.length === 1 ? "person" : "people"}`,
+          }
+        : null,
+      decidePriv: "task.progress",
+    });
+  }
+}
+
+async function unassignedSequences(c: AgentContext, out: AgentFinding[]) {
+  const { d, today, jobs } = c;
+  const jobIds = jobs.map(j => j.id);
+  const byId = new Map(jobs.map(j => [j.id, j]));
+  const seqs = await d
+    .select({
+      id: tasks.id,
+      projectId: tasks.projectId,
+      name: tasks.name,
+      startDate: tasks.startDate,
+    })
+    .from(tasks)
+    .where(
+      and(
+        inArray(tasks.projectId, jobIds),
+        eq(tasks.kind, "sequence"),
+        eq(tasks.status, "not_started"),
+        eq(tasks.datesTbd, false),
+        gte(tasks.startDate, today),
+        lte(tasks.startDate, addDays(today, c.t.UNASSIGNED_WINDOW_DAYS))
+      )
+    );
+  if (!seqs.length) return;
+  const seqIds = seqs.map(s => s.id);
+  const children = await d
+    .select({ id: tasks.id, parentId: tasks.parentId })
+    .from(tasks)
+    .where(inArray(tasks.parentId, seqIds));
+  const parentOf = new Map<number, number>(seqIds.map(id => [id, id]));
+  for (const ch of children) if (ch.parentId) parentOf.set(ch.id, ch.parentId);
+  // Anyone who does the work counts: a person, a crew, a crew role or another company. Equipment alone does not.
+  const staffed = new Set<number>();
+  for (const a of await d
+    .select({
+      taskId: taskAssignments.taskId,
+      userId: taskAssignments.userId,
+      crewId: taskAssignments.crewId,
+      jobRoleId: taskAssignments.jobRoleId,
+      companyId: taskAssignments.companyId,
+    })
+    .from(taskAssignments)
+    .where(inArray(taskAssignments.taskId, Array.from(parentOf.keys()))))
+    if (a.userId ?? a.crewId ?? a.jobRoleId ?? a.companyId)
+      staffed.add(parentOf.get(a.taskId)!);
+  for (const s of seqs) {
+    if (staffed.has(s.id)) continue;
+    const job = byId.get(s.projectId)!;
+    const days = daysBetween(today, s.startDate!);
+    const needBy =
+      addDays(s.startDate!, -5) < today ? today : addDays(s.startDate!, -5);
+    out.push({
+      rule: "unassigned",
+      subject: `t${s.id}`,
+      projectId: s.projectId,
+      severity: days <= 5 ? "high" : "medium",
+      title: `${s.name} starts in ${days} ${days === 1 ? "day" : "days"} with nobody assigned`,
+      why:
+        `${s.name} on ${jobLabel(job)} starts ${fmtDay(s.startDate)}. No person, crew, crew role or company is assigned to it ` +
+        `or to any task under it, so it does not show on anyone's workload or look-ahead.`,
+      link: `/jobs/${s.projectId}/tasks`,
+      needBy,
+      taskIds: [s.id],
+      action: job.managerId
+        ? {
+            type: "notify",
+            userIds: [job.managerId],
+            title: `${job.code ?? job.name}: ${s.name} starts ${fmtDay(s.startDate)} with nobody assigned`,
+            body: "Assign a crew, a person or a company so it shows on the look-ahead.",
+            link: `/jobs/${s.projectId}/tasks`,
+            label: "Remind the PM",
+          }
+        : null,
+    });
+  }
 }

@@ -7,7 +7,9 @@ vi.mock("../../bootstrap", () => ({
   setSetting: async () => {},
 }));
 
+import { covered } from "./equipment";
 import { allowed } from "./index";
+import { holdsUp } from "./schedule";
 import { stageDue } from "./remind";
 import { describeChange } from "./settings";
 import type { AgentFinding } from "../../../shared/agents";
@@ -95,5 +97,113 @@ describe("agent card controls", () => {
     expect(describeChange("mute", "25-101: Deliveries, Load late")).toBe(
       "25-101: Deliveries, Load late"
     );
+  });
+
+  it("knows when a predecessor will not be done before the next work starts", () => {
+    const open = { status: "in_progress", percentComplete: 40 };
+    const today = "2026-12-09";
+    // Finishes the day before the start: clear.
+    expect(
+      holdsUp({ ...open, finishDate: "2026-12-10" }, "2026-12-11", 0, today)
+    ).toBe(false);
+    // Finishes on the start day, or after it.
+    expect(
+      holdsUp({ ...open, finishDate: "2026-12-11" }, "2026-12-11", 0, today)
+    ).toBe(true);
+    // Two days of lag eat the gap.
+    expect(
+      holdsUp({ ...open, finishDate: "2026-12-10" }, "2026-12-11", 2, today)
+    ).toBe(true);
+    // Already past its finish and still open.
+    expect(
+      holdsUp({ ...open, finishDate: "2026-12-05" }, "2026-12-11", 0, today)
+    ).toBe(true);
+    expect(holdsUp({ ...open, finishDate: null }, "2026-12-11", 0, today)).toBe(
+      true
+    );
+    // Done, by status or by percent, never holds anything up.
+    expect(
+      holdsUp(
+        { status: "done", percentComplete: 100, finishDate: "2026-12-20" },
+        "2026-12-11",
+        0,
+        today
+      )
+    ).toBe(false);
+    expect(
+      holdsUp(
+        { status: "in_progress", percentComplete: 100, finishDate: null },
+        "2026-12-11",
+        0,
+        today
+      )
+    ).toBe(false);
+  });
+
+  it("counts equipment as booked only when every day of the task is covered", () => {
+    const b = (startDate: string, endDate: string, over = {}) => ({
+      equipmentId: 5,
+      projectId: 1,
+      startDate,
+      endDate,
+      status: "planned",
+      ...over,
+    });
+    const need = ["2026-12-10", "2026-12-14"] as const;
+    expect(covered([], 5, 1, ...need)).toBe(false);
+    expect(covered([b("2026-12-09", "2026-12-15")], 5, 1, ...need)).toBe(true);
+    expect(covered([b("2026-12-10", "2026-12-14")], 5, 1, ...need)).toBe(true);
+    // Part of the task only.
+    expect(covered([b("2026-12-10", "2026-12-12")], 5, 1, ...need)).toBe(false);
+    expect(covered([b("2026-12-11", "2026-12-14")], 5, 1, ...need)).toBe(false);
+    // Two bookings back to back cover it; a one-day gap does not.
+    expect(
+      covered(
+        [b("2026-12-13", "2026-12-14"), b("2026-12-10", "2026-12-12")],
+        5,
+        1,
+        ...need
+      )
+    ).toBe(true);
+    expect(
+      covered(
+        [b("2026-12-10", "2026-12-11"), b("2026-12-13", "2026-12-14")],
+        5,
+        1,
+        ...need
+      )
+    ).toBe(false);
+    // Another machine, another job, or a booking that no longer holds it.
+    expect(
+      covered(
+        [b("2026-12-09", "2026-12-15", { equipmentId: 6 })],
+        5,
+        1,
+        ...need
+      )
+    ).toBe(false);
+    expect(
+      covered([b("2026-12-09", "2026-12-15", { projectId: 2 })], 5, 1, ...need)
+    ).toBe(false);
+    expect(
+      covered(
+        [b("2026-12-09", "2026-12-15", { status: "cancelled" })],
+        5,
+        1,
+        ...need
+      )
+    ).toBe(false);
+    expect(
+      covered(
+        [b("2026-12-09", "2026-12-15", { status: "released" })],
+        5,
+        1,
+        ...need
+      )
+    ).toBe(false);
+    // A one-day task.
+    expect(
+      covered([b("2026-12-10", "2026-12-10")], 5, 1, "2026-12-10", "2026-12-10")
+    ).toBe(true);
   });
 });

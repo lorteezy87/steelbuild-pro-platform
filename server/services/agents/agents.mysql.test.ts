@@ -207,15 +207,22 @@ const PM = [
         severity: "high",
         title: "Sequence 2 starts in 2 days with 1 open item",
       }),
+      // The same sequence has nobody on it or on any task under it.
+      expect.objectContaining({
+        agent: "schedule",
+        rule: "unassigned",
+        severity: "high",
+        title: "Sequence 2 starts in 2 days with nobody assigned",
+      }),
     ]);
     // Runs again without adding rows, and is throttled when not forced.
     await runAgents({ force: true });
-    expect(await rows()).toHaveLength(7);
+    expect(await rows()).toHaveLength(8);
     expect(await runAgents()).toBeNull();
     const h = await api.home();
     expect(h.health).toEqual({ active: 1, at_risk: 1, watch: 0, healthy: 0 });
     expect(h.risks.map(i => i.rule)).toEqual(["deadline"]);
-    expect(h.needsYou).toHaveLength(6);
+    expect(h.needsYou).toHaveLength(7);
   });
 
   it("runs an approved action once and records who approved it", async () => {
@@ -272,7 +279,7 @@ const PM = [
     state.security = person(["project.view"]);
     const h = await api.home();
     expect(h.needsYou).toEqual([]);
-    expect(h.risks).toHaveLength(7);
+    expect(h.risks).toHaveLength(8);
     await expect(
       api.decide({ id: h.risks[0].id, decision: "dismiss" })
     ).rejects.toThrow(/cannot decide/);

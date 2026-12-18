@@ -9,6 +9,8 @@ export const RULES: Record<AgentKey, Record<string, string>> = {
     overdue: "Tasks past finish",
     deadline: "Forecast finish past the deadline",
     sequence: "Sequence about to start with gates or release items open",
+    blocked: "Work about to start behind an unfinished predecessor",
+    unassigned: "Sequence about to start with nobody assigned",
   },
   crew: {
     daily_report: "Daily report missing",
@@ -44,6 +46,13 @@ export const RULES: Record<AgentKey, Record<string, string>> = {
   chain: {
     sequence: "Linked risk on a sequence",
   },
+  equipment: {
+    unbooked: "Equipment on a task with no booking for its dates",
+    overlap: "One piece of equipment booked twice",
+  },
+  safety: {
+    cert_expiring: "Certification expired or about to expire on rostered crew",
+  },
 };
 
 export const ruleKey = (agent: string, rule: string) => `${agent}:${rule}`;
@@ -68,6 +77,22 @@ export const THRESHOLDS = {
     label: "Check a sequence this many days before it starts",
     unit: "days",
     def: 7,
+    min: 3,
+    max: 30,
+  },
+  BLOCKED_WINDOW_DAYS: {
+    agent: "schedule",
+    label: "Check predecessors this many days before work starts",
+    unit: "days",
+    def: 7,
+    min: 3,
+    max: 21,
+  },
+  UNASSIGNED_WINDOW_DAYS: {
+    agent: "schedule",
+    label: "A sequence needs someone assigned this many days before it starts",
+    unit: "days",
+    def: 10,
     min: 3,
     max: 30,
   },
@@ -222,6 +247,30 @@ export const THRESHOLDS = {
     def: 7,
     min: 3,
     max: 30,
+  },
+  EQUIPMENT_WINDOW_DAYS: {
+    agent: "equipment",
+    label: "Equipment needs a booking this many days before its task starts",
+    unit: "days",
+    def: 14,
+    min: 3,
+    max: 45,
+  },
+  EQUIPMENT_OVERLAP_DAYS: {
+    agent: "equipment",
+    label: "Look for double bookings this many days ahead",
+    unit: "days",
+    def: 21,
+    min: 7,
+    max: 60,
+  },
+  CERT_WINDOW_DAYS: {
+    agent: "safety",
+    label: "Flag a certification this many days before it expires",
+    unit: "days",
+    def: 30,
+    min: 7,
+    max: 90,
   },
   COST_LOOKBACK_DAYS: {
     agent: "ranking",
