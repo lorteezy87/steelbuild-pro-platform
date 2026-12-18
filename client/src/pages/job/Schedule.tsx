@@ -1,5 +1,6 @@
 import { EmptyState, ErrorState, Loading } from "@/components/ks/Layout";
 import { TaskDrawer } from "@/features/tasks/TaskDrawer";
+import { useAssignmentLabel } from "@/features/tasks/AssignPopover";
 import { MoveToDialog, ShiftDialog } from "@/features/tasks/BulkDialogs";
 import { FullscreenButton } from "@/components/ks/FullscreenButton";
 import { COLUMNS, entryWidth, type GridColumn } from "@/features/gantt/editing";
@@ -61,6 +62,7 @@ import { useScheduleState } from "../../features/gantt/useScheduleState";
 export default function Schedule() {
   const { projectId, data: job, can } = useJob();
   const { today } = useRefData();
+  const assignmentLabel = useAssignmentLabel();
   const query = useScheduleQuery(projectId);
   const st = useScheduleState({ can, job, projectId, query, today });
 
@@ -513,7 +515,9 @@ export default function Schedule() {
                 exportSchedule(
                   kind,
                   query.data,
-                  `${job.project.code} ${job.project.name}`
+                  `${job.project.code} ${job.project.name}`,
+                  assignmentLabel,
+                  job.project.code ?? undefined
                 );
             }}
           />

@@ -214,6 +214,25 @@ export default function LogPrint({ id }: { id: string }) {
                 {!data.comments.length && <li>No comments.</li>}
               </ol>
             </PrintSection>
+            {!!data.photos.length && (
+              <PrintSection title={`Photos (${data.photos.length})`}>
+                <ul className="grid grid-cols-2 gap-3">
+                  {data.photos.map((p, i) => (
+                    <li key={p.id} className="ks-print-avoid-break">
+                      <img
+                        src={p.url}
+                        alt={`Photo ${i + 1}: ${p.name}`}
+                        className="max-h-72 w-full border border-neutral-300 object-contain"
+                      />
+                      <div className="mt-1 text-xs">
+                        Photo {i + 1} · {p.uploaderName ?? "—"} ·{" "}
+                        {fmtDateTime(p.uploadedAt)}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </PrintSection>
+            )}
             <PrintSection title="Attachments">
               <ul className="space-y-1">
                 {data.attachments.map(a => (

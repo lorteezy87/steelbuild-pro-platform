@@ -7,6 +7,7 @@ import { AccessBlocked, SignIn } from "@/components/shell/SignIn";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { PrefsProvider } from "@/lib/prefs";
+import { LangScope } from "@/lib/i18n";
 import { PreferencesRuntime } from "@/features/settings/Runtime";
 import { trpc } from "@/lib/trpc";
 import NotFound from "@/pages/NotFound";
@@ -20,6 +21,8 @@ const GettingStarted = lazy(() => import("./pages/GettingStarted"));
 const Join = lazy(() => import("./pages/Join"));
 const Portfolio = lazy(() => import("./pages/Portfolio"));
 const MyWork = lazy(() => import("./pages/MyWork"));
+const Agents = lazy(() => import("./pages/Agents"));
+const AgentTuning = lazy(() => import("./pages/AgentTuning"));
 const NotesPage = lazy(() => import("./pages/Notes"));
 const Jobs = lazy(() => import("./pages/Jobs"));
 const JobLayout = lazy(() => import("./pages/job/JobLayout"));
@@ -39,6 +42,7 @@ const ApiDocs = lazy(() => import("./pages/ApiDocs"));
 const Account = lazy(() => import("./pages/Account"));
 const Settings = lazy(() => import("./pages/Settings"));
 const Lookahead = lazy(() => import("./pages/Lookahead"));
+const FieldToday = lazy(() => import("./pages/FieldToday"));
 const Equipment = lazy(() => import("./pages/Equipment"));
 const Tools = lazy(() => import("./pages/Tools"));
 const ToolCalculator = lazy(() => import("./pages/tools/Calculator"));
@@ -57,7 +61,10 @@ function Routes() {
       <Switch>
         <Route path="/" component={Portfolio} />
         <Route path="/getting-started" component={GettingStarted} />
+        <Route path="/field" component={FieldToday} />
         <Route path="/my-work" component={MyWork} />
+        <Route path="/agents/tuning" component={AgentTuning} />
+        <Route path="/agents" component={Agents} />
         <Route path="/notes" component={NotesPage} />
         <Route path="/procore/connect" component={ProcoreConnect} />
         <Route path="/connect/:provider">{p => <Connect params={p} />}</Route>
@@ -141,9 +148,11 @@ function Gate() {
   return (
     <PrefsProvider userId={user.id}>
       <PreferencesRuntime />
-      <AppShell>
-        <Routes />
-      </AppShell>
+      <LangScope>
+        <AppShell>
+          <Routes />
+        </AppShell>
+      </LangScope>
     </PrefsProvider>
   );
 }

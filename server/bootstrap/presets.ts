@@ -23,6 +23,7 @@ const PM_PRIVS: Privilege[] = [
   "time.approve",
   "expense.approve",
   "document.upload",
+  "drawing.release",
   "comment.create",
 ];
 
@@ -57,6 +58,7 @@ export const ROLE_PRESETS: {
       "log.edit",
       "log.transition",
       "document.upload",
+      "drawing.release",
       "comment.create",
     ],
   },

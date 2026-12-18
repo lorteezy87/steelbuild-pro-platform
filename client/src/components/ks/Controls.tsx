@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -82,7 +83,7 @@ export function RecordDrawer({
           {eyebrow && <div className="label-caps">{eyebrow}</div>}
           <SheetTitle className="text-[21px] leading-tight">{title}</SheetTitle>
           <SheetDescription className="sr-only">
-            Record details
+            {t("Record details")}
           </SheetDescription>
           {actions && (
             <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -149,7 +150,7 @@ export function DockedRecord({
           variant="ghost"
           size="icon-sm"
           className="absolute right-2 top-2 [@media(pointer:coarse)]:size-11"
-          aria-label={`Close ${label.toLowerCase()}`}
+          aria-label={`${t("Close")} ${t(label).toLowerCase()}`}
           onClick={() => onOpenChange(false)}
         >
           <X className="size-4" />
@@ -212,7 +213,7 @@ export function SimpleSelect<T extends string>({
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
-        {allowNone && <SelectItem value={NONE}>{noneLabel}</SelectItem>}
+        {allowNone && <SelectItem value={NONE}>{t(noneLabel)}</SelectItem>}
         {opts.map(o => (
           <SelectItem key={o.value} value={o.value}>
             {o.label}

@@ -17,6 +17,7 @@ import {
   issuedRev,
   reviewFacts,
   sheetActions,
+  isReleaseAction,
   REVIEW_DAYS,
   type SheetAction,
 } from "@shared/drawings";
@@ -95,7 +96,12 @@ export function SheetDrawer({
   const revs = revsOf(sheet);
   const pend = pendingRev(sheet.revs);
   const cur = issuedRev(sheet.revs);
-  const acts = reg.canUpload ? sheetActions(sheet, revs) : [];
+  // Approving a sheet and releasing a hold are office steps (drawing.release); the field can still submit and hold.
+  const acts = reg.canUpload
+    ? sheetActions(sheet, revs).filter(
+        a => reg.canRelease || !isReleaseAction(a)
+      )
+    : [];
   const set = reg.sets.find(t => t.id === sheet.setId) ?? null;
   const seq = reg.sequences.find(s => s.id === sheet.sequenceTaskId) ?? null;
   const facts = reviewFacts(sheet, reg.today);
@@ -208,25 +214,27 @@ export function SheetDrawer({
             <Button size="sm" variant="ghost" onClick={() => setEdit(true)}>
               Edit
             </Button>
-            <ConfirmButton
-              variant="ghost"
-              destructive
-              title={`Delete sheet ${sheet.sheetNumber}?`}
-              body={
-                <span>
-                  This removes the sheet and its {sheet.revs.length} revision
-                  {sheet.revs.length === 1 ? "" : "s"} from the register.
-                  {sheet.inSetIssue
-                    ? " It was sent on a set issue: the issue record keeps its number, and only an editor can delete it."
-                    : ""}
-                </span>
-              }
-              confirmLabel="Delete sheet"
-              disabled={sheet.inSetIssue && !reg.canEdit}
-              onConfirm={() => remove.mutate({ id: sheet.id })}
-            >
-              Delete
-            </ConfirmButton>
+            {reg.canRelease && (
+              <ConfirmButton
+                variant="ghost"
+                destructive
+                title={`Delete sheet ${sheet.sheetNumber}?`}
+                body={
+                  <span>
+                    This removes the sheet and its {sheet.revs.length} revision
+                    {sheet.revs.length === 1 ? "" : "s"} from the register.
+                    {sheet.inSetIssue
+                      ? " It was sent on a set issue: the issue record keeps its number, and only an editor can delete it."
+                      : ""}
+                  </span>
+                }
+                confirmLabel="Delete sheet"
+                disabled={sheet.inSetIssue && !reg.canEdit}
+                onConfirm={() => remove.mutate({ id: sheet.id })}
+              >
+                Delete
+              </ConfirmButton>
+            )}
           </>
         )
       }
@@ -492,19 +500,21 @@ export function SheetDrawer({
                   <td className="right whitespace-nowrap">
                     {reg.canUpload && r.state === "draft" && (
                       <>
-                        <Button
-                          size="sm"
-                          className="h-7"
-                          disabled={busy}
-                          onClick={() =>
-                            signOff.mutate(
-                              { revisionId: r.id },
-                              { onSuccess: ok(`Rev ${r.number} signed off.`) }
-                            )
-                          }
-                        >
-                          Sign off
-                        </Button>
+                        {reg.canRelease && (
+                          <Button
+                            size="sm"
+                            className="h-7"
+                            disabled={busy}
+                            onClick={() =>
+                              signOff.mutate(
+                                { revisionId: r.id },
+                                { onSuccess: ok(`Rev ${r.number} signed off.`) }
+                              )
+                            }
+                          >
+                            Sign off
+                          </Button>
+                        )}
                         {cur && (
                           <ConfirmButton
                             variant="ghost"
@@ -529,7 +539,7 @@ export function SheetDrawer({
                         )}
                       </>
                     )}
-                    {reg.canUpload && r.state === "checked" && (
+                    {reg.canRelease && r.state === "checked" && (
                       <>
                         {r.url || r.previewUrl ? (
                           <Button

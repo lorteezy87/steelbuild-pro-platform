@@ -10,7 +10,7 @@ A **crew** is a named group of people, such as "Raising gang 1", that is assigne
 | `crew_members`              | One row per person per crew. A person may be on several crews.                                              |
 | `task_assignments.crewId`   | A crew line on a task. It stands on its own line: no person, role, equipment or company on the same line.  |
 
-Migration `drizzle/0042_crews.sql` only adds tables and a nullable column, so no existing data is changed.
+Migration `drizzle/0048_crews.sql` only adds tables and a nullable column, so no existing data is changed.
 
 - Deleting a crew takes it off every task it was on. The people stay on the tasks they hold by name.
 - Removing the lead from a crew also clears the crew's lead.

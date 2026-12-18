@@ -1,3 +1,4 @@
+import { t as tr } from "@/lib/i18n";
 import { usePlanModules } from "@/lib/plan";
 import { WatchItems } from "@/features/assistant/WatchItems";
 import { Button } from "@/components/ui/button";
@@ -101,6 +102,11 @@ const TABS: Tab[] = [
     component: lazy(() => import("./Lifts")),
   },
   {
+    key: "safety",
+    label: "Safety",
+    component: lazy(() => import("./Safety")),
+  },
+  {
     key: "financials",
     label: "Financials",
     component: lazy(() => import("./Financials")),
@@ -148,7 +154,7 @@ const EVERYDAY = new Set([
 ]);
 const MORE_GROUPS: { label: string; keys: string[] }[] = [
   { label: "Plan", keys: ["readiness", "board", "baselines"] },
-  { label: "Field", keys: ["lifts", "model", "notes"] },
+  { label: "Field", keys: ["safety", "lifts", "model", "notes"] },
   { label: "Records", keys: ["documents", "procore", "activity"] },
   { label: "Job", keys: ["team"] },
 ];
@@ -261,7 +267,7 @@ export default function JobLayout({
               href="/jobs"
               className="flex items-center gap-1 hover:text-[var(--ks-accent-ink)]"
             >
-              <ChevronLeft className="size-4" /> Jobs
+              <ChevronLeft className="size-4" /> {tr("Jobs")}
             </Link>
             <span className="text-[var(--ks-muted)]">/</span>
             <span className="num font-medium text-[var(--ks-ink-2)]">
@@ -277,8 +283,8 @@ export default function JobLayout({
                 title="Open a printable field-coordination brief for the next two weeks"
               >
                 <ClipboardList className="size-3.5" />
-                <span className="hidden sm:inline">Field brief</span>
-                <span className="sr-only sm:hidden">Field brief</span>
+                <span className="hidden sm:inline">{tr("Field brief")}</span>
+                <span className="sr-only sm:hidden">{tr("Field brief")}</span>
               </Button>
               <Button
                 variant="outline"
@@ -337,8 +343,10 @@ export default function JobLayout({
               {p.name}
             </h1>
             <Pill tone={stateTone(p.state)} dot>
-              {PROJECT_STATES[p.state as keyof typeof PROJECT_STATES] ??
-                p.state}
+              {tr(
+                PROJECT_STATES[p.state as keyof typeof PROJECT_STATES] ??
+                  p.state
+              )}
             </Pill>
             {p.projectType && (
               <span className="text-[13px] text-[var(--ks-muted)]">
@@ -355,9 +363,12 @@ export default function JobLayout({
                 className={cn("num", late && "text-[var(--ks-red-strong)]")}
               >
                 {late
-                  ? `Finish ${fmtDate(p.projectedFinish)} › due ${fmtDate(p.deadline)}`
+                  ? tr("Finish {finish} › due {due}", {
+                      finish: fmtDate(p.projectedFinish),
+                      due: fmtDate(p.deadline),
+                    })
                   : p.deadline
-                    ? `Due ${fmtDate(p.deadline)}`
+                    ? tr("Due {date}", { date: fmtDate(p.deadline) })
                     : ""}
               </span>
               <span className="max-md:hidden">PM {userName(p.managerId)}</span>
@@ -422,15 +433,16 @@ export default function JobLayout({
                       type="button"
                       className="flex shrink-0 items-center gap-1 whitespace-nowrap border-b-2 border-transparent px-3 py-2.5 text-[13.5px] font-medium text-[var(--ks-muted)] transition-colors hover:text-[var(--ks-ink)] data-[state=open]:text-[var(--ks-ink)]"
                     >
-                      More <ChevronDown className="size-3.5" aria-hidden />
+                      {tr("More")}{" "}
+                      <ChevronDown className="size-3.5" aria-hidden />
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-52">
                     {moreGroups.map((g, i) => (
-                      <DropdownMenuGroup key={g.label}>
+                      <DropdownMenuGroup key={tr(g.label)}>
                         {i > 0 && <DropdownMenuSeparator />}
                         <DropdownMenuLabel className="text-xs text-[var(--ks-muted)]">
-                          {g.label}
+                          {tr(g.label)}
                         </DropdownMenuLabel>
                         {g.tabs.map(t => (
                           <DropdownMenuItem
@@ -440,7 +452,7 @@ export default function JobLayout({
                               active.key === t.key && "font-semibold"
                             )}
                           >
-                            {t.label}
+                            {tr(t.label)}
                           </DropdownMenuItem>
                         ))}
                       </DropdownMenuGroup>
@@ -458,7 +470,7 @@ export default function JobLayout({
                 <LayoutGrid className="size-4" aria-hidden />
                 <span className="sr-only">Go to section</span>
                 <select
-                  aria-label="Go to section"
+                  aria-label={tr("Go to section")}
                   className="absolute inset-0 cursor-pointer opacity-0"
                   value={active.key}
                   onChange={e =>
@@ -471,7 +483,7 @@ export default function JobLayout({
                 >
                   {tabs.map(t => (
                     <option key={t.key} value={t.key}>
-                      {t.label}
+                      {tr(t.label)}
                       {t.key === "tasks" && counts.delayed > 0
                         ? ` (${counts.delayed} delayed)`
                         : ""}
@@ -493,7 +505,7 @@ export default function JobLayout({
                     : "border-transparent text-[var(--ks-muted)] hover:text-[var(--ks-ink)]"
                 )}
               >
-                {t.label}
+                {tr(t.label)}
                 {t.key === "tasks" && counts.delayed > 0 && (
                   <span className="num rounded-full bg-[var(--ks-red-soft)] px-1.5 text-xs font-semibold leading-[18px] text-[var(--ks-red-strong)]">
                     {counts.delayed}

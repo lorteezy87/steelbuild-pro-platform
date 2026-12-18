@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useLocation } from "wouter";
 import { usePrefs } from "@/lib/prefs";
-import { useRefData } from "@/lib/ref";
+import { isFieldUser, useRefData } from "@/lib/ref";
 import { trpc } from "@/lib/trpc";
 import { inQuietHours } from "@shared/prefs";
 /** Scale typography, never coordinates. Rem spacing scales naturally; canvas CSS pixels stay 1:1. */
@@ -150,7 +150,7 @@ function StartPage() {
     const full =
       ref.me.isAdmin || ["full", "team_member"].includes(ref.me.accessType);
     const valid =
-      start === "/my-work"
+      start === "/my-work" || start === "/field"
         ? full
         : choices.data?.jobs.some(j => start === `/jobs/${j.id}`) ||
           (full &&
@@ -158,6 +158,9 @@ function StartPage() {
               b => start === `/dashboards/${b.id}`
             ));
     if (start !== "/" && valid) navigate(start, { replace: true });
+    // A field seat on the default start page lands on Today, not the office portfolio.
+    else if (start === "/" && isFieldUser(ref))
+      navigate("/field", { replace: true });
   }, [loaded, ref, path, start, choices.data, choices.error, navigate]);
   return null;
 }

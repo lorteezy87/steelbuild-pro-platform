@@ -26,16 +26,20 @@ const to =
     });
 
 export const RELATIONS: Relation[] = [
+  ...to("safety_forms")("safety_form_signatures.formId"),
   ...to("projects")(
     "crew_roster.projectId",
     "manpower_needs.projectId",
     "activities.projectId",
+    "agent_items.projectId",
     "assistant_memories.projectId",
     "baselines.projectId",
     "comments.projectId",
+    "daily_ai_drafts.projectId",
     "daily_report_progress.projectId",
     "daily_reports.projectId",
     "deliveries.projectId",
+    "safety_forms.projectId",
     "documents.projectId",
     "document_folders.projectId",
     "calendar_subscriptions.projectId",
@@ -73,6 +77,9 @@ export const RELATIONS: Relation[] = [
     "wf_items.projectId"
   ),
   ...to("users")(
+    "certifications.userId",
+    "safety_forms.leaderId",
+    "safety_form_signatures.userId",
     "oauth_connections.userId",
     "oauth_states.userId",
     "calendar_subscriptions.userId",
@@ -86,10 +93,14 @@ export const RELATIONS: Relation[] = [
     "manpower_out.userId",
     "manpower_out.createdBy",
     "activities.userId",
+    "agent_items.decidedBy",
+    "agent_items.ownerUserId",
+    "agent_events.userId",
     "api_tokens.userId",
     "assistant_memories.ownerUserId",
     "assistant_usage.userId",
     "comments.userId",
+    "daily_ai_drafts.userId",
     "daily_report_crew.userId",
     "daily_report_postings.actorId",
     "daily_reports.foremanId",
@@ -122,6 +133,7 @@ export const RELATIONS: Relation[] = [
     "wf_items.requestorId"
   ),
   ...to("tasks")(
+    "safety_forms.taskId",
     "checklist_items.taskId",
     "daily_report_crew.taskId",
     "daily_report_progress.taskId",
@@ -139,6 +151,7 @@ export const RELATIONS: Relation[] = [
     "wf_items.linkedTaskId"
   ),
   ...to("daily_reports")(
+    "daily_ai_drafts.reportId",
     "daily_report_crew.reportId",
     "daily_report_equipment.reportId",
     "daily_report_postings.reportId",
@@ -224,6 +237,7 @@ export const RELATIONS: Relation[] = [
     "wf_events.itemId"
   ),
   ...to("deliveries")("wf_items.linkedDeliveryId"),
+  ...to("agent_items")("agent_events.itemId"),
 
   // Columns whose target depends on a type column in the same row.
   {

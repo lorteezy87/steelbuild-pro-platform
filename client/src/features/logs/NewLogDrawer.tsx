@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { RecordDrawer, SimpleSelect } from "@/components/ks/Controls";
 import { ErrorState, Field, Loading } from "@/components/ks/Layout";
@@ -7,6 +7,8 @@ import { errMsg } from "@/lib/format";
 import { useRefData } from "@/lib/ref";
 import { trpc } from "@/lib/trpc";
 import { LogFields } from "./LogFields";
+import { photoForLog } from "./photoFile";
+import { Camera, X } from "lucide-react";
 import { newLogDraft, useLogsInvalidate } from "./model";
 
 export function NewLogDrawer({
@@ -42,10 +44,40 @@ export function NewLogDrawer({
     d => !d.isFinancial || canFinancial
   );
   const invalidate = useLogsInvalidate();
+  const [photos, setPhotos] = useState<{ file: File; url: string }[]>([]);
+  const [sending, setSending] = useState<string | null>(null);
+  const photosRef = useRef(photos);
+  photosRef.current = photos;
+  useEffect(
+    () => () => photosRef.current.forEach(p => URL.revokeObjectURL(p.url)),
+    []
+  );
+  const addPhoto = trpc.wf.addPhoto.useMutation();
   const create = trpc.wf.create.useMutation({
     onSuccess: async r => {
+      let sent = 0;
+      try {
+        for (const [i, p] of photos.entries()) {
+          setSending(`Sending photo ${i + 1} of ${photos.length}…`);
+          await addPhoto.mutateAsync({
+            itemId: r.id,
+            file: await photoForLog(p.file),
+          });
+          sent++;
+        }
+      } catch (error) {
+        toast.error(
+          `${r.label} was created, but ${photos.length - sent} photo(s) did not send: ${errMsg(error)} Add them on the item.`
+        );
+      } finally {
+        setSending(null);
+      }
       await invalidate(chosenJob);
-      toast.success(`${r.label} created.`);
+      toast.success(
+        sent
+          ? `${r.label} created with ${sent} photo(s).`
+          : `${r.label} created.`
+      );
       onCreated(r.id);
     },
     onError: e => toast.error(errMsg(e)),
@@ -77,6 +109,7 @@ export function NewLogDrawer({
               !canCreate ||
               !draft.title.trim() ||
               create.isPending ||
+              !!sending ||
               missing.length > 0
             }
             onClick={() =>
@@ -87,7 +120,7 @@ export function NewLogDrawer({
               })
             }
           >
-            Create {app.data?.app.name ?? "item"}
+            {sending ?? `Create ${app.data?.app.name ?? "item"}`}
           </Button>
         </div>
       }
@@ -137,6 +170,64 @@ export function NewLogDrawer({
             projectId={global ? null : chosenJob}
             dueDateLabel={app.data?.app.dueDateLabel ?? "Due date"}
           />
+          {!global && canCreate && (
+            <Field label="Photos">
+              <div className="space-y-2">
+                {!!photos.length && (
+                  <ul className="grid grid-cols-3 gap-2">
+                    {photos.map((p, i) => (
+                      <li key={p.url} className="relative">
+                        <img
+                          src={p.url}
+                          alt={p.file.name}
+                          className="h-20 w-full border border-[var(--ks-rule)] object-cover"
+                        />
+                        <Button
+                          size="icon"
+                          variant="secondary"
+                          className="absolute top-1 right-1 size-9"
+                          aria-label={`Remove ${p.file.name}`}
+                          disabled={create.isPending || !!sending}
+                          onClick={() => {
+                            URL.revokeObjectURL(p.url);
+                            setPhotos(ps => ps.filter((_, j) => j !== i));
+                          }}
+                        >
+                          <X className="size-4" />
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <Button asChild size="sm" variant="outline">
+                  <label htmlFor="new-log-photos" className="cursor-pointer">
+                    <Camera className="size-4" />
+                    Add photos
+                  </label>
+                </Button>
+                <input
+                  id="new-log-photos"
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="sr-only"
+                  onChange={e => {
+                    const files = Array.from(e.target.files ?? []);
+                    e.target.value = "";
+                    setPhotos(ps =>
+                      [
+                        ...ps,
+                        ...files.map(file => ({
+                          file,
+                          url: URL.createObjectURL(file),
+                        })),
+                      ].slice(0, 20)
+                    );
+                  }}
+                />
+              </div>
+            </Field>
+          )}
           {!!missing.length && (
             <p className="text-xs text-muted-foreground">
               Required: {missing.map(d => d.label).join(", ")}.

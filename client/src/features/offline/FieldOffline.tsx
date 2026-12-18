@@ -1,63 +1,116 @@
+import { currentLang, setDeviceLang, t } from "@/lib/i18n";
+import { Languages } from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Panel, Field } from "@/components/ks/Layout";
+import { Panel } from "@/components/ks/Layout";
 import { enrollVault, unlockVault, photoFromFile } from "./store";
 
 import { ConflictReview } from "./ConflictReview";
 import { useFieldOffline } from "./useFieldOffline";
 const selectClass = "h-9 rounded border bg-background px-2 text-sm w-full";
+/** A real <label> around its box: the words name the box and tapping them puts the cursor in it. */
+function Labeled({
+  label,
+  children,
+  className,
+}: {
+  label: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <label className={`block min-w-0 space-y-1 ${className ?? ""}`}>
+      <span className="label-caps block">{label}</span>
+      {children}
+    </label>
+  );
+}
+const ROW_LABEL = {
+  stHours: "Straight time hours",
+  otHours: "Overtime hours",
+  operatingHours: "Operating hours",
+  standbyHours: "Standby hours",
+  tons: "Tons",
+  pieces: "Pieces",
+} as const;
+/** Saved times are stored in UTC; show them in the phone's own time. */
+function localTime(iso: string) {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? iso
+    : d.toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+}
 export default function FieldOffline() {
   const client = trpc.useUtils().client;
   const fo = useFieldOffline({ client });
   const { vault, current } = fo;
+  // No signed-in settings here: the language is this device's copy, switched in place.
+  const [lang, setLang] = useState(currentLang);
   return (
-    <main className="space-y-4 p-5">
+    <main key={lang} className="space-y-4 p-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">Field offline</h1>
+          <h1 className="text-2xl font-semibold">{t("Field offline")}</h1>
           <p>
-            Write daily reports, crew hours and photos with no signal. They are
-            sent when you tap Send now with a connection. Approval is done
-            online.
+            {t(
+              "Write daily reports, crew hours and photos with no signal. They are sent when you tap Send now with a connection. Approval is done online."
+            )}
           </p>
         </div>
-        <a className="underline" href="/">
-          Back to the app / sign in
-        </a>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            size="sm"
+            variant="outline"
+            lang={lang === "es" ? "en" : "es"}
+            onClick={() => {
+              const next = lang === "es" ? "en" : "es";
+              setDeviceLang(next);
+              setLang(next);
+            }}
+          >
+            <Languages aria-hidden className="size-4" />
+            {lang === "es" ? "English" : "Español"}
+          </Button>
+          <a className="underline" href="/">
+            {t("Back to the app / sign in")}
+          </a>
+        </div>
       </header>
       <p role="status" className="rounded border p-3">
-        {fo.notice ||
-          "Set this phone up while you have signal, before you go to the field."}
+        {fo.notice
+          ? t(fo.notice)
+          : t(
+              "Set this phone up while you have signal, before you go to the field."
+            )}
       </p>
       {!vault ? (
         <Panel
-          title="Unlock work saved on this device"
+          title={t("Unlock work saved on this device")}
           bodyClassName="p-4 space-y-3"
         >
           <p>
-            Use your own phone or tablet and a passphrase only you know. Work
-            saved here is locked with it: if you forget it, unsent work on this
-            device cannot be opened. No job information shows until you unlock.
+            {t(
+              "Use your own phone or tablet and a passphrase only you know. Work saved here is locked with it: if you forget it, unsent work on this device cannot be opened. No job information shows until you unlock."
+            )}
           </p>
-          <Field label="Account ID">
+          <Labeled label={t("Account ID")}>
             <Input
-              aria-label="Account ID"
               value={fo.account}
               onChange={e => fo.setAccount(e.target.value)}
               inputMode="numeric"
             />
-          </Field>
-          <Field label="Device passphrase">
+          </Labeled>
+          <Labeled label={t("Device passphrase")}>
             <Input
-              aria-label="Device passphrase"
               type="password"
               value={fo.passphrase}
               onChange={e => fo.setPassphrase(e.target.value)}
               autoComplete="off"
             />
-          </Field>
+          </Labeled>
           <div className="flex flex-wrap gap-2">
             <Button
               disabled={fo.busy}
@@ -67,7 +120,9 @@ export default function FieldOffline() {
                     const user = await client.auth.me.query().catch(() => null);
                     if (user && user.id !== Number(fo.account))
                       throw new Error(
-                        "Sign out of the other account first, then unlock this account's saved work."
+                        t(
+                          "Sign out of the other account first, then unlock this account's saved work."
+                        )
                       );
                   }
                   const v = await unlockVault(
@@ -78,12 +133,12 @@ export default function FieldOffline() {
                   fo.setPassphrase("");
                   await fo.load(v);
                   fo.setNotice(
-                    "Unlocked. Sign in with a connection before you send."
+                    t("Unlocked. Sign in with a connection before you send.")
                   );
                 })
               }
             >
-              Unlock
+              {t("Unlock")}
             </Button>
             <Button
               variant="outline"
@@ -93,7 +148,9 @@ export default function FieldOffline() {
                   const user = await fo.verify();
                   if (Number(fo.account) !== user.id)
                     throw new Error(
-                      "The account ID must be the one you are signed in with."
+                      t(
+                        "The account ID must be the one you are signed in with."
+                      )
                     );
                   const v = await enrollVault(user.id, fo.passphrase);
                   fo.setVault(v);
@@ -101,18 +158,22 @@ export default function FieldOffline() {
                   await fo.load(v);
                   await fo.prepareShell();
                   fo.setNotice(
-                    "Offline storage is set up. Load your jobs and save one to this device."
+                    t(
+                      "Offline storage is set up. Load your jobs and save one to this device."
+                    )
                   );
                 })
               }
             >
-              Set up offline storage
+              {t("Set up offline storage")}
             </Button>
           </div>
           <p className="text-xs">
             {fo.onlineUser
-              ? `Signed-in account ID: ${fo.onlineUser}`
-              : "No verified online account session. Offline unlock is available for an enrolled account."}
+              ? t("Signed-in account ID: {id}", { id: fo.onlineUser })
+              : t(
+                  "No verified online account session. Offline unlock is available for an enrolled account."
+                )}
           </p>
         </Panel>
       ) : (
@@ -120,14 +181,17 @@ export default function FieldOffline() {
           <div className="flex flex-wrap items-center gap-2">
             <span>Unlocked account {vault.userId}</span>
             <Button variant="outline" disabled={fo.busy} onClick={fo.lock}>
-              Lock
+              {t("Lock")}
             </Button>
             <Button disabled={fo.busy} onClick={() => void fo.run(fo.sync)}>
-              Send now
+              {t("Send now")}
             </Button>
             <span className="text-xs">{fo.shell}</span>
           </div>
-          <Panel title="Job saved on this device" bodyClassName="p-4 space-y-3">
+          <Panel
+            title={t("Job saved on this device")}
+            bodyClassName="p-4 space-y-3"
+          >
             <div className="flex flex-wrap gap-2">
               <Button
                 variant="outline"
@@ -137,14 +201,14 @@ export default function FieldOffline() {
                     await fo.verify();
                     const p = await client.projects.list.query();
                     fo.setServerJobs(p.map(j => ({ id: j.id, name: j.name })));
-                    fo.setNotice("Choose the job to save on this device.");
+                    fo.setNotice(t("Choose the job to save on this device."));
                   })
                 }
               >
-                Load my jobs
+                {t("Load my jobs")}
               </Button>
               <select
-                aria-label="Selected job"
+                aria-label={t("Selected job")}
                 className={selectClass}
                 value={fo.jobId || ""}
                 onChange={e => {
@@ -152,7 +216,7 @@ export default function FieldOffline() {
                   if (!fo.dirty) fo.setCurrent(null);
                 }}
               >
-                <option value="">Choose a job</option>
+                <option value="">{t("Choose a job")}</option>
                 {[
                   ...new Map(
                     [...fo.jobs, ...fo.serverJobs].map(j => [j.id, j])
@@ -168,20 +232,21 @@ export default function FieldOffline() {
                 disabled={fo.busy || !fo.jobId}
                 onClick={() => void fo.run(fo.cacheJob)}
               >
-                Save job to this device
+                {t("Save job to this device")}
               </Button>
               <Button
                 disabled={fo.busy || !fo.jobs.some(j => j.id === fo.jobId)}
                 onClick={() => void fo.run(fo.newDraft)}
               >
-                New report
+                {t("New report")}
               </Button>
             </div>
             {fo.jobs.find(j => j.id === fo.jobId) && (
               <p className="text-xs">
-                Cached {fo.jobs.find(j => j.id === fo.jobId)!.cachedAt}. Cached
-                permission/reference data may be stale; the server rechecks
-                every operation.
+                Saved{" "}
+                {localTime(fo.jobs.find(j => j.id === fo.jobId)!.cachedAt)}.
+                Cached permission/reference data may be stale; the server
+                rechecks every operation.
               </p>
             )}
             <div className="flex flex-wrap gap-2">
@@ -200,12 +265,14 @@ export default function FieldOffline() {
                 ))}
             </div>
           </Panel>
-          <Panel title="Saved on this device" bodyClassName="p-3 space-y-2">
+          <Panel
+            title={t("Saved on this device")}
+            bodyClassName="p-3 space-y-2"
+          >
             <p className="text-xs">
-              Drafts stay here until you tap Ready to send. Once a report is
-              waiting, sending or failed it cannot be edited; Send now tries it
-              again without making a duplicate. Saved work and photos survive
-              closing the browser.
+              {t(
+                "Drafts stay here until you tap Ready to send. Once a report is waiting, sending or failed it cannot be edited; Send now tries it again without making a duplicate. Saved work and photos survive closing the browser."
+              )}
             </p>
             {fo.drafts.map(d => (
               <button
@@ -233,19 +300,20 @@ export default function FieldOffline() {
                 {c.error && <p>{c.error}</p>}
                 {c.status === "conflict" && (
                   <p>
-                    Retained for review. Return to the model and review current
-                    report revision/identity before making a new capture.
+                    {t(
+                      "Retained for review. Return to the model and review current report revision/identity before making a new capture."
+                    )}
                   </p>
                 )}
               </div>
             ))}
             {!fo.drafts.length && !fo.captures.length && (
-              <p>No offline work yet.</p>
+              <p>{t("No offline work yet.")}</p>
             )}
           </Panel>
           {current && (
             <Panel
-              title={`Offline report · ${current.status}${fo.dirty ? " · unsaved changes" : ""}`}
+              title={`${t("Offline report")} · ${t(current.status)}${fo.dirty ? ` · ${t("unsaved changes")}` : ""}`}
               bodyClassName="p-4 space-y-4"
             >
               <div className="flex flex-wrap gap-2">
@@ -253,16 +321,16 @@ export default function FieldOffline() {
                   disabled={fo.busy || !fo.mutable}
                   onClick={() => void fo.run(() => fo.persist(false))}
                 >
-                  Save draft
+                  {t("Save draft")}
                 </Button>
                 <Button
                   disabled={fo.busy || !fo.mutable}
                   onClick={() => void fo.run(() => fo.persist(true))}
                 >
-                  Ready to send
+                  {t("Ready to send")}
                 </Button>
                 <Button variant="outline" onClick={fo.download}>
-                  Download a copy
+                  {t("Download a copy")}
                 </Button>
                 {current.status === "conflict" && (
                   <Button
@@ -270,7 +338,7 @@ export default function FieldOffline() {
                     disabled={fo.busy}
                     onClick={() => void fo.run(fo.resolveConflict)}
                   >
-                    Use my version
+                    {t("Use my version")}
                   </Button>
                 )}
                 {current.status === "failed" &&
@@ -281,7 +349,7 @@ export default function FieldOffline() {
                       disabled={fo.busy}
                       onClick={() => void fo.run(fo.reviseRejected)}
                     >
-                      Fix and resend
+                      {t("Fix and resend")}
                     </Button>
                   )}
               </div>
@@ -294,131 +362,137 @@ export default function FieldOffline() {
               )}
               <fieldset disabled={fo.busy || !fo.mutable} className="space-y-4">
                 <div className="grid gap-3 sm:grid-cols-3">
-                  <Field label="Report date">
+                  <Labeled label={t("Report date")}>
                     <Input
-                      aria-label="Report date"
                       type="date"
                       value={current.payload.reportDate}
                       onChange={e => fo.update({ reportDate: e.target.value })}
                     />
-                  </Field>
-                  <Field label="Weather">
+                  </Labeled>
+                  <Labeled label={t("Weather")}>
                     <Input
-                      aria-label="Weather"
                       value={current.payload.weather}
                       onChange={e => fo.update({ weather: e.target.value })}
                     />
-                  </Field>
-                  <Field label="Temperature">
+                  </Labeled>
+                  <Labeled label={t("Temperature")}>
                     <Input
-                      aria-label="Temperature"
                       value={current.payload.temperature}
                       onChange={e => fo.update({ temperature: e.target.value })}
                     />
-                  </Field>
+                  </Labeled>
                 </div>
-                <Field label="Foreman">
+                <Labeled label={t("Foreman")}>
                   <select
-                    aria-label="Foreman"
                     className={selectClass}
                     value={current.payload.foremanId ?? ""}
                     onChange={e =>
                       fo.update({ foremanId: Number(e.target.value) || null })
                     }
                   >
-                    <option value="">Unassigned</option>
+                    <option value="">{t("Unassigned")}</option>
                     {fo.job?.users.map(u => (
                       <option key={u.id} value={u.id}>
                         {u.name ?? u.id}
                       </option>
                     ))}
                   </select>
-                </Field>
+                </Labeled>
                 {(["workPerformed", "safetyNotes", "delayNotes"] as const).map(
                   (key, i) => (
-                    <Field
+                    <Labeled
                       key={key}
-                      label={
+                      label={t(
                         ["Work performed", "Safety notes", "Delay notes"][i]
-                      }
+                      )}
                     >
                       <Textarea
-                        aria-label={
-                          ["Work performed", "Safety notes", "Delay notes"][i]
-                        }
                         value={current.payload[key]}
                         onChange={e => fo.update({ [key]: e.target.value })}
                       />
-                    </Field>
+                    </Labeled>
                   )
                 )}
-                <h2 className="font-semibold">Crew hours</h2>
+                <h2 className="font-semibold">{t("Crew hours")}</h2>
                 {current.payload.crew.map((c, i) => (
                   <div key={i} className="grid gap-2 sm:grid-cols-5">
-                    <select
-                      aria-label={`Crew ${i + 1} person`}
-                      className={selectClass}
-                      value={c.userId || ""}
-                      onChange={e =>
-                        fo.update({
-                          crew: current.payload.crew.map((r, n) =>
-                            n === i
-                              ? { ...r, userId: Number(e.target.value) }
-                              : r
-                          ),
-                        })
-                      }
-                    >
-                      <option value="">Person</option>
-                      {fo.job?.users.map(u => (
-                        <option key={u.id} value={u.id}>
-                          {u.name ?? u.id}
-                        </option>
-                      ))}
-                    </select>
-                    <select
-                      aria-label={`Crew ${i + 1} task`}
-                      className={selectClass}
-                      value={c.taskId ?? ""}
-                      onChange={e =>
-                        fo.update({
-                          crew: current.payload.crew.map((r, n) =>
-                            n === i
-                              ? { ...r, taskId: Number(e.target.value) || null }
-                              : r
-                          ),
-                        })
-                      }
-                    >
-                      <option value="">No task</option>
-                      {fo.job?.tasks.map(t => (
-                        <option key={t.id} value={t.id}>
-                          {t.name}
-                        </option>
-                      ))}
-                    </select>
-                    {(["stHours", "otHours"] as const).map(k => (
-                      <Input
-                        key={k}
-                        aria-label={`Crew ${i + 1} ${k}`}
-                        type="number"
-                        min={0}
-                        max={24}
-                        step="0.25"
-                        value={c[k]}
+                    <Labeled label={t("Person")} className="text-xs">
+                      <select
+                        aria-label={`Crew ${i + 1} person`}
+                        className={selectClass}
+                        value={c.userId || ""}
                         onChange={e =>
                           fo.update({
                             crew: current.payload.crew.map((r, n) =>
                               n === i
-                                ? { ...r, [k]: Number(e.target.value) }
+                                ? { ...r, userId: Number(e.target.value) }
                                 : r
                             ),
                           })
                         }
-                      />
+                      >
+                        <option value="">{t("Person")}</option>
+                        {fo.job?.users.map(u => (
+                          <option key={u.id} value={u.id}>
+                            {u.name ?? u.id}
+                          </option>
+                        ))}
+                      </select>
+                    </Labeled>
+                    <Labeled label={t("Task")} className="text-xs">
+                      <select
+                        aria-label={`Crew ${i + 1} task`}
+                        className={selectClass}
+                        value={c.taskId ?? ""}
+                        onChange={e =>
+                          fo.update({
+                            crew: current.payload.crew.map((r, n) =>
+                              n === i
+                                ? {
+                                    ...r,
+                                    taskId: Number(e.target.value) || null,
+                                  }
+                                : r
+                            ),
+                          })
+                        }
+                      >
+                        <option value="">{t("No task")}</option>
+                        {fo.job?.tasks.map(t => (
+                          <option key={t.id} value={t.id}>
+                            {t.name}
+                          </option>
+                        ))}
+                      </select>
+                    </Labeled>
+                    {(["stHours", "otHours"] as const).map(k => (
+                      <Labeled
+                        key={k}
+                        label={t(ROW_LABEL[k])}
+                        className="text-xs"
+                      >
+                        <Input
+                          aria-label={`${t("Crew")} ${i + 1} ${t(ROW_LABEL[k]).toLowerCase()}`}
+                          type="number"
+                          min={0}
+                          max={24}
+                          step="0.25"
+                          value={c[k]}
+                          onChange={e =>
+                            fo.update({
+                              crew: current.payload.crew.map((r, n) =>
+                                n === i
+                                  ? { ...r, [k]: Number(e.target.value) }
+                                  : r
+                              ),
+                            })
+                          }
+                        />
+                      </Labeled>
                     ))}
                     <Button
                       variant="outline"
+                      className="self-end"
                       onClick={() =>
                         fo.update({
                           crew: current.payload.crew.filter((_, n) => n !== i),
@@ -446,54 +520,63 @@ export default function FieldOffline() {
                     })
                   }
                 >
-                  Add crew
+                  {t("Add crew")}
                 </Button>
-                <h2 className="font-semibold">Equipment hours</h2>
+                <h2 className="font-semibold">{t("Equipment hours")}</h2>
                 {current.payload.equipment.map((c, i) => (
                   <div key={i} className="grid gap-2 sm:grid-cols-4">
-                    <select
-                      aria-label={`Equipment ${i + 1}`}
-                      className={selectClass}
-                      value={c.equipmentId || ""}
-                      onChange={e =>
-                        fo.update({
-                          equipment: current.payload.equipment.map((r, n) =>
-                            n === i
-                              ? { ...r, equipmentId: Number(e.target.value) }
-                              : r
-                          ),
-                        })
-                      }
-                    >
-                      <option value="">Equipment</option>
-                      {fo.job?.equipment.map(u => (
-                        <option key={u.id} value={u.id}>
-                          {u.name}
-                        </option>
-                      ))}
-                    </select>
-                    {(["operatingHours", "standbyHours"] as const).map(k => (
-                      <Input
-                        key={k}
-                        aria-label={`Equipment ${i + 1} ${k}`}
-                        type="number"
-                        min={0}
-                        max={24}
-                        step="0.25"
-                        value={c[k]}
+                    <Labeled label={t("Equipment")} className="text-xs">
+                      <select
+                        aria-label={`Equipment ${i + 1} unit`}
+                        className={selectClass}
+                        value={c.equipmentId || ""}
                         onChange={e =>
                           fo.update({
                             equipment: current.payload.equipment.map((r, n) =>
                               n === i
-                                ? { ...r, [k]: Number(e.target.value) }
+                                ? { ...r, equipmentId: Number(e.target.value) }
                                 : r
                             ),
                           })
                         }
-                      />
+                      >
+                        <option value="">{t("Equipment")}</option>
+                        {fo.job?.equipment.map(u => (
+                          <option key={u.id} value={u.id}>
+                            {u.name}
+                          </option>
+                        ))}
+                      </select>
+                    </Labeled>
+                    {(["operatingHours", "standbyHours"] as const).map(k => (
+                      <Labeled
+                        key={k}
+                        label={t(ROW_LABEL[k])}
+                        className="text-xs"
+                      >
+                        <Input
+                          aria-label={`${t("Equipment")} ${i + 1} ${t(ROW_LABEL[k]).toLowerCase()}`}
+                          type="number"
+                          min={0}
+                          max={24}
+                          step="0.25"
+                          value={c[k]}
+                          onChange={e =>
+                            fo.update({
+                              equipment: current.payload.equipment.map(
+                                (r, n) =>
+                                  n === i
+                                    ? { ...r, [k]: Number(e.target.value) }
+                                    : r
+                              ),
+                            })
+                          }
+                        />
+                      </Labeled>
                     ))}
                     <Button
                       variant="outline"
+                      className="self-end"
                       onClick={() =>
                         fo.update({
                           equipment: current.payload.equipment.filter(
@@ -517,68 +600,79 @@ export default function FieldOffline() {
                     })
                   }
                 >
-                  Add equipment
+                  {t("Add equipment")}
                 </Button>
-                <h2 className="font-semibold">Manual production</h2>
+                <h2 className="font-semibold">{t("Manual production")}</h2>
                 <p className="text-xs">
-                  Linked model quantities are managed in the model and preserved
-                  by the server. Do not enter them again here.
+                  {t(
+                    "Linked model quantities are managed in the model and preserved by the server. Do not enter them again here."
+                  )}
                 </p>
                 {current.payload.progress.map((p, i) => (
                   <div key={i} className="grid gap-2 sm:grid-cols-5">
-                    <select
-                      aria-label={`Production ${i + 1} task`}
-                      className={selectClass}
-                      value={p.taskId || ""}
-                      onChange={e =>
-                        fo.update({
-                          progress: current.payload.progress.map((r, n) =>
-                            n === i
-                              ? { ...r, taskId: Number(e.target.value) }
-                              : r
-                          ),
-                        })
-                      }
-                    >
-                      <option value="">Sequence / task</option>
-                      {fo.job?.tasks.map(t => (
-                        <option key={t.id} value={t.id}>
-                          {t.name}
-                        </option>
-                      ))}
-                    </select>
-                    {(["tons", "pieces"] as const).map(k => (
-                      <Input
-                        key={k}
-                        aria-label={`Production ${i + 1} ${k}`}
-                        type="number"
-                        min={0}
-                        step={k === "tons" ? "0.01" : "1"}
-                        value={p[k]}
+                    <Labeled label={t("Sequence / task")} className="text-xs">
+                      <select
+                        aria-label={`Production ${i + 1} task`}
+                        className={selectClass}
+                        value={p.taskId || ""}
                         onChange={e =>
                           fo.update({
                             progress: current.payload.progress.map((r, n) =>
                               n === i
-                                ? { ...r, [k]: Number(e.target.value) }
+                                ? { ...r, taskId: Number(e.target.value) }
                                 : r
                             ),
                           })
                         }
-                      />
+                      >
+                        <option value="">{t("Sequence / task")}</option>
+                        {fo.job?.tasks.map(t => (
+                          <option key={t.id} value={t.id}>
+                            {t.name}
+                          </option>
+                        ))}
+                      </select>
+                    </Labeled>
+                    {(["tons", "pieces"] as const).map(k => (
+                      <Labeled
+                        key={k}
+                        label={t(ROW_LABEL[k])}
+                        className="text-xs"
+                      >
+                        <Input
+                          aria-label={`${t("Production")} ${i + 1} ${t(ROW_LABEL[k]).toLowerCase()}`}
+                          type="number"
+                          min={0}
+                          step={k === "tons" ? "0.01" : "1"}
+                          value={p[k]}
+                          onChange={e =>
+                            fo.update({
+                              progress: current.payload.progress.map((r, n) =>
+                                n === i
+                                  ? { ...r, [k]: Number(e.target.value) }
+                                  : r
+                              ),
+                            })
+                          }
+                        />
+                      </Labeled>
                     ))}
-                    <Input
-                      aria-label={`Production ${i + 1} note`}
-                      value={p.note ?? ""}
-                      onChange={e =>
-                        fo.update({
-                          progress: current.payload.progress.map((r, n) =>
-                            n === i ? { ...r, note: e.target.value } : r
-                          ),
-                        })
-                      }
-                    />
+                    <Labeled label={t("Note")} className="text-xs">
+                      <Input
+                        aria-label={`Production ${i + 1} note`}
+                        value={p.note ?? ""}
+                        onChange={e =>
+                          fo.update({
+                            progress: current.payload.progress.map((r, n) =>
+                              n === i ? { ...r, note: e.target.value } : r
+                            ),
+                          })
+                        }
+                      />
+                    </Labeled>
                     <Button
                       variant="outline"
+                      className="self-end"
                       onClick={() =>
                         fo.update({
                           progress: current.payload.progress.filter(
@@ -602,11 +696,10 @@ export default function FieldOffline() {
                     })
                   }
                 >
-                  Add production
+                  {t("Add production")}
                 </Button>
-                <Field label="Photos">
+                <Labeled label={t("Photos")}>
                   <Input
-                    aria-label="Photos"
                     type="file"
                     multiple
                     accept="image/jpeg,image/png,image/webp"
@@ -623,12 +716,14 @@ export default function FieldOffline() {
                         });
                         fo.setDirty(true);
                         fo.setNotice(
-                          "Photos added. Tap Save draft or Ready to send to keep them."
+                          t(
+                            "Photos added. Tap Save draft or Ready to send to keep them."
+                          )
                         );
                       });
                     }}
                   />
-                </Field>
+                </Labeled>
               </fieldset>
               <div className="grid gap-3 sm:grid-cols-3">
                 {current.photos.map((p, i) => (
@@ -653,7 +748,7 @@ export default function FieldOffline() {
                           fo.setDirty(true);
                         }}
                       >
-                        Remove photo
+                        {t("Remove photo")}
                       </Button>
                     )}
                   </figure>
@@ -664,10 +759,9 @@ export default function FieldOffline() {
         </>
       )}
       <p className="text-xs text-muted-foreground">
-        Tap Save draft before you close this page. A phone that runs low on
-        space can clear saved work, so download a copy of anything important
-        that has not been sent. Photos can be up to 8 MB each. Reports sent from
-        here arrive as drafts; submit and approve them in the app.
+        {t(
+          "Tap Save draft before you close this page. A phone that runs low on space can clear saved work, so download a copy of anything important that has not been sent. Photos can be up to 8 MB each. Reports sent from here arrive as drafts; submit and approve them in the app."
+        )}
       </p>
     </main>
   );

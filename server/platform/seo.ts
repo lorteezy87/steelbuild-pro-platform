@@ -1,6 +1,14 @@
 import type { Request, Response, Router } from "express";
+import { FIELD_SEATS_PER_SEAT } from "../../shared/plans";
 import { FEATURE_LINKS } from "./featureLinks";
 import { platformHosts } from "./frontDoor";
+
+export const HOME_TITLE = "Steel Erection Project Management | SteelBuild Pro";
+export const HOME_DESCRIPTION =
+  "Manage steel erection schedules, drawings, deliveries, daily reports, job costs and pay applications in one connected record with SteelBuild Pro.";
+export const SOCIAL_IMAGE_PATH = "/site/steelbuild-social-v1.png";
+export const SOCIAL_IMAGE_ALT =
+  "Actual SteelBuild Pro erection schedule with tasks, dates and Gantt dependency lines, using example project data";
 
 /**
  * What search engines need from the public site: one address that counts as the real one, a robots file,
@@ -70,8 +78,11 @@ export function structuredData(input: {
   description: string;
   contactEmail: string;
   faqs: Faq[];
+  proMonthlyPrice: number;
+  accessByRequest: boolean;
 }) {
   const { origin } = input;
+  const price = input.proMonthlyPrice.toFixed(2);
   const graph = [
     {
       "@type": "Organization",
@@ -80,28 +91,50 @@ export function structuredData(input: {
       url: `${origin}/`,
       logo: `${origin}/site/icon.png`,
       email: input.contactEmail,
+      founder: { "@type": "Person", name: "Nick Lortz" },
     },
     {
       "@type": "WebSite",
       "@id": `${origin}/#website`,
       url: `${origin}/`,
       name: "SteelBuild Pro",
+      inLanguage: "en-US",
       publisher: { "@id": `${origin}/#organization` },
     },
     {
-      "@type": "SoftwareApplication",
+      "@type": "WebPage",
+      "@id": `${origin}/#webpage`,
+      url: `${origin}/`,
+      name: HOME_TITLE,
+      description: input.description,
+      inLanguage: "en-US",
+      isPartOf: { "@id": `${origin}/#website` },
+      mainEntity: { "@id": `${origin}/#product` },
+    },
+    {
+      "@type": "Product",
+      "@id": `${origin}/#product`,
       name: "SteelBuild Pro",
       url: `${origin}/`,
-      applicationCategory: "BusinessApplication",
-      applicationSubCategory: "Construction project management",
-      operatingSystem: "Web",
       description: input.description,
-      image: `${origin}/site/og.jpg`,
-      audience: {
-        "@type": "BusinessAudience",
-        audienceType: "Structural steel erectors",
+      image: `${origin}${SOCIAL_IMAGE_PATH}`,
+      category: "Steel erection project management software",
+      brand: { "@type": "Brand", name: "SteelBuild Pro" },
+      offers: {
+        "@type": "Offer",
+        name: "Pro monthly subscription",
+        url: `${origin}/#pricing`,
+        description: `Pro plan: $${input.proMonthlyPrice} per month for one office seat, with ${FIELD_SEATS_PER_SEAT} field sign-ins included.${input.accessByRequest ? " Access is available by request." : ""}`,
+        price,
+        priceCurrency: "USD",
+        priceSpecification: {
+          "@type": "UnitPriceSpecification",
+          price,
+          priceCurrency: "USD",
+          billingDuration: "P1M",
+        },
+        seller: { "@id": `${origin}/#organization` },
       },
-      publisher: { "@id": `${origin}/#organization` },
     },
     ...(input.faqs.length
       ? [

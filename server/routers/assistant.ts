@@ -3,10 +3,24 @@ import { z } from "zod";
 import { protectedProcedure, router } from "../_core/trpc";
 import { orgToday } from "../services/calendars";
 import {
+  assertBudget,
   mayUseAssistant,
   monthSpend,
-  runChat,
 } from "../services/assistant/chat";
+import {
+  getChat,
+  getJob,
+  startChat,
+  startJob,
+} from "../services/assistant/chatJobs";
+import {
+  draftDailyReport,
+  MAX_DRAFT_PHOTO_BYTES,
+  MAX_DRAFT_PHOTOS,
+  type DailyDraft,
+} from "../services/assistant/dailyDraft";
+import { requireJobModule } from "../security/guard";
+import { zDay } from "./_util";
 import { AssistantError } from "../services/assistant/claude";
 import {
   assistantConfig,
@@ -73,7 +87,11 @@ export const assistantRouter = router({
     };
   }),
 
-  chat: assistantProcedure
+  /**
+   * One chat turn, run in the background: answers at once with an id, and the panel polls chatGet. A turn
+   * with several lookups can outlast the ~60 s a proxy holds a silent request.
+   */
+  chatStart: assistantProcedure
     .input(
       z.object({
         projectId: zId.nullable(),
@@ -94,8 +112,63 @@ export const assistantRouter = router({
           code: "BAD_REQUEST",
           message: "The last message must be yours.",
         });
-      return runChat(ctx, input).catch(asTrpc);
+      // Refuse at once, not after a poll, when the month's stop is reached.
+      await assertBudget(withCompanyBudget(assistantConfig())).catch(asTrpc);
+      return startChat(ctx, input);
     }),
+  chatGet: assistantProcedure
+    .input(z.object({ id: z.string().uuid() }))
+    .query(({ ctx, input }) => getChat(ctx, input.id)),
+
+  /**
+   * Daily report draft: the foreman's notes and photos become a suggested fill for the report form. Runs in
+   * the background like chat; nothing is saved until the foreman saves the form.
+   */
+  dailyDraft: router({
+    start: assistantProcedure
+      .input(
+        z.object({
+          projectId: zId,
+          reportId: zId.nullable().optional(),
+          reportDate: zDay,
+          notes: z.string().max(12000),
+          photos: z
+            .array(
+              z.object({
+                mimeType: z.enum(["image/jpeg", "image/png", "image/webp"]),
+                base64: z
+                  .string()
+                  .min(1)
+                  .max(Math.ceil(MAX_DRAFT_PHOTO_BYTES / 3) * 4)
+                  .regex(/^[A-Za-z0-9+/]+=*$/),
+              })
+            )
+            .max(MAX_DRAFT_PHOTOS)
+            .default([]),
+        })
+      )
+      .mutation(async ({ ctx, input }) => {
+        // Refuse at once for a job the person cannot report on, or when the month's stop is reached.
+        await requireJobModule(ctx, input.projectId, "dailyreport.create");
+        await assertBudget(withCompanyBudget(assistantConfig())).catch(asTrpc);
+        if (!input.notes.trim() && !input.photos.length && !input.reportId)
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Type or dictate the day's notes first.",
+          });
+        return startJob(
+          ctx,
+          "dailyDraft",
+          () => draftDailyReport(ctx, input),
+          "A draft is already being written. Wait for it, then try again."
+        );
+      }),
+    get: assistantProcedure
+      .input(z.object({ id: z.string().uuid() }))
+      .query(({ ctx, input }) =>
+        getJob<DailyDraft>(ctx, "dailyDraft", input.id)
+      ),
+  }),
 
   /** Drawing review (F16): read sheets, flag conflicts, draft RFIs into the log in Draft for the PM to review. */
   review: router({

@@ -299,8 +299,50 @@
     {
       "idx": 42,
       "version": "5",
-      "when": 1796764319885,
-      "tag": "0042_crews",
+      "when": 1796833382247,
+      "tag": "0042_agents",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "5",
+      "when": 1796944702120,
+      "tag": "0043_agents_scoring",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "5",
+      "when": 1797476516006,
+      "tag": "0044_daily_ai_drafts",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "5",
+      "when": 1797478135133,
+      "tag": "0045_drawing_release",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "5",
+      "when": 1797479306289,
+      "tag": "0046_delivery_receiving",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "5",
+      "when": 1797485910466,
+      "tag": "0047_safety_forms_certs",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "5",
+      "when": 1797556369901,
+      "tag": "0048_crews",
       "breakpoints": true
     }
   ]

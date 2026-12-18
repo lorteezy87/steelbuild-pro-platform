@@ -32,6 +32,7 @@ vi.mock("../services/dailyPostingRecovery", () => ({
   drainDailyPostingRecomputes: vi.fn(),
 }));
 vi.mock("../services/digest", () => ({ runNotificationDigests: vi.fn() }));
+vi.mock("../services/agents", () => ({ runAgents: vi.fn() }));
 import { tick } from "./index";
 beforeEach(() => {
   vi.clearAllMocks();

@@ -57,6 +57,7 @@ import {
   actionOnSheet,
   deleteSheetRecords,
   sheetFields,
+  sheetActionPrivilege,
 } from "./drawingProcedures/shared";
 import { bulkProcedures } from "./drawingProcedures/bulk";
 import { revisionsProcedures } from "./drawingProcedures/revisions";
@@ -70,43 +71,52 @@ export const drawingsRouter = router({
     .query(async ({ ctx, input }) => {
       await requireJobModule(ctx, input.projectId);
       const d = await db();
-      const [sets, sheets, issues, sequences, today, canEdit, canUpload] =
-        await Promise.all([
-          d
-            .select()
-            .from(drawingSets)
-            .where(eq(drawingSets.projectId, input.projectId))
-            .orderBy(asc(drawingSets.number)),
-          d
-            .select()
-            .from(drawingSheets)
-            .where(eq(drawingSheets.projectId, input.projectId))
-            .orderBy(asc(drawingSheets.sheetNumber)),
-          d
-            .select()
-            .from(drawingSetIssues)
-            .where(eq(drawingSetIssues.projectId, input.projectId))
-            .orderBy(desc(drawingSetIssues.number)),
-          d
-            .select({
-              id: tasks.id,
-              name: tasks.name,
-              wbs: tasks.wbs,
-              startDate: tasks.startDate,
-              sortOrder: tasks.sortOrder,
-            })
-            .from(tasks)
-            .where(
-              and(
-                eq(tasks.projectId, input.projectId),
-                eq(tasks.kind, "sequence")
-              )
+      const [
+        sets,
+        sheets,
+        issues,
+        sequences,
+        today,
+        canEdit,
+        canUpload,
+        canRelease,
+      ] = await Promise.all([
+        d
+          .select()
+          .from(drawingSets)
+          .where(eq(drawingSets.projectId, input.projectId))
+          .orderBy(asc(drawingSets.number)),
+        d
+          .select()
+          .from(drawingSheets)
+          .where(eq(drawingSheets.projectId, input.projectId))
+          .orderBy(asc(drawingSheets.sheetNumber)),
+        d
+          .select()
+          .from(drawingSetIssues)
+          .where(eq(drawingSetIssues.projectId, input.projectId))
+          .orderBy(desc(drawingSetIssues.number)),
+        d
+          .select({
+            id: tasks.id,
+            name: tasks.name,
+            wbs: tasks.wbs,
+            startDate: tasks.startDate,
+            sortOrder: tasks.sortOrder,
+          })
+          .from(tasks)
+          .where(
+            and(
+              eq(tasks.projectId, input.projectId),
+              eq(tasks.kind, "sequence")
             )
-            .orderBy(asc(tasks.sortOrder), asc(tasks.id)),
-          orgToday(),
-          hasPriv(ctx, "project.edit", input.projectId),
-          hasPriv(ctx, "document.upload", input.projectId),
-        ]);
+          )
+          .orderBy(asc(tasks.sortOrder), asc(tasks.id)),
+        orgToday(),
+        hasPriv(ctx, "project.edit", input.projectId),
+        hasPriv(ctx, "document.upload", input.projectId),
+        hasPriv(ctx, "drawing.release", input.projectId),
+      ]);
       const sheetIds = sheets.map(x => x.id);
       const revs = sheetIds.length
         ? await d
@@ -163,6 +173,7 @@ export const drawingsRouter = router({
         today,
         canEdit,
         canUpload,
+        canRelease,
         sets,
         issues,
         sequences,
@@ -580,7 +591,7 @@ export const drawingsRouter = router({
     .input(z.object({ id: zId }))
     .mutation(async ({ ctx, input }) => {
       const pre = await sheetOr404(input.id);
-      await requireJobModule(ctx, pre.projectId, "document.upload");
+      await requireJobModule(ctx, pre.projectId, "drawing.release");
       const d = await db();
       const x = await d.transaction(async tx => {
         await lockProject(tx, pre.projectId);
@@ -620,7 +631,11 @@ export const drawingsRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       const pre = await sheetOr404(input.id);
-      await requireJobModule(ctx, pre.projectId, "document.upload");
+      await requireJobModule(
+        ctx,
+        pre.projectId,
+        sheetActionPrivilege(input.action)
+      );
       const today = await orgToday();
       const d = await db();
       const res = await d.transaction(async tx => {

@@ -26,6 +26,7 @@ import {
   ScheduleHealth,
 } from "@/components/ks/Status";
 import { JobFormDrawer } from "@/features/jobs/JobFormDrawer";
+import { TonsChart } from "@/features/portfolio/Charts";
 import { deadlineVariance, varianceLabel } from "@/features/jobs/metrics";
 import { TaskDrawer } from "@/features/tasks/TaskDrawer";
 import {
@@ -44,6 +45,7 @@ import {
   PROGRESS_METHODS,
   PROJECT_COMPANY_ROLES,
 } from "@shared/domain";
+import { CpiCheck } from "@/features/financials/CpiCheck";
 import { useJob } from "./JobContext";
 
 const performanceTone = (value: number | null) =>
@@ -73,6 +75,12 @@ export default function Overview() {
     },
     onError: e => toast.error(errMsg(e)),
   });
+  const curve = trpc.dashboard.jobTons.useQuery({ projectId });
+  // Latest week that has erected tons posted: where the job stands against its own plan.
+  const toDate = [...(curve.data ?? [])].reverse().find(w => w.erected != null);
+  const tonsGap =
+    toDate?.erected == null ? null : toDate.erected - toDate.planned;
+  const totalTons = p.totalTons || tons.planned;
   const earned = data.eva;
   const planned = data.plannedPercent;
   const variance = deadlineVariance(p.deadline, p.projectedFinish);
@@ -106,7 +114,18 @@ export default function Overview() {
         <Kpi
           label="Tons erected / planned"
           value={fmtTons(tons.erected)}
-          sub={`${fmtTons(p.totalTons || tons.planned)} planned`}
+          sub={
+            <>
+              <span className="num">{fmtTons(totalTons)}</span> planned
+              {totalTons > 0 && (
+                <ProgressBar
+                  value={(tons.erected / totalTons) * 100}
+                  planned={toDate ? (toDate.planned / totalTons) * 100 : null}
+                  className="mt-2"
+                />
+              )}
+            </>
+          }
         />
         <Kpi
           label="Projected finish"
@@ -136,9 +155,12 @@ export default function Overview() {
             label="Cost performance"
             value={<CostHealth value={p.costHealth} />}
             sub={
-              <span className="num">
-                CPI {fmtNum(earned?.cpi, 2)} · SPI {fmtNum(earned?.spi, 2)}
-              </span>
+              <>
+                <span className="num">
+                  CPI {fmtNum(earned?.cpi, 2)} · SPI {fmtNum(earned?.spi, 2)}
+                </span>
+                <CpiCheck suspect={earned?.cpiSuspect} />
+              </>
             }
             tone={p.costHealth === "overbudget" ? "red" : "gray"}
           />
@@ -163,7 +185,8 @@ export default function Overview() {
             <Kpi
               label="CPI / Cost index"
               value={fmtNum(earned.cpi, 2)}
-              tone={performanceTone(earned.cpi)}
+              tone={earned.cpiSuspect ? "amber" : performanceTone(earned.cpi)}
+              sub={earned.cpiSuspect ? "Check costs" : undefined}
             />
             <Kpi
               label="SPI / Schedule index"
@@ -173,6 +196,7 @@ export default function Overview() {
             <Kpi
               label="EAC / Est. at completion"
               value={fmtMoney(earned.eac)}
+              sub="Same as projected final cost"
             />
           </div>
         </Panel>
@@ -180,6 +204,33 @@ export default function Overview() {
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)]">
         {/* min-w-0: without it this column is as wide as its widest table and the page scrolls sideways on a phone. */}
         <div className="min-w-0 space-y-4">
+          <Panel title="Tons erected against plan">
+            {curve.isLoading ? (
+              <Loading />
+            ) : curve.error ? (
+              <ErrorState error={curve.error} />
+            ) : (
+              <>
+                {tonsGap != null && (
+                  <p className="px-4 pt-3 text-[13px] text-[var(--ks-muted)]">
+                    {Math.abs(tonsGap) < 0.05 ? (
+                      "On plan this week."
+                    ) : (
+                      <>
+                        <span className="num text-[var(--ks-ink)]">
+                          {fmtTons(Math.abs(tonsGap))}
+                        </span>{" "}
+                        {tonsGap < 0 ? "behind plan" : "ahead of plan"} this
+                        week.
+                      </>
+                    )}{" "}
+                    Cumulative, from approved daily reports.
+                  </p>
+                )}
+                <TonsChart data={curve.data ?? []} />
+              </>
+            )}
+          </Panel>
           <Panel
             title="Erection sequences"
             actions={

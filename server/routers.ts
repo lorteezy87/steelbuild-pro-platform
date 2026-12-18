@@ -1,3 +1,5 @@
+import { safetyRouter } from "./routers/safety";
+import { fieldRouter } from "./routers/field";
 import { connectRouter } from "./routers/connect";
 import { googleRouter } from "./routers/calendarLink";
 import { microsoftRouter } from "./routers/microsoft";
@@ -47,9 +49,11 @@ import { boardsRouter } from "./routers/boards";
 import { printRouter } from "./routers/print";
 import { liftsRouter } from "./routers/lifts";
 import { assistantRouter } from "./routers/assistant";
+import { agentsRouter } from "./routers/agents";
 import { billingRouter } from "./routers/billing";
 
 export const appRouter = router({
+  agents: agentsRouter,
   assistant: assistantRouter,
   billing: billingRouter,
   // All API routes live under /api/ so the gateway routes them correctly.
@@ -97,6 +101,8 @@ export const appRouter = router({
   docFolders: documentFoldersRouter,
   integration: integrationRouter,
   dashboard: dashboardRouter,
+  field: fieldRouter,
+  safety: safetyRouter,
   prefs: prefsRouter,
   push: pushRouter,
   procore: procoreRouter,

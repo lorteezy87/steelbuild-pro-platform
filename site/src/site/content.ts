@@ -52,6 +52,9 @@ export const NAV = {
   cta: { label: "Start a trial", href: SIGNUP },
 };
 
+/** The one slogan. site/index.html repeats it in the page title: change both together. */
+export const SLOGAN = "Built by ironworkers, for ironworkers.";
+
 export const HERO = {
   title: ["Know what is holding up", "the iron"],
   lead: "SteelBuild Pro is project management for steel erectors. The schedule, drawings, loads, lift plans, daily reports and pay applications sit on one job record, so an open RFI or a late load shows up on the look-ahead before it costs you a crane day.",
@@ -265,7 +268,7 @@ export const FINAL = {
 };
 
 export const FOOTER = {
-  blurb: "Built by a steel project manager who started out as an ironworker.",
+  blurb: SLOGAN,
   columns: [
     {
       title: "Product",

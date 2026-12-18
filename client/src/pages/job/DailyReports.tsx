@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { useState } from "react";
 import { CardTable } from "@/components/ks/CardTable";
 import { useLocation } from "wouter";
@@ -12,6 +13,7 @@ import {
   Panel,
 } from "@/components/ks/Layout";
 import { Pill } from "@/components/ks/Status";
+import { AiDraftStats } from "@/features/daily/AiDraftStats";
 import { ReportEditor, reportTone } from "@/features/daily/ReportEditor";
 import { fmtDate, fmtHours, fmtTons } from "@/lib/format";
 import { useRefData } from "@/lib/ref";
@@ -35,35 +37,38 @@ export default function DailyReports() {
     <>
       <div className="px-5 pt-3">
         <a className="text-sm underline" href="/field-offline">
-          No signal on site? Set up offline reports
+          {t("No signal on site? Set up offline reports")}
         </a>
       </div>
       <PageHeader
-        title="Daily field reports"
-        subtitle="Crew time, crane standby and erection progress. Submitted reports require approval before posting."
+        title={t("Daily field reports")}
+        subtitle={t(
+          "Crew time, crane standby and erection progress. Submitted reports require approval before posting."
+        )}
         actions={
           can("dailyreport.create") && (
             <Button size="sm" onClick={() => navigate(`${base}/new`)}>
               <Plus className="size-4" />
-              New report
+              {t("New report")}
             </Button>
           )
         }
       />
-      <div className="p-5">
+      <div className="space-y-4 p-5">
+        {can("dailyreport.approve") && <AiDraftStats projectId={projectId} />}
         <Panel
-          title="Field report register"
+          title={t("Field report register")}
           actions={
             <div className="w-44">
               <SimpleSelect
                 value={status}
                 onChange={v => setStatus(v ?? "all")}
                 options={{
-                  all: "All reports",
-                  draft: "Draft",
-                  submitted: "Submitted",
-                  approved: "Approved",
-                  rejected: "Rejected",
+                  all: t("All reports"),
+                  draft: t("Draft"),
+                  submitted: t("Submitted"),
+                  approved: t("Approved"),
+                  rejected: t("Rejected"),
                 }}
               />
             </div>
@@ -76,22 +81,24 @@ export default function DailyReports() {
           ) : !rows.length ? (
             <EmptyState
               icon={<ClipboardList className="size-6" />}
-              title="No field reports."
-              body="Start a report to record the crew, equipment, tons and pieces erected today."
+              title={t("No field reports.")}
+              body={t(
+                "Start a report to record the crew, equipment, tons and pieces erected today."
+              )}
             />
           ) : (
             <div className="overflow-x-auto">
               <CardTable>
                 <thead>
                   <tr>
-                    <th>Date</th>
-                    <th>Foreman</th>
-                    <th>Status</th>
-                    <th className="right">Crew</th>
-                    <th className="right">Crew hours</th>
-                    <th className="right">Tons erected</th>
-                    <th className="right">Pieces set</th>
-                    <th>Weather</th>
+                    <th>{t("Date")}</th>
+                    <th>{t("Foreman")}</th>
+                    <th>{t("Status")}</th>
+                    <th className="right">{t("Crew")}</th>
+                    <th className="right">{t("Crew hours")}</th>
+                    <th className="right">{t("Tons erected")}</th>
+                    <th className="right">{t("Pieces set")}</th>
+                    <th>{t("Weather")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -141,7 +148,7 @@ export default function DailyReports() {
         />
       )}
       {params.a && !id && !newReport && (
-        <ErrorState error={{ message: "Invalid report id." }} />
+        <ErrorState error={{ message: t("Invalid report id.") }} />
       )}
     </>
   );

@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { confirmAction } from "@/components/ks/confirmAction";
 import { ErrorState, Loading, PageHeader } from "@/components/ks/Layout";
 import { TimesheetEditor } from "@/features/time/TimesheetEditor";
@@ -37,9 +38,9 @@ export default function Timesheet() {
     if (
       dirty &&
       !(await confirmAction({
-        title: "Discard unsaved timesheet changes?",
-        body: "The hours typed since the last save are lost.",
-        confirmLabel: "Discard changes",
+        title: t("Discard unsaved timesheet changes?"),
+        body: t("The hours typed since the last save are lost."),
+        confirmLabel: t("Discard changes"),
       }))
     )
       return;
@@ -49,9 +50,11 @@ export default function Timesheet() {
   return (
     <>
       <PageHeader
-        eyebrow="Crew hours"
-        title="Weekly timesheet"
-        subtitle="Monday–Sunday · Saved and rejected time is editable. Approved field-report hours are read-only."
+        eyebrow={t("Crew hours")}
+        title={t("Weekly timesheet")}
+        subtitle={t(
+          "Monday–Sunday · Saved and rejected time is editable. Approved field-report hours are read-only."
+        )}
         actions={
           <WeekPicker
             value={start}

@@ -52,10 +52,12 @@ import {
   drawingScales,
   drawingTitleBlocks,
   drawingReviews,
+  agentItems,
   modelJobs,
   modelReads,
   equipmentBookings,
   liftPlans,
+  safetyForms,
   modelImports,
 } from "../../drizzle/schema";
 import { protectedProcedure, router } from "../_core/trpc";
@@ -73,7 +75,7 @@ import {
 } from "../security/guard";
 import { getCalendar, orgToday } from "../services/calendars";
 import { removeJobCalendarForAll } from "../services/calendar/sync";
-import { earnedValue } from "../engine/projection";
+import { earnedValue, type ProgressMethod } from "../engine/projection";
 import {
   getDefs,
   getValues,
@@ -84,6 +86,7 @@ import { assertProjectHasNoAuditHistory } from "../services/projectRetention";
 import { emit, follow, logActivity } from "../services/events";
 import {
   evaPlan,
+  jobPlannedPercent,
   frozenBaselineEva,
   projectCosts,
   recomputeProject,
@@ -350,14 +353,23 @@ export const projectsRouter = router({
       const baseline =
         activeBaseline?.projectId === p.id ? activeBaseline : undefined;
       const plan = evaPlan(taskRows, p.budget, baseline, p.percentComplete);
+      const today = await orgToday();
+      const cal = await getCalendar(p.calendarId);
       const eva = frozenBaselineEva(
         earnedValue(
           plan.tasks,
           plan.budget,
           plan.percentComplete,
           costs?.total ?? p.actualCost,
-          await orgToday(),
-          await getCalendar(p.calendarId)
+          today,
+          cal,
+          jobPlannedPercent(
+            taskRows,
+            (p.progressMethod || "tonnage") as ProgressMethod,
+            baseline,
+            today,
+            cal
+          )
         ),
         baseline?.budget
       );
@@ -685,6 +697,7 @@ export const projectsRouter = router({
         await d
           .delete(drawingReviews)
           .where(eq(drawingReviews.projectId, p.id));
+        await d.delete(agentItems).where(eq(agentItems.projectId, p.id));
         await d.delete(modelReads).where(eq(modelReads.projectId, p.id));
         await d.delete(modelJobs).where(eq(modelJobs.projectId, p.id));
         await d.delete(drawingSheets).where(eq(drawingSheets.projectId, p.id));
@@ -703,6 +716,8 @@ export const projectsRouter = router({
           .delete(equipmentBookings)
           .where(eq(equipmentBookings.projectId, p.id));
         await d.delete(liftPlans).where(eq(liftPlans.projectId, p.id));
+        // Signatures go with their form (cascade).
+        await d.delete(safetyForms).where(eq(safetyForms.projectId, p.id));
         await d.delete(modelImports).where(eq(modelImports.projectId, p.id));
         await d
           .delete(roleAssignments)

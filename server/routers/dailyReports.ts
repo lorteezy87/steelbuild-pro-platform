@@ -10,6 +10,7 @@ import {
   inArray,
   isNull,
   isNotNull,
+  lt,
   ne,
 } from "drizzle-orm";
 import { z } from "zod";
@@ -57,6 +58,11 @@ import {
 } from "../security/guard";
 import { emit, logActivity, notify } from "../services/events";
 import { siteWeather, SiteWeatherError } from "../services/siteWeather";
+import {
+  draftStats,
+  linkDraft,
+  scoreDraftOnSubmit,
+} from "../services/assistant/draftOutcome";
 import { bad, getProjectOr404, round2, zDay, zId, zText } from "./_util";
 import { assertTimeUnlocked } from "./time";
 
@@ -208,6 +214,83 @@ export const dailyReportsRouter = router({
       )
       .orderBy(desc(dailyReports.reportDate));
   }),
+  /**
+   * The last report on this job before a date, as a starting point for a new one: who was on the crew,
+   * which equipment ran, and which sequences were worked. Yours first, else anyone's. No tons, pieces,
+   * notes or cost carry over: those are entered fresh each day.
+   */
+  previous: protectedProcedure
+    .input(z.object({ projectId: zId, before: zDay }))
+    .query(async ({ ctx, input }) => {
+      await requireJobModule(ctx, input.projectId, "dailyreport.create");
+      const d = await db();
+      const pick = async (mine: boolean) =>
+        (
+          await d
+            .select({
+              id: dailyReports.id,
+              reportDate: dailyReports.reportDate,
+              foremanId: dailyReports.foremanId,
+            })
+            .from(dailyReports)
+            .where(
+              and(
+                eq(dailyReports.projectId, input.projectId),
+                lt(dailyReports.reportDate, input.before),
+                ...(mine ? [eq(dailyReports.foremanId, ctx.user.id)] : [])
+              )
+            )
+            .orderBy(desc(dailyReports.reportDate), desc(dailyReports.id))
+            .limit(1)
+        )[0];
+      const r = (await pick(true)) ?? (await pick(false));
+      if (!r) return null;
+      const [crew, equipment, progress] = await Promise.all([
+        d
+          .select({
+            userId: dailyReportCrew.userId,
+            jobRoleId: dailyReportCrew.jobRoleId,
+            taskId: dailyReportCrew.taskId,
+            stHours: dailyReportCrew.stHours,
+            otHours: dailyReportCrew.otHours,
+          })
+          .from(dailyReportCrew)
+          .where(eq(dailyReportCrew.reportId, r.id)),
+        d
+          .select({
+            equipmentId: dailyReportEquipment.equipmentId,
+            operatingHours: dailyReportEquipment.operatingHours,
+            standbyHours: dailyReportEquipment.standbyHours,
+          })
+          .from(dailyReportEquipment)
+          .where(eq(dailyReportEquipment.reportId, r.id)),
+        d
+          .select({
+            taskId: dailyReportProgress.taskId,
+            productionEventId: dailyReportProgress.productionEventId,
+          })
+          .from(dailyReportProgress)
+          .where(eq(dailyReportProgress.reportId, r.id)),
+      ]);
+      return {
+        reportId: r.id,
+        reportDate: r.reportDate,
+        crew: crew.filter(c => c.userId != null) as {
+          userId: number;
+          jobRoleId: number | null;
+          taskId: number | null;
+          stHours: number;
+          otHours: number;
+        }[],
+        equipment,
+        taskIds: [
+          ...new Set(
+            progress.filter(p => !p.productionEventId).map(p => p.taskId)
+          ),
+        ],
+      };
+    }),
+
   get: protectedProcedure
     .input(z.object({ id: zId }))
     .query(async ({ ctx, input }) => {
@@ -258,6 +341,8 @@ export const dailyReportsRouter = router({
         crew: z.array(crewLine).max(200),
         equipment: z.array(equipLine).max(50),
         progress: z.array(progressLine).max(100),
+        /** The AI draft this report was filled from, if any (see draftOutcome). */
+        aiDraftId: zId.optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -267,6 +352,7 @@ export const dailyReportsRouter = router({
         id,
         operationId,
         expectedRevision,
+        aiDraftId,
         crew,
         equipment: eqLines,
         progress,
@@ -399,6 +485,11 @@ export const dailyReportsRouter = router({
         )
       );
       const { id: rid } = result.response;
+      // Measurement only: a failure here must never cost the save.
+      if (aiDraftId)
+        await linkDraft(aiDraftId, rid, input.projectId, ctx.user.id).catch(
+          () => undefined
+        );
       if (result.replayed) return result.response;
       if (!id)
         await logActivity(ctx, {
@@ -424,6 +515,14 @@ export const dailyReportsRouter = router({
       return uploadReportPhoto(ctx.user.id, input);
     }),
 
+  /** How the job's AI drafts did: how many went in with the hours and tons as drafted. For approvers. */
+  aiDraftStats: protectedProcedure
+    .input(z.object({ projectId: zId }))
+    .query(async ({ ctx, input }) => {
+      await requireJobModule(ctx, input.projectId, "dailyreport.approve");
+      return draftStats(input.projectId);
+    }),
+
   submit: protectedProcedure
     .input(z.object({ id: zId, expectedRevision: seenRevision }))
     .mutation(async ({ ctx, input }) => {
@@ -441,6 +540,7 @@ export const dailyReportsRouter = router({
           .where(eq(dailyReports.id, r.id));
         return r;
       });
+      await scoreDraftOnSubmit(r.id).catch(() => undefined);
       const p = await getProjectOr404(r.projectId);
       await notify(
         ctx,

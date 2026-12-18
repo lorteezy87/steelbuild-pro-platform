@@ -22,6 +22,7 @@ import { db } from "../db";
 import { can } from "../security/access";
 import { financialChecker, hasJobModuleAccess, sec } from "../security/guard";
 import { orgToday } from "../services/calendars";
+import { keepsCerts } from "./safety";
 import { and, sql } from "drizzle-orm";
 import type { TrpcContext } from "../_core/context";
 
@@ -137,6 +138,18 @@ export const refRouter = router({
           Array.from(s.projectWorkspace.keys()).some(id =>
             can(s, "time.approve", id)
           ),
+        /** Approves something (time, expenses or daily reports) on at least one job: shows Approvals. */
+        approves:
+          hasJobModuleAccess(s) &&
+          (s.isAdmin ||
+            Array.from(s.projectWorkspace.keys()).some(
+              id =>
+                can(s, "time.approve", id) ||
+                can(s, "expense.approve", id) ||
+                can(s, "dailyreport.approve", id)
+            )),
+        /** Records and sees the crew's certification cards (server/routers/safety.ts). */
+        keepsCerts: keepsCerts(s),
         /** May open the manpower look-ahead. */
         plansManpower:
           hasJobModuleAccess(s) &&

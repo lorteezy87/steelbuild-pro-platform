@@ -15,13 +15,21 @@ import {
 import { syncDraft, syncCapture, type FieldApi } from "./sync";
 import { offlineWorkDate } from "./dates";
 
+const LAST_ACCOUNT = "sbp.offline.lastAccount";
+
 export function useFieldOffline({
   client,
 }: {
   client: ReturnType<typeof trpc.useUtils>["client"];
 }) {
   const [vault, setVault] = useState<Vault | null>(getOfflineVault());
-  const [account, setAccount] = useState("");
+  useEffect(() => {
+    if (vault) localStorage.setItem(LAST_ACCOUNT, String(vault.userId));
+  }, [vault]);
+  // The last account unlocked on this phone, so a foreman with no signal does not have to know their ID.
+  const [account, setAccount] = useState(
+    () => localStorage.getItem(LAST_ACCOUNT) ?? ""
+  );
   const [passphrase, setPassphrase] = useState("");
   const [onlineUser, setOnlineUser] = useState<number | null>(null);
   const [serverJobs, setServerJobs] = useState<{ id: number; name: string }[]>(

@@ -1,4 +1,5 @@
 import { PlanBanner } from "./PlanBanner";
+import { useT } from "@/lib/i18n";
 import { SetupWelcome } from "@/features/onboarding/SetupWelcome";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -38,7 +39,7 @@ import {
 } from "@/components/ui/tooltip";
 import { useTheme, type Theme } from "@/contexts/ThemeContext";
 import { fmtAgo, initials } from "@/lib/format";
-import { useRefData } from "@/lib/ref";
+import { isFieldUser, useRefData } from "@/lib/ref";
 import { usePrefs } from "@/lib/prefs";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
@@ -47,6 +48,7 @@ import {
   Bell,
   Briefcase,
   Calculator,
+  Bot,
   CalendarClock,
   CheckCheck,
   ClipboardList,
@@ -57,6 +59,7 @@ import {
   Gauge,
   SlidersHorizontal,
   HardHat,
+  Sunrise,
   NotebookPen,
   KeyRound,
   LayoutDashboard,
@@ -104,6 +107,13 @@ function useNav(customize = true): { section: string; items: NavItem[] }[] {
     enabled: !!ref,
     retry: false,
   });
+  const agents = trpc.agents.home.useQuery(undefined, {
+    staleTime: 60_000,
+    refetchInterval: 300_000,
+    enabled: !!ref && ["full", "team_member"].includes(ref.me.accessType),
+    retry: false,
+  });
+  const agentBadge = agents.data?.needsYou.length ?? 0;
   return useMemo(() => {
     const at = ref?.me.accessType ?? "full";
     const full = at === "full" || at === "team_member";
@@ -113,10 +123,21 @@ function useNav(customize = true): { section: string; items: NavItem[] }[] {
         section: "Operations",
         items: [
           {
+            href: "/field",
+            label: "Today",
+            icon: <Sunrise className="size-4" />,
+          },
+          {
             href: "/",
             label: "Portfolio",
             icon: <Gauge className="size-4" />,
             match: p => p === "/",
+          },
+          {
+            href: "/agents",
+            label: "Agents",
+            icon: <Bot className="size-4" />,
+            badge: agentBadge || undefined,
           },
           {
             href: "/my-work",
@@ -201,10 +222,16 @@ function useNav(customize = true): { section: string; items: NavItem[] }[] {
           label: "Timesheet",
           icon: <Timer className="size-4" />,
         },
-        ...(ref?.me.entersCrewHours || ref?.me.plansManpower
+        ...(ref?.me.entersCrewHours ||
+        ref?.me.plansManpower ||
+        ref?.me.keepsCerts
           ? [
               {
-                href: ref?.me.entersCrewHours ? "/crew" : "/crew/lookahead",
+                href: ref?.me.entersCrewHours
+                  ? "/crew"
+                  : ref?.me.plansManpower
+                    ? "/crew/lookahead"
+                    : "/crew/certs",
                 label: "Crew & manpower",
                 icon: <UsersRound className="size-4" />,
                 match: (p: string) => p.startsWith("/crew"),
@@ -216,7 +243,8 @@ function useNav(customize = true): { section: string; items: NavItem[] }[] {
           label: "Expenses",
           icon: <Receipt className="size-4" />,
         },
-        ...(full
+        // A foreman with nothing to approve never sees an empty Approvals tab.
+        ...(full && (ref?.me.approves || apCount > 0)
           ? [
               {
                 href: "/approvals",
@@ -327,6 +355,7 @@ function useNav(customize = true): { section: string; items: NavItem[] }[] {
     canGlobal,
     isAdmin,
     approvals.data,
+    agentBadge,
     prefs.home,
     choices.data,
     customize,
@@ -338,6 +367,7 @@ function Rail({ onNavigate }: { onNavigate?: () => void }) {
   const [path] = useLocation();
   const nav = useNav();
   const { ref } = useRefData();
+  const t = useT();
   return (
     <nav className="flex h-full w-[248px] flex-col bg-[var(--ks-graphite)] text-sidebar-foreground">
       <div className="px-4 pb-4 pt-3">
@@ -361,7 +391,7 @@ function Rail({ onNavigate }: { onNavigate?: () => void }) {
         {nav.map(sec => (
           <div key={sec.section} className="mt-5 first:mt-1">
             <div className="px-2.5 pb-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-[var(--ks-sidebar-muted)]">
-              {sec.section}
+              {t(sec.section)}
             </div>
             {sec.items.map(it => {
               const active = isActive(it, path);
@@ -390,8 +420,8 @@ function Rail({ onNavigate }: { onNavigate?: () => void }) {
                   >
                     {it.icon}
                   </span>
-                  <span className="min-w-0 truncate" title={it.label}>
-                    {it.label}
+                  <span className="min-w-0 truncate" title={t(it.label)}>
+                    {t(it.label)}
                   </span>
                   {it.badge ? (
                     <span className="num ml-auto min-w-5 rounded-full bg-[var(--ks-brand)] px-1.5 text-center text-xs font-semibold leading-[18px] text-[var(--ks-graphite)]">
@@ -420,12 +450,16 @@ const isActive = (it: NavItem, path: string) =>
 function BottomNav({ onMenu }: { onMenu: () => void }) {
   const [path] = useLocation();
   const nav = useNav(false);
+  const t = useT();
   const { prefs } = usePrefs();
+  const { ref } = useRefData();
   const all = nav.flatMap(s => s.items);
   const pick = (
     prefs.home.phoneShortcuts.length
       ? prefs.home.phoneShortcuts
-      : ["/my-work", "/jobs", "/timesheet", "/approvals"]
+      : isFieldUser(ref)
+        ? ["/field", "/jobs", "/timesheet", "/my-work"]
+        : ["/my-work", "/jobs", "/timesheet", "/approvals"]
   )
     .map(h => all.find(i => i.href === h))
     .filter((i): i is NavItem => !!i);
@@ -455,7 +489,7 @@ function BottomNav({ onMenu }: { onMenu: () => void }) {
               <span className="absolute inset-x-5 top-0 h-[2px] rounded-full bg-[var(--ks-accent-ink)]" />
             )}
             <span className="[&_svg]:size-5">{it.icon}</span>
-            {it.label}
+            {t(it.label)}
             {it.badge ? (
               <span className="num absolute right-[22%] top-1.5 min-w-4 rounded-full bg-[var(--ks-red-fill)] px-1 text-center text-xs leading-4 text-white">
                 {it.badge}
@@ -470,7 +504,7 @@ function BottomNav({ onMenu }: { onMenu: () => void }) {
         className="flex min-h-12 flex-col items-center justify-center gap-0.5 text-xs font-medium text-[var(--ks-muted)]"
       >
         <Menu className="size-5" />
-        Menu
+        {t("Menu")}
       </button>
     </nav>
   );

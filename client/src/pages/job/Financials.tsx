@@ -20,6 +20,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { CpiCheck } from "@/features/financials/CpiCheck";
 import { useJob } from "./JobContext";
 
 const ratioTone = (value: number | null) =>
@@ -291,14 +292,19 @@ export default function Financials() {
           <Kpi
             label="EAC · estimate at completion"
             value={fmtMoney(eva.eac)}
-            sub="Cost budget / CPI"
+            sub="Same as projected final cost"
             tone={eva.eac != null && eva.eac > data.budget ? "red" : "gray"}
           />
           <Kpi
             label="CPI · cost performance"
             value={fmtNum(eva.cpi, 2)}
-            sub="EV / AC · below 1 = cost overrun"
-            tone={ratioTone(eva.cpi)}
+            sub={
+              <>
+                EV / AC · below 1 = cost overrun
+                <CpiCheck suspect={eva.cpiSuspect} />
+              </>
+            }
+            tone={eva.cpiSuspect ? "amber" : ratioTone(eva.cpi)}
           />
           <Kpi
             label="SPI · schedule performance"

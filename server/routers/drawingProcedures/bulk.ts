@@ -33,6 +33,7 @@ import {
   zBulkPatch,
   zSheetAction,
   revStep,
+  sheetActionPrivilege,
 } from "./shared";
 
 /** bulk: spread into drawingsRouter; procedure names are part of the API. */
@@ -56,7 +57,11 @@ export const bulkProcedures = {
       })
     )
     .mutation(async ({ ctx, input }) => {
-      await requireJobModule(ctx, input.projectId, "document.upload");
+      await requireJobModule(
+        ctx,
+        input.projectId,
+        sheetActionPrivilege(input.action)
+      );
       const today = await orgToday();
       const d = await db();
       const result = await d.transaction(async tx => {
@@ -163,7 +168,7 @@ export const bulkProcedures = {
       })
     )
     .mutation(async ({ ctx, input }) => {
-      await requireJobModule(ctx, input.projectId, "document.upload");
+      await requireJobModule(ctx, input.projectId, "drawing.release");
       const canEdit = await hasPriv(ctx, "project.edit", input.projectId);
       const d = await db();
       const result = await d.transaction(async tx => {
@@ -208,7 +213,7 @@ export const bulkProcedures = {
       })
     )
     .mutation(async ({ ctx, input }) => {
-      await requireJobModule(ctx, input.projectId, "document.upload");
+      await requireJobModule(ctx, input.projectId, "drawing.release");
       let done = 0;
       const skipped: string[] = [];
       for (const item of input.items) {

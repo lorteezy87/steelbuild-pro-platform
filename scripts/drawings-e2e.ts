@@ -89,7 +89,15 @@ async function main() {
     "project_manager",
     pid
   );
+  const foreman = await userWith(
+    "local:e2e-foreman",
+    "E2E Foreman",
+    "team_member",
+    "foreman",
+    pid
+  );
   const S = caller(supt);
+  const F = caller(foreman);
   const V = caller(viewer);
   const L = caller(logsOnly);
 
@@ -284,16 +292,36 @@ async function main() {
     /still a draft/
   );
 
-  /* -------- sign off and issue -------- */
-  await S.drawings.signOff({ revisionId: r1.id });
+  /* -------- sign off and issue: office only (drawing.release) -------- */
+  const fReg = await F.drawings.register({ projectId: pid });
+  ok(
+    "a foreman can upload and mark up but not release drawings",
+    fReg.canUpload && !fReg.canRelease && reg.canRelease
+  );
+  await expectErr(
+    "a foreman cannot sign off a revision",
+    () => F.drawings.signOff({ revisionId: r1.id }),
+    /drawing\.release/
+  );
+  await expectErr(
+    "a superintendent on a field seat cannot sign off a revision",
+    () => S.drawings.signOff({ revisionId: r1.id }),
+    /drawing\.release/
+  );
+  await A.drawings.signOff({ revisionId: r1.id });
   await expectErr(
     "sign off twice refused",
-    () => S.drawings.signOff({ revisionId: r1.id }),
+    () => A.drawings.signOff({ revisionId: r1.id }),
     /not a draft/
   );
-  await S.drawings.undoSignOff({ revisionId: r1.id });
-  await S.drawings.signOff({ revisionId: r1.id });
-  await S.drawings.issueRevision({ revisionId: r1.id });
+  await expectErr(
+    "a foreman cannot issue a signed-off revision",
+    () => F.drawings.issueRevision({ revisionId: r1.id }),
+    /drawing\.release/
+  );
+  await A.drawings.undoSignOff({ revisionId: r1.id });
+  await A.drawings.signOff({ revisionId: r1.id });
+  await A.drawings.issueRevision({ revisionId: r1.id });
   reg = await A.drawings.register({ projectId: pid });
   let x1 = get(s1.id);
   ok(
@@ -306,7 +334,7 @@ async function main() {
   );
   await expectErr(
     "undo sign-off after issue refused",
-    () => S.drawings.undoSignOff({ revisionId: r1.id }),
+    () => A.drawings.undoSignOff({ revisionId: r1.id }),
     /meanwhile/
   );
   await expectErr(
@@ -565,16 +593,16 @@ async function main() {
     /only an editor/
   );
   await expectErr(
-    "superintendent cannot delete an issued sheet",
+    "a field seat cannot delete a sheet",
     () => S.drawings.removeSheet({ id: s1.id }),
-    /only an editor/
+    /drawing\.release/
   );
   const tmp = await S.drawings.saveSheet({
     projectId: pid,
     sheetNumber: "TMP-1",
     title: "Scratch",
   });
-  await S.drawings.removeSheet({ id: tmp.id });
+  await A.drawings.removeSheet({ id: tmp.id });
   const gone = await d
     .select()
     .from(drawingRevisions)

@@ -27,6 +27,7 @@ export const MENU_ITEMS = [
   ["/", "Portfolio"],
   ["/my-work", "My Work"],
   ["/jobs", "Jobs"],
+  ["/agents", "Agents"],
   ["/lookahead", "Look-ahead"],
   ["/logs", "Logs"],
   ["/bids", "Bids"],
@@ -261,6 +262,7 @@ export function PreferenceControls({
   );
   const homeOptions: [string, string][] = [
     ["/", "Portfolio"],
+    ["/field", "Today (field)"],
     ["/my-work", "My Work"],
     ...(choices.data?.dashboards ?? []).map(
       b => [`/dashboards/${b.id}`, `Dashboard · ${b.name}`] as [string, string]
@@ -582,6 +584,20 @@ export function PreferenceControls({
               ["k", "Thousands ($K)"],
             ],
             v => onChange({ formats: { money: v as typeof f.money } })
+          )
+        )}
+        {field(
+          "Language",
+          f.language,
+          df.language,
+          select(
+            "Language",
+            f.language,
+            [
+              ["en", "English"],
+              ["es", "Español (field screens)"],
+            ],
+            v => onChange({ formats: { language: v as typeof f.language } })
           )
         )}
       </div>

@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { EmptyState } from "@/components/ks/Layout";
 import { Button } from "@/components/ui/button";
 import { dow, fmtDate, fmtHours } from "@/lib/format";
@@ -52,7 +53,7 @@ export function TimesheetDay({
     <div className="space-y-3 p-3">
       <div
         role="tablist"
-        aria-label="Day of the week"
+        aria-label={t("Day of the week")}
         className="grid grid-cols-7 gap-1"
       >
         {data.days.map((d, i) => (
@@ -80,14 +81,17 @@ export function TimesheetDay({
           {dow(data.days[day])} {fmtDate(data.days[day])}
           {data.days[day] === today && (
             <span className="ml-2 text-xs font-normal text-muted-foreground">
-              Today
+              {t("Today")}
             </span>
           )}
         </h3>
         <span
           className={`num text-sm ${totals[day] > 24 ? "text-[var(--ks-red-strong)]" : ""}`}
         >
-          {fmtHours(totals[day])} of {fmtHours(data.capacity[day])}
+          {t("{done} of {cap}", {
+            done: fmtHours(totals[day]),
+            cap: fmtHours(data.capacity[day]),
+          })}
         </span>
       </div>
       {locked && (
@@ -96,7 +100,7 @@ export function TimesheetDay({
           className="flex items-center gap-2 rounded-md border border-[var(--ks-rule)] bg-[var(--ks-amber-soft)] p-3 text-sm"
         >
           <LockKeyhole className="size-4 shrink-0" />
-          This day is closed. Hours can no longer be changed.
+          {t("This day is closed. Hours can no longer be changed.")}
         </p>
       )}
       {rows.map(row => {
@@ -115,7 +119,7 @@ export function TimesheetDay({
         return (
           <section
             key={row.key}
-            aria-label={job?.name ?? "Job"}
+            aria-label={job?.name ?? t("Job")}
             className="rounded-[10px] border border-[var(--ks-rule)] bg-[var(--ks-paper)] p-3"
           >
             <div className="flex items-start justify-between gap-2">
@@ -129,7 +133,7 @@ export function TimesheetDay({
                     ? `${task.wbs} · ${task.name}`
                     : item
                       ? `#${item.number} · ${item.title}`
-                      : "Whole job"}
+                      : t("Whole job")}
                   {" · "}
                   {data.codes.find(c => c.id === row.timeCodeId)?.name ??
                     "No time code"}
@@ -153,7 +157,7 @@ export function TimesheetDay({
                   variant="outline"
                   size="icon"
                   className="size-12"
-                  aria-label="Half an hour less"
+                  aria-label={t("Half an hour less")}
                   disabled={busy || hours <= 0}
                   onClick={() => onHours(row.key, day, stepHours(hours, -0.5))}
                 >
@@ -165,7 +169,7 @@ export function TimesheetDay({
                   min={0}
                   max={24}
                   step="0.25"
-                  aria-label={`${job?.name ?? "Job"}, ${dow(data.days[day])} hours`}
+                  aria-label={`${job?.name ?? t("Job")}, ${dow(data.days[day])} ${t("hours")}`}
                   className="num h-12 min-w-0 flex-1 rounded-md border border-[var(--ks-rule)] bg-transparent text-center text-xl font-semibold"
                   disabled={busy}
                   value={hours || ""}
@@ -182,7 +186,7 @@ export function TimesheetDay({
                   variant="outline"
                   size="icon"
                   className="size-12"
-                  aria-label="Half an hour more"
+                  aria-label={t("Half an hour more")}
                   disabled={busy || hours >= 24}
                   onClick={() => onHours(row.key, day, stepHours(hours, 0.5))}
                 >
@@ -208,7 +212,7 @@ export function TimesheetDay({
                     href={`/jobs/${row.projectId}/daily/${row.sourceId}`}
                   >
                     <LockKeyhole className="size-3.5" />
-                    From the daily report
+                    {t("From the daily report")}
                   </Link>
                 )}
               </div>
@@ -236,8 +240,8 @@ export function TimesheetDay({
       })}
       {!rows.length && (
         <EmptyState
-          title="No hours this week."
-          body="Add a job or task, then tap in your hours for the day."
+          title={t("No hours this week.")}
+          body={t("Add a job or task, then tap in your hours for the day.")}
         />
       )}
       <Button
@@ -247,7 +251,7 @@ export function TimesheetDay({
         onClick={onAdd}
       >
         <Plus className="size-4" />
-        Add a job or task
+        {t("Add a job or task")}
       </Button>
     </div>
   );

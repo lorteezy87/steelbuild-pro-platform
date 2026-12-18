@@ -3,8 +3,17 @@ import { z } from "zod";
 import { DELIVERY_STATUSES } from "@shared/domain";
 import { deliveryRisk } from "@shared/delivery";
 import {
+  receiptSummary,
+  receivedStatus,
+  shortFromCount,
+} from "@shared/receiving";
+import { decodeReportPhoto } from "../services/dailyReportPhotos";
+import { storagePut } from "../storage";
+import {
   companies,
   deliveries,
+  documents,
+  documentVersions,
   projectCompanies,
   tasks,
 } from "../../drizzle/schema";
@@ -21,6 +30,7 @@ import {
   defined,
   getProjectOr404,
   getTaskOr404,
+  zDay,
   zDayOpt,
   zId,
   zText,
@@ -265,5 +275,224 @@ export const deliveriesRouter = router({
         canFinancial: await hasPriv(ctx, "project.financials", p.id),
       });
       return res;
+    }),
+
+  /**
+   * Receive a load at the gate: count the pieces, record shorts and damage, attach the ticket photo,
+   * and (when something is wrong) open a Delivery Issue for the fabricator in the same step.
+   */
+  receive: protectedProcedure
+    .input(
+      z.object({
+        id: zId,
+        projectId: zId,
+        receivedDate: zDay,
+        piecesCounted: z.number().int().min(0).max(100000),
+        piecesShort: z.number().int().min(0).max(100000).optional(),
+        piecesDamaged: z.number().int().min(0).max(100000),
+        ticketNumber: zText(64).nullable().optional(),
+        notes: z.string().max(5000).nullable().optional(),
+        pieceMarks: zText(500).nullable().optional(),
+        ticketPhoto: z
+          .object({
+            fileName: z.string().trim().min(1).max(255),
+            mimeType: z.enum(["image/jpeg", "image/png", "image/webp"]),
+            base64: z
+              .string()
+              .min(1)
+              .max(Math.ceil((8 * 1024 * 1024) / 3) * 4),
+            sha256: z
+              .string()
+              .regex(/^[a-fA-F0-9]{64}$/)
+              .transform(v => v.toLowerCase()),
+          })
+          .optional(),
+        openIssue: z.boolean().default(true),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      await requireJobModule(ctx, input.projectId, "delivery.edit");
+      const d = await db();
+      const [row] = await d
+        .select()
+        .from(deliveries)
+        .where(eq(deliveries.id, input.id))
+        .limit(1);
+      if (!row || row.projectId !== input.projectId) bad("Load not found");
+      if (!["scheduled", "shipped"].includes(row.status))
+        bad(
+          `Load ${row.loadNumber} is already ${row.status.replace("_", " ")}. Undo that receipt first.`
+        );
+      const bytes = input.ticketPhoto
+        ? decodeReportPhoto(input.ticketPhoto)
+        : null;
+      const count = {
+        piecesExpected: row.pieces,
+        piecesCounted: input.piecesCounted,
+        piecesShort:
+          input.piecesShort ?? shortFromCount(row.pieces, input.piecesCounted),
+        piecesDamaged: input.piecesDamaged,
+      };
+      if (count.piecesDamaged > count.piecesCounted)
+        bad("Damaged pieces cannot be more than the pieces counted");
+      const status = receivedStatus(count);
+      const summary = receiptSummary(count);
+      const notes = input.notes?.trim() || null;
+      await d
+        .update(deliveries)
+        .set({
+          status,
+          receivedDate: input.receivedDate,
+          piecesCounted: count.piecesCounted,
+          piecesShort: count.piecesShort,
+          piecesDamaged: count.piecesDamaged,
+          receivedBy: ctx.user.id,
+          receivedAt: new Date(),
+          ...(input.ticketNumber !== undefined
+            ? { ticketNumber: input.ticketNumber || null }
+            : {}),
+          ...(notes || status !== "received"
+            ? {
+                shortageNotes:
+                  [status === "received" ? null : summary, notes]
+                    .filter(Boolean)
+                    .join(". ") || null,
+              }
+            : {}),
+        })
+        .where(eq(deliveries.id, row.id));
+      let ticketDocumentId: number | null = null;
+      if (bytes && input.ticketPhoto) {
+        const ext =
+          input.ticketPhoto.mimeType === "image/jpeg"
+            ? "jpg"
+            : input.ticketPhoto.mimeType === "image/png"
+              ? "png"
+              : "webp";
+        const stored = await storagePut(
+          `documents/${row.projectId}/deliveries/${row.id}/${Date.now()}-ticket.${ext}`,
+          bytes,
+          input.ticketPhoto.mimeType
+        );
+        [{ id: ticketDocumentId }] = await d
+          .insert(documents)
+          .values({
+            projectId: row.projectId,
+            entityType: "delivery",
+            entityId: row.id,
+            name: `Ticket · Load ${row.loadNumber}`,
+            category: "delivery_tickets",
+            currentRevision: "1",
+            createdBy: ctx.user.id,
+          })
+          .$returningId();
+        await d.insert(documentVersions).values({
+          documentId: ticketDocumentId,
+          revision: "1",
+          fileKey: stored.key,
+          url: stored.url,
+          fileName: input.ticketPhoto.fileName,
+          size: bytes.length,
+          mimeType: input.ticketPhoto.mimeType,
+          uploadedBy: ctx.user.id,
+        });
+      }
+      await logActivity(ctx, {
+        projectId: row.projectId,
+        entityType: "delivery",
+        entityId: row.id,
+        action: "receive",
+        summary: `received load ${row.loadNumber}: ${summary}`,
+      });
+      let issue: { id: number; label: string } | null = null;
+      if (
+        status !== "received" &&
+        input.openIssue &&
+        (await hasPriv(ctx, "log.create", row.projectId))
+      ) {
+        const app = await getApp("delivery_issue");
+        const seq = row.sequenceTaskId
+          ? await getTaskOr404(row.sequenceTaskId)
+          : null;
+        const res = await createItem(ctx, {
+          appId: app.id,
+          projectId: row.projectId,
+          title: `Load ${row.loadNumber}: ${[
+            count.piecesShort ? `${count.piecesShort} short` : null,
+            count.piecesDamaged ? `${count.piecesDamaged} damaged` : null,
+          ]
+            .filter(Boolean)
+            .join(", ")}`,
+          description:
+            `Received ${input.receivedDate}: ${summary}.` +
+            `${row.ticketNumber || input.ticketNumber ? ` Ticket ${input.ticketNumber || row.ticketNumber}.` : ""}` +
+            `${notes ? `\n${notes}` : ""}`,
+          priority: "high",
+          responsibleParty: "fabricator",
+          linkedDeliveryId: row.id,
+          linkedTaskId: seq?.id ?? null,
+          customFields: {
+            issue_type: count.piecesDamaged ? "damaged" : "short",
+            load_number: row.loadNumber,
+            pieces_affected: count.piecesShort + count.piecesDamaged,
+            piece_marks: input.pieceMarks || null,
+          },
+          canFinancial: await hasPriv(ctx, "project.financials", row.projectId),
+        });
+        issue = { id: res.id, label: res.label };
+      }
+      await emit(ctx, "delivery", "update", {
+        id: row.id,
+        projectId: row.projectId,
+        status,
+      });
+      await recomputeProject(row.projectId);
+      return { status, summary, issue, ticketDocumentId };
+    }),
+
+  /**
+   * Undo a receipt: the load goes back to shipped (or scheduled) and the count is cleared. The ticket
+   * photo and any Delivery Issue stay, because they may already have gone to the fabricator.
+   */
+  undoReceive: protectedProcedure
+    .input(z.object({ id: zId, projectId: zId }))
+    .mutation(async ({ ctx, input }) => {
+      await requireJobModule(ctx, input.projectId, "delivery.edit");
+      const d = await db();
+      const [row] = await d
+        .select()
+        .from(deliveries)
+        .where(eq(deliveries.id, input.id))
+        .limit(1);
+      if (!row || row.projectId !== input.projectId) bad("Load not found");
+      if (!["received", "received_short", "damaged"].includes(row.status))
+        bad(`Load ${row.loadNumber} has not been received`);
+      const status = row.shippedDate ? "shipped" : "scheduled";
+      await d
+        .update(deliveries)
+        .set({
+          status,
+          receivedDate: null,
+          piecesCounted: null,
+          piecesShort: null,
+          piecesDamaged: null,
+          receivedBy: null,
+          receivedAt: null,
+        })
+        .where(eq(deliveries.id, row.id));
+      await logActivity(ctx, {
+        projectId: row.projectId,
+        entityType: "delivery",
+        entityId: row.id,
+        action: "status",
+        summary: `undid receipt of load ${row.loadNumber} → ${DELIVERY_STATUSES[status]}`,
+      });
+      await emit(ctx, "delivery", "update", {
+        id: row.id,
+        projectId: row.projectId,
+        status,
+      });
+      await recomputeProject(row.projectId);
+      return { status };
     }),
 });

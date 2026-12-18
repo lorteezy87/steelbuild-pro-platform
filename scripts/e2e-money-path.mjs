@@ -161,6 +161,8 @@ try {
         reportDate: day,
         foremanId: me,
         weather: "Clear",
+        // A complete report: Submit lists blank work performed as something to fix first.
+        workPerformed: "Set columns and beams on the first sequence",
         crew: [{ userId: me, taskId, stHours: 8, otHours: 2 }],
         equipment: [],
         progress: [{ taskId, tons: 3, pieces: 5 }],

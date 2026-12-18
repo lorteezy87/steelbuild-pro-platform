@@ -17,6 +17,24 @@ const MONTHS = [
   "Dec",
 ];
 const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MESES = [
+  "ene",
+  "feb",
+  "mar",
+  "abr",
+  "may",
+  "jun",
+  "jul",
+  "ago",
+  "sep",
+  "oct",
+  "nov",
+  "dic",
+];
+/** Locale for the browser's own date and time text: Spanish screens get Spanish month names. */
+/** Spanish dates on the field screens follow the signed-in language setting (see lib/i18n.ts). */
+const isEs = () => getPrefs().formats.language === "es";
+const uiLocale = () => (isEs() ? "es-MX" : undefined);
 
 export function parseDay(day: string): Date {
   const [y, m, d] = day.slice(0, 10).split("-").map(Number);
@@ -52,8 +70,9 @@ export function displayWeekStart(day: string): string {
     : addDays(day, -parseDay(day).getUTCDay());
 }
 
+const DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
 export function dow(day: string): string {
-  return DOW[parseDay(day).getUTCDay()];
+  return (isEs() ? DIAS : DOW)[parseDay(day).getUTCDay()];
 }
 
 /** "Nov 5" or "Nov 5, 2027" when not the current year. */
@@ -68,9 +87,13 @@ export function fmtDate(
   const format = getPrefs().formats.dateFormat;
   if (format === "iso") return `${y}-${m}-${dd}`;
   if (format === "mdy") return `${m}/${dd}/${y}`;
-  if (format === "dmy") return `${dd} ${MONTHS[d.getUTCMonth()]} ${y}`;
+  const es = isEs();
+  if (format === "dmy")
+    return `${dd} ${(es ? MESES : MONTHS)[d.getUTCMonth()]} ${y}`;
   const thisYear = new Date().getFullYear();
   const showYear = opts.year ?? d.getUTCFullYear() !== thisYear;
+  if (es)
+    return `${d.getUTCDate()} ${MESES[d.getUTCMonth()]}${showYear ? ` ${d.getUTCFullYear()}` : ""}`;
   return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}${showYear ? `, ${d.getUTCFullYear()}` : ""}`;
 }
 
@@ -89,7 +112,7 @@ export function fmtDateTime(ts: string | Date | null | undefined): string {
   const { timeZone, dateFormat } = getPrefs().formats;
   const zone = timeZone ? { timeZone } : {};
   if (dateFormat === "auto")
-    return d.toLocaleString(undefined, {
+    return d.toLocaleString(uiLocale(), {
       month: "short",
       day: "numeric",
       hour: "numeric",
@@ -103,7 +126,7 @@ export function fmtDateTime(ts: string | Date | null | undefined): string {
     ...zone,
   }).formatToParts(d);
   const p = (key: string) => parts.find(x => x.type === key)?.value ?? "";
-  return `${fmtDate(`${p("year")}-${p("month")}-${p("day")}`)} · ${d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", ...zone })}`;
+  return `${fmtDate(`${p("year")}-${p("month")}-${p("day")}`)} · ${d.toLocaleTimeString(uiLocale(), { hour: "numeric", minute: "2-digit", ...zone })}`;
 }
 
 export function fmtAgo(ts: string | Date | null | undefined): string {

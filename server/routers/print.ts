@@ -148,7 +148,22 @@ export const printRouter = router({
               .limit(1)
           )[0]?.name ?? null)
         : null;
-      return { ...data, comments, attachments, canAttachments, names, gc };
+      // Log photos follow log access (not the job documents module), so a logs-only viewer still prints them.
+      const photos = data.item.projectId
+        ? (await logCaller(ctx).photos({ itemId: data.item.id })).photos.map(
+            ({ canRemove: _c, ...p }) => p
+          )
+        : [];
+      const photoIds = new Set(photos.map(p => p.id));
+      return {
+        ...data,
+        comments,
+        attachments: attachments.filter(a => !photoIds.has(a.id)),
+        photos,
+        canAttachments,
+        names,
+        gc,
+      };
     }),
 
   /**
