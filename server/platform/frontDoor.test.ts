@@ -119,14 +119,30 @@ describe("the front door", () => {
     expect((await get("acme.example.test", "/")).status).toBe(418);
   });
 
-  it("sends /pricing to the pricing section of the front page", async () => {
+  it("sends /pricing to the front page, where pricing opens", async () => {
     // Directories and referral links ask for a pricing address; the prices live on the front page.
     for (const path of ["/pricing", "/pricing/"]) {
       const page = await get("example.test", path);
       expect(page.status).toBe(302);
-      expect(page.location).toBe("/#pricing");
+      expect(page.location).toBe("/");
     }
-    expect((await get("example.test", "/")).text).toContain('id="pricing"');
+  });
+
+  it("serves the parallax landing bundle with its own policy", async () => {
+    const page = await get("example.test", "/");
+    expect(page.text).toContain(
+      '<script type="module" crossorigin src="/site/landing/assets/'
+    );
+    for (const path of [
+      "/site/landing/icon.png",
+      "/site/landing/parallax/s1-scene.webp",
+      "/site/landing/fonts/font-01.woff2",
+      "/site/screens/overview.webp",
+    ])
+      expect((await get("example.test", path)).status).toBe(200);
+    expect(
+      (await get("example.test", "/site/landing/assets/missing.js")).status
+    ).toBe(404);
   });
 
   it("does not offer signup when signup is closed, and fails closed without a provider", async () => {

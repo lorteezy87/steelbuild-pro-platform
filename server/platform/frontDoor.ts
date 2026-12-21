@@ -10,7 +10,8 @@ import {
 } from "../_core/oidc";
 import { listServedCompanies } from "../control/store";
 import { FEATURE_PAGES, renderFeaturePage } from "./featurePages";
-import { landingPage, landingPolicy } from "./landing";
+import { landingPolicy } from "./landing";
+import { landingAppPage, landingAppPolicy } from "./landingApp";
 import {
   chooseWorkspacePage,
   noWorkspacePage,
@@ -123,37 +124,32 @@ export function registerFrontDoor(
 ) {
   const signupOpen = () => signupSettings().ok;
 
-  // The public front page. It is the same for every visitor, so it may be revalidated instead of
-  // refetched, and it carries its own policy that adds same-origin fonts and images and nothing else.
+  // The public front page: the parallax landing bundle in /site/landing. It is the same for every visitor,
+  // so it may be revalidated instead of refetched. Its policy allows this origin's own script and nothing else.
   registerSeo(router);
   router.get("/", (req, res) => {
-    const signup = signupSettings();
     res
       .status(200)
       .set({
         "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": "no-cache",
-        "Content-Security-Policy": landingPolicy,
+        "Content-Security-Policy": landingAppPolicy,
         "X-Content-Type-Options": "nosniff",
         "Referrer-Policy": "same-origin",
         "X-Frame-Options": "DENY",
       })
       .send(
-        landingPage({
-          signupOpen: signup.ok,
-          needsCode: signup.ok && signup.settings.accessCode != null,
-          trialDays: signup.ok ? signup.settings.trialDays : 14,
-          contactEmail: contactEmail(),
+        landingAppPage({
           origin: `https://${req.hostname}`,
           canonicalOrigin: canonicalOrigin(),
         })
       );
   });
 
-  // Directories and referral links ask for a pricing address. The prices are a section of the front page,
+  // Directories and referral links ask for a pricing address. Pricing opens from the front page,
   // so /pricing goes there instead of answering "Page not found".
   router.get("/pricing", (_req, res) => {
-    res.redirect(302, "/#pricing");
+    res.redirect(302, "/");
   });
 
   // One page per part of the product, for the searches the front page cannot answer on its own.

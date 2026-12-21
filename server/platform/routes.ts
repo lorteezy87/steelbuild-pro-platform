@@ -164,11 +164,22 @@ export function createPlatformRouter() {
   registerConnectCallbacks(router as unknown as Express);
   registerFrontDoor(router, html);
   const site = siteDirectory();
-  if (site)
+  if (site) {
+    // The landing bundle's script and style carry a content hash in their names: cache them for good.
+    router.use(
+      "/site/landing/assets",
+      express.static(path.join(site, "landing", "assets"), {
+        index: false,
+        immutable: true,
+        maxAge: "365d",
+        fallthrough: false,
+      })
+    );
     router.use(
       "/site",
       express.static(site, { index: false, maxAge: "7d", dotfiles: "ignore" })
     );
+  }
 
   router.get("/signup", (_req, res) => {
     const config = signupSettings();
