@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ExportTask, MsProjectExportInput } from "./msProjectExport";
-import { buildPlannerXml } from "./plannerExport";
+import { buildPlannerXml, exportTime } from "./plannerExport";
 
 const task = (
   id: number,
@@ -237,6 +237,53 @@ describe("Planner export for LibrePlan", () => {
     expect(elements(xml, "calendar")).toEqual([
       { id: "1", name: "2417 Harbor &amp; Main Parking calendar 2026-12-08" },
     ]);
+  });
+
+  it("names the calendar with the export time, so a re-import does not clash", () => {
+    const createdAt = "2026-12-21T02:23:05.000Z";
+    const at = new Date(createdAt);
+    const p = (n: number) => String(n).padStart(2, "0");
+    const local = `${at.getFullYear()}-${p(at.getMonth() + 1)}-${p(at.getDate())} ${p(at.getHours())}:${p(at.getMinutes())}:05`;
+    expect(exportTime({ today: "2026-12-20", createdAt })).toBe(local);
+    expect(exportTime({ today: "2026-12-20" })).toBe("2026-12-20");
+    const named = buildPlannerXml({ ...plannerSample, createdAt });
+    expect(elements(named, "calendar")[0].name).toBe(
+      `2417 Harbor &amp; Main Parking calendar ${local}`
+    );
+    const later = buildPlannerXml({
+      ...plannerSample,
+      createdAt: "2026-12-21T02:24:40.000Z",
+    });
+    expect(elements(later, "calendar")[0].name).not.toBe(
+      elements(named, "calendar")[0].name
+    );
+  });
+
+  it("leaves constraints off work that has started", () => {
+    const started = buildPlannerXml({
+      ...plannerSample,
+      tasks: [
+        task(1, "Pour date", {
+          startDate: "2026-12-16",
+          finishDate: "2026-12-16",
+          percentComplete: 100,
+          constraintType: "snet",
+          constraintDate: "2026-12-22",
+        }),
+        task(2, "Fence", {
+          startDate: "2026-12-21",
+          finishDate: "2027-01-06",
+          actualStart: "2026-12-21",
+          constraintType: "mso",
+          constraintDate: "2027-01-11",
+        }),
+      ],
+      dependencies: [],
+    });
+    expect(elements(started, "constraint")).toEqual([]);
+    expect(elements(started, "task")[0].note).toMatch(
+      /Start No Earlier Than 2026-12-22 left out because the work has started/
+    );
   });
 
   it("writes a valid file for an empty schedule and a 10-hour Saturday crew", () => {
