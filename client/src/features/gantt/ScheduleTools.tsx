@@ -23,6 +23,7 @@ import {
 import { READINESS_KINDS, READINESS_KIND_KEYS } from "@shared/readiness";
 import { buildMsProjectXml } from "@shared/msProjectExport";
 import { buildP6Xer, xerBytes } from "@shared/p6XerExport";
+import { buildPlannerXml } from "@shared/plannerExport";
 import {
   parseMsProject,
   toCsv,
@@ -481,7 +482,7 @@ export function scheduleCsv(data: TaskList): string {
   return toCsv(rows);
 }
 export function exportSchedule(
-  kind: "csv" | "json" | "msproject" | "p6",
+  kind: "csv" | "json" | "msproject" | "p6" | "planner",
   data: TaskList,
   jobName: string,
   /** Name of an assignment's person, crew role, equipment or company; MS Project lists them as resources. */
@@ -516,6 +517,13 @@ export function exportSchedule(
         buildP6Xer({ ...exportInput(), projectId: projectCode })
       ) as BlobPart,
       "application/octet-stream"
+    );
+  else if (kind === "planner")
+    // LibrePlan only accepts names ending in .planner, and names the imported project after the file.
+    download(
+      `${fileSafe(jobName)}_schedule_${stamp}.planner`,
+      buildPlannerXml(exportInput()),
+      "application/xml;charset=utf-8"
     );
   else if (kind === "msproject")
     download(
