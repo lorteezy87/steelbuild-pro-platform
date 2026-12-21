@@ -67,6 +67,15 @@ const fromUtc = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const isDay = (d: string | null | undefined): d is string =>
   !!d && /^\d{4}-\d{2}-\d{2}$/.test(d);
 
+/** The export's local date and time, e.g. 2026-12-20 19:23:05; the date alone without createdAt. */
+export function exportTime(
+  input: Pick<MsProjectExportInput, "today" | "createdAt">
+) {
+  const at = input.createdAt ? new Date(input.createdAt) : null;
+  if (!at || Number.isNaN(at.getTime())) return input.today;
+  return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())} ${pad(at.getHours())}:${pad(at.getMinutes())}:${pad(at.getSeconds())}`;
+}
+
 /** Write the schedule as a GNOME Planner file for LibrePlan's Import Project. */
 export function buildPlannerXml(input: MsProjectExportInput): string {
   const cal = input.calendar;
@@ -189,6 +198,17 @@ export function buildPlannerXml(input: MsProjectExportInput): string {
           `SteelBuild Pro: ${CONSTRAINT_NAMES[ct] ?? "Must Finish On"} ${t.constraintDate} (Planner files cannot carry this constraint).`
         );
     }
+    // Work that has started keeps its dates: LibrePlan has no actuals and would move it to the constraint.
+    if (
+      constraint &&
+      !summary &&
+      (isDay(t.actualStart) || t.percentComplete > 0)
+    ) {
+      notes.push(
+        `SteelBuild Pro: ${constraint.type === "must-start-on" ? "Must Start On" : "Start No Earlier Than"} ${constraint.date} left out because the work has started.`
+      );
+      constraint = null;
+    }
     // Hold a start that the importing tool would otherwise pull earlier.
     const driver = t.driver ?? "";
     const externalPred =
@@ -276,8 +296,9 @@ export function buildPlannerXml(input: MsProjectExportInput): string {
       : head.replace(/>$/, "/>");
   };
 
-  // LibrePlan refuses a calendar whose name is taken, so the name carries the job and the export date.
-  const calendarName = `${input.title.slice(0, 80) || "Job"} calendar ${input.today}`;
+  // LibrePlan refuses a calendar whose name is taken, so the name carries the job and the export time
+  // (the exporting computer's clock), and each export can be imported again.
+  const calendarName = `${input.title.slice(0, 80) || "Job"} calendar ${exportTime(input)}`;
   // Calendar: the week, the working hours (overridden day type 0) and the exception days.
   const week = (iso: number) =>
     cal.workDays.includes(iso) ? WORKING : NON_WORKING;
