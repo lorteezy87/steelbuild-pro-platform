@@ -16,6 +16,14 @@ the web for current information, and keeps a small memory. It cannot change job 
 Every lookup runs through `appRouter.createCaller(ctx)` or a guarded query, so the user's own permissions apply. A lookup
 the user has no access to comes back as an error result and is relayed, not retried.
 
+## Chat and daily drafts run in the background (migration 0052)
+
+`chatStart` and `dailyDraft.start` answer at once with an id and the screen polls for the result. The work and its
+answer live in `assistant_jobs` in the company's database, because the live service runs two processes and a poll can
+reach either one. (They were first kept in process memory, so on live most polls answered "no longer available".) The
+working process renews a heartbeat every 10 seconds; after 60 seconds without one the work is shown as interrupted.
+Finished answers are deleted an hour later. `scripts/e2e-daily-draft.mjs` runs the app as two processes to check this.
+
 ## Drawing review (F16, migration 0036)
 
 **Runs in the background (migration 0037).** `review.start` records the review as `running` and answers at once;

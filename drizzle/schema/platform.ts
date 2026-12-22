@@ -507,6 +507,33 @@ export const assistantUsage = mysqlTable(
   t => [index("au_month").on(t.month)]
 );
 
+/**
+ * One piece of assistant work running in the background (a chat turn, a daily report draft) and, for a short
+ * while, its answer. In the database because the app runs more than one process: the request that asks for the
+ * answer often reaches a different process from the one doing the work. Rows are deleted soon after they finish.
+ */
+export const assistantJobs = mysqlTable(
+  "assistant_jobs",
+  {
+    id: varchar("id", { length: 36 }).primaryKey(),
+    userId: int("userId").notNull(),
+    kind: varchar("kind", { length: 32 }).notNull(),
+    /** "user:kind" while running, null once finished: the unique index allows one at a time per person and kind. */
+    activeKey: varchar("activeKey", { length: 64 }),
+    /** Milliseconds since 1970, like the two below. */
+    startedAt: bigint("startedAt", { mode: "number" }).notNull(),
+    /** Renewed by the process doing the work. A running row whose beat has stopped was cut off by a restart. */
+    beatAt: bigint("beatAt", { mode: "number" }).notNull(),
+    finishedAt: bigint("finishedAt", { mode: "number" }),
+    result: json("result").$type<unknown>(),
+    error: json("error").$type<{ code: string; message: string }>(),
+  },
+  t => [
+    uniqueIndex("aj_active").on(t.activeKey),
+    index("aj_finished").on(t.finishedAt),
+  ]
+);
+
 /** The lines the AI proposed for one daily report draft. Kept to compare with what the foreman submits. */
 export type AiDraftLines = {
   crew: Array<{ userId: number; stHours: number; otHours: number }>;

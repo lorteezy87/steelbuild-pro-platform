@@ -2,6 +2,9 @@
  * End-to-end check of the assistant's background chat and the AI daily report draft, in a real browser against
  * the built app and a real MySQL. The AI provider is a local stand-in, so no API key is used.
  *
+ * Two app processes answer in turn behind one address, as on the live service: an answer started on one must be
+ * readable from the other.
+ *
  *   chat: ask -> the answer arrives by polling (the stand-in takes a few seconds, as a real turn does)
  *   daily: New report -> Draft from notes -> crew, equipment and progress lines filled; checks listed
  *     -> Save -> the saved report holds the lines and the photo -> nothing was submitted or approved
@@ -13,7 +16,7 @@
  */
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync } from "node:fs";
-import { createServer } from "node:http";
+import { createServer, request as httpRequest } from "node:http";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { tmpdir } from "node:os";
@@ -103,21 +106,53 @@ await c.end();
 const url = `${base}/${database}`;
 const db = await mysql.createConnection(url);
 await migrate(drizzle(db), { migrationsFolder: "./drizzle" });
-const server = spawn(process.execPath, ["dist/index.js"], {
-  env: {
-    ...process.env,
-    DATABASE_URL: url,
-    LOCAL_MODE: "true",
-    LOCAL_DATA_DIR: path.join(work, "data"),
-    PORT: String(port),
-    NODE_ENV: "production",
-    ANTHROPIC_API_KEY: "stand-in",
-    ANTHROPIC_BASE_URL: `http://127.0.0.1:${aiPort}`,
-    ASSISTANT_USER_IDS: "1",
-    ASSISTANT_WEB_SEARCH: "false",
-  },
-  stdio: ["ignore", "ignore", "inherit"],
-});
+const appPorts = [port + 2000, port + 3000];
+const startApp = appPort =>
+  spawn(process.execPath, ["dist/index.js"], {
+    env: {
+      ...process.env,
+      DATABASE_URL: url,
+      LOCAL_MODE: "true",
+      LOCAL_DATA_DIR: path.join(work, "data"),
+      PORT: String(appPort),
+      NODE_ENV: "production",
+      ANTHROPIC_API_KEY: "stand-in",
+      ANTHROPIC_BASE_URL: `http://127.0.0.1:${aiPort}`,
+      ASSISTANT_USER_IDS: "1",
+      ASSISTANT_WEB_SEARCH: "false",
+    },
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+const answering = async appPort => {
+  for (let n = 0; n < 200; n++) {
+    try {
+      return await fetch(`http://localhost:${appPort}`);
+    } catch {
+      await new Promise(r => setTimeout(r, 150));
+    }
+  }
+  throw new Error(`The app did not start on port ${appPort}`);
+};
+const apps = [];
+// The address the browser uses: each request goes to the next process.
+let turn = 0;
+const balancer = createServer((req, res) => {
+  const upstream = httpRequest(
+    {
+      host: "127.0.0.1",
+      port: appPorts[turn++ % appPorts.length],
+      method: req.method,
+      path: req.url,
+      headers: req.headers,
+    },
+    r => {
+      res.writeHead(r.statusCode, r.headers);
+      r.pipe(res);
+    }
+  );
+  upstream.on("error", () => res.destroy());
+  req.pipe(upstream);
+}).listen(port);
 const q = async (sql, p = []) => (await db.query(sql, p))[0];
 let failed = false;
 let page;
@@ -130,13 +165,10 @@ const shot = async name =>
     fullPage: true,
   });
 try {
-  for (let n = 0; n < 200; n++) {
-    try {
-      await fetch(origin);
-      break;
-    } catch {
-      await new Promise(r => setTimeout(r, 150));
-    }
+  // One after the other: the first writes the session secret both use.
+  for (const appPort of appPorts) {
+    apps.push(startApp(appPort));
+    await answering(appPort);
   }
   const context = await chromium.launchPersistentContext(path.join(work, "p"), {
     headless: true,
@@ -331,7 +363,8 @@ try {
   console.error(e);
   await shot("failure").catch(() => {});
 } finally {
-  server.kill();
+  for (const app of apps) app.kill();
+  balancer.close();
   ai.close();
   await db.query(`DROP DATABASE \`${database}\``).catch(() => {});
   await db.end();

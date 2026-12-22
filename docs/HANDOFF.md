@@ -22,7 +22,7 @@ Nick prefers direct, clipped answers: numbered, severity-coded, construction-PM 
 | Start         | `scripts/start-hosted.sh`: runs `drizzle-kit migrate` (retries ×24), then `dist/index.js`                                                                               |
 | Schema        | Migrations `0000`–`0017`, all applied                                                                                                                                   |
 | Tests         | 1,877 total, all passing at `8574c2e`. Unit: `npx vitest run`. DB suites also need `POSTING_TEST_MYSQL` and `WEBHOOK_MYSQL_TEST` pointed at a throwaway MySQL with root |
-| Replicas      | Keep **1**. Login rate limit, jobs, and the session-secret file are per process/volume                                                                                  |
+| Replicas      | **2** on the pilot since 2026-11-30, no disk volume. Keep nothing a later request needs in process memory or on local disk; see SECOND_PROCESS.md                       |
 
 Reference docs in this repo:
 
