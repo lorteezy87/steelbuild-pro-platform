@@ -161,8 +161,17 @@ export const EXPENSE_CODE_PRESETS = [
   { name: "Fuel", billable: true, costable: true },
   { name: "Bolts & Consumables", billable: true, costable: true },
   { name: "Welding Supplies", billable: true, costable: true },
-  { name: "Per Diem", billable: false, costable: true },
-  { name: "Mileage", billable: false, costable: true },
+  { name: "Lodging", billable: false, costable: true },
+  { name: "Meals", billable: false, costable: true },
+  { name: "Per Diem", billable: false, costable: true, unit: "day" },
+  // IRS business rate from July 1, 2026 (Announcement 2026-11). Admin > Codes changes it.
+  {
+    name: "Mileage",
+    billable: false,
+    costable: true,
+    unit: "mile",
+    rate: 0.76,
+  },
   { name: "Freight", billable: true, costable: true },
   { name: "Permits", billable: true, costable: true },
 ];

@@ -114,6 +114,8 @@ export const RELATIONS: Relation[] = [
     "dashboards.ownerId",
     "drawing_reviews.userId",
     "expenses.userId",
+    "expense_reports.userId",
+    "expense_reports.paidBy",
     "followers.userId",
     "notifications.userId",
     "offline_operation_receipts.userId",
@@ -217,6 +219,7 @@ export const RELATIONS: Relation[] = [
     "users.jobRoleId"
   ),
   ...to("expense_codes")("expenses.expenseCodeId"),
+  ...to("expense_reports")("expenses.reportId"),
   ...to("time_codes")("time_entries.timeCodeId"),
   ...to("security_roles")("role_assignments.roleId", "role_privileges.roleId"),
   ...to("custom_field_defs")("custom_field_values.defId"),

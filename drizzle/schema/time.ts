@@ -181,8 +181,40 @@ export const expenseCodes = mysqlTable("expense_codes", {
   name: varchar("name", { length: 128 }).notNull(),
   billable: boolean("billable").default(true).notNull(),
   costable: boolean("costable").default(true).notNull(),
+  /** How it is entered: "amount" (dollars), "mile" or "day" (a count times a rate). */
+  unit: varchar("unit", { length: 8 }).default("amount").notNull(),
+  /** Dollars per mile or day. Empty: the person enters the rate on the expense. */
+  rate: double("rate"),
   isActive: boolean("isActive").default(true).notNull(),
 });
+
+/**
+ * One person's expenses for a trip or a period, sent in and paid back together. The dollars and the
+ * approvals stay on the expenses; what state a report is in is worked out from them (shared/expenseReports.ts).
+ */
+export const expenseReports = mysqlTable(
+  "expense_reports",
+  {
+    id: id(),
+    userId: int("userId")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    title: varchar("title", { length: 160 }).notNull(),
+    purpose: varchar("purpose", { length: 500 }),
+    periodStart: day("periodStart").notNull(),
+    periodEnd: day("periodEnd").notNull(),
+    /** Cash already given to the person for this report. */
+    advance: double("advance").default(0).notNull(),
+    submittedAt: timestamp("submittedAt"),
+    paidOn: day("paidOn"),
+    paidMethod: varchar("paidMethod", { length: 32 }),
+    paidRef: varchar("paidRef", { length: 80 }),
+    paidBy: int("paidBy").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  t => [index("er_user").on(t.userId)]
+);
 
 export const expenses = mysqlTable(
   "expenses",
@@ -201,17 +233,32 @@ export const expenses = mysqlTable(
     description: varchar("description", { length: 500 }),
     vendor: varchar("vendor", { length: 200 }),
     amount: double("amount").notNull(),
+    /** Miles or days, what they are, and the dollars for each; empty for a plain amount. */
+    quantity: double("quantity"),
+    unit: varchar("unit", { length: 8 }),
+    unitRate: double("unitRate"),
+    /** "personal" is paid back to the person; "company" went on a company card or account. */
+    paidWith: varchar("paidWith", { length: 16 }).default("personal").notNull(),
+    reportId: int("reportId").references(() => expenseReports.id, {
+      onDelete: "set null",
+    }),
     billable: boolean("billable").default(true).notNull(),
     costable: boolean("costable").default(true).notNull(),
     state: varchar("state", { length: 16 }).default("saved").notNull(),
     receiptUrl: varchar("receiptUrl", { length: 1000 }),
+    /** Why there is no receipt, when one is expected. */
+    noReceiptReason: varchar("noReceiptReason", { length: 300 }),
     approvedBy: int("approvedBy"),
     approvedAt: timestamp("approvedAt"),
     rejectReason: varchar("rejectReason", { length: 500 }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  t => [index("exp_project").on(t.projectId), index("exp_user").on(t.userId)]
+  t => [
+    index("exp_project").on(t.projectId),
+    index("exp_user").on(t.userId),
+    index("exp_report").on(t.reportId),
+  ]
 );
 
 /* ------------------------------------------------------------------ */

@@ -94,6 +94,10 @@ export const expenseStamp = (e: {
   billable: boolean;
   costable: boolean;
   receiptUrl: string | null;
+  quantity: number | null;
+  unitRate: number | null;
+  paidWith: string;
+  noReceiptReason: string | null;
 }) =>
   decisionStamp({
     projectId: e.projectId,
@@ -106,6 +110,10 @@ export const expenseStamp = (e: {
     billable: e.billable,
     costable: e.costable,
     receiptUrl: e.receiptUrl,
+    quantity: e.quantity,
+    unitRate: e.unitRate,
+    paidWith: e.paidWith,
+    noReceiptReason: e.noReceiptReason,
   });
 
 const LOG_ITEM_FIELDS = [

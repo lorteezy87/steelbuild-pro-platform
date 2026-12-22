@@ -1,6 +1,6 @@
 /**
  * Measures every main screen against the rules in .ux-profile.md, in a real browser against the built app.
- * A company with nine jobs is created, then 40 screens are opened at phone width (375) and desk width (1280)
+ * A company with nine jobs is created, then every main screen is opened at phone width (375) and desk width (1280)
  * in the light theme, and at desk width in the dark theme. The check fails when any screen has:
  *
  *   - sideways scroll on the page itself (a table may scroll inside its own frame)
@@ -168,6 +168,20 @@ await run.check(async ({ page, api, q, ok, origin }) => {
     });
   await q("UPDATE projects SET state='active'");
   const [{ id }] = await q("SELECT id FROM projects ORDER BY id LIMIT 1");
+  await api.expenses.save.mutate({
+    projectId: id,
+    expenseCodeId: null,
+    expenseDate: today,
+    vendor: "Desert Inn Suites",
+    amount: 280.45,
+  });
+  const [expense] = await q("SELECT id FROM expenses");
+  const report = await api.expenseReports.save.mutate({
+    title: "Site visit",
+    periodStart: today,
+    periodEnd: today,
+    expenseIds: [expense.id],
+  });
   const job = `/jobs/${id}`;
   const screens = [
     "/",
@@ -185,6 +199,8 @@ await run.check(async ({ page, api, q, ok, origin }) => {
     "/crew/certs",
     "/logs",
     "/expenses",
+    "/expenses?tab=reports",
+    `/expenses/reports/${report.id}`,
     "/approvals",
     "/approvals?tab=time",
     `${job}/risks`,

@@ -1,3 +1,4 @@
+import { reportNumber } from "@shared/expenseReports";
 import { resolveRate } from "./laborRates";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, inArray, or } from "drizzle-orm";
@@ -420,6 +421,8 @@ export async function loadRows(
           amount: r.e.amount,
           billable: r.e.billable,
           state: r.e.state,
+          paidWith: r.e.paidWith,
+          expenseReport: r.e.reportId ? reportNumber(r.e.reportId) : null,
         })),
         capped
       );

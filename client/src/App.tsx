@@ -33,6 +33,7 @@ const Resources = lazy(() => import("./pages/Resources"));
 const Crew = lazy(() => import("./pages/Crew"));
 const Timesheet = lazy(() => import("./pages/Timesheet"));
 const Expenses = lazy(() => import("./pages/Expenses"));
+const ExpenseReport = lazy(() => import("./pages/ExpenseReport"));
 const Approvals = lazy(() => import("./pages/Approvals"));
 const Reports = lazy(() => import("./pages/Reports"));
 const ReportEditor = lazy(() => import("./pages/ReportEditor"));
@@ -93,6 +94,9 @@ function Routes() {
         <Route path="/crew/:tab">{p => <Crew params={p} />}</Route>
         <Route path="/timesheet" component={Timesheet} />
         <Route path="/expenses" component={Expenses} />
+        <Route path="/expenses/reports/:id">
+          {p => <ExpenseReport key={p.id} id={p.id} />}
+        </Route>
         <Route path="/approvals" component={Approvals} />
         <Route path="/reports" component={Reports} />
         <Route path="/reports/new" component={ReportEditor} />
