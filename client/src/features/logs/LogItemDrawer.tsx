@@ -13,7 +13,13 @@ import { ErrorState, Field, Loading, Panel } from "@/components/ks/Layout";
 import { SlaBadge, StateChip } from "@/components/ks/Status";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { errMsg, fmtDateTime, fmtMoney, fmtNum } from "@/lib/format";
+import {
+  errMsg,
+  fmtDate,
+  fmtDateTime,
+  fmtMoney,
+  fmtNum,
+} from "@/lib/format";
 import { useRefData } from "@/lib/ref";
 import { trpc } from "@/lib/trpc";
 import { LogFields } from "./LogFields";
@@ -357,9 +363,13 @@ function ItemDetails({
             </Field>
             <Field label="Policy">
               {policy?.source === "project_notice"
-                ? `Contract notice · ${data.project?.noticeHours ?? 72} hours from creation`
+                ? data.clock?.basis === "event"
+                  ? `Contract notice · ${data.project?.noticeHours ?? 72} hours from the event date (${fmtDate(data.clock.eventDay)})`
+                  : `Contract notice · ${data.project?.noticeHours ?? 72} hours from creation`
                 : policy?.source === "due_date"
-                  ? `${app.dueDateLabel} · end of day`
+                  ? data.clock?.basis === "default"
+                    ? `No ${app.dueDateLabel.toLowerCase()} set · default ${data.clock.defaultResponseDays}-day response clock`
+                    : `${app.dueDateLabel} · end of day`
                   : `${policy?.hours ?? "—"} hours in state`}
             </Field>
             <p className="text-xs text-muted-foreground sm:col-span-2">
@@ -374,7 +384,7 @@ function ItemDetails({
           <p className="text-xs text-muted-foreground">
             {state?.category === "end"
               ? "Closed state. SLA clock stopped."
-              : "No active SLA deadline in this state. Set the required response date when the policy uses due date."}
+              : "No active SLA deadline in this state."}
           </p>
         )}
       </Panel>

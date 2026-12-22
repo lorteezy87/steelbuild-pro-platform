@@ -38,8 +38,12 @@ import {
 } from "../services/customFields";
 import { emit, follow, logActivity, notify } from "../services/events";
 import {
+  DEFAULT_RESPONSE_DAYS,
+  clockInputs,
+  computeSla,
   createItem,
   getApp,
+  orgTimeZone,
   getAppStructure,
   itemLabel,
   refreshItem,
@@ -191,6 +195,18 @@ export const wfRouter = router({
       const fin = await finFor(ctx, item.projectId);
       const values =
         (await getValues(`app:${app.key}`, [item.id])).get(item.id) ?? {};
+      const inputs = clockInputs(app, values);
+      const clock = item.slaDueAt
+        ? computeSla(
+            item,
+            structure.policies,
+            item.projectId
+              ? ((await getProjectOr404(item.projectId)).noticeHours ?? 72)
+              : 72,
+            await orgTimeZone(),
+            inputs
+          )
+        : null;
       const events = await d
         .select({ ev: wfEvents, userName: users.name })
         .from(wfEvents)
@@ -257,6 +273,16 @@ export const wfRouter = router({
           stamp: logItemStamp(item, values, defs),
         },
         customFields: maskFinancial(defs, values, fin),
+        /** What started the deadline, so the screen can say "from the event date" or "default 7 days". */
+        clock: clock
+          ? {
+              basis: clock.basis,
+              startedAt: clock.startedAt,
+              eventDay: clock.basis === "event" ? inputs.eventDay : null,
+              defaultResponseDays:
+                app.config?.defaultResponseDays ?? DEFAULT_RESPONSE_DAYS,
+            }
+          : null,
         events,
         linkedTask,
         linkedDelivery,
@@ -671,6 +697,11 @@ export const wfRouter = router({
               scheduleField: z.string().optional(),
               convertStates: z.array(z.string()).optional(),
               convertToStateName: z.string().optional(),
+              eventDateField: z
+                .string()
+                .regex(/^[a-z][a-z0-9_]{0,63}$/, "Use a field key")
+                .optional(),
+              defaultResponseDays: z.number().int().min(0).max(365).optional(),
             })
             .nullable()
             .optional(),
@@ -686,6 +717,15 @@ export const wfRouter = router({
         if (id) {
           const { key: _k, ...upd } = rest;
           await d.update(wfApps).set(upd).where(eq(wfApps.id, id));
+          // The clock settings live here, so each open item's deadline is worked out again.
+          const items = await d
+            .select({ id: wfItems.id })
+            .from(wfItems)
+            .innerJoin(wfStates, eq(wfStates.id, wfItems.stateId))
+            .where(
+              and(eq(wfItems.appId, id), sql`${wfStates.category} <> 'end'`)
+            );
+          for (const it of items) await refreshItem(it.id);
           return { id };
         }
         const dup = await d

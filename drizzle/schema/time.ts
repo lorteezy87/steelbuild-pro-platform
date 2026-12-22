@@ -250,6 +250,13 @@ export type WfAppConfig = {
   /** State names in which "Convert to Job" is offered (bid pipeline). */
   convertStates?: string[];
   convertToStateName?: string;
+  /**
+   * Date field whose day starts the contract-notice clock (the day the event happened). Defaults to the
+   * field keyed `event_date` when the log type has one; without a date the clock runs from creation.
+   */
+  eventDateField?: string;
+  /** Days a due-date clock runs when the item has no due date. Default 7; 0 means no clock. */
+  defaultResponseDays?: number;
 };
 
 export const wfStates = mysqlTable(

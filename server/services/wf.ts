@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { evaluateFormula } from "@shared/formula";
+import { DEFAULT_RESPONSE_DAYS } from "@shared/logClocks";
 import {
   deliveries,
   projects,
@@ -12,7 +13,7 @@ import {
   wfStates,
   wfTransitions,
 } from "../../drizzle/schema";
-import { getSetting } from "../bootstrap";
+import { getSetting, setSetting } from "../bootstrap";
 import { db } from "../db";
 import { withDatabaseTransaction } from "../transactionContext";
 import { tenantStateKey } from "../tenantState";
@@ -58,7 +59,16 @@ export async function getAppStructure(appId: number) {
 
 /** Offset-aware end of a calendar day in the org time zone. */
 export function endOfDayInTz(date: string, timeZone: string): Date {
-  const guess = new Date(`${date}T23:59:59Z`);
+  return wallTimeInTz(date, "23:59:59", timeZone);
+}
+
+/** Offset-aware start (midnight) of a calendar day in the org time zone. */
+export function startOfDayInTz(date: string, timeZone: string): Date {
+  return wallTimeInTz(date, "00:00:00", timeZone);
+}
+
+function wallTimeInTz(date: string, time: string, timeZone: string): Date {
+  const guess = new Date(`${date}T${time}Z`);
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone,
     hour12: false,
@@ -82,6 +92,18 @@ export function endOfDayInTz(date: string, timeZone: string): Date {
   return new Date(guess.getTime() - offset);
 }
 
+export { DEFAULT_RESPONSE_DAYS };
+
+/**
+ * What started an item's clock:
+ * - `event`: the day the event happened (a notice clock).
+ * - `created`: when the item was entered (a notice clock with no event date).
+ * - `due_date`: the item's own due date.
+ * - `default`: the log type's default response time, because the item has no due date.
+ * - `state`: a fixed time in the current state.
+ */
+export type SlaBasis = "event" | "created" | "due_date" | "default" | "state";
+
 export function computeSla(
   item: Pick<
     WfItem,
@@ -89,35 +111,86 @@ export function computeSla(
   >,
   policies: (typeof wfSlaPolicies.$inferSelect)[],
   noticeHours: number,
-  timeZone: string
+  timeZone: string,
+  opts: {
+    /** YYYY-MM-DD the event happened. A notice clock never starts later than this day. */
+    eventDay?: string | null;
+    /** Hours a due-date clock runs when the item has no due date; 0 or unset means no clock. */
+    defaultResponseHours?: number;
+  } = {}
 ): {
   slaDueAt: Date | null;
   slaAtRiskAt: Date | null;
   policyId: number | null;
+  basis: SlaBasis | null;
+  startedAt: Date | null;
 } {
+  const none = { slaDueAt: null, slaAtRiskAt: null, basis: null, startedAt: null };
   const forState = policies.filter(p => p.stateId === item.stateId);
   const policy =
     forState.find(p => p.priority === item.priority) ??
     forState.find(p => !p.priority);
-  if (!policy) return { slaDueAt: null, slaAtRiskAt: null, policyId: null };
+  if (!policy) return { ...none, policyId: null };
   let start: Date;
   let due: Date | null;
+  let basis: SlaBasis;
   if (policy.source === "due_date") {
     start = item.stateEnteredAt;
-    due = item.dueDate ? endOfDayInTz(item.dueDate, timeZone) : null;
+    if (item.dueDate) {
+      due = endOfDayInTz(item.dueDate, timeZone);
+      basis = "due_date";
+    } else if (opts.defaultResponseHours && opts.defaultResponseHours > 0) {
+      due = new Date(start.getTime() + opts.defaultResponseHours * 3_600_000);
+      basis = "default";
+    } else {
+      due = null;
+      basis = "due_date";
+    }
   } else if (policy.source === "project_notice") {
-    start = item.createdAt;
+    // The contract's notice window runs from the event, not from when someone got round to entering it.
+    const event =
+      opts.eventDay && /^\d{4}-\d{2}-\d{2}$/.test(opts.eventDay)
+        ? startOfDayInTz(opts.eventDay, timeZone)
+        : null;
+    if (event && event < item.createdAt) {
+      start = event;
+      basis = "event";
+    } else {
+      start = item.createdAt;
+      basis = "created";
+    }
     due = new Date(start.getTime() + noticeHours * 3_600_000);
   } else {
     start = item.stateEnteredAt;
     due = new Date(start.getTime() + policy.hours * 3_600_000);
+    basis = "state";
   }
-  if (!due) return { slaDueAt: null, slaAtRiskAt: null, policyId: policy.id };
+  if (!due) return { ...none, policyId: policy.id };
   const span = Math.max(0, due.getTime() - start.getTime());
   const atRisk = new Date(
     start.getTime() + (span * (policy.atRiskPct ?? 75)) / 100
   );
-  return { slaDueAt: due, slaAtRiskAt: atRisk, policyId: policy.id };
+  return {
+    slaDueAt: due,
+    slaAtRiskAt: atRisk,
+    policyId: policy.id,
+    basis,
+    startedAt: start,
+  };
+}
+
+/** The event day and default response time an item's clock uses, from its log type's settings. */
+export function clockInputs(
+  app: Pick<WfApp, "config">,
+  values: Record<string, unknown>
+) {
+  const cfg = app.config ?? {};
+  const raw = values[cfg.eventDateField || "event_date"];
+  const days = cfg.defaultResponseDays ?? DEFAULT_RESPONSE_DAYS;
+  return {
+    eventDay: typeof raw === "string" ? raw : null,
+    defaultResponseHours: days > 0 ? days * 24 : 0,
+  };
 }
 
 export function slaStatusAt(
@@ -131,7 +204,7 @@ export function slaStatusAt(
   return "ok";
 }
 
-async function orgTz() {
+export async function orgTimeZone() {
   const org = await getSetting<{ timezone?: string }>("org", {});
   return org.timezone || "America/Phoenix";
 }
@@ -159,13 +232,23 @@ export async function refreshItem(itemId: number) {
   const app = await getApp(item.appId);
   const { states, policies } = await getAppStructure(app.id);
   const state = states.find(s => s.id === item.stateId);
-  const tz = await orgTz();
-  const sla =
-    state?.category === "end"
-      ? { slaDueAt: null, slaAtRiskAt: null }
-      : computeSla(item, policies, await noticeHoursFor(item.projectId), tz);
+  const tz = await orgTimeZone();
   const values =
     (await getValues(`app:${app.key}`, [item.id])).get(item.id) ?? {};
+  const computed =
+    state?.category === "end"
+      ? null
+      : computeSla(
+          item,
+          policies,
+          await noticeHoursFor(item.projectId),
+          tz,
+          clockInputs(app, values)
+        );
+  const sla = {
+    slaDueAt: computed?.slaDueAt ?? null,
+    slaAtRiskAt: computed?.slaAtRiskAt ?? null,
+  };
   const cfg = app.config ?? {};
   const num = (k?: string) =>
     k && typeof values[k] === "number" ? (values[k] as number) : 0;
@@ -474,10 +557,47 @@ export async function transitionItem(
 }
 
 /**
+ * Raised when the way clocks are worked out changes. Version 2: notice clocks start at the event date, and
+ * due-date clocks fall back to the log type's default response time when an item has no due date.
+ */
+export const SLA_RULES_VERSION = 2;
+
+/**
+ * Stored clocks only change when an item is saved, so after a rule change each open item is worked out once
+ * again. Runs inside the scheduled sweep (one process per company at a time) and remembers it has run.
+ */
+export async function recomputeAfterRuleChange() {
+  const done = await getSetting<number>("sla_rules_version", 1);
+  if (done >= SLA_RULES_VERSION) return 0;
+  const d = await db();
+  const open = await d
+    .select({ id: wfItems.id })
+    .from(wfItems)
+    .innerJoin(wfStates, eq(wfStates.id, wfItems.stateId))
+    .where(sql`${wfStates.category} <> 'end'`);
+  let done_ = 0;
+  for (const r of open) {
+    // One bad item must not hold up every other clock (or the sweep that follows).
+    try {
+      await refreshItem(r.id);
+      done_++;
+    } catch (e) {
+      console.warn(
+        `[sla] could not recompute log item ${r.id}:`,
+        e instanceof Error ? e.message : e
+      );
+    }
+  }
+  await setSetting("sla_rules_version", SLA_RULES_VERSION);
+  return done_;
+}
+
+/**
  * SLA sweeper: refreshes at-risk / delayed status for open items and applies
  * auto-transition policies. Runs on an interval from the server process.
  */
 export async function sweepSla() {
+  await recomputeAfterRuleChange();
   const d = await db();
   const open = await d
     .select({ item: wfItems, category: wfStates.category })

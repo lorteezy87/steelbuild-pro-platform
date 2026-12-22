@@ -29,7 +29,7 @@ export default function WorkflowPolicies({ data }: { data: AppStructure }) {
   return (
     <ReferenceEditor
       title="Timeout policy"
-      description="Fixed days are elapsed calendar days in a state (24 hours/day), not work days. Notice hours run from creation; due-date policies end at the due date in the org timezone. At Risk starts at the selected percentage; timeout marks Delayed or moves the item. Sweeper runs every five minutes."
+      description="Fixed days are elapsed calendar days in a state (24 hours/day), not work days. Notice hours run from the day the event happened when the item records it (the log type's event date field), otherwise from creation. Due-date policies end at the due date in the org timezone; an item with no due date gets the log type's default response days. At Risk starts at the selected percentage; timeout marks Delayed or moves the item. Sweeper runs every five minutes."
       rows={rows}
       columns={[
         { label: "State / priority", cell: r => r.name },

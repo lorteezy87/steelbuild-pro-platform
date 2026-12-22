@@ -23,6 +23,14 @@ import { expiringCerts, keepsCerts } from "./safety";
 /** Logs a foreman raises and works from the field, in the order they show on Today. */
 export const FIELD_LOGS = ["rfi", "safety", "punch", "delivery_issue"] as const;
 
+/** Past its due date, or past its deadline clock (a notice window, say) when it has no due date. */
+export function isOverdue(
+  i: { dueDate: string | null; slaStatus: string },
+  today: string
+) {
+  return i.slaStatus === "delayed" || (!!i.dueDate && i.dueDate < today);
+}
+
 /**
  * Today on the foreman's jobs: the daily report to do, loads coming in, sequences being set, and open
  * field items. Only active jobs the person is on, so a foreman never lands on the office portfolio.
@@ -129,6 +137,7 @@ export const fieldRouter = router({
               title: wfItems.title,
               assigneeId: wfItems.assigneeId,
               dueDate: wfItems.dueDate,
+              slaStatus: wfItems.slaStatus,
               stateName: wfStates.name,
             })
             .from(wfItems)
@@ -220,8 +229,7 @@ export const fieldRouter = router({
                 key: a.key,
                 name: a.name,
                 open: mine.length,
-                overdue: mine.filter(i => i.dueDate && i.dueDate < today)
-                  .length,
+                overdue: mine.filter(i => isOverdue(i, today)).length,
               };
             })
             .sort(
@@ -241,7 +249,7 @@ export const fieldRouter = router({
                 title: i.title,
                 state: i.stateName,
                 dueDate: i.dueDate,
-                overdue: !!i.dueDate && i.dueDate < today,
+                overdue: isOverdue(i, today),
               };
             }),
         };
