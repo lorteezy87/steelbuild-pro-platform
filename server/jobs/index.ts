@@ -1,5 +1,6 @@
 import { sweepCalendars } from "../services/calendar/sync";
 import { sweepProcore } from "../services/procore/sync";
+import { purgeAssistantJobs } from "../services/assistant/chatJobs";
 import { memoryMaintenance } from "../services/assistant/memory";
 import { configuredTenants, runWithTenant, sharedHosting } from "../tenancy";
 import { tenantStateKey } from "../tenantState";
@@ -68,6 +69,7 @@ async function tickTenant() {
         ["project agents", runAgents, "upkeep"],
         ["Procore refresh", sweepProcore, "integrations"],
         ["calendar refresh", sweepCalendars, "integrations"],
+        ["assistant answers", purgeAssistantJobs, "upkeep"],
       ] as const) {
         signal.throwIfAborted();
         if (!sweepAllowed(needs)) continue;

@@ -10,17 +10,18 @@ node dist/control.js secrets
 
 prints where each item comes from (never a value) and whether it is ready for a second process.
 
-| Item                            | One process                      | More than one                                                 |
-| ------------------------------- | -------------------------------- | ------------------------------------------------------------- |
-| Key that opens company settings | File on the disk volume          | `CONTROL_SECRET_KEY`                                          |
-| Each company's session secret   | Control database, sealed         | Same; nothing to do                                           |
-| Signup attempt limits           | Control database                 | Same; nothing to do                                           |
-| Sign-in in progress             | A cookie in the person's browser | Same; nothing to do                                           |
-| Uploaded files                  | Disk volume                      | Bucket (`FILES_S3_*`, see [FILE_STORAGE.md](FILE_STORAGE.md)) |
-| Company registry                | Control database                 | Same; each process rereads it every 30 seconds                |
-| Schema changes at start-up      | Applied by the one process       | One process at a time (`boot` lock in the control database)   |
-| Scheduled backups               | Built on the disk volume         | One process uploads (`backup` lock); built in a temp folder   |
-| Disk copies of uploaded files   | Read when the bucket has no copy | Not used (`DISKLESS=true`)                                    |
+| Item                            | One process                         | More than one                                                 |
+| ------------------------------- | ----------------------------------- | ------------------------------------------------------------- |
+| Key that opens company settings | File on the disk volume             | `CONTROL_SECRET_KEY`                                          |
+| Each company's session secret   | Control database, sealed            | Same; nothing to do                                           |
+| Signup attempt limits           | Control database                    | Same; nothing to do                                           |
+| Sign-in in progress             | A cookie in the person's browser    | Same; nothing to do                                           |
+| Uploaded files                  | Disk volume                         | Bucket (`FILES_S3_*`, see [FILE_STORAGE.md](FILE_STORAGE.md)) |
+| Company registry                | Control database                    | Same; each process rereads it every 30 seconds                |
+| Schema changes at start-up      | Applied by the one process          | One process at a time (`boot` lock in the control database)   |
+| Scheduled backups               | Built on the disk volume            | One process uploads (`backup` lock); built in a temp folder   |
+| Disk copies of uploaded files   | Read when the bucket has no copy    | Not used (`DISKLESS=true`)                                    |
+| Assistant answers in progress   | Company database (`assistant_jobs`) | Same; nothing to do                                           |
 
 ## Moving the key into configuration
 

@@ -7,6 +7,9 @@ const m = vi.hoisted(() => ({
   webhook: vi.fn(),
   controller: undefined as AbortController | undefined,
 }));
+vi.mock("../services/assistant/chatJobs", () => ({
+  purgeAssistantJobs: vi.fn(async () => {}),
+}));
 vi.mock("../services/assistant/memory", () => ({
   memoryMaintenance: async () => ({ removed: 0, notified: 0 }),
 }));

@@ -103,6 +103,7 @@ export const RELATIONS: Relation[] = [
     "agent_job_mutes.mutedBy",
     "agent_events.userId",
     "api_tokens.userId",
+    "assistant_jobs.userId",
     "assistant_memories.ownerUserId",
     "assistant_usage.userId",
     "comments.userId",
