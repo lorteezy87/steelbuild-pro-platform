@@ -536,7 +536,7 @@ function StampPicker({
           aria-pressed={stamp.id === s.id}
           onClick={() => onPick(s)}
           className={cn(
-            "rounded-[4px] border-2 bg-[var(--ks-drawing-paper)] px-2 py-1.5 text-xs font-bold leading-tight",
+            "rounded-[4px] border-2 bg-[var(--ks-drawing-paper)] px-2 py-1.5 text-xs font-semibold leading-tight",
             stamp.id === s.id
               ? "outline-2 outline-offset-1 outline-[var(--ks-accent)]"
               : "opacity-85 hover:opacity-100"

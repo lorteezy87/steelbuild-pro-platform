@@ -186,7 +186,7 @@ export function ViewerTopBar({
           disabled={!hasText}
           value={q}
           onChange={e => setQ(e.target.value)}
-          className="h-[30px] w-[150px] rounded-[3px] border border-[var(--ks-graphite-3)] bg-[var(--ks-paper)] px-2 text-[12px] text-[var(--ks-ink)] outline-none disabled:opacity-60"
+          className="h-[30px] w-[150px] rounded-[3px] border border-[var(--ks-graphite-3)] bg-[var(--ks-paper)] px-2 text-[12px] text-[var(--ks-ink)] outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ks-sidebar-link)] disabled:opacity-60"
         />
         {hits.length > 0 && (
           <span className="num text-xs text-[var(--ks-sidebar-muted)]">
@@ -303,7 +303,7 @@ export function ViewerBanner({
           <button
             type="button"
             onClick={() => void openOther(cur.sheetId, current.number)}
-            className="font-bold underline"
+            className="font-semibold underline"
           >
             Open Rev {current.number}
           </button>

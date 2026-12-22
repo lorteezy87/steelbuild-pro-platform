@@ -530,6 +530,13 @@ try {
   await page
     .locator('[data-slot="dialog-overlay"]')
     .waitFor({ state: "detached" });
+  // The closing box blocks the page until it has gone completely; a line drawn before that is lost.
+  await page
+    .getByRole("dialog", { name: "Page scale" })
+    .waitFor({ state: "detached" });
+  await page.waitForFunction(
+    () => document.body.style.pointerEvents !== "none"
+  );
   await pullPage(200, 560, 400, 560);
   await viewer.getByLabel("Real length of the line you drew").fill("20'");
   await viewer.getByRole("button", { name: "Set scale", exact: true }).click();
