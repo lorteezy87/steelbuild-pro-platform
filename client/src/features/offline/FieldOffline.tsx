@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Panel } from "@/components/ks/Layout";
+import { PhotoFields } from "@/features/photos/PhotoFields";
 import { enrollVault, unlockVault, photoFromFile } from "./store";
 
 import { ConflictReview } from "./ConflictReview";
@@ -736,6 +737,33 @@ export default function FieldOffline() {
                     <figcaption>
                       {p.fileName} · {p.documentId ? "uploaded" : "local photo"}
                     </figcaption>
+                    <PhotoFields
+                      className="my-2 sm:grid-cols-1 [&>*]:sm:col-span-1"
+                      value={{
+                        location: p.details?.location ?? "",
+                        ref: p.details?.ref ?? "",
+                        note: p.details?.note ?? "",
+                      }}
+                      suggestions={[
+                        ...new Set(
+                          current.photos.flatMap(x =>
+                            x.details?.location ? [x.details.location] : []
+                          )
+                        ),
+                      ]}
+                      disabled={!fo.mutable || !!p.documentId}
+                      onChange={patch => {
+                        fo.setCurrent({
+                          ...current,
+                          photos: current.photos.map((x, n) =>
+                            n === i
+                              ? { ...x, details: { ...x.details, ...patch } }
+                              : x
+                          ),
+                        });
+                        fo.setDirty(true);
+                      }}
+                    />
                     {fo.mutable && !p.documentId && (
                       <Button
                         variant="outline"

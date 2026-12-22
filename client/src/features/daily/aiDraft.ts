@@ -1,4 +1,7 @@
 import type { RouterOutputs } from "@/lib/ref";
+import { photoForLog, sha256Hex, toBase64 } from "@/features/logs/photoFile";
+import type { CameraDetails } from "@/features/photos/exif";
+import type { PhotoWords } from "@/features/photos/PhotoFields";
 import type { CrewLine, EquipmentLine, ProgressLine } from "./ReportLines";
 
 export type DailyDraft = Extract<
@@ -92,54 +95,44 @@ export function mergeDraft(form: DraftForm, draft: DailyDraft) {
   };
 }
 
-/** A photo picked in Draft from notes: the original to attach to the report, and the small copy sent to the AI. */
-export type DraftPhoto = {
+/** Photos one Save can attach. More can be added to the saved report, which has no limit. */
+export const MAX_REPORT_PHOTOS = 50;
+/** The assistant reads the first few; the server refuses more (MAX_DRAFT_PHOTOS in dailyDraft.ts). */
+export const PHOTOS_READ_BY_AI = 6;
+
+/** A photo picked in Draft from notes. Only the file is held; copies are made when they are sent. */
+export type DraftPhoto = PhotoWords & {
   name: string;
   file: File;
   /** Fixed when the photo is picked, so a retried save attaches it once. */
   operationId: string;
-  mimeType: "image/jpeg";
-  base64: string;
+  camera: CameraDetails;
 };
 
 const ATTACH_TYPES = ["image/jpeg", "image/png", "image/webp"];
-const MAX_ATTACH_BYTES = 8 * 1024 * 1024;
+/** A file this small is attached untouched; a larger one is shrunk so a full day of photos sends from a phone. */
+const KEEP_ORIGINAL_BYTES = 1.5 * 1024 * 1024;
 
-async function sha256Hex(bytes: Uint8Array) {
-  const hash = await crypto.subtle.digest("SHA-256", bytes as BufferSource);
-  return Array.from(new Uint8Array(hash), b =>
-    b.toString(16).padStart(2, "0")
-  ).join("");
-}
-const toBase64 = (bytes: Uint8Array) => {
-  let s = "";
-  for (let i = 0; i < bytes.length; i += 0x8000)
-    s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(s);
-};
-
-/**
- * What to attach to the report for one photo: the original when the report can store it (JPEG, PNG or WebP up
- * to 8 MB), otherwise the small JPEG (an iPhone HEIC, a very large file).
- */
-export async function photoForReport(photo: DraftPhoto) {
-  const original =
-    ATTACH_TYPES.includes(photo.file.type) &&
-    photo.file.size <= MAX_ATTACH_BYTES;
-  const bytes = original
-    ? new Uint8Array(await photo.file.arrayBuffer())
-    : Uint8Array.from(atob(photo.base64), c => c.charCodeAt(0));
-  const name = original
-    ? photo.file.name
-    : photo.file.name.replace(/\.[^.]*$/, "") + ".jpg";
+/** What to attach to the report for one photo, with its details. */
+export async function photoForReport(photo: DraftPhoto, location: string) {
+  const { file } = photo;
+  const details = {
+    ...photo.camera,
+    location: photo.location.trim() || location.trim(),
+    ref: photo.ref,
+    note: photo.note,
+  };
+  if (!ATTACH_TYPES.includes(file.type) || file.size > KEEP_ORIGINAL_BYTES)
+    return { details, file: await photoForLog(file) };
+  const bytes = new Uint8Array(await file.arrayBuffer());
   return {
-    fileName: name.slice(0, 255) || "photo.jpg",
-    mimeType: (original ? photo.file.type : "image/jpeg") as
-      | "image/jpeg"
-      | "image/png"
-      | "image/webp",
-    base64: toBase64(bytes),
-    sha256: await sha256Hex(bytes),
+    details,
+    file: {
+      fileName: file.name.slice(0, 255) || "photo.jpg",
+      mimeType: file.type as "image/jpeg" | "image/png" | "image/webp",
+      base64: toBase64(bytes),
+      sha256: await sha256Hex(bytes),
+    },
   };
 }
 

@@ -206,6 +206,14 @@ export const documents = mysqlTable(
     currentRevision: varchar("currentRevision", { length: 16 }),
     /** The folder it is filed in; null is the top level of the job's documents. */
     folderId: int("folderId"),
+    /** Site photos: where it was taken, the piece, sheet or detail it is of, and what it shows. */
+    photoLocation: varchar("photoLocation", { length: 160 }),
+    photoRef: varchar("photoRef", { length: 160 }),
+    photoNote: varchar("photoNote", { length: 500 }),
+    /** From the camera, when the photo carries them. */
+    takenAt: timestamp("takenAt"),
+    latitude: double("latitude"),
+    longitude: double("longitude"),
     isDeleted: boolean("isDeleted").default(false).notNull(),
     createdBy: int("createdBy"),
     createdAt: createdAt(),

@@ -30,7 +30,7 @@ export const logPhotoFile = z.object({
     .transform(v => v.toLowerCase()),
 });
 
-function servedUrl(fileKey: string, url: string) {
+export function servedUrl(fileKey: string, url: string) {
   if (!sharedHosting()) return url;
   try {
     privateStoragePath(fileKey);

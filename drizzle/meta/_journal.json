@@ -372,6 +372,13 @@
       "when": 1797964589889,
       "tag": "0052_assistant_jobs",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "5",
+      "when": 1797965180821,
+      "tag": "0053_job_photos",
+      "breakpoints": true
     }
   ]
 }

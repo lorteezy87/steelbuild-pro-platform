@@ -213,6 +213,7 @@ await run.check(async ({ page, api, q, ok, origin }) => {
       "safety",
       "safety/new-jha",
       "financials",
+      "photos",
       "documents",
       "baselines",
       "team",

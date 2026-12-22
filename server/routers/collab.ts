@@ -5,6 +5,7 @@ import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { DOCUMENT_CATEGORIES } from "@shared/domain";
+import { photoDetails } from "@shared/photoDetails";
 import {
   activities,
   comments,
@@ -35,6 +36,7 @@ import {
   notifyFollowers,
   resolveMentions,
 } from "../services/events";
+import { photoColumns } from "../services/jobPhotos";
 import { getApp } from "../services/wf";
 import { storagePut } from "../storage";
 import { bad, zId, zText } from "./_util";
@@ -453,6 +455,8 @@ export const collabRouter = router({
         entityId: zId.optional(),
         /** New documents only: the folder to file it in. A revision stays where its document is. */
         folderId: zId.nullable().optional(),
+        /** New photos only: where it was taken and what it is of. */
+        photo: photoDetails.optional(),
         file: z.object({
           fileName: zText(255).min(1),
           mimeType: zText(128),
@@ -503,6 +507,7 @@ export const collabRouter = router({
             folderId: input.folderId ?? null,
             currentRevision: input.revision,
             createdBy: ctx.user.id,
+            ...photoColumns(input.photo),
           })
           .$returningId();
       }

@@ -23,7 +23,8 @@ export type FieldApi = {
     operationId: string;
     projectId: number;
     reportId: number;
-    file: Omit<Photo, "operationId" | "documentId">;
+    details?: Photo["details"];
+    file: Omit<Photo, "operationId" | "documentId" | "details">;
   }): Promise<{ id: number }>;
   get(id: number): Promise<unknown>;
   capture(input: CapturePayload): Promise<unknown>;
@@ -68,11 +69,12 @@ export async function syncDraft(v: Vault, id: string, api: FieldApi) {
       const photo = draft.photos[i];
       if (photo.documentId) continue;
       await verifyAccount(v, api);
-      const { operationId, documentId: _, ...file } = photo;
+      const { operationId, documentId: _, details, ...file } = photo;
       const result = await api.photo({
         operationId,
         projectId: draft.payload.projectId,
         reportId: draft.savedReceipt!.id,
+        details,
         file,
       });
       const photos = draft.photos.map((p, n) =>
