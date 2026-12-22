@@ -51,7 +51,7 @@ const url = process.env.POSTING_TEST_MYSQL;
         d2 = drizzle(p);
       }
     }
-  }, 60000);
+  });
   afterAll(async () => {
     await pool?.end();
     await other?.end();

@@ -59,7 +59,7 @@ const enabled =
             .filter(s => s.trim()))
             await pools[i].query(statement);
       }
-    }, 60000);
+    });
     afterAll(async () => {
       await closeTenantDatabases();
       for (const pool of pools) await pool.end();
@@ -256,8 +256,10 @@ const enabled =
       await pools[0].query(
         "INSERT INTO wf_sla_policies(appId,stateId,action,toStateId) VALUES(1,1,'transition',2)"
       );
+      // Entered its state in 2020, so its clock is still long past due when the first sweep after a rule
+      // change (recomputeAfterRuleChange) works it out again from the policy.
       await pools[0].query(
-        "INSERT INTO wf_items(id,appId,projectId,number,title,stateId,assigneeId,slaDueAt) VALUES(1,1,1,1,'Synthetic SLA',1,1,'2020-01-01')"
+        "INSERT INTO wf_items(id,appId,projectId,number,title,stateId,assigneeId,stateEnteredAt,slaDueAt) VALUES(1,1,1,1,'Synthetic SLA',1,1,'2020-01-01','2020-01-03')"
       );
     }
     it("overlapping SLA sweepers commit one transition, audit and notification", async () => {

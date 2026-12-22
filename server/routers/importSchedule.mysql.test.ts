@@ -77,7 +77,7 @@ const url = process.env.POSTING_TEST_MYSQL;
         .filter(s => s.trim()))
         await pool.query(statement);
     }
-  }, 60_000);
+  });
   afterAll(async () => {
     await pool?.end();
     if (admin) {
