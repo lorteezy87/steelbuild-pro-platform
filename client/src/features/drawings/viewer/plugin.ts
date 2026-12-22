@@ -50,7 +50,7 @@ export type ViewerPlugin = {
   panel: (v: ViewerCtx) => ReactNode;
   /** SVG drawn over the page; the viewer wraps it in <g> whose user units are page units */
   overlay?: (v: ViewerCtx) => ReactNode;
-  /** a two-point drawing tool the viewer offers in its toolbar while this tab is open */
+  /** a two-point drawing tool, offered at the top of this tab */
   tool?: {
     label: string;
     may: (v: ViewerCtx) => boolean;

@@ -98,6 +98,13 @@ jobs:
         env:
           POSTING_TEST_MYSQL: mysql://root@127.0.0.1:33079
           E2E_BROWSER_CHANNEL: chrome
+      # Real browser: open a sheet, draw every kind of markup, undo, status, table, scale, stamp, PDF;
+      # then the same tools at phone size with 44px targets.
+      - name: Drawing viewer and markup end to end (browser)
+        run: node scripts/e2e-viewer.mjs e2e-evidence
+        env:
+          POSTING_TEST_MYSQL: mysql://root@127.0.0.1:33079
+          E2E_BROWSER_CHANNEL: chrome
       # Real browser: a chat answer arrives by polling, and foreman notes become a filled daily report draft.
       - name: Assistant chat and daily report draft end to end (browser)
         run: node scripts/e2e-daily-draft.mjs e2e-evidence

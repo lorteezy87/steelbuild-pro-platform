@@ -38,12 +38,39 @@ This is an **erection-only document-control register**. Fabrication and detailin
 ## Viewer
 
 Open from a sheet's preview or a revision row ("Open"), or from the Model tab. A full-screen pdf.js viewer: sharp at
-any zoom, callout links between sheets (only to sheets in the register; back/forward), markups (note, cloud,
-rectangle, arrow, pen, text, highlight, length, area, count — stored per revision in `drawing_marks`), scales from the
-printed scale or a known length (`drawing_scales`), search on the sheet and across the job, revision overlay (older
-only / this only / both), and "PDF with markups". Falls back to the page image when a revision has no PDF. Drawing
-files are streamed from this app (`server/drawingFiles.ts`, `/api/drawings/rev/:id/pdf|preview`) after an access
-check, so the viewer never depends on the storage host's CORS.
+any zoom, callout links between sheets (only to sheets in the register; back/forward), markups and measurements
+(stored per revision in `drawing_marks`), scales (`drawing_scales`), search on the sheet and across the job, revision
+overlay (older only / this only / both), and "PDF with markups". Falls back to the page image when a revision has no
+PDF. Drawing files are streamed from this app (`server/drawingFiles.ts`, `/api/drawings/rev/:id/pdf|preview`) after an
+access check, so the viewer never depends on the storage host's CORS.
+
+**Layout.** Tools down the left, sheets / links / markups beside them, properties on the right; scale, snap, the markup
+table, sheet and page, and zoom along the bottom. Ctrl+K finds any tool, action or sheet.
+
+**Marking up.** A shape saves as it is drawn; its look and note are changed afterwards in Properties. Text, callouts and
+cloud notes are typed on the sheet (Esc or a click elsewhere finishes; Enter is a new line). Each tool remembers its
+color, line, fill, text size and opacity in this browser. After one shape the pointer is back; "Keep the tool on after
+drawing" changes that. Lines snap to the drawing's own lines and to other markups; Ctrl skips snapping, Shift holds
+45 degrees or a square.
+
+| Keys                                   | What they do                                                                                          |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| V, Shift+V, Z                          | Select, pan, zoom. Space and drag pans from any tool                                                  |
+| Tool letters                           | Shown on each tool and in Ctrl+K (`viewer/tools.ts`)                                                  |
+| Drag a box, Shift or Ctrl+click        | Select several                                                                                        |
+| Ctrl+Z, Ctrl+Y                         | Undo, redo: drawing, moving, notes, looks, status and deleting, kept per page until the viewer closes |
+| Ctrl+C, X, V, D, A; Delete; arrow keys | Copy, cut, paste, duplicate, select all; delete; nudge (Shift: further)                               |
+| Enter, Backspace, Esc                  | Finish a shape or edit its text; take back a point; drop it                                           |
+
+**Review status.** Each markup is Open, Accepted, Rejected or Completed. Anyone who can mark up may set it (who and when
+are kept); anything else about a markup is changed only by its author or an editor. The markup table filters, sorts and
+exports CSV. **Stamps** carry the reviewer's name and the date and are markups only: a stamp never changes a revision's
+state or its recorded review.
+
+**Saving.** Changes show at once and are sent in order through `drawings.applyMarks` (up to 200 new and 500 changed at a
+time, 2,000 markups a sheet). A deleted markup is kept for 30 days so undo brings back the same record
+(`shared/marks.ts`, `server/services/drawingMarks.ts`; migration `drizzle/0034_markup_style_status.sql`). If a change is
+refused, the sheet shows what the server has and offers "Try again".
 
 ## Model (framing → 3D)
 

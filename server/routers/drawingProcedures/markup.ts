@@ -6,14 +6,49 @@
  * Privileges: viewing needs project.view; sheets, revisions and holds need document.upload; drawing sets and
  * recording set issues need project.edit (editors), as does renumbering or deleting a sheet a set issue sent.
  */
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
+import { MARK_KINDS, MARK_STATUSES, zMarkStyle } from "@shared/marks";
 import { drawingMarks, drawingScales } from "../../../drizzle/schema";
 import { protectedProcedure } from "../../_core/trpc";
 import { db } from "../../db";
 import { hasPriv, requireJobModule } from "../../security/guard";
+import {
+  applyMarkChanges,
+  markSummary,
+  type MarkChange,
+} from "../../services/drawingMarks";
 import { bad, notFound, zId, zText } from "../_util";
-import { MARK_KINDS, sheetOr404, lockProject, lockSheet, log } from "./shared";
+import { sheetOr404, lockProject, lockSheet, log, type Ctx } from "./shared";
+
+const zMarkPoints = z
+  .array(
+    z.tuple([z.number().min(-0.05).max(1.05), z.number().min(-0.05).max(1.05)])
+  )
+  .min(1)
+  .max(4000);
+const zMarkColor = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+const zMarkNote = zText(500).nullable().optional();
+
+/** Checks access, locks the job and sheet, applies the markup changes together and records one activity. */
+async function changeMarks(ctx: Ctx, sheetId: number, change: MarkChange) {
+  const x = await sheetOr404(sheetId);
+  await requireJobModule(ctx, x.projectId, "document.upload");
+  const mayEditOthers = await hasPriv(ctx, "project.edit", x.projectId);
+  const d = await db();
+  const result = await d.transaction(async tx => {
+    await lockProject(tx, x.projectId);
+    const { x: sheet, revs } = await lockSheet(tx, x.id, x.projectId);
+    return applyMarkChanges(
+      tx,
+      { sheet, revs, userId: ctx.user.id, mayEditOthers },
+      change
+    );
+  });
+  const summary = markSummary(result, x.sheetNumber);
+  if (summary) await log(ctx, x, "drawingSheet", "markup", summary);
+  return result;
+}
 
 /** markup: spread into drawingsRouter; procedure names are part of the API. */
 export const markupProcedures = {
@@ -29,7 +64,9 @@ export const markupProcedures = {
         d
           .select()
           .from(drawingMarks)
-          .where(eq(drawingMarks.sheetId, x.id))
+          .where(
+            and(eq(drawingMarks.sheetId, x.id), isNull(drawingMarks.deletedAt))
+          )
           .orderBy(asc(drawingMarks.id)),
         d.select().from(drawingScales).where(eq(drawingScales.sheetId, x.id)),
       ]);
@@ -42,7 +79,50 @@ export const markupProcedures = {
       };
     }),
 
-  /** Add or change a markup. Anyone who uploads drawings adds markups; only its author or an editor changes one. */
+  /**
+   * Add, change, remove and bring back markups on one sheet, all or nothing. Anyone who uploads drawings adds markups
+   * and sets their review status; only a markup's author or an editor changes or removes it.
+   */
+  applyMarks: protectedProcedure
+    .input(
+      z.object({
+        sheetId: zId,
+        add: z
+          .array(
+            z.object({
+              rev: z.number().int().min(0).max(999),
+              page: z.number().int().min(1).max(500),
+              kind: z.enum(MARK_KINDS),
+              points: zMarkPoints,
+              color: zMarkColor,
+              note: zMarkNote,
+              style: zMarkStyle.nullable().optional(),
+            })
+          )
+          .max(200)
+          .default([]),
+        update: z
+          .array(
+            z.object({
+              id: zId,
+              points: zMarkPoints.optional(),
+              color: zMarkColor.optional(),
+              note: zMarkNote,
+              style: zMarkStyle.nullable().optional(),
+              status: z.enum(MARK_STATUSES).optional(),
+            })
+          )
+          .max(500)
+          .default([]),
+        remove: z.array(zId).max(500).default([]),
+        restore: z.array(zId).max(500).default([]),
+      })
+    )
+    .mutation(({ ctx, input: { sheetId, ...change } }) =>
+      changeMarks(ctx, sheetId, change)
+    ),
+
+  /** Add or change one markup. */
   saveMark: protectedProcedure
     .input(
       z.object({
@@ -51,114 +131,30 @@ export const markupProcedures = {
         rev: z.number().int().min(0).max(999),
         page: z.number().int().min(1).max(500).default(1),
         kind: z.enum(MARK_KINDS),
-        points: z
-          .array(
-            z.tuple([
-              z.number().min(-0.05).max(1.05),
-              z.number().min(-0.05).max(1.05),
-            ])
-          )
-          .min(1)
-          .max(4000),
-        color: z
-          .string()
-          .regex(/^#[0-9a-fA-F]{6}$/)
-          .default("#E8590C"),
-        note: zText(500).nullable().optional(),
+        points: zMarkPoints,
+        color: zMarkColor.default("#E8590C"),
+        note: zMarkNote,
       })
     )
-    .mutation(async ({ ctx, input }) => {
-      const x = await sheetOr404(input.sheetId);
-      await requireJobModule(ctx, x.projectId, "document.upload");
-      const d = await db();
-      const two = ["arrow", "length", "rect", "cloud", "highlight"].includes(
-        input.kind
+    .mutation(async ({ ctx, input: { id, sheetId, ...m } }) => {
+      const res = await changeMarks(
+        ctx,
+        sheetId,
+        id
+          ? {
+              update: [
+                {
+                  id,
+                  points: m.points,
+                  color: m.color,
+                  note: m.note ?? null,
+                },
+              ],
+            }
+          : { add: [m] }
       );
-      if (two && input.points.length < 2) bad("This markup needs two points");
-      if (input.kind === "area" && input.points.length < 3)
-        bad("An area needs at least three points");
-      const pts = input.points.map(
-        ([a, b]) =>
-          [Math.round(a * 1e5) / 1e5, Math.round(b * 1e5) / 1e5] as [
-            number,
-            number,
-          ]
-      );
-      const values = {
-        rev: input.rev,
-        page: input.page,
-        kind: input.kind,
-        points: pts,
-        color: input.color,
-        note: input.note?.trim() || null,
-      };
-      const result = await d.transaction(async tx => {
-        await lockProject(tx, x.projectId);
-        const { x: current, revs } = await lockSheet(tx, x.id, x.projectId);
-        if (!revs.some(r => r.number === input.rev))
-          bad(`${current.sheetNumber} has no Rev ${input.rev}`);
-        if (input.id) {
-          const [m] = await tx
-            .select()
-            .from(drawingMarks)
-            .where(eq(drawingMarks.id, input.id))
-            .limit(1)
-            .for("update");
-          if (!m || m.sheetId !== current.id) notFound("Markup");
-          if (
-            m.createdBy !== ctx.user.id &&
-            !(await hasPriv(ctx, "project.edit", current.projectId))
-          )
-            bad("Only its author or an editor can change this markup");
-          await tx
-            .update(drawingMarks)
-            .set(values)
-            .where(eq(drawingMarks.id, m.id));
-          return {
-            id: m.id,
-            label: m.label,
-            summary: `changed a ${m.kind} markup on ${current.sheetNumber} Rev ${m.rev}${m.label ? ` (${m.label})` : ""}`,
-          };
-        }
-        const existing = await tx
-          .select({ label: drawingMarks.label })
-          .from(drawingMarks)
-          .where(eq(drawingMarks.sheetId, current.id))
-          .for("update");
-        if (existing.length >= 2000)
-          bad("This sheet has 2,000 markups — remove some before adding more");
-        const numbered =
-          input.kind === "note" ||
-          input.kind === "text" ||
-          input.kind === "cloud";
-        const label = numbered
-          ? "N" +
-            (Math.max(
-              0,
-              ...existing.map(e =>
-                /^N(\d+)$/.test(e.label ?? "") ? Number(e.label!.slice(1)) : 0
-              )
-            ) +
-              1)
-          : null;
-        const [{ id }] = await tx
-          .insert(drawingMarks)
-          .values({
-            ...values,
-            projectId: current.projectId,
-            sheetId: current.id,
-            label,
-            createdBy: ctx.user.id,
-          })
-          .$returningId();
-        return {
-          id,
-          label,
-          summary: `added a ${input.kind} markup${label ? ` ${label}` : ""} on ${current.sheetNumber} Rev ${input.rev}${values.note ? `: ${values.note.slice(0, 120)}` : ""}`,
-        };
-      });
-      await log(ctx, x, "drawingSheet", "markup", result.summary);
-      return { id: result.id, label: result.label };
+      const at = id ? res.updated[0] : res.added[0];
+      return { id: at.id, label: at.label };
     }),
 
   removeMark: protectedProcedure
@@ -170,22 +166,8 @@ export const markupProcedures = {
         .from(drawingMarks)
         .where(eq(drawingMarks.id, input.id))
         .limit(1);
-      if (!m) notFound("Markup");
-      const x = await sheetOr404(m.sheetId);
-      await requireJobModule(ctx, x.projectId, "document.upload");
-      if (
-        m.createdBy !== ctx.user.id &&
-        !(await hasPriv(ctx, "project.edit", x.projectId))
-      )
-        bad("Only its author or an editor can remove this markup");
-      await d.delete(drawingMarks).where(eq(drawingMarks.id, m.id));
-      await log(
-        ctx,
-        x,
-        "drawingSheet",
-        "markup",
-        `removed a ${m.kind} markup${m.label ? ` ${m.label}` : ""} from ${x.sheetNumber} Rev ${m.rev}`
-      );
+      if (!m || m.deletedAt) notFound("Markup");
+      await changeMarks(ctx, m.sheetId, { remove: [m.id] });
       return { ok: true, mark: m };
     }),
 

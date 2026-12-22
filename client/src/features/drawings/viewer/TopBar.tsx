@@ -1,159 +1,112 @@
-import type { Rev } from "../model";
-import type { After } from "./viewerShared";
-/**
- * Sheet viewer (ported from SteelBuild app/viewer.jsx): a full-screen drawing viewer for every sheet in the job's
- * register. Renders the revision's PDF sharp at any zoom (a whole-page image plus, once the view settles, a sharp
- * render of just the visible area), falls back to the stored preview image, links callouts to the sheets and details
- * they reference (callouts.ts), searches the sheet's text and every sheet's, keeps markups and measurements, overlays
- * another revision, exports "PDF with markups", and hosts plugin tabs (plugin.ts).
- *
- * The view transform (k = screen px per page unit, tx/ty = page origin on screen) lives in a ref and is written
- * straight to the DOM, so panning never re-renders anything; the zoom level is committed to state once it settles
- * (stroke widths and tags follow it).
- */
 import { FILE_TAB } from "@/lib/links";
 import { cn } from "@/lib/utils";
 import {
   ArrowLeft,
   ArrowRight,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  ChevronUp,
   Download,
   FileDown,
-  Maximize,
   PanelLeft,
   Pencil,
   Search,
   X,
-  ZoomIn,
-  ZoomOut,
 } from "lucide-react";
+import type { Register } from "../model";
 import { type Area } from "./callouts";
+import { CMP_BOTH, CMP_NEW, CMP_OLD } from "./compare";
 import { type Tool } from "./marks";
 import { revStateLabel } from "./revs";
-import {
-  type Place,
-  type LoadState,
-  TB,
-  Sep,
-  darkSelect,
-} from "./viewerShared";
+import { TB, Sep, darkSelect } from "./chrome";
+import type { LoadState } from "./types";
 
+type Sheet = Register["sheets"][number];
+type Rev = Sheet["revs"][number];
+type At = { sheetId: number; rev: number; page: number };
+type Cmp = { rev: number; url: string } | null;
+
+/** The viewer's top bar: history, sheet and revision, sheet search, overlay, export and close. */
 export function ViewerTopBar({
-  back,
-  closeOverlay,
-  cmp,
-  cmpBusy,
-  cur,
-  downloadOriginal,
-  exporting,
-  exportPdf,
-  fit,
-  fwd,
   goBack,
+  canBack,
   goFwd,
-  goPage,
-  hasText,
-  hi,
-  hits,
-  ld,
+  canFwd,
+  side,
+  setSide,
   narrow,
-  onClose,
-  openOther,
-  overlay,
-  pctRef,
+  toolsOpen,
+  setToolsOpen,
   pickTool,
-  q,
+  sheet,
   r,
+  warn,
+  ld,
+  cur,
   ready,
   revsWithDrawing,
+  openOther,
   searchHere,
+  hasText,
+  q,
   setQ,
-  setSide,
-  setToolsOpen,
-  sheet,
-  side,
-  step,
-  toolsOpen,
-  warn,
-  zoomCenter,
+  hits,
+  hi,
+  cmp,
+  cmpBusy,
+  closeOverlay,
+  overlay,
+  exportPdf,
+  exporting,
+  downloadOriginal,
+  onClose,
 }: {
-  back: Place[];
-  closeOverlay: () => void;
-  cmp: { rev: number; url: string } | null;
-  cmpBusy: boolean;
-  cur: { sheetId: number; rev: number; page: number };
-  downloadOriginal: () => Promise<void>;
-  exporting: boolean;
-  exportPdf: () => Promise<void>;
-  fit: () => void;
-  fwd: Place[];
   goBack: () => Promise<void>;
+  canBack: boolean;
   goFwd: () => Promise<void>;
-  goPage: (p: number) => undefined;
-  hasText: boolean;
-  hi: number;
-  hits: Area[];
-  ld: LoadState;
+  canFwd: boolean;
+  /** The open side-panel tab, if any. */
+  side: string | null;
+  setSide: (side: string | null) => void;
   narrow: boolean;
-  onClose: () => void;
-  openOther: (sid: number, rv?: number, after?: After) => Promise<void>;
-  overlay: (n: number | null) => Promise<void>;
-  pctRef: React.RefObject<HTMLSpanElement | null>;
-  pickTool: (t: Tool) => void;
-  q: string;
+  toolsOpen: boolean;
+  setToolsOpen: (open: boolean) => void;
+  pickTool: (tool: Tool) => void;
+  sheet: Sheet | null;
+  /** The revision on screen. */
   r: Rev | null;
+  /** The revision on screen is not the current one. */
+  warn: boolean;
+  ld: LoadState;
+  cur: At;
   ready: boolean;
   revsWithDrawing: Rev[];
+  openOther: (sheetId: number, rev?: number) => Promise<void>;
   searchHere: () => void;
-  setQ: React.Dispatch<React.SetStateAction<string>>;
-  setSide: React.Dispatch<React.SetStateAction<string | null>>;
-  setToolsOpen: React.Dispatch<React.SetStateAction<boolean>>;
-  sheet: {
-    revs: Rev[];
-    holdRfi: { id: number; label: string; title: string; open: boolean } | null;
-    inSetIssue: boolean;
-    id: number;
-    projectId: number;
-    setId: number | null;
-    sheetNumber: string;
-    sheetKey: string;
-    title: string;
-    description: string | null;
-    sequenceTaskId: number | null;
-    status: string;
-    holdFrom: string | null;
-    holdReason: string | null;
-    holdRfiId: number | null;
-    ballInCourt: string;
-    sentDate: string | null;
-    returnedDate: string | null;
-    currentRev: number | null;
-    createdBy: number | null;
-    createdAt: Date;
-    updatedAt: Date;
-  } | null;
-  side: string | null;
-  step: (d: number) => void;
-  toolsOpen: boolean;
-  warn: boolean;
-  zoomCenter: (f: number) => void;
+  hasText: boolean;
+  q: string;
+  setQ: (q: string) => void;
+  hits: Area[];
+  hi: number;
+  cmp: Cmp;
+  cmpBusy: boolean;
+  closeOverlay: () => void;
+  overlay: (rev: number | null) => Promise<void>;
+  exportPdf: () => Promise<void>;
+  exporting: boolean;
+  downloadOriginal: () => Promise<void>;
+  onClose: () => void;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-1.5 border-b border-[var(--ks-graphite-3)] px-2.5 py-2">
       <TB
         label="Back (Alt+Left)"
         onClick={() => void goBack()}
-        disabled={!back.length}
+        disabled={!canBack}
       >
         <ArrowLeft className="size-4" />
       </TB>
       <TB
         label="Forward (Alt+Right)"
         onClick={() => void goFwd()}
-        disabled={!fwd.length}
+        disabled={!canFwd}
       >
         <ArrowRight className="size-4" />
       </TB>
@@ -168,7 +121,7 @@ export function ViewerTopBar({
         <TB
           label={toolsOpen ? "Hide markup tools" : "Markup tools"}
           onClick={() => {
-            if (toolsOpen) pickTool("pan");
+            if (toolsOpen) pickTool("select");
             setToolsOpen(!toolsOpen);
           }}
           pressed={toolsOpen}
@@ -212,45 +165,6 @@ export function ViewerTopBar({
           ))}
         </select>
       )}
-      <TB label="Previous sheet (Page Up)" onClick={() => step(-1)}>
-        <ChevronLeft className="size-4" />
-      </TB>
-      <TB label="Next sheet (Page Down)" onClick={() => step(1)}>
-        <ChevronRight className="size-4" />
-      </TB>
-      {ld.pages > 1 && (
-        <>
-          <TB
-            label="Previous page"
-            onClick={() => goPage(cur.page - 1)}
-            disabled={cur.page <= 1}
-          >
-            <ChevronUp className="size-4" />
-          </TB>
-          <TB
-            label="Next page"
-            onClick={() => goPage(cur.page + 1)}
-            disabled={cur.page >= ld.pages}
-          >
-            <ChevronDown className="size-4" />
-          </TB>
-        </>
-      )}
-      <Sep />
-      <TB label="Zoom out (-)" onClick={() => zoomCenter(0.8)}>
-        <ZoomOut className="size-4" />
-      </TB>
-      <span
-        ref={pctRef}
-        className="num min-w-[44px] text-center text-[12px]"
-        aria-live="polite"
-      />
-      <TB label="Zoom in (+)" onClick={() => zoomCenter(1.25)}>
-        <ZoomIn className="size-4" />
-      </TB>
-      <TB label="Fit sheet (0)" onClick={() => fit()}>
-        <Maximize className="size-4" />
-      </TB>
       <Sep />
       <form
         role="search"
@@ -340,6 +254,91 @@ export function ViewerTopBar({
           <X className="size-4" /> Close
         </button>
       </span>
+    </div>
+  );
+}
+
+/** The strip under the bars: an out-of-date revision, an overlay's colour key, or a note about the file. */
+export function ViewerBanner({
+  warn,
+  r,
+  bare,
+  stale,
+  current,
+  openOther,
+  cur,
+  cmp,
+  closeOverlay,
+  note,
+}: {
+  warn: boolean;
+  r: Rev | null;
+  /** The current revision when it has no drawing attached. */
+  bare: Rev | null;
+  stale: boolean;
+  current: Rev | null;
+  openOther: (sheetId: number, rev?: number) => Promise<void>;
+  cur: At;
+  cmp: Cmp;
+  closeOverlay: () => void;
+  note: string;
+}) {
+  return (
+    <div
+      role="status"
+      className={cn(
+        "flex flex-wrap items-center gap-2.5 px-3 py-1.5 text-[12px] font-medium leading-snug",
+        warn
+          ? "bg-[var(--ks-amber-soft)] text-[var(--ks-amber)]"
+          : "bg-[var(--ks-graphite-3)]"
+      )}
+    >
+      {r && bare && (
+        <span>{`Rev ${bare.number} is current but has no drawing attached. Showing ${revStateLabel(r.state).toLowerCase()} Rev ${r.number}.`}</span>
+      )}
+      {stale && r && current && (
+        <span>
+          Viewing Rev {r.number} ({revStateLabel(r.state).toLowerCase()}).
+          Current is Rev {current.number}.{" "}
+          <button
+            type="button"
+            onClick={() => void openOther(cur.sheetId, current.number)}
+            className="font-bold underline"
+          >
+            Open Rev {current.number}
+          </button>
+        </span>
+      )}
+      {cmp && (
+        <span>
+          Overlay of Rev {cmp.rev} on Rev {cur.rev}:{" "}
+          <b>
+            <span aria-hidden style={{ color: CMP_OLD }}>
+              ■
+            </span>{" "}
+            only in Rev {cmp.rev}
+          </b>{" "}
+          ·{" "}
+          <b>
+            <span aria-hidden style={{ color: CMP_NEW }}>
+              ■
+            </span>{" "}
+            only in Rev {cur.rev}
+          </b>{" "}
+          ·{" "}
+          <b>
+            <span aria-hidden style={{ color: CMP_BOTH }}>
+              ■
+            </span>{" "}
+            both
+          </b>
+          . Aligned by the sheet edges.{" "}
+          <button type="button" onClick={closeOverlay} className="underline">
+            Turn off
+          </button>
+        </span>
+      )}
+      {note && <span>{note}</span>}
     </div>
   );
 }

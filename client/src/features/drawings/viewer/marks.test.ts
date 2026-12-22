@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   cloudArcs,
   handles,
-  markAt,
+  lock45,
   mayChange,
   measureText,
   polyArea,
@@ -11,6 +11,9 @@ import {
   toFrac,
   type P2,
 } from "./marks";
+import { markAt, marksIn, onMark } from "./hit";
+import { toolForKey } from "./tools";
+import { fitText, newCallout, textBox, wrapText } from "./words";
 
 describe("markups", () => {
   it("points are stored as clamped, rounded fractions of the page", () => {
@@ -35,7 +38,7 @@ describe("markups", () => {
     expect(f.length).toBeLessThanOrEqual(401);
     expect(f[f.length - 1]).toEqual([1, 1]);
   });
-  it("two-point shapes reshape by their points, the rest by their box", () => {
+  it("lines reshape by their points, the rest by their box", () => {
     expect(
       handles("arrow", [
         [0, 0],
@@ -195,6 +198,76 @@ describe("markups", () => {
       },
     ];
     expect(markAt(t, [150, 497], 1000, 1000, 1)?.id).toBe(3);
+  });
+  const box = (kind: string, style?: { fill: string }) => ({
+    kind,
+    style,
+    points: [
+      [0.1, 0.1],
+      [0.5, 0.5],
+    ] as [number, number][],
+  });
+  it("an empty outline is hit on its line, a filled one anywhere in it", () => {
+    for (const kind of ["rect", "cloud", "ellipse"]) {
+      const hit = (p: P2, fill?: string) =>
+        onMark(box(kind, fill ? { fill } : undefined), p, 1000, 1000, 5);
+      expect(hit([300, 300])).toBe(false);
+      expect(hit([300, 102])).toBe(true);
+      expect(hit([300, 300], "#ff0000")).toBe(true);
+    }
+    // the corner of an ellipse's box is not on the ellipse
+    expect(onMark(box("ellipse"), [102, 102], 1000, 1000, 5)).toBe(false);
+  });
+  it("a selection box takes what is inside, or all it touches when dragged leftwards", () => {
+    const ms = [box("rect")];
+    expect(marksIn(ms, [50, 50], [300, 300], 1000, 1000)).toEqual([]);
+    expect(marksIn(ms, [300, 300], [50, 50], 1000, 1000)).toEqual(ms);
+    expect(marksIn(ms, [50, 50], [600, 600], 1000, 1000)).toEqual(ms);
+  });
+  it("a running length adds up its pieces", () => {
+    const run: P2[] = [
+      [0, 0],
+      [30, 0],
+      [30, 40],
+    ];
+    expect(measureText("length", run, 1)).toBe("70'-0\"");
+  });
+  it("Shift holds a line to 45 degrees", () => {
+    const [x, y] = lock45([0, 0], [100, 8]);
+    expect(x).toBeCloseTo(100);
+    expect(y).toBeCloseTo(0);
+    const [u, v] = lock45([0, 0], [100, 90]);
+    expect(u).toBeCloseTo(v);
+  });
+  it("words wrap to their box, breaking a word only when it can't fit", () => {
+    expect(wrapText("check the weld", 10, 60)).toEqual(["check the", "weld"]);
+    expect(wrapText("a\nb", 10, 60)).toEqual(["a", "b"]);
+    const long = wrapText("W14X90W14X90W14X90", 10, 60);
+    expect(long.length).toBeGreaterThan(1);
+    expect(long.join("")).toBe("W14X90W14X90W14X90");
+  });
+  it("a callout stays on the page, grows with its words, and moves tip and box apart", () => {
+    const c = newCallout([950, 500], [990, 995], 1000, 1000),
+      b = textBox("callout", c)!;
+    expect(b.x + b.w).toBeLessThanOrEqual(1000);
+    expect(b.y + b.h).toBeLessThanOrEqual(1000);
+    const tall = textBox("callout", fitText("callout", c, "a\nb\nc", 8))!;
+    expect(tall.h).toBeGreaterThan(b.h);
+    const tip = reshape("callout", c, "h", 0, -10, 0);
+    expect(tip).toEqual([[940, 500], c[1], c[2]]);
+    const corner = reshape("callout", c, "h", 3, 5, 5);
+    expect(corner[0]).toEqual(c[0]);
+    expect(corner[1]).toEqual(c[1]);
+    expect(corner[2][0]).toBeCloseTo(c[2][0] + 5);
+  });
+  it("shortcuts pick the tool they name", () => {
+    const press = (key: string, shiftKey = false, altKey = false) =>
+      toolForKey({ key, code: "Key" + key.toUpperCase(), shiftKey, altKey })
+        ?.id;
+    expect(press("p")).toBe("pen");
+    expect(press("P", true)).toBe("polygon");
+    expect(press("a", true, true)).toBe("area");
+    expect(press("x")).toBeUndefined();
   });
   it("only the author or an editor changes a markup", () => {
     expect(mayChange({ createdBy: 4 }, 4, true, false)).toBe(true);

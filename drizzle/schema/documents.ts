@@ -13,6 +13,7 @@ import {
 import { id, createdAt, updatedAt, day } from "./columns";
 import { projects, tasks } from "./jobs";
 import type { ReviewFinding, ReviewedSheet } from "../../shared/drawingReview";
+import type { MarkStatus, MarkStyle } from "../../shared/marks";
 
 /* ------------------------------------------------------------------ */
 /* Reports & dashboards                                                */
@@ -479,6 +480,17 @@ export const drawingMarks = mysqlTable(
     note: varchar("note", { length: 500 }),
     /** Note number shown on the drawing (N1, N2, …). */
     label: varchar("label", { length: 12 }),
+    /** Line width, dashes, fill, opacity and text size; null draws the plain look. */
+    style: json("style").$type<MarkStyle>(),
+    /** Review status: open, accepted, rejected or completed, with who set it and when. */
+    status: varchar("status", { length: 12 })
+      .$type<MarkStatus>()
+      .default("open")
+      .notNull(),
+    statusBy: int("statusBy"),
+    statusAt: timestamp("statusAt"),
+    /** Removed: hidden everywhere, kept a while so undo returns the same markup. */
+    deletedAt: timestamp("deletedAt"),
     createdBy: int("createdBy"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
