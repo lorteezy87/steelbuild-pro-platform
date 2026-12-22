@@ -1,6 +1,18 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { expenseCodes, expenses, projects, users } from "../../drizzle/schema";
+import {
+  expenseCodes,
+  expenseReports,
+  expenses,
+  projects,
+  users,
+} from "../../drizzle/schema";
+import {
+  isExpenseUnit,
+  reportNumber,
+  reportOpen,
+  unitAmount,
+} from "@shared/expenseReports";
 import { protectedProcedure, router } from "../_core/trpc";
 import {
   assertDecidedAsSeen,
@@ -16,6 +28,23 @@ import { storagePut } from "../storage";
 import { bad, zDay, zId, zText } from "./_util";
 
 const MAX_RECEIPT_BYTES = 10 * 1024 * 1024;
+
+/** The report a new or changed expense goes on: the person's own, and still open. */
+async function assertOpenReport(userId: number, reportId: number) {
+  const d = await db();
+  const [report] = await d
+    .select()
+    .from(expenseReports)
+    .where(eq(expenseReports.id, reportId))
+    .limit(1);
+  if (!report || report.userId !== userId) bad("Expense report not found");
+  const lines = await d
+    .select({ state: expenses.state })
+    .from(expenses)
+    .where(eq(expenses.reportId, reportId));
+  if (!reportOpen(report, lines))
+    bad(`${reportNumber(reportId)} is submitted. It can no longer change.`);
+}
 
 export const expensesRouter = router({
   mine: protectedProcedure.query(async ({ ctx }) => {
@@ -62,7 +91,14 @@ export const expensesRouter = router({
         expenseDate: zDay,
         description: zText(500).nullable().optional(),
         vendor: zText(200).nullable().optional(),
-        amount: z.number().positive().max(10_000_000),
+        /** Dollars. Left out when a code counts miles or days: `quantity` times the rate is used. */
+        amount: z.number().positive().max(10_000_000).optional(),
+        quantity: z.number().positive().max(100_000).nullable().optional(),
+        /** Used only when the code has no rate of its own. */
+        unitRate: z.number().positive().max(100_000).nullable().optional(),
+        paidWith: z.enum(["personal", "company"]).optional(),
+        noReceiptReason: zText(300).nullable().optional(),
+        reportId: zId.optional(),
         billable: z.boolean().optional(),
         costable: z.boolean().optional(),
         receipt: z
@@ -86,6 +122,42 @@ export const expensesRouter = router({
               .limit(1)
           )[0]
         : undefined;
+      if (input.expenseCodeId && !code) bad("Expense code not found");
+      const [row] = input.id
+        ? await d
+            .select()
+            .from(expenses)
+            .where(eq(expenses.id, input.id))
+            .limit(1)
+        : [];
+      if (input.id) {
+        if (!row || row.userId !== ctx.user.id) bad("Expense not found");
+        if (row.state !== "saved" && row.state !== "rejected")
+          bad("Submitted expenses cannot be edited");
+      } else if (input.reportId)
+        await assertOpenReport(ctx.user.id, input.reportId);
+      // Miles and days: the code's rate decides the dollars, so nobody types their own mileage rate.
+      const counted =
+        code && isExpenseUnit(code.unit) && input.quantity
+          ? { unit: code.unit, quantity: input.quantity }
+          : null;
+      let unitRate: number | null = null;
+      let amount = input.amount;
+      if (counted) {
+        // A line keeps the rate it was entered at: a rate that changes in January is not applied to December.
+        const kept =
+          row?.expenseCodeId === code!.id && row.unit === code!.unit
+            ? row.unitRate
+            : null;
+        unitRate =
+          code!.rate != null
+            ? (kept ?? code!.rate)
+            : (input.unitRate ?? kept ?? null);
+        if (!unitRate) bad(`Enter the rate per ${counted.unit}`);
+        amount = unitAmount(counted.quantity, unitRate);
+      }
+      if (!amount || amount < 0.01) bad("Enter an amount");
+      if (amount > 10_000_000) bad("Amount is too large");
       let receiptUrl: string | undefined;
       if (input.receipt) {
         const buf = Buffer.from(input.receipt.base64, "base64");
@@ -105,24 +177,29 @@ export const expensesRouter = router({
         expenseDate: input.expenseDate,
         description: input.description ?? null,
         vendor: input.vendor ?? null,
-        amount: input.amount,
+        amount,
+        quantity: counted?.quantity ?? null,
+        unit: counted?.unit ?? null,
+        unitRate,
+        paidWith: input.paidWith ?? row?.paidWith ?? "personal",
+        ...(input.noReceiptReason !== undefined
+          ? { noReceiptReason: input.noReceiptReason || null }
+          : {}),
         billable: input.billable ?? code?.billable ?? true,
         costable: input.costable ?? code?.costable ?? true,
         ...(receiptUrl ? { receiptUrl } : {}),
       };
       if (input.id) {
-        const [row] = await d
-          .select()
-          .from(expenses)
-          .where(eq(expenses.id, input.id))
-          .limit(1);
-        if (!row || row.userId !== ctx.user.id) bad("Expense not found");
-        if (row.state !== "saved" && row.state !== "rejected")
-          bad("Submitted expenses cannot be edited");
+        // Still editable at the moment of the change: it may have been submitted in between.
         await d
           .update(expenses)
           .set({ ...values, state: "saved", rejectReason: null })
-          .where(eq(expenses.id, input.id));
+          .where(
+            and(
+              eq(expenses.id, input.id),
+              inArray(expenses.state, ["saved", "rejected"])
+            )
+          );
         await emit(ctx, "expense", "update", {
           id: input.id,
           ...values,
@@ -132,12 +209,16 @@ export const expensesRouter = router({
       }
       const [{ id }] = await d
         .insert(expenses)
-        .values({ ...values, userId: ctx.user.id })
+        .values({
+          ...values,
+          userId: ctx.user.id,
+          reportId: input.reportId ?? null,
+        })
         .$returningId();
       await emit(ctx, "expense", "add", {
         id,
         projectId: input.projectId,
-        amount: input.amount,
+        amount,
       });
       return { id };
     }),
@@ -155,6 +236,10 @@ export const expensesRouter = router({
           bad("You can only submit your own expenses");
         if (r.state !== "saved" && r.state !== "rejected")
           bad("Some expenses are already submitted");
+        if (r.reportId)
+          bad(
+            `An expense is on ${reportNumber(r.reportId)}. Submit the report instead.`
+          );
       }
       await d
         .update(expenses)
@@ -326,7 +411,11 @@ export const expensesRouter = router({
                 ? "Your expense was approved"
                 : "Your expense was rejected",
             body: input.reason,
-            link: "/expenses",
+            link:
+              rows[0]?.reportId &&
+              rows.every(r => r.reportId === rows[0].reportId)
+                ? `/expenses/reports/${rows[0].reportId}`
+                : "/expenses",
           },
           "approval"
         );

@@ -13,7 +13,7 @@ import {
 } from "../drizzle/schema";
 import { sdk } from "./_core/sdk";
 import { db } from "./db";
-import { requireJobModule, requirePriv } from "./security/guard";
+import { hasPriv, requireJobModule, requirePriv } from "./security/guard";
 import { privateStoragePath, privateStorageResponse } from "./privateStorage";
 
 /** This route never accepts bearer URLs or query-string signatures. */
@@ -78,7 +78,11 @@ export async function servePrivateStorage(req: Request, res: Response) {
         .limit(1);
       if (!row) return void res.sendStatus(404);
       projectId = row.projectId;
-      if (row.userId !== user.id)
+      // Whoever decides on an expense has to be able to read its receipt.
+      if (
+        row.userId !== user.id &&
+        !(await hasPriv(ctx, "expense.approve", projectId))
+      )
         await requirePriv(ctx, "project.financials", projectId);
     } else if (/^company\/logo_[\w.-]+\.(png|jpe?g|webp)$/i.test(key)) {
       // Active tenant members may view company branding, including a newly uploaded draft.

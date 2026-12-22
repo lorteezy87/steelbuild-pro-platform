@@ -242,6 +242,7 @@ function useNav(customize = true): { section: string; items: NavItem[] }[] {
           href: "/expenses",
           label: "Expenses",
           icon: <Receipt className="size-4" />,
+          match: p => p.startsWith("/expenses"),
         },
         // A foreman with nothing to approve never sees an empty Approvals tab.
         ...(full && (ref?.me.approves || apCount > 0)

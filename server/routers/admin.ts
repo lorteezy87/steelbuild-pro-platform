@@ -661,6 +661,8 @@ export const adminRouter = router({
           name: zText(128).min(1),
           billable: z.boolean(),
           costable: z.boolean(),
+          unit: z.enum(["amount", "mile", "day"]).optional(),
+          rate: z.number().positive().max(100_000).nullable().optional(),
           isActive: z.boolean().optional(),
         })
       )

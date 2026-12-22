@@ -117,6 +117,12 @@ jobs:
         env:
           POSTING_TEST_MYSQL: mysql://root@127.0.0.1:33079
           E2E_BROWSER_CHANNEL: chrome
+      # Real browser: an expense report from receipt to approval, its PDF read back, then marked reimbursed.
+      - name: Expense report and PDF end to end (browser)
+        run: node scripts/e2e-expense-report.mjs e2e-evidence
+        env:
+          POSTING_TEST_MYSQL: mysql://root@127.0.0.1:33079
+          E2E_BROWSER_CHANNEL: chrome
       # Real browser: choose an IFC in the Model tab, upload, read and index it; a bad file is refused.
       - name: 3D model import end to end (browser)
         run: node scripts/e2e-ifc-import.mjs e2e-evidence

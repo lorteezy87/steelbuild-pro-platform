@@ -23,6 +23,8 @@ import { trpc } from "@/lib/trpc";
 import { Check, ExternalLink, Receipt, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { reportNumber } from "@shared/expenseReports";
+import { ReimburseQueue } from "@/features/expenses/ReimburseQueue";
 import { Link } from "wouter";
 import { EntryState, RejectDrawer } from "./shared";
 
@@ -37,6 +39,7 @@ function useApprovalInvalidation() {
       utils.expenses.approved.invalidate(),
       utils.expenses.mine.invalidate(),
       utils.expenses.byProject.invalidate(),
+      utils.expenseReports.invalidate(),
       utils.daily.pending.invalidate(),
       utils.daily.list.invalidate(),
       utils.daily.get.invalidate(),
@@ -400,9 +403,14 @@ export function ExpenseApprovalQueue() {
         tabs={[
           { key: "submitted", label: "Awaiting approval" },
           { key: "approved", label: "Approved / ready to invoice" },
+          { key: "reimburse", label: "Reports to reimburse" },
         ]}
       />
-      <ExpenseQueue key={state} approved={state === "approved"} />
+      {state === "reimburse" ? (
+        <ReimburseQueue />
+      ) : (
+        <ExpenseQueue key={state} approved={state === "approved"} />
+      )}
     </div>
   );
 }
@@ -511,6 +519,7 @@ function ExpenseQueue({ approved }: { approved: boolean }) {
                 <th className="right">Amount</th>
                 <th>Bill / cost</th>
                 <th>Receipt</th>
+                <th>Report</th>
                 <th>State</th>
               </tr>
             </thead>
@@ -572,6 +581,18 @@ function ExpenseQueue({ approved }: { approved: boolean }) {
                         View
                         <ExternalLink className="size-3" />
                       </a>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                  <td>
+                    {row.e.reportId ? (
+                      <Link
+                        href={`/expenses/reports/${row.e.reportId}`}
+                        className="num whitespace-nowrap text-[var(--ks-blue)] hover:underline"
+                      >
+                        {reportNumber(row.e.reportId)}
+                      </Link>
                     ) : (
                       "—"
                     )}

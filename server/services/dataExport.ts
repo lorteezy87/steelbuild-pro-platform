@@ -293,7 +293,14 @@ export const EXPORT_GROUPS = [
     name: "expenses",
     table: "expenses",
     columns: columns(
-      "id projectId userId expenseCodeId expenseDate description vendor amount billable costable state approvedBy approvedAt rejectReason createdAt updatedAt"
+      "id projectId userId expenseCodeId expenseDate description vendor amount quantity unit unitRate paidWith reportId billable costable state noReceiptReason approvedBy approvedAt rejectReason createdAt updatedAt"
+    ),
+  },
+  {
+    name: "expense_reports",
+    table: "expenseReports",
+    columns: columns(
+      "id userId title purpose periodStart periodEnd advance submittedAt paidOn paidMethod paidRef paidBy createdAt updatedAt"
     ),
   },
   {
@@ -342,7 +349,7 @@ export const EXPORT_GROUPS = [
   {
     name: "expense_codes",
     table: "expenseCodes",
-    columns: columns("id name billable costable isActive"),
+    columns: columns("id name billable costable unit rate isActive"),
   },
   {
     name: "companies",

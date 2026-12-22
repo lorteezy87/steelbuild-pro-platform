@@ -49,6 +49,7 @@ export const TABLE_MAP: Record<string, string> = {
   daily_report_equipment: "daily_report_equipment",
   daily_report_progress: "daily_report_progress",
   time_entries: "time_entries",
+  expense_reports: "expense_reports",
   expenses: "expenses",
   workflow_items: "wf_items",
   workflow_events: "wf_events",

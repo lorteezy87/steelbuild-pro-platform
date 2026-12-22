@@ -184,6 +184,7 @@ export function SimpleSelect<T extends string>({
   disabled,
   size = "default",
   "aria-label": ariaLabel,
+  "aria-labelledby": labelledBy,
 }: {
   value: T | null | undefined;
   onChange: (v: T | null) => void;
@@ -195,6 +196,8 @@ export function SimpleSelect<T extends string>({
   disabled?: boolean;
   size?: "sm" | "default";
   "aria-label"?: string;
+  /** Set by Field, so the visible label names the box. */
+  "aria-labelledby"?: string;
 }) {
   const opts = Array.isArray(options)
     ? options
@@ -211,6 +214,7 @@ export function SimpleSelect<T extends string>({
       <SelectTrigger
         size={size}
         aria-label={ariaLabel}
+        aria-labelledby={labelledBy}
         className={cn("w-full bg-[var(--ks-paper)]", className)}
       >
         <SelectValue placeholder={placeholder} />

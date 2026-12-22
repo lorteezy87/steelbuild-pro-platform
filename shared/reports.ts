@@ -207,6 +207,10 @@ export const REPORT_SOURCES: Record<SourceKey, SourceDef> = {
       c("amount", "Amount", "currency", { financial: true }),
       c("billable", "Billable", "boolean"),
       c("state", "State", "enum", { options: ENTRY_STATES }),
+      c("paidWith", "Paid with", "enum", {
+        options: { personal: "Personal", company: "Company card" },
+      }),
+      c("expenseReport", "Expense report", "text"),
     ],
   },
   logs: {
