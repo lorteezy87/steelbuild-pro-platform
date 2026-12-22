@@ -8,18 +8,31 @@ import type { PDFPageProxy } from "pdfjs-dist";
 import type { PDFFont, PDFPage, RGB } from "pdf-lib";
 import { getPdfLib } from "../pdf";
 import type { ViewerPlugin } from "./plugin";
+import { MARK_STATUS_NAMES } from "@shared/marks";
 import {
-  HIGHLIGHT,
   KIND_NAMES,
+  MEASURES,
   bbox,
   centroid,
   cloudPolyline,
+  corners,
+  dashOf,
   hexRgb,
+  lookOf,
   measureText,
   toPage,
   type Mark,
   type P2,
 } from "./marks";
+import { ellipsePoints } from "./hit";
+import {
+  LINE_HEIGHT,
+  boxText,
+  fontSize,
+  leaderOf,
+  stampText,
+  textBox,
+} from "./words";
 
 export type PluginPdf = NonNullable<
   ReturnType<NonNullable<ViewerPlugin["pdf"]>>
@@ -112,19 +125,49 @@ export async function exportMarkupPdf(
   };
   const line = (a: P2, b: P2, col: RGB, t = 2) =>
     pg.drawLine({ start: P(a), end: P(b), thickness: t, color: col });
-  const path = (pts: P2[], col: RGB, close: boolean, t = 2) =>
-    pts.forEach((p, i) => {
-      if (i) line(pts[i - 1], p, col, t);
-      else if (close && pts.length > 2) line(pts[pts.length - 1], p, col, t);
+  type Ink = {
+    line?: RGB;
+    w?: number;
+    dash?: number[];
+    fill?: RGB;
+    fillOpacity?: number;
+    opacity?: number;
+  };
+  /** Points as one path, stroked and filled as asked. pdf-lib flips an SVG path's y, so it is given flipped. */
+  const path = (pts: P2[], close: boolean, i: Ink) => {
+    if (pts.length < 2) return;
+    const d = pts
+      .map(P)
+      .map((q, n) => `${n ? "L" : "M"}${q.x.toFixed(2)} ${(-q.y).toFixed(2)}`)
+      .join(" ");
+    pg.drawSvgPath(d + (close ? " Z" : ""), {
+      x: 0,
+      y: 0,
+      borderColor: i.line,
+      borderWidth: i.line ? (i.w ?? 2) : undefined,
+      borderDashArray: i.dash,
+      borderOpacity: i.opacity,
+      color: i.fill,
+      opacity: i.fill ? (i.fillOpacity ?? 1) * (i.opacity ?? 1) : undefined,
     });
-  const text = (t: string, at: P2, size: number, col: RGB, f: PDFFont = font) =>
+  };
+  const text = (
+    t: string,
+    at: P2,
+    size: number,
+    col: RGB,
+    f: PDFFont = font,
+    opacity?: number
+  ) =>
     pg.drawText(safe(t), {
       ...P(at),
       size,
       font: f,
       color: col,
+      opacity,
       rotate: lib.degrees(rot),
     });
+  const PAPER = lib.rgb(1, 1, 1);
   const U = Math.max(W, H),
     LS = Math.max(10, U * pu * 0.0065),
     TS = Math.max(8, U * pu * 0.005); // label and tag sizes scale with the sheet
@@ -132,61 +175,78 @@ export async function exportMarkupPdf(
   for (const m of x.marks) {
     const pts = toPage(m.points, W, H),
       col = ink(m.color),
+      look = lookOf(m.kind, m.color, m.style),
+      op = look.opacity,
       a = pts[0],
       b = pts[pts.length - 1],
-      bb = bbox(pts);
-    const box: P2[] = [
-      [bb.x, bb.y],
-      [bb.x + bb.w, bb.y],
-      [bb.x + bb.w, bb.y + bb.h],
-      [bb.x, bb.y + bb.h],
-    ];
-    if (m.kind === "rect") path(box, col, true);
-    else if (m.kind === "highlight") {
-      const c = box.map(P),
-        xs = c.map(q => q.x),
-        ys = c.map(q => q.y);
-      pg.drawRectangle({
-        x: Math.min(...xs),
-        y: Math.min(...ys),
-        width: Math.max(...xs) - Math.min(...xs),
-        height: Math.max(...ys) - Math.min(...ys),
-        color: ink(HIGHLIGHT),
-        opacity: 0.3,
-      });
-    } else if (m.kind === "cloud")
-      path(cloudPolyline(bb.x, bb.y, bb.w, bb.h, W, H), col, false);
-    else if (m.kind === "arrow" || m.kind === "length") {
-      line(a, b, col);
-      const ang = Math.atan2(b[1] - a[1], b[0] - a[0]),
+      bb = bbox(pts),
+      fs = fontSize(W, H, look.size);
+    // a markup without its own width keeps the 2 pt line these PDFs have always had
+    const w = m.style?.w ?? 2;
+    const stroke: Ink = {
+      line: col,
+      w,
+      dash: dashOf(look.dash, w),
+      opacity: op,
+    };
+    const shape: Ink = {
+      ...stroke,
+      fill: look.fill ? ink(look.fill) : undefined,
+      fillOpacity: look.fillOpacity,
+    };
+    const cloud = (q: P2[]) => {
+      const c = bbox(q);
+      path(cloudPolyline(c.x, c.y, c.w, c.h, W, H), true, shape);
+    };
+    const head = (tip: P2, from: P2) => {
+      const ang = Math.atan2(tip[1] - from[1], tip[0] - from[0]),
         hl = U * 0.006;
-      if (m.kind === "arrow")
-        [-0.4, 0.4].forEach(d =>
-          line(
-            b,
-            [b[0] - hl * Math.cos(ang + d), b[1] - hl * Math.sin(ang + d)],
-            col
-          )
-        );
-      else {
-        [a, b].forEach(p =>
-          line(
-            [p[0] + (Math.sin(ang) * hl) / 2, p[1] - (Math.cos(ang) * hl) / 2],
-            [p[0] - (Math.sin(ang) * hl) / 2, p[1] + (Math.cos(ang) * hl) / 2],
-            col
-          )
-        );
-        text(
-          x.fpu ? measureText("length", pts, x.fpu) : "no scale",
-          [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - U * 0.003],
-          LS,
-          col,
-          bold
-        );
+      const wing = (d: number): P2 => [
+        tip[0] - hl * Math.cos(ang + d),
+        tip[1] - hl * Math.sin(ang + d),
+      ];
+      path([wing(-0.4), tip, wing(0.4)], false, {
+        line: col,
+        w,
+        opacity: op,
+      });
+    };
+    const words = textBox(m.kind, pts);
+
+    if (m.kind === "rect") path(corners(bb), true, shape);
+    else if (m.kind === "highlight")
+      path(corners(bb), true, { ...shape, line: undefined });
+    else if (m.kind === "ellipse") path(ellipsePoints(bb), true, shape);
+    else if (m.kind === "cloud") cloud(pts);
+    else if (m.kind === "polygon") path(pts, true, shape);
+    else if (m.kind === "pen" || m.kind === "line") path(pts, false, stroke);
+    else if (m.kind === "arrow") {
+      path(pts, false, stroke);
+      head(b, pts[pts.length - 2]);
+    } else if (m.kind === "length") {
+      path(pts, false, stroke);
+      for (const [p, from] of [
+        [a, pts[1]],
+        [b, pts[pts.length - 2]],
+      ]) {
+        const ang = Math.atan2(p[1] - from[1], p[0] - from[0]),
+          nx = (Math.sin(ang) * U * 0.006) / 2,
+          ny = (Math.cos(ang) * U * 0.006) / 2;
+        line([p[0] + nx, p[1] - ny], [p[0] - nx, p[1] + ny], col, w);
       }
-    } else if (m.kind === "pen") path(pts, col, false);
-    else if (m.kind === "area") {
-      path(pts, col, true);
+      const n = Math.floor(pts.length / 2);
+      text(
+        x.fpu ? measureText("length", pts, x.fpu) : "no scale",
+        [
+          (pts[n - 1][0] + pts[n][0]) / 2,
+          (pts[n - 1][1] + pts[n][1]) / 2 - U * 0.003,
+        ],
+        LS,
+        col,
+        bold
+      );
+    } else if (m.kind === "area") {
+      path(pts, true, shape);
       text(
         x.fpu ? measureText("area", pts, x.fpu) : "no scale",
         centroid(pts),
@@ -196,7 +256,12 @@ export async function exportMarkupPdf(
       );
     } else if (m.kind === "count")
       pts.forEach((p, i) => {
-        pg.drawCircle({ ...P(p), size: U * pu * 0.004, color: col });
+        pg.drawCircle({
+          ...P(p),
+          size: U * pu * 0.004,
+          color: col,
+          opacity: op,
+        });
         text(
           String(i + 1),
           [p[0] + U * 0.005, p[1] - U * 0.002],
@@ -206,17 +271,52 @@ export async function exportMarkupPdf(
         );
       });
     else if (m.kind === "text")
-      text(m.note || "", a, U * 0.008 * pu, col, bold);
+      (m.note || "")
+        .split("\n")
+        .forEach((t, i) =>
+          text(t, [a[0], a[1] + i * fs * LINE_HEIGHT], fs * pu, col, bold, op)
+        );
     else if (m.kind === "note")
       pg.drawCircle({
         ...P(a),
         size: U * pu * 0.005,
         borderColor: col,
         borderWidth: 2,
-        color: lib.rgb(1, 1, 1),
+        color: PAPER,
       });
+    else if (m.kind === "stamp") {
+      path(corners(bb), true, {
+        line: col,
+        w: bb.h * 0.045 * pu,
+        fill: PAPER,
+        fillOpacity: 0.85,
+        opacity: op,
+      });
+      for (const l of stampText(bb, m.note ?? "")) {
+        const f = l.bold ? bold : font,
+          half = f.widthOfTextAtSize(safe(l.t), l.fs) / 2;
+        text(l.t, [l.at[0] - half, l.at[1]], l.fs * pu, col, f, op);
+      }
+    }
+    if (words) {
+      if (m.kind === "cloudnote") cloud(pts.slice(0, 2));
+      const run = leaderOf(m.kind, pts, W, H);
+      path(run, false, stroke);
+      if (m.kind === "callout" && run.length > 1) head(a, run[run.length - 2]);
+      path(corners(words), true, {
+        line: col,
+        w,
+        opacity: op,
+        fill: m.kind === "callout" && shape.fill ? shape.fill : PAPER,
+        fillOpacity: m.kind === "callout" && shape.fill ? look.fillOpacity : 1,
+      });
+      for (const l of boxText(words, m.note ?? "", fs))
+        text(l.t, l.at, fs * pu, col, font, op);
+    }
+    // clear of a cloud's scallops, which stand out past its box
+    const up = m.kind.startsWith("cloud") ? U * 0.012 : U * 0.004;
     if (m.label && m.kind !== "text")
-      text(m.label, [a[0] + U * 0.002, a[1] - U * 0.004], TS, col, bold);
+      text(m.label, [a[0] + U * 0.002, a[1] - up], TS, col, bold);
   }
 
   // what plugins draw in: lines, labels, and a list page each
@@ -263,11 +363,14 @@ export async function exportMarkupPdf(
       `${x.title ? x.title + ". " : ""}Exported ${x.today}. Markups are notes on the drawing, not a revision of it.`,
       x.marks.map(m => {
         const pts = toPage(m.points, W, H);
-        const meas =
-          m.kind === "length" || m.kind === "area" || m.kind === "count"
+        const meas = MEASURES.includes(m.kind)
             ? ` [${measureText(m.kind, pts, x.fpu)}]`
-            : "";
-        return `${m.label ?? "-"}  ${KIND_NAMES[m.kind] ?? "Note"}${meas}${m.note ? " - " + m.note : ""} (${x.who(m.createdBy)}, ${x.when(m)})`;
+            : "",
+          review =
+            m.status === "open"
+              ? ""
+              : `; ${MARK_STATUS_NAMES[m.status].toLowerCase()} by ${x.who(m.statusBy)}`;
+        return `${m.label ?? "-"}  ${KIND_NAMES[m.kind] ?? "Note"}${meas}${m.note ? " - " + m.note.replace(/\s*\n\s*/g, " / ") : ""} (${x.who(m.createdBy)}, ${x.when(m)}${review})`;
       })
     );
 

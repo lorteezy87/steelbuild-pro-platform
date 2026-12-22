@@ -2,56 +2,22 @@
  * Markups on a sheet: tools, colours and the geometry the viewer, its SVG layer and the PDF export share.
  * Stored points are fractions of the page (0–1); everything here works in page units unless it says otherwise.
  */
+import type { MarkKind, MarkStatus, MarkStyle } from "@shared/marks";
 import type { RouterOutputs } from "@/lib/ref";
 import { feet } from "./callouts";
 
+export * from "./tools";
+export type { MarkKind, MarkStatus, MarkStyle };
 export type Mark = RouterOutputs["drawings"]["marks"]["marks"][number];
 export type ScaleRow = RouterOutputs["drawings"]["marks"]["scales"][number];
-export type MarkKind =
-  | "note"
-  | "cloud"
-  | "rect"
-  | "arrow"
-  | "pen"
-  | "text"
-  | "highlight"
-  | "length"
-  | "area"
-  | "count";
 export type P2 = [number, number];
-/** "pan" selects and pans; "cal" sets the scale from a known length; "plugin:<id>" is a plugin's two-point tool. */
-export type Tool = "pan" | MarkKind | "cal" | `plugin:${string}`;
-
-export const MARK_TOOLS: {
-  id: "pan" | MarkKind | "cal";
-  label: string;
-  key: string;
-}[] = [
-  { id: "pan", label: "Pan and select", key: "V" },
-  { id: "note", label: "Note pin", key: "O" },
-  { id: "cloud", label: "Cloud", key: "C" },
-  { id: "rect", label: "Rectangle", key: "R" },
-  { id: "arrow", label: "Arrow", key: "A" },
-  { id: "pen", label: "Pen", key: "P" },
-  { id: "text", label: "Text", key: "T" },
-  { id: "highlight", label: "Highlight", key: "H" },
-  { id: "length", label: "Measure length", key: "M" },
-  { id: "area", label: "Measure area", key: "G" },
-  { id: "count", label: "Count", key: "N" },
-  { id: "cal", label: "Set scale by known length", key: "K" },
-];
-
-export const KIND_NAMES: Record<string, string> = {
-  note: "Note",
-  cloud: "Cloud",
-  rect: "Rectangle",
-  arrow: "Arrow",
-  pen: "Pen",
-  text: "Text",
-  highlight: "Highlight",
-  length: "Length",
-  area: "Area",
-  count: "Count",
+export type Bounds = { x: number; y: number; w: number; h: number };
+/** What a shape needs to be measured or hit: a saved markup, or one being drawn. */
+export type MarkLike = {
+  kind: string;
+  note?: string | null;
+  style?: MarkStyle | null;
+  points: [number, number][];
 };
 
 export const MARK_COLORS = [
@@ -60,23 +26,55 @@ export const MARK_COLORS = [
   { hex: "#E0A100", label: "Yellow" },
   { hex: "#1C7ED6", label: "Blue" },
   { hex: "#2F9E44", label: "Green" },
+  { hex: "#7048E8", label: "Purple" },
+  { hex: "#1B1F23", label: "Black" },
 ] as const;
 export const HIGHLIGHT = "#F5C400";
+export const STATUS_COLORS: Record<string, string> = {
+  accepted: "#2F9E44",
+  rejected: "#C92A2A",
+  completed: "#1C7ED6",
+};
 
-/** Shapes drawn from two points (their handles are those points); the rest resize by their bounding box. */
-export const TWO_PT: string[] = [
-  "cloud",
-  "rect",
-  "highlight",
-  "arrow",
-  "length",
-];
-/** Shapes placed with one click. */
-export const ONE_PT: string[] = ["note", "text"];
-/** Shapes placed click by click (Enter, a double-click or the first point again finishes). */
-export const POLY: string[] = ["area", "count"];
+/** The look a markup is drawn with: its own style over what its kind has always had. */
+export function lookOf(
+  kind: string,
+  color: string,
+  style: MarkStyle | null | undefined
+) {
+  const fill =
+    style?.fill !== undefined
+      ? style.fill
+      : kind === "highlight"
+        ? HIGHLIGHT
+        : kind === "area"
+          ? color
+          : null;
+  return {
+    w: style?.w ?? 2.24,
+    dash: style?.dash ?? "solid",
+    fill,
+    fillOpacity:
+      style?.fillOpacity ??
+      (kind === "highlight" ? 0.35 : kind === "area" ? 0.12 : 0.25),
+    opacity: style?.opacity ?? 1,
+    size: style?.size ?? 1,
+  };
+}
+/** Dash lengths for a line of width w, in the same unit. */
+export const dashOf = (dash: string, w: number): number[] | undefined =>
+  dash === "dashed"
+    ? [w * 4, w * 3]
+    : dash === "dotted"
+      ? [w, w * 2]
+      : undefined;
 
-export const bbox = (pts: P2[]) => {
+/** Reshaped by their own points. Everything else resizes by its box. */
+const BY_POINT = ["arrow", "line", "length", "polygon", "area", "count"];
+/** Placed with one click: no handles. */
+const ONE_PT = ["note", "text"];
+
+export const bbox = (pts: P2[]): Bounds => {
   const xs = pts.map(p => p[0]),
     ys = pts.map(p => p[1]),
     x = Math.min(...xs),
@@ -99,6 +97,40 @@ export const sqft = (v: number) =>
   v.toLocaleString("en-US", { maximumFractionDigits: v < 100 ? 1 : 0 }) +
   " sq ft";
 export const dist = (a: P2, b: P2) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+/** The length along a run of points. */
+export const runLength = (pts: P2[]) =>
+  pts.reduce((sum, p, i) => (i ? sum + dist(pts[i - 1], p) : 0), 0);
+export const corners = (b: Bounds): P2[] => [
+  [b.x, b.y],
+  [b.x + b.w, b.y],
+  [b.x + b.w, b.y + b.h],
+  [b.x, b.y + b.h],
+];
+/** The nearest point to p on the piece a–b. */
+export function nearestOn(p: P2, a: P2, b: P2): P2 {
+  const dx = b[0] - a[0],
+    dy = b[1] - a[1],
+    L = dx * dx + dy * dy;
+  const t = L
+    ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L))
+    : 0;
+  return [a[0] + dx * t, a[1] + dy * t];
+}
+/** p moved so a line from `from` runs at a multiple of 45 degrees. */
+export function lock45(from: P2, p: P2): P2 {
+  const step = Math.PI / 4,
+    ang = Math.round(Math.atan2(p[1] - from[1], p[0] - from[0]) / step) * step,
+    d = (p[0] - from[0]) * Math.cos(ang) + (p[1] - from[1]) * Math.sin(ang);
+  return [from[0] + d * Math.cos(ang), from[1] + d * Math.sin(ang)];
+}
+/** p moved so the box from `from` is square. */
+export function lockSquare(from: P2, p: P2): P2 {
+  const s = Math.max(Math.abs(p[0] - from[0]), Math.abs(p[1] - from[1]));
+  return [
+    from[0] + (p[0] < from[0] ? -s : s),
+    from[1] + (p[1] < from[1] ? -s : s),
+  ];
+}
 
 /** Stored fractions → page units. */
 export const toPage = (pts: [number, number][], W: number, H: number): P2[] =>
@@ -124,16 +156,26 @@ export function toFrac(
   return out;
 }
 
+/** Which points each of a markup's boxes is made of: a callout's words, a cloud and its note, or all of them. */
+const boxesOf = (kind: string, n: number): number[][] =>
+  kind === "callout"
+    ? [[1, 2]]
+    : kind === "cloudnote"
+      ? [
+          [0, 1],
+          [2, 3],
+        ]
+      : [Array.from({ length: n }, (_, i) => i)];
+
 /** The squares a selected markup can be reshaped by. */
 export function handles(kind: string, pts: P2[]): P2[] {
   if (ONE_PT.includes(kind)) return [];
-  if (TWO_PT.includes(kind)) return pts.slice(0, 2);
-  const b = bbox(pts);
+  if (BY_POINT.includes(kind)) return pts;
   return [
-    [b.x, b.y],
-    [b.x + b.w, b.y],
-    [b.x + b.w, b.y + b.h],
-    [b.x, b.y + b.h],
+    ...(kind === "callout" ? [pts[0]] : []),
+    ...boxesOf(kind, pts.length).flatMap(ix =>
+      corners(bbox(ix.map(i => pts[i])))
+    ),
   ];
 }
 
@@ -146,23 +188,27 @@ export function reshape(
   dx: number,
   dy: number
 ): P2[] {
-  if (mode === "move") return pts.map(q => [q[0] + dx, q[1] + dy]);
-  if (TWO_PT.includes(kind))
-    return pts.map((q, j) => (j === i ? [q[0] + dx, q[1] + dy] : q));
-  const b = bbox(pts);
-  const c: P2[] = [
-    [b.x, b.y],
-    [b.x + b.w, b.y],
-    [b.x + b.w, b.y + b.h],
-    [b.x, b.y + b.h],
-  ];
+  const shift = (q: P2): P2 => [q[0] + dx, q[1] + dy];
+  if (mode === "move") return pts.map(shift);
+  if (BY_POINT.includes(kind))
+    return pts.map((q, j) => (j === i ? shift(q) : q));
+  if (kind === "callout") {
+    if (i === 0) return [shift(pts[0]), ...pts.slice(1)];
+    i--;
+  }
+  const mine = boxesOf(kind, pts.length)[Math.floor(i / 4)];
+  const c = corners(bbox(mine.map(j => pts[j])));
   const o = c[(i + 2) % 4],
-    h = c[i];
+    h = c[i % 4];
   const sx =
     Math.abs(h[0] - o[0]) > 1e-6 ? (h[0] + dx - o[0]) / (h[0] - o[0]) : 1;
   const sy =
     Math.abs(h[1] - o[1]) > 1e-6 ? (h[1] + dy - o[1]) / (h[1] - o[1]) : 1;
-  return pts.map(q => [o[0] + (q[0] - o[0]) * sx, o[1] + (q[1] - o[1]) * sy]);
+  return pts.map((q, j) =>
+    mine.includes(j)
+      ? [o[0] + (q[0] - o[0]) * sx, o[1] + (q[1] - o[1]) * sy]
+      : q
+  );
 }
 
 /** Cloud scallops around a box: each arc's end point and radius (an SVG arc path, or sampled for the PDF). */
@@ -243,7 +289,7 @@ export function measureText(
 ): string {
   if (kind === "length")
     return fpu && pts.length >= 2
-      ? feet(dist(pts[0], pts[pts.length - 1]) * fpu)
+      ? feet(runLength(pts) * fpu)
       : "set the scale";
   if (kind === "area")
     return fpu && pts.length >= 3
@@ -251,48 +297,6 @@ export function measureText(
       : "set the scale";
   if (kind === "count") return "Count: " + pts.length;
   return "";
-}
-
-/** A markup's box in page units: its points' box, or for text the words it shows (font size scales with the sheet). */
-export function markBounds(
-  m: { kind: string; note?: string | null; points: [number, number][] },
-  W: number,
-  H: number
-) {
-  const pts = toPage(m.points, W, H);
-  if (m.kind === "text" && pts.length) {
-    const fs = Math.max(W, H) * 0.008,
-      n = Math.max(1, (m.note || "").length);
-    return {
-      x: pts[0][0],
-      y: pts[0][1] - fs * 1.1,
-      w: fs * 0.55 * n,
-      h: fs * 1.4,
-    };
-  }
-  if (m.kind === "note" && pts.length) {
-    const s = Math.max(W, H) * 0.006;
-    return { x: pts[0][0] - s, y: pts[0][1] - s * 3, w: 2 * s, h: s * 3 };
-  }
-  return bbox(pts);
-}
-
-/** The topmost markup under a point (page units), within tol of its box. */
-export function markAt<
-  M extends { kind: string; note?: string | null; points: [number, number][] },
->(marks: M[], p: P2, W: number, H: number, tol: number): M | null {
-  for (let i = marks.length - 1; i >= 0; i--) {
-    const m = marks[i];
-    const b = markBounds(m, W, H);
-    if (
-      p[0] >= b.x - tol &&
-      p[0] <= b.x + b.w + tol &&
-      p[1] >= b.y - tol &&
-      p[1] <= b.y + b.h + tol
-    )
-      return m;
-  }
-  return null;
 }
 
 /** The server's rule, mirrored: anyone who may mark adds markups; only the author or an editor changes one. */

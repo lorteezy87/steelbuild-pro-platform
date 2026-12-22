@@ -335,27 +335,33 @@ export function locate(
  */
 export function scales(boxes: Box[]): PrintedScale[] {
   const seen = new Map<string, PrintedScale>();
-  for (const L of lines(boxes)) {
-    const rx =
-      /(\d+(?:\s*\d+\/\d+|\/\d+)?|\d*\.\d+)\s*"?\s*=\s*(\d+)\s*'\s*(?:-\s*(\d+)\s*"?)?/g;
-    let m: RegExpExecArray | null;
-    while ((m = rx.exec(L.s))) {
-      const inch = m[1]
-        .trim()
-        .split(/\s+/)
-        .reduce(
-          (a, p) =>
-            a + (p.includes("/") ? +p.split("/")[0] / +p.split("/")[1] : +p),
-          0
-        );
-      const ft = +m[2] + (m[3] ? +m[3] / 12 : 0);
-      if (!(inch > 0) || !(ft > 0)) continue;
-      const label = m[0].replace(/\s+/g, " ").trim(),
-        fpu = ft / inch / 72;
-      if (!seen.has(label)) seen.set(label, { label, fpu });
-    }
-  }
+  for (const L of lines(boxes))
+    for (const s of scalesIn(L.s)) if (!seen.has(s.label)) seen.set(s.label, s);
   return [...seen.values()];
+}
+/** The scales written in some text, e.g. 1/8" = 1'-0". */
+export function scalesIn(text: string): PrintedScale[] {
+  const out: PrintedScale[] = [];
+  const rx =
+    /(\d+(?:\s*\d+\/\d+|\/\d+)?|\d*\.\d+)\s*"?\s*=\s*(\d+)\s*'\s*(?:-\s*(\d+)\s*"?)?/g;
+  let m: RegExpExecArray | null;
+  while ((m = rx.exec(text))) {
+    const inch = m[1]
+      .trim()
+      .split(/\s+/)
+      .reduce(
+        (a, p) =>
+          a + (p.includes("/") ? +p.split("/")[0] / +p.split("/")[1] : +p),
+        0
+      );
+    const ft = +m[2] + (m[3] ? +m[3] / 12 : 0);
+    if (!(inch > 0) || !(ft > 0)) continue;
+    out.push({
+      label: m[0].replace(/\s+/g, " ").trim(),
+      fpu: ft / inch / 72,
+    });
+  }
+  return out;
 }
 
 /** Feet as a field dimension: 12'-6 1/2" (to the nearest 1/16"). */

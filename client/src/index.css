@@ -558,6 +558,18 @@
     }
   }
 
+  /* The drawing viewer covers the app, so it sits outside .ks-touch. Phones and touch tablets get 44px targets. */
+  @media (max-width: 767px), (pointer: coarse) {
+    .ks-viewer button:not([role="switch"]),
+    .ks-viewer a[href],
+    .ks-viewer input:not([type="checkbox"]):not([type="radio"]),
+    .ks-viewer select,
+    .ks-viewer textarea {
+      min-width: 44px;
+      min-height: 44px;
+    }
+  }
+
   /* Field screens: 48px tap targets below the md breakpoint */
   @media (max-width: 767px) {
     .ks-touch

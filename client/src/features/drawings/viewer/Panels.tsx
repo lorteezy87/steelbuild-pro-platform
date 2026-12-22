@@ -170,7 +170,7 @@ export function LinksPanel({
 
 export function MarksPanel({
   marks,
-  sel,
+  picked,
   page,
   pages,
   who,
@@ -178,7 +178,8 @@ export function MarksPanel({
   onPick,
 }: {
   marks: Mark[];
-  sel: number | null;
+  /** ids of the markups selected */
+  picked: Set<number>;
   page: number;
   pages: number;
   who: (id: number | null) => string;
@@ -189,7 +190,7 @@ export function MarksPanel({
     return (
       <Hint>
         No markups yet.
-        {canMark ? " Pick a tool in the toolbar and drag on the sheet." : ""}
+        {canMark ? " Pick a tool on the left and draw on the sheet." : ""}
       </Hint>
     );
   return (
@@ -197,7 +198,7 @@ export function MarksPanel({
       {[...marks].reverse().map(m => (
         <Row
           key={m.id}
-          on={sel === m.id}
+          on={picked.has(m.id)}
           onClick={() => onPick(m)}
           a={`${m.label ? m.label + " · " : ""}${KIND_NAMES[m.kind] ?? m.kind} · Rev ${m.rev}${pages > 1 || m.page !== page ? ` p${m.page}` : ""}`}
           b={`${m.note || "No note"} — ${who(m.createdBy)}`}

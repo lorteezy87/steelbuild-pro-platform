@@ -89,18 +89,6 @@ export const TB_DEFAULT = {
   title: { x: 0.7, y: 0.8, w: 0.29, h: 0.09 },
   rev: { x: 0.7, y: 0.6, w: 0.29, h: 0.18 },
 };
-export const MARK_KINDS = [
-  "note",
-  "cloud",
-  "rect",
-  "arrow",
-  "pen",
-  "text",
-  "highlight",
-  "length",
-  "area",
-  "count",
-] as const;
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */

@@ -270,8 +270,8 @@ function FramingPanel({ v }: { v: ViewerCtx }) {
   };
   const drawHint = (
     <P>
-      Choose <b>Draw missed piece</b> in the toolbar, press at one end of the
-      piece and drag to the other; it snaps to the drawing’s lines.
+      Choose <b>Draw missed piece</b> above, press at one end of the piece and
+      drag to the other; it snaps to the drawing’s lines.
     </P>
   );
   const draftForm = M.draft && (
@@ -474,8 +474,7 @@ function FramingPanel({ v }: { v: ViewerCtx }) {
             Place{" "}
             {[M.place.mark, M.place.label].filter(Boolean).join(" ") ||
               "the label"}
-            : choose <b>Draw missed piece</b> in the toolbar and draw it on its
-            line.
+            : choose <b>Draw missed piece</b> above and draw it on its line.
           </P>
         ) : (
           drawHint
