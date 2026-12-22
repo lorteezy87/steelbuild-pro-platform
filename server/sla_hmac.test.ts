@@ -78,7 +78,13 @@ describe("workflow SLA", () => {
       72,
       "America/Phoenix"
     );
-    expect(r).toEqual({ slaDueAt: null, slaAtRiskAt: null, policyId: null });
+    expect(r).toEqual({
+      slaDueAt: null,
+      slaAtRiskAt: null,
+      policyId: null,
+      basis: null,
+      startedAt: null,
+    });
   });
 
   it("status transitions ok → at_risk → delayed", () => {
