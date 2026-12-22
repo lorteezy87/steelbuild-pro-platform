@@ -155,7 +155,7 @@ export function MarkupTable({
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
         {shown.length ? (
-          <table className="w-full min-w-[880px] table-fixed text-left text-[12px]">
+          <table className="w-full min-w-[880px] table-fixed text-left text-[13px]">
             <thead className="sticky top-0 z-[1] bg-[var(--ks-paper)]">
               <tr>
                 {COLS.map(c => {
