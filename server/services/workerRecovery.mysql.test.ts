@@ -59,7 +59,7 @@ const enabled =
             .filter(s => s.trim()))
             await pools[i].query(statement);
       }
-    }, 60000);
+    });
     afterAll(async () => {
       await closeTenantDatabases();
       for (const pool of pools) await pool.end();

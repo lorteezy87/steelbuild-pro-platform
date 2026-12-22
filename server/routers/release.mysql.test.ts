@@ -85,7 +85,7 @@ const values = (over: Record<string, unknown> = {}) => ({
         .split("--> statement-breakpoint")
         .filter(s => s.trim()))
         await pool.query(statement);
-  }, 60_000);
+  });
   afterAll(async () => {
     await pool?.end();
     if (admin) {

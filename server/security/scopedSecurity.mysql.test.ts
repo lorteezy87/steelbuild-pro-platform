@@ -75,7 +75,7 @@ const sorted = (set: Set<Privilege>) => Array.from(set).sort();
     await pool.query(
       "INSERT INTO task_assignments(taskId,userId,allocationPct) VALUES(20,5,100)"
     );
-  }, 60_000);
+  });
   afterAll(async () => {
     await pool?.end();
     if (admin) {

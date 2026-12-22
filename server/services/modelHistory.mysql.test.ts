@@ -81,7 +81,7 @@ const url = process.env.POSTING_TEST_MYSQL;
           .filter(s => s.trim()))
           await pools[i].query(sql);
     }
-  }, 60000);
+  });
   afterAll(async () => {
     await closeTenantDatabases();
     for (const p of pools) await p.end();

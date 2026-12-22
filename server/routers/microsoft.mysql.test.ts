@@ -272,7 +272,7 @@ const url = process.env.POSTING_TEST_MYSQL;
     }
     setConnectFetch(fakeSignIn);
     setGraphFetch(fakeGraph);
-  }, 60_000);
+  });
   afterAll(async () => {
     setConnectFetch(null);
     setGraphFetch(null);

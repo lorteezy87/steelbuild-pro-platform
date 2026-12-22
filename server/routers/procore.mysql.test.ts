@@ -111,7 +111,7 @@ const url = process.env.POSTING_TEST_MYSQL;
     await pool.query(
       "INSERT INTO projects(id,workspaceId,code,name,state) VALUES(1,1,'26-006','CAMI','active'),(2,1,'26-004','Lonestar','active')"
     );
-  }, 60_000);
+  });
   afterAll(async () => {
     setProcoreFetch(null);
     delete process.env.CONTROL_SECRET_KEY;

@@ -268,7 +268,7 @@ describe.skipIf(!enabled)(
         server.listen(0, "127.0.0.1", resolve)
       );
       port = (server.address() as { port: number }).port;
-    }, 60_000);
+    });
 
     afterAll(async () => {
       setStripeFetch();

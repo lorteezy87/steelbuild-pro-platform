@@ -169,7 +169,7 @@ const url = process.env.POSTING_TEST_MYSQL;
         await pool.query(statement);
     setConnectFetch(fakeSignIn);
     setGoogleFetch(fakeGoogle);
-  }, 60_000);
+  });
   afterAll(async () => {
     setConnectFetch(null);
     setGoogleFetch(null);
