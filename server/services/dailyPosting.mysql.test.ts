@@ -519,6 +519,56 @@ suite("daily posting real MySQL transactions", () => {
       code: "FORBIDDEN",
     });
   });
+  it("stores a report photo's location, reference, note, time and position", async () => {
+    await pool.query("UPDATE daily_reports SET status='draft' WHERE id=1");
+    const bytes = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+    const photo = (details: object) =>
+      caller.uploadPhoto({
+        projectId: 1,
+        reportId: 1,
+        operationId: randomUUID(),
+        details,
+        file: {
+          fileName: "photo.png",
+          mimeType: "image/png" as const,
+          base64: bytes.toString("base64"),
+          sha256: createHash("sha256").update(bytes).digest("hex"),
+        },
+      });
+    await photo({
+      location: " Level 2, C/4 ",
+      ref: "B214",
+      note: "",
+      takenAt: "2026-11-10T21:05:09.000Z",
+      latitude: 33.4,
+      longitude: -111.7,
+    });
+    // A camera clock that is far off, and half a position, are left out without refusing the photo.
+    await photo({ takenAt: "1980-01-01T00:00:00.000Z", latitude: 33.4 });
+    const saved = await rows(
+      "SELECT category,photoLocation,photoRef,photoNote,takenAt IS NOT NULL AS timed,latitude,longitude FROM documents ORDER BY id"
+    );
+    expect(saved).toEqual([
+      {
+        category: "photos",
+        photoLocation: "Level 2, C/4",
+        photoRef: "B214",
+        photoNote: null,
+        timed: 1,
+        latitude: 33.4,
+        longitude: -111.7,
+      },
+      {
+        category: "photos",
+        photoLocation: null,
+        photoRef: null,
+        photoNote: null,
+        timed: 0,
+        latitude: null,
+        longitude: null,
+      },
+    ]);
+  });
   it("offline upload failure leaves no DB attachment and can retry its operation", async () => {
     await pool.query("UPDATE daily_reports SET status='draft' WHERE id=1");
     const bytes = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);

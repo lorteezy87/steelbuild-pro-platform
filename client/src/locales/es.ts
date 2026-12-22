@@ -658,6 +658,12 @@ export const ES: Record<string, string> = {
   Financials: "Finanzas",
   Procore: "Procore",
   Documents: "Documentos",
+  "Piece mark or sheet": "Marca de pieza o plano",
+  "B214 or E-201": "B214 o E-201",
+  "What it shows": "Qué muestra",
+  "Level 2, grid C/4": "Nivel 2, eje C/4",
+  "Bolted moment connection, before torque":
+    "Conexión de momento atornillada, antes del torque",
   Baselines: "Líneas base",
   Team: "Equipo de trabajo",
   Activity: "Actividad",

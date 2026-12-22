@@ -173,6 +173,9 @@ function ReportForm({
   const [reason, setReason] = useState("");
   // Photos picked in Draft from notes; attached to the report when it is saved.
   const [draftPhotos, setDraftPhotos] = useState<DraftPhoto[]>([]);
+  /** Used for each of those photos that has no location of its own. */
+  const [photoLocation, setPhotoLocation] = useState("");
+  const [attaching, setAttaching] = useState<string | null>(null);
   // The AI draft put into this form, linked to the report on Save so its submit can be compared with it.
   const [aiDraftId, setAiDraftId] = useState<number | undefined>();
   const [busy, setBusy] = useState(false);
@@ -390,21 +393,25 @@ function ReportForm({
     // The report is saved first, so a photo that fails to attach never costs the report. Each upload carries
     // its own operation id, so a retry cannot attach the same photo twice.
     const notAttached: string[] = [];
-    for (const photo of draftPhotos) {
+    for (const [i, photo] of draftPhotos.entries()) {
+      setAttaching(`${i + 1} of ${draftPhotos.length}`);
       try {
         if (!canUpload) throw new Error("no upload access");
         await uploadPhoto.mutateAsync({
           operationId: photo.operationId,
           projectId,
           reportId: result.id,
-          file: await photoForReport(photo),
+          ...(await photoForReport(photo, photoLocation)),
         });
       } catch {
         notAttached.push(photo.name);
       }
     }
+    setAttaching(null);
     if (draftPhotos.length) {
       setDraftPhotos([]);
+      setPhotoLocation("");
+      await utils.photos.invalidate();
       await utils.collab.documents.invalidate();
     }
     if (andSubmit)
@@ -748,6 +755,10 @@ function ReportForm({
           reportDate={head.reportDate || today}
           photos={draftPhotos}
           setPhotos={setDraftPhotos}
+          location={photoLocation}
+          setLocation={setPhotoLocation}
+          canAttach={canUpload}
+          attaching={attaching}
           onDraft={draft => {
             const { form, added } = mergeDraft(
               { head, crew, equipment, progress },

@@ -13,6 +13,7 @@ import { publicProcedure, router } from "./_core/trpc";
 import { adminRouter } from "./routers/admin";
 import { baselinesRouter } from "./routers/baselines";
 import { collabRouter } from "./routers/collab";
+import { photosRouter } from "./routers/photos";
 import { customFieldsRouter } from "./routers/customFields";
 import { dailyReportsRouter } from "./routers/dailyReports";
 import { dashboardRouter } from "./routers/dashboard";
@@ -95,6 +96,7 @@ export const appRouter = router({
   customFields: customFieldsRouter,
   reports: reportsRouter,
   collab: collabRouter,
+  photos: photosRouter,
   connect: connectRouter,
   microsoft: microsoftRouter,
   google: googleRouter,

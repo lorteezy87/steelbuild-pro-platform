@@ -4,6 +4,8 @@ import { documents, documentVersions } from "../../drizzle/schema";
 import { db } from "../db";
 import { storagePut } from "../storage";
 import { bad } from "../routers/_util";
+import { photoDetails } from "../../shared/photoDetails";
+import { photoColumns } from "./jobPhotos";
 import { lockReport, assertReportTransition } from "./dailyPosting";
 import { withOperationReceipt } from "./offlineOperations";
 
@@ -12,6 +14,7 @@ export const reportPhotoInput = z.object({
   operationId: z.string().uuid(),
   projectId: z.number().int().positive(),
   reportId: z.number().int().positive(),
+  details: photoDetails.optional(),
   file: z.object({
     fileName: z.string().trim().min(1).max(255),
     mimeType: z.enum(["image/jpeg", "image/png", "image/webp"]),
@@ -78,7 +81,8 @@ export async function uploadReportPhoto(
             entityType: "dailyReport",
             entityId: report.id,
             name: input.file.fileName,
-            category: "photo",
+            category: "photos",
+            ...photoColumns(input.details),
             currentRevision: "1",
             createdBy: userId,
           })

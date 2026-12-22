@@ -1,3 +1,5 @@
+import type { PhotoDetails } from "@shared/photoDetails";
+import { cameraDetails } from "@/features/photos/exif";
 /** Encrypted, account/origin-scoped IndexedDB storage. Keys exist in memory only. */
 export type DraftPayload = {
   projectId: number;
@@ -41,6 +43,8 @@ export type Photo = {
   base64: string;
   sha256: string;
   documentId?: number;
+  /** Where it was taken and what it is of. Drafts saved before this existed have none. */
+  details?: PhotoDetails;
 };
 export type OfflineDraft = {
   id: string;
@@ -356,5 +360,6 @@ export async function photoFromFile(file: File): Promise<Photo> {
     mimeType: file.type as Photo["mimeType"],
     base64,
     sha256,
+    details: await cameraDetails(file),
   };
 }

@@ -231,11 +231,23 @@ export default function DailyReportPrint({ id }: { id: string }) {
                     <figure key={photo.id} className="ks-print-avoid-break">
                       <img
                         src={photo.latest!.url}
-                        alt={photo.name}
+                        alt={photo.photoNote || photo.name}
                         className="h-36 w-full border border-neutral-300 object-contain"
                       />
                       <figcaption className="mt-1 text-xs">
-                        {photo.name} · Rev {photo.currentRevision}
+                        {photo.photoLocation && (
+                          <strong className="block">
+                            {photo.photoLocation}
+                          </strong>
+                        )}
+                        {[photo.photoRef, photo.photoNote]
+                          .filter(Boolean)
+                          .join(" · ")}
+                        <span className="block">
+                          {photo.takenAt
+                            ? `Taken ${fmtDateTime(photo.takenAt)}`
+                            : photo.name}
+                        </span>
                       </figcaption>
                     </figure>
                   ))}

@@ -183,6 +183,7 @@ export function SimpleSelect<T extends string>({
   className,
   disabled,
   size = "default",
+  "aria-label": ariaLabel,
 }: {
   value: T | null | undefined;
   onChange: (v: T | null) => void;
@@ -193,6 +194,7 @@ export function SimpleSelect<T extends string>({
   className?: string;
   disabled?: boolean;
   size?: "sm" | "default";
+  "aria-label"?: string;
 }) {
   const opts = Array.isArray(options)
     ? options
@@ -208,6 +210,7 @@ export function SimpleSelect<T extends string>({
     >
       <SelectTrigger
         size={size}
+        aria-label={ariaLabel}
         className={cn("w-full bg-[var(--ks-paper)]", className)}
       >
         <SelectValue placeholder={placeholder} />

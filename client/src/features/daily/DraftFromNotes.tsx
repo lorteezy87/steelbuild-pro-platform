@@ -1,13 +1,23 @@
 import { useEffect, useRef, useState } from "react";
-import { Camera, Loader2, Sparkles, X } from "lucide-react";
-import { Panel } from "@/components/ks/Layout";
+import { Camera, Loader2, Pencil, Sparkles, X } from "lucide-react";
+import { Field, Panel } from "@/components/ks/Layout";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { errMsg } from "@/lib/format";
 import { trpc } from "@/lib/trpc";
-import { shrinkPhoto, type DailyDraft, type DraftPhoto } from "./aiDraft";
-
-const MAX_PHOTOS = 6;
+import { cameraDetails } from "@/features/photos/exif";
+import {
+  LocationInput,
+  NO_WORDS,
+  PhotoFields,
+} from "@/features/photos/PhotoFields";
+import {
+  MAX_REPORT_PHOTOS,
+  PHOTOS_READ_BY_AI,
+  shrinkPhoto,
+  type DailyDraft,
+  type DraftPhoto,
+} from "./aiDraft";
 
 export type DraftOutcome = {
   checks: string[];
@@ -25,6 +35,10 @@ export function DraftFromNotes({
   reportDate,
   photos,
   setPhotos,
+  location,
+  setLocation,
+  canAttach,
+  attaching,
   onDraft,
 }: {
   /** The saved report, if any: its attached photos are read too. */
@@ -32,6 +46,13 @@ export function DraftFromNotes({
   /** Photos picked here. The form attaches them to the report when it is saved. */
   photos: DraftPhoto[];
   setPhotos: (update: (p: DraftPhoto[]) => DraftPhoto[]) => void;
+  /** The location given to each photo that has none of its own. */
+  location: string;
+  setLocation: (v: string) => void;
+  /** This person may add photos to the report. */
+  canAttach: boolean;
+  /** "3 of 12" while Save is sending them. */
+  attaching: string | null;
   projectId: number;
   reportDate: string;
   /** Puts the draft into the form and reports what was added. */
@@ -47,6 +68,11 @@ export function DraftFromNotes({
   const [error, setError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const utils = trpc.useUtils();
+  const [openPhoto, setOpenPhoto] = useState<string | null>(null);
+  const locations = trpc.photos.locations.useQuery(
+    { projectId },
+    { enabled: photos.length > 0 }
+  );
 
   const start = trpc.assistant.dailyDraft.start.useMutation({
     onSuccess: r => setPendingId(r.id),
@@ -83,28 +109,32 @@ export function DraftFromNotes({
   }, [poll.data, poll.error, pendingId]);
 
   if (!status.data?.enabled || !status.data.configured) return null;
-  const busy = reading || start.isPending || !!pendingId;
+  const busy = reading || start.isPending || !!pendingId || !!attaching;
+  const drafting = start.isPending || !!pendingId;
 
   const addPhotos = async (files: FileList | null) => {
     if (!files?.length) return;
     setError("");
     setReading(true);
     try {
-      const room = MAX_PHOTOS - photos.length;
+      const room = MAX_REPORT_PHOTOS - photos.length;
       const picked = Array.from(files)
         .filter(f => f.type.startsWith("image/"))
         .slice(0, room);
       const next: DraftPhoto[] = [];
       for (const file of picked)
         next.push({
+          ...NO_WORDS,
           name: file.name,
           file,
           operationId: crypto.randomUUID(),
-          ...(await shrinkPhoto(file)),
+          camera: await cameraDetails(file),
         });
       setPhotos(p => [...p, ...next]);
       if (files.length > room)
-        setError(`Up to ${MAX_PHOTOS} photos. The rest were left out.`);
+        setError(
+          `Up to ${MAX_REPORT_PHOTOS} photos at a time. The rest were left out; add them under Photos & attachments after you save.`
+        );
     } catch (e) {
       setError(errMsg(e));
     } finally {
@@ -113,15 +143,26 @@ export function DraftFromNotes({
     }
   };
 
-  const draft = () => {
+  const draft = async () => {
     setError("");
     setOutcome(null);
+    const small: Awaited<ReturnType<typeof shrinkPhoto>>[] = [];
+    setReading(true);
+    try {
+      for (const p of photos.slice(0, PHOTOS_READ_BY_AI))
+        small.push(await shrinkPhoto(p.file));
+    } catch (e) {
+      setError(errMsg(e));
+      return;
+    } finally {
+      setReading(false);
+    }
     start.mutate({
       projectId,
       reportId,
       reportDate,
       notes,
-      photos: photos.map(({ mimeType, base64 }) => ({ mimeType, base64 })),
+      photos: small,
     });
   };
 
@@ -147,27 +188,89 @@ export function DraftFromNotes({
         />
       </label>
       {photos.length > 0 && (
-        <ul className="flex flex-wrap gap-2" aria-label="Photos for the draft">
-          {photos.map((p, i) => (
-            <li
-              key={`${p.name}-${i}`}
-              className="flex items-center gap-1 border border-[var(--ks-rule)] py-1 pl-2 text-xs"
-            >
-              <span className="max-w-40 truncate">{p.name}</span>
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                className="size-11"
-                disabled={busy}
-                aria-label={`Remove ${p.name}`}
-                onClick={() => setPhotos(ph => ph.filter((_, n) => n !== i))}
-              >
-                <X className="size-3.5" />
-              </Button>
-            </li>
-          ))}
-        </ul>
+        <div className="space-y-2">
+          <Field
+            label="Location for these photos"
+            className="w-full sm:max-w-sm"
+          >
+            <LocationInput
+              value={location}
+              onChange={setLocation}
+              suggestions={locations.data}
+              disabled={busy}
+            />
+          </Field>
+          <ul
+            className="divide-y divide-[var(--ks-rule)] border border-[var(--ks-rule)]"
+            aria-label="Photos for the draft"
+          >
+            {photos.map(p => {
+              const open = openPhoto === p.operationId;
+              const said = [p.location, p.ref, p.note].filter(Boolean);
+              return (
+                <li key={p.operationId} className="text-xs">
+                  <div className="flex items-center gap-1 pl-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="h-auto min-h-11 min-w-0 flex-1 justify-start px-1 text-left font-normal"
+                      aria-expanded={open}
+                      aria-label={`Details of ${p.name}`}
+                      disabled={busy}
+                      onClick={() => setOpenPhoto(open ? null : p.operationId)}
+                    >
+                      <Pencil className="size-3.5" />
+                      <span className="min-w-0 truncate">
+                        {p.name}
+                        {said.length > 0 && ` · ${said.join(" · ")}`}
+                      </span>
+                    </Button>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      className="size-11"
+                      disabled={busy}
+                      aria-label={`Remove ${p.name}`}
+                      onClick={() =>
+                        setPhotos(ph =>
+                          ph.filter(x => x.operationId !== p.operationId)
+                        )
+                      }
+                    >
+                      <X className="size-3.5" />
+                    </Button>
+                  </div>
+                  {open && (
+                    <PhotoFields
+                      className="px-3 pb-3 pt-1"
+                      value={p}
+                      suggestions={locations.data}
+                      locationPlaceholder={location}
+                      disabled={busy}
+                      onChange={patch =>
+                        setPhotos(ph =>
+                          ph.map(x =>
+                            x.operationId === p.operationId
+                              ? { ...x, ...patch }
+                              : x
+                          )
+                        )
+                      }
+                    />
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <p className="text-xs text-muted-foreground">
+            {canAttach
+              ? `${photos.length} of ${MAX_REPORT_PHOTOS} photos, attached when you save.`
+              : "You do not have access to add photos to reports, so these are read for the draft but not attached."}
+            {photos.length > PHOTOS_READ_BY_AI &&
+              ` The assistant reads the first ${PHOTOS_READ_BY_AI} for the draft.`}
+          </p>
+        </div>
       )}
       <div className="flex flex-wrap items-center gap-2">
         <input
@@ -183,24 +286,28 @@ export function DraftFromNotes({
           type="button"
           variant="outline"
           className="min-h-11"
-          disabled={busy || photos.length >= MAX_PHOTOS}
+          disabled={busy || photos.length >= MAX_REPORT_PHOTOS}
           onClick={() => fileRef.current?.click()}
         >
           <Camera className="size-4" />
-          {reading ? "Reading photos…" : "Add photos"}
+          {attaching
+            ? `Attaching photo ${attaching}…`
+            : reading
+              ? "Reading photos…"
+              : "Add photos"}
         </Button>
         <Button
           type="button"
           className="min-h-11"
           disabled={busy || (!notes.trim() && !photos.length && !reportId)}
-          onClick={draft}
+          onClick={() => void draft()}
         >
-          {busy && !reading ? (
+          {drafting ? (
             <Loader2 className="size-4 animate-spin" />
           ) : (
             <Sparkles className="size-4" />
           )}
-          {busy && !reading ? "Drafting the report…" : "Draft the report"}
+          {drafting ? "Drafting the report…" : "Draft the report"}
         </Button>
       </div>
       {error && (
