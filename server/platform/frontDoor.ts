@@ -142,6 +142,7 @@ export function registerFrontDoor(
         landingAppPage({
           origin: `https://${req.hostname}`,
           canonicalOrigin: canonicalOrigin(),
+          contactEmail: contactEmail(),
         })
       );
   });
