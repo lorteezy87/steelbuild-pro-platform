@@ -256,8 +256,10 @@ const enabled =
       await pools[0].query(
         "INSERT INTO wf_sla_policies(appId,stateId,action,toStateId) VALUES(1,1,'transition',2)"
       );
+      // Entered its state on 2019-12-31 under a 24-hour policy, so its stored deadline is what the
+      // clock rules give: the sweep's one-time recalculation keeps it, and the item is overdue.
       await pools[0].query(
-        "INSERT INTO wf_items(id,appId,projectId,number,title,stateId,assigneeId,slaDueAt) VALUES(1,1,1,1,'Synthetic SLA',1,1,'2020-01-01')"
+        "INSERT INTO wf_items(id,appId,projectId,number,title,stateId,assigneeId,slaDueAt,stateEnteredAt,createdAt) VALUES(1,1,1,1,'Synthetic SLA',1,1,'2020-01-01','2019-12-31','2019-12-31')"
       );
     }
     it("overlapping SLA sweepers commit one transition, audit and notification", async () => {
