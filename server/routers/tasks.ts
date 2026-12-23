@@ -64,8 +64,11 @@ import {
   subtreeIds,
   isSummaryTask,
   applyProgressRules,
+  becomeSummary,
 } from "./taskProcedures/shared";
 import { dependenciesProcedures } from "./taskProcedures/dependencies";
+import { dateContextFor, orBad, plainDateEdit } from "./taskProcedures/dates";
+import { durationEdit, startEdit, type DatePatch } from "@shared/taskDates";
 import { bulkProcedures } from "./taskProcedures/bulk";
 import { importsProcedures } from "./taskProcedures/imports";
 import { checklistProcedures } from "./taskProcedures/checklist";
@@ -341,18 +344,20 @@ export const tasksRouter = router({
       const sibs = await siblingsOf(input.projectId, parentId);
       const id = await d.transaction(async tx => {
         await lockProductionParent(tx, input.projectId, parentId);
-        if (parentId)
-          await tx
-            .delete(taskDependencies)
-            .where(
-              or(
-                eq(taskDependencies.successorId, parentId),
-                eq(taskDependencies.predecessorId, parentId)
-              )
-            );
+        if (parentId) await becomeSummary(tx, parentId);
         // A task that gains subtasks becomes a summary row: its gates go with its links, the work now lives in the subtasks.
         if (parentId)
           await tx.delete(taskGates).where(eq(taskGates.taskId, parentId));
+        // A start before the job start only holds as a fixed date: the scheduler floors everything else at the job start.
+        const c = input.startDate
+          ? await dateContextFor(
+              tx,
+              { id: 0, projectId: input.projectId },
+              await orgToday()
+            )
+          : null;
+        const start = c ? c.nextWorkDay(input.startDate!) : null;
+        const early = !!start && !!c?.floor && start < c.floor;
         const [{ id }] = await tx
           .insert(tasks)
           .values({
@@ -366,8 +371,8 @@ export const tasksRouter = router({
                 ? 0
                 : (input.durationDays ?? (input.kind === "sequence" ? 5 : 1)),
             startDate: input.startDate ?? null,
-            constraintType: input.startDate ? "snet" : "asap",
-            constraintDate: input.startDate ?? null,
+            constraintType: early ? "mso" : input.startDate ? "snet" : "asap",
+            constraintDate: early ? start : (input.startDate ?? null),
             datesTbd: !!input.datesTbd && !input.startDate,
             plannedTons: input.plannedTons ?? 0,
             plannedPieces: input.plannedPieces ?? 0,
@@ -442,8 +447,11 @@ export const tasksRouter = router({
             set[key] !== undefined ||
             (key === "startDate" &&
               (set.constraintType !== undefined ||
-                set.constraintDate !== undefined)) ||
-            (key === "finishDate" && set.durationDays !== undefined);
+                set.constraintDate !== undefined ||
+                set.actualStart !== undefined)) ||
+            (key === "finishDate" &&
+              (set.durationDays !== undefined ||
+                set.actualFinish !== undefined));
           if (edited && current[key as keyof typeof current] !== value)
             throw new TRPCError({
               code: "CONFLICT",
@@ -480,10 +488,13 @@ export const tasksRouter = router({
           String(set.finishDate) < String(set.startDate)
         )
           bad("Finish is before start");
+        await plainDateEdit(tx, before, set, today);
         applyProgressRules(before, set, today);
         // Dates TBD. Typing a date, or recording progress, takes a task off TBD; a started task or a summary row cannot be TBD.
         const willStart =
-          !!(set.actualStart ?? before.actualStart) ||
+          !!(set.actualStart === undefined
+            ? before.actualStart
+            : set.actualStart) ||
           Number(set.percentComplete ?? before.percentComplete) > 0;
         if (set.datesTbd === true) {
           if (before.isSummary)
@@ -557,6 +568,8 @@ export const tasksRouter = router({
         durationDays: "duration",
         constraintType: "constraint",
         constraintDate: "constraint date",
+        actualStart: "actual start",
+        actualFinish: "actual finish",
         datesTbd: "dates TBD",
       };
       const scheduleChanges = Object.entries(labels)
@@ -599,41 +612,38 @@ export const tasksRouter = router({
       await requireJobModule(ctx, t.projectId, "task.edit");
       if (await isSummaryTask(t.id))
         bad("Summary tasks move with their children");
-      const p = await getProjectOr404(t.projectId);
-      const cal = await getCalendar(p.calendarId);
-      const start = cal.nextWorkDay(input.startDate);
-      const dur = input.durationDays ?? t.durationDays;
       const d = await db();
-      if (t.schedulingMode === "manual") {
-        const finish =
-          t.kind === "milestone"
-            ? start
-            : cal.addWorkDays(start, Math.max(1, Math.ceil(dur)) - 1);
-        await d
-          .update(tasks)
-          .set({
-            startDate: start,
-            finishDate: finish,
-            durationDays: t.kind === "milestone" ? 0 : dur,
-          })
-          .where(eq(tasks.id, t.id));
-      } else {
-        await d
-          .update(tasks)
-          .set({
-            constraintType: "snet",
-            constraintDate: start,
-            durationDays: t.kind === "milestone" ? 0 : dur,
-          })
-          .where(eq(tasks.id, t.id));
-      }
+      const today = await orgToday();
+      const milestone = t.kind === "milestone";
+      const dur = milestone ? 0 : (input.durationDays ?? t.durationDays);
+      const start = await d.transaction(async tx => {
+        const c = await dateContextFor(tx, t, today);
+        const day = c.nextWorkDay(input.startDate);
+        const patch: DatePatch = {};
+        // Stretching a bar keeps its start where it is; writing it back would pin a task its links place.
+        if (day !== t.startDate || t.schedulingMode === "manual")
+          Object.assign(
+            patch,
+            orBad(() =>
+              startEdit({ ...t, durationDays: dur }, input.startDate, c)
+            )
+          );
+        if (dur !== t.durationDays)
+          Object.assign(
+            patch,
+            orBad(() => durationEdit({ ...t, startDate: day }, dur, c))
+          );
+        if (Object.keys(patch).length)
+          await tx.update(tasks).set(patch).where(eq(tasks.id, t.id));
+        return day;
+      });
       await recomputeWithDownstream(t.projectId);
       await logActivity(ctx, {
         projectId: t.projectId,
         entityType: "task",
         entityId: t.id,
         action: "move",
-        summary: `moved "${t.name}" to start ${start}, duration ${t.kind === "milestone" ? 0 : dur} work days${t.schedulingMode === "manual" ? " (manual dates)" : " (Start No Earlier Than)"}`,
+        summary: `moved "${t.name}" to start ${start}, duration ${dur} work days${t.schedulingMode === "manual" ? " (manual dates)" : ""}`,
       });
       return { ok: true };
     }),
@@ -753,15 +763,7 @@ export const tasksRouter = router({
       const d = await db();
       await d.transaction(async tx => {
         await lockProductionParent(tx, t.projectId, input.parentId, [t.id]);
-        if (input.parentId)
-          await tx
-            .delete(taskDependencies)
-            .where(
-              or(
-                eq(taskDependencies.successorId, input.parentId),
-                eq(taskDependencies.predecessorId, input.parentId)
-              )
-            );
+        if (input.parentId) await becomeSummary(tx, input.parentId);
         await tx
           .update(tasks)
           .set({ parentId: input.parentId })
@@ -789,14 +791,7 @@ export const tasksRouter = router({
       const kids = (await siblingsOf(t.projectId, newParent)).map(s => s.id);
       await d.transaction(async tx => {
         await lockProductionParent(tx, t.projectId, newParent, [t.id]);
-        await tx
-          .delete(taskDependencies)
-          .where(
-            or(
-              eq(taskDependencies.successorId, newParent),
-              eq(taskDependencies.predecessorId, newParent)
-            )
-          );
+        await becomeSummary(tx, newParent);
         await tx
           .update(tasks)
           .set({ parentId: newParent })

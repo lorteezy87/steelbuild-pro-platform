@@ -39,6 +39,22 @@ describe("date shortcuts in the schedule grid", () => {
       /valid date/
     );
   });
+  it("reads a date without a year as the one nearest the cell's own date", () => {
+    // 1/5 typed on a December task is next month, not eleven months ago.
+    expect(parseDateEntry("1/5", "mdy", ctx("2026-12-21"))).toBe("2027-01-05");
+    expect(parseDateEntry("Dec 28", "mdy", ctx("2027-01-04"))).toBe(
+      "2026-12-28"
+    );
+    expect(parseDateEntry("1/5", "mdy", ctx(null))).toBe("2027-01-05");
+    expect(parseDateEntry("2/29", "mdy", ctx("2027-12-01"))).toBe("2028-02-29");
+    expect(() => parseDateEntry("2/30", "mdy", ctx("2026-12-21"))).toThrow(
+      /valid date/
+    );
+  });
+  it("reads back the Spanish months the screens show", () => {
+    expect(parseDateEntry("5 ene 2027", "dmy", ctx(null))).toBe("2027-01-05");
+    expect(parseDateEntry("dic 14 2026", "mdy", ctx(null))).toBe("2026-12-14");
+  });
   it("applies a shortcut through the same rules as a typed date", () => {
     const task = {
       id: 1,
@@ -179,7 +195,7 @@ describe("grid and time scale layout", () => {
       "health",
     ]);
     const all = COLUMNS.map(c => c.key);
-    expect(entryWidth(all, 120)).toBe(120 + 56 + 250 + 58 + 92 + 92 + 56);
+    expect(entryWidth(all, 120)).toBe(120 + 56 + 250 + 58 + 108 + 108 + 56);
     expect(entryWidth(["wbs", "name", "crew"], 120)).toBe(120 + 56 + 250);
     expect(entryWidth(["crew", "health"], 120)).toBe(120);
   });
@@ -286,12 +302,27 @@ describe("TBD in a date cell", () => {
     expect(cellPatch(tbd, "startDate", "", calendar, "mdy", today)).toEqual({
       datesTbd: false,
     });
-    expect(() =>
+    // A finish alone gives the start, from the duration. 12/5 is a Saturday, so it ends Friday.
+    expect(
       cellPatch(tbd, "finishDate", "12/5", calendar, "mdy", today)
-    ).toThrow(/Type its start date first/);
+    ).toEqual({
+      constraintType: "snet",
+      constraintDate: "2026-12-02",
+      datesTbd: false,
+    });
+    expect(cellPatch(task, "startDate", "", calendar, "mdy", today)).toEqual({
+      constraintType: "asap",
+    });
     expect(() =>
-      cellPatch(task, "startDate", "", calendar, "mdy", today)
-    ).toThrow();
+      cellPatch(
+        { ...task, percentComplete: 40 } as GanttTask,
+        "startDate",
+        "",
+        calendar,
+        "mdy",
+        today
+      )
+    ).toThrow(/has started/);
   });
   it("works in quick add", () => {
     expect(

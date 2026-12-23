@@ -2,22 +2,22 @@ import type { TaskRow } from "@/features/gantt/model";
 import {
   isTbd,
   parseQuickTasks,
-  rowMoveTarget,
   type ScheduleFilter,
 } from "@/features/gantt/editing";
 import { useGridEditor } from "@/features/gantt/useGridEditor";
 import { type RowAction } from "@/features/gantt/RowControls";
 import { useTaskOps } from "@/features/tasks/useTaskOps";
 import {
-  explainTask,
-  scheduleImpact,
-  type WhyContext,
-} from "@shared/scheduleWhy";
+  structureBlock,
+  structureMoves,
+  type StructureAction,
+} from "@shared/taskOps";
+import { whyContextOf } from "./why";
+import { explainTask, scheduleImpact } from "@shared/scheduleWhy";
 import { useUndoStack } from "@/features/gantt/ScheduleTools";
 import {
   HEADER_HEIGHT,
   ROW_HEIGHT,
-  workDayDelta,
   type GanttTask,
 } from "@/features/gantt/model";
 import { errMsg, fmtDate } from "@/lib/format";
@@ -155,26 +155,77 @@ export function useScheduleRows({
   undoUpdate: ReturnType<typeof trpc.tasks.update.useMutation>;
   updateCell: ReturnType<typeof trpc.tasks.update.useMutation>;
 }) {
-  function rowAvailable(action: RowAction, task: GanttTask) {
-    if (action === "open") return !editor.state.draft;
-    if (!editable || busy || editor.state.draft) return false;
-    if (["up", "down", "indent", "outdent"].includes(action))
-      return (
-        !filtered &&
-        !!rowMoveTarget(
-          allTasks ?? [],
-          task,
-          action as "up" | "down" | "indent" | "outdent"
-        )
-      );
-    return true;
+  /** The rows an action on this row covers: the whole selection when the row is part of it. */
+  const reach = (task: GanttTask) =>
+    selected.has(task.id) ? [...selected] : [task.id];
+  const isStructure = (action: RowAction): action is StructureAction =>
+    ["up", "down", "indent", "outdent"].includes(action);
+  const movesFor = (action: StructureAction, ids: number[]) => {
+    const shown = filtered ? new Set(rows.map(row => row.task.id)) : null;
+    return structureMoves(
+      allTasks ?? [],
+      ids,
+      action,
+      shown ? id => shown.has(id) : undefined
+    );
+  };
+  /** Why an action cannot be used on this row now, in words; null when it can. */
+  function rowBlock(
+    action: RowAction,
+    task: GanttTask,
+    ids = reach(task)
+  ): string | null {
+    if (action === "open") return null;
+    if (!editable) return "You can view this schedule but not change it.";
+    if (action === "duplicate" && ids.length > 1)
+      return "Select one row to duplicate it.";
+    if (!isStructure(action)) return null;
+    if (filtered && (action === "up" || action === "down"))
+      return "Rows cannot be reordered while the list is filtered. Clear the search and filter first.";
+    return movesFor(action, ids).length
+      ? null
+      : structureBlock(allTasks ?? [], ids, action);
   }
+  // Menus keep a blocked move clickable, so pressing it says why. Only what this person may never do is greyed out.
+  function rowAvailable(action: RowAction) {
+    return action === "open" || editable;
+  }
+  /*
+   * A row action pressed while a cell still holds typing, or while another change is being saved, waits its turn
+   * instead of being ignored: the cell is saved first, then the action runs on the refreshed schedule.
+   */
+  type Now = {
+    rowAction: (action: RowAction, task: GanttTask, ids?: number[]) => void;
+    addRow: typeof addRow;
+    find: (id: number) => GanttTask | undefined;
+  };
+  const [queue, setQueue] = useState<((now: Now) => void)[]>([]);
+  async function later(run: (now: Now) => void) {
+    if (await editor.flush(true)) setQueue(current => [...current, run]);
+    else
+      toast.error("The open cell is not saved yet. Fix it or revert it first.");
+  }
+  useEffect(() => {
+    if (!queue.length || busy || editor.dirty || rowLock.current) return;
+    setQueue(queue.slice(1));
+    queue[0]({
+      rowAction,
+      addRow,
+      find: id => allTasks?.find(t => t.id === id),
+    });
+  }, [queue, busy, editor.dirty]);
   async function addRow(
     task: GanttTask | null,
     action: "below" | "subtask" | "milestone" | "sequence",
     confirmed = false
   ) {
-    if (!editable || busy || rowLock.current || editor.state.draft) return;
+    if (!editable) return;
+    if (busy || rowLock.current || editor.dirty) {
+      void later(now =>
+        now.addRow((task && now.find(task.id)) ?? null, action, confirmed)
+      );
+      return;
+    }
     if (
       task &&
       action === "subtask" &&
@@ -228,18 +279,10 @@ export function useScheduleRows({
     }
   }
   // Why the active row sits where it does, and what the last change moved.
-  const whyContext = useMemo<WhyContext | null>(() => {
-    const data = query.data;
-    if (!data) return null;
-    const delta = (a: string, b: string) => workDayDelta(a, b, data.calendar);
-    return {
-      tasks: new Map(data.tasks.map(t => [t.id, t])),
-      records: new Map(data.readiness.records.map(r => [r.id, r])),
-      baseline: new Map(data.baseline.map(b => [b.taskId, b])),
-      workDays: delta,
-      fmt: day => fmtDate(day),
-    };
-  }, [query.data]);
+  const whyContext = useMemo(
+    () => (query.data ? whyContextOf(query.data) : null),
+    [query.data]
+  );
   const whyId = editor.state.active?.taskId ?? taskId;
   const why = useMemo(
     () => (whyContext && whyId ? explainTask(whyId, whyContext) : null),
@@ -278,14 +321,7 @@ export function useScheduleRows({
    * New tasks go after the row that is open (same level), else at the end; each one follows the last, so a list stays in order.
    */
   async function quickAdd(text: string) {
-    if (
-      !editable ||
-      !query.data ||
-      quickBusy ||
-      rowLock.current ||
-      editor.state.draft
-    )
-      return;
+    if (!editable || !query.data || quickBusy || rowLock.current) return;
     let list;
     try {
       list = parseQuickTasks(
@@ -330,7 +366,6 @@ export function useScheduleRows({
         added++;
       }
       setQuick("");
-      // The schedule never starts a task before the job does; say so instead of silently showing a later date.
       const jobStart = job.project.startDate;
       const early = jobStart
         ? list.filter(item => item.startDate && item.startDate < jobStart)
@@ -338,7 +373,7 @@ export function useScheduleRows({
         : 0;
       setQuickNote(
         early
-          ? `${early === 1 ? "1 task was" : `${early} tasks were`} given a start before the job start (${fmtDate(jobStart, { year: true })}), so the schedule holds ${early === 1 ? "it" : "them"} at the job start. Change the job's start date if the work begins earlier.`
+          ? `${early === 1 ? "1 task starts" : `${early} tasks start`} before the job start (${fmtDate(jobStart, { year: true })}). ${early === 1 ? "It is" : "They are"} held on the date you typed.`
           : null
       );
     } catch (error) {
@@ -403,13 +438,25 @@ export function useScheduleRows({
     editor.begin(row.task, "name");
     setNewTaskId(null);
   }, [newTaskId, rows]);
-  function rowAction(action: RowAction, task: GanttTask) {
-    if (!rowAvailable(action, task)) return;
-    setRowError(null);
+  function rowAction(action: RowAction, task: GanttTask, ids = reach(task)) {
     if (action === "open") {
       openTask(task.id);
       return;
     }
+    if (!editable) return;
+    if (busy || rowLock.current || editor.dirty) {
+      void later(now => {
+        const row = now.find(task.id);
+        if (row) now.rowAction(action, row, ids);
+      });
+      return;
+    }
+    const blocked = rowBlock(action, task, ids);
+    if (blocked) {
+      toast.message(blocked, { id: "schedule-blocked" });
+      return;
+    }
+    setRowError(null);
     if (action === "below" || action === "subtask" || action === "milestone") {
       void addRow(task, action);
       return;
@@ -423,18 +470,20 @@ export function useScheduleRows({
       return;
     }
     if (action === "move" || action === "shift") {
-      setDialogIds(
-        selected.has(task.id) && selected.size ? [...selected] : [task.id]
-      );
+      setDialogIds(ids);
       setBulkDialog(action);
       return;
     }
-    const target = rowMoveTarget(allTasks ?? [], task, action);
-    if (target) ops.moveTasks([task.id], target.parentId, target.beforeId);
+    if (document.activeElement?.closest("[data-grid-cell]"))
+      editor.focus(
+        editor.state.active ?? { taskId: task.id, column: "name" },
+        false
+      );
+    ops.moveMany(movesFor(action, ids));
   }
   /** A copy of one row, placed right under it. A summary is copied as a single row, without its subtasks. */
   async function duplicateRow(task: GanttTask) {
-    if (!editable || busy || rowLock.current || editor.state.draft) return;
+    if (!editable || busy || rowLock.current || editor.dirty) return;
     rowLock.current = true;
     setRowError(null);
     const summary = summaryIds.has(task.id);
@@ -476,7 +525,7 @@ export function useScheduleRows({
   }
   /** Sets percent complete on every checked detail row; summaries roll up on their own. */
   async function bulkPercent(value: number) {
-    if (!progressable || busy || rowLock.current || editor.state.draft) return;
+    if (!progressable || busy || rowLock.current || editor.dirty) return;
     const targets = (allTasks ?? []).filter(
       t => selected.has(t.id) && !summaryIds.has(t.id)
     );
@@ -587,6 +636,7 @@ export function useScheduleRows({
   }
   return {
     rowAvailable,
+    rowBlock,
     rowAction,
     addRow,
     why,

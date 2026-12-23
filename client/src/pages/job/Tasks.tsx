@@ -314,8 +314,6 @@ export default function Tasks() {
             </thead>
             <tbody>
               {pg.rows.map(({ task: t, depth, context }, rowIndex) => {
-                const sibs = pg.siblings(t),
-                  index = sibs.findIndex(s => s.id === t.id);
                 const predecessors = (pg.q.data?.dependencies ?? []).filter(
                   d => d.successorId === t.id
                 );
@@ -469,35 +467,18 @@ export default function Tasks() {
                               label={`Start for ${t.wbs}`}
                               value={t.startDate}
                               type="date"
-                              onCommit={v =>
-                                t.schedulingMode === "auto" && v
-                                  ? pg.dates.mutateAsync({
-                                      id: t.id,
-                                      startDate: v,
-                                    })
-                                  : pg.update.mutateAsync({
-                                      id: t.id,
-                                      startDate: v || null,
-                                    })
-                              }
+                              onCommit={v => pg.setDate(t, "startDate", v)}
                             />
                           )}
                         </td>
                         <td className="min-w-32">
-                          {t.schedulingMode === "manual" &&
-                          pg.canEdit &&
-                          !t.isSummary ? (
+                          {pg.canEdit && !t.isSummary ? (
                             <InlineCell
                               key={`finish:${t.finishDate}`}
                               label={`Finish for ${t.wbs}`}
                               value={t.finishDate}
                               type="date"
-                              onCommit={v =>
-                                pg.update.mutateAsync({
-                                  id: t.id,
-                                  finishDate: v || null,
-                                })
-                              }
+                              onCommit={v => pg.setDate(t, "finishDate", v)}
                             />
                           ) : (
                             <span className="num">
@@ -677,33 +658,25 @@ export default function Tasks() {
                                   </DropdownMenuItem>
                                   <DropdownMenuSeparator />
                                   <DropdownMenuItem
-                                    disabled={index <= 0}
-                                    onClick={() =>
-                                      pg.indent.mutate({ id: t.id })
-                                    }
+                                    onClick={() => pg.structure("indent", t)}
                                   >
                                     <Indent className="size-3.5" />
                                     Indent
                                   </DropdownMenuItem>
                                   <DropdownMenuItem
-                                    disabled={!t.parentId}
-                                    onClick={() =>
-                                      pg.outdent.mutate({ id: t.id })
-                                    }
+                                    onClick={() => pg.structure("outdent", t)}
                                   >
                                     <Outdent className="size-3.5" />
                                     Outdent
                                   </DropdownMenuItem>
                                   <DropdownMenuItem
-                                    disabled={index <= 0}
-                                    onClick={() => pg.moveRow(t, -1)}
+                                    onClick={() => pg.structure("up", t)}
                                   >
                                     <ArrowUp className="size-3.5" />
                                     Move up (Alt+↑)
                                   </DropdownMenuItem>
                                   <DropdownMenuItem
-                                    disabled={index >= sibs.length - 1}
-                                    onClick={() => pg.moveRow(t, 1)}
+                                    onClick={() => pg.structure("down", t)}
                                   >
                                     <ArrowDown className="size-3.5" />
                                     Move down (Alt+↓)

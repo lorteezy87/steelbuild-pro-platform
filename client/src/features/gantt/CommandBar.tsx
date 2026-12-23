@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
@@ -101,14 +102,18 @@ export function IconTool({
   shortcut,
   pressed,
   danger,
+  blocked,
   className,
   children,
+  onClick,
   ...props
 }: {
   label: string;
   shortcut?: string;
   pressed?: boolean;
   danger?: boolean;
+  /** Why it cannot be used now. The button stays reachable and says so when pressed, instead of going dead. */
+  blocked?: string | null;
 } & Omit<ComponentProps<typeof Button>, "aria-label" | "title">) {
   return (
     <Tooltip>
@@ -125,8 +130,15 @@ export function IconTool({
             "w-8 px-0 [@media(pointer:coarse)]:w-11",
             danger &&
               "text-[var(--ks-red-strong)] hover:border-[var(--ks-red-strong)] hover:bg-[var(--ks-red-soft)]",
+            blocked && "opacity-50",
             className
           )}
+          aria-disabled={blocked ? true : undefined}
+          onClick={
+            blocked
+              ? () => toast.message(blocked, { id: "schedule-blocked" })
+              : onClick
+          }
           {...props}
         >
           {children}

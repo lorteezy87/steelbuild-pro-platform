@@ -29,7 +29,7 @@ export type ProjectReadiness = {
 };
 
 export async function loadReadiness(
-  d: Db,
+  d: Pick<Db, "select">,
   projectId: number
 ): Promise<ProjectReadiness> {
   const rows = await d

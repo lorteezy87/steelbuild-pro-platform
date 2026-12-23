@@ -34,6 +34,8 @@ export function InlineCell({
   const [draft, setDraft] = useState(original);
   const [pending, setPending] = useState(false);
   const cancelled = useRef(false);
+  const saved = useRef(original);
+  saved.current = original;
   async function commit() {
     if (cancelled.current) {
       cancelled.current = false;
@@ -58,6 +60,8 @@ export function InlineCell({
     setPending(true);
     try {
       await onCommit(draft);
+      // Show what was saved, which the schedule may have moved, not what was typed.
+      setDraft(saved.current);
     } catch {
       setDraft(original);
     } finally {

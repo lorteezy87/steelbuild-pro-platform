@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, inArray, or } from "drizzle-orm";
 import { z } from "zod";
 import {
   CONSTRAINT_TYPES,
@@ -6,7 +6,8 @@ import {
   TASK_KINDS,
   TASK_STATUSES,
 } from "@shared/domain";
-import { tasks } from "../../../drizzle/schema";
+import { taskDependencies, tasks } from "../../../drizzle/schema";
+import type { ReportTx } from "../../services/dailyPosting";
 import { db } from "../../db";
 import { zDay, zId, zText } from "../_util";
 export const enumOf = <T extends Record<string, string>>(o: T) =>
@@ -137,11 +138,58 @@ export function applyProgressRules(
     }
     if (pct < 100 && before.actualFinish && set.actualFinish === undefined)
       set.actualFinish = null;
+    if (pct > 0 && pct < 100 && before.status === "done" && !set.status)
+      set.status = "in_progress";
+    // Progress taken back to zero: the task has not started. An actual start left behind would pin its dates for good.
+    if (pct === 0 && before.percentComplete > 0) {
+      if (before.actualStart && set.actualStart === undefined)
+        set.actualStart = null;
+      if (["in_progress", "done"].includes(before.status) && !set.status)
+        set.status = "not_started";
+    }
   }
+  if (
+    set.status === "not_started" &&
+    before.actualStart &&
+    set.actualStart === undefined &&
+    !Number(set.percentComplete ?? before.percentComplete)
+  )
+    set.actualStart = null;
   if (
     set.status === "in_progress" &&
     !before.actualStart &&
     set.actualStart === undefined
   )
     set.actualStart = today;
+}
+
+/**
+ * A task that gains subtasks becomes a summary row. It cannot keep links (dates roll up from the subtasks), and a
+ * milestone has to become a task or its subtasks would carry no weight in the rollup. Returns the links removed.
+ */
+export async function becomeSummary(
+  tx: ReportTx,
+  parentId: number
+): Promise<number> {
+  const links = await tx
+    .select({ id: taskDependencies.id })
+    .from(taskDependencies)
+    .where(
+      or(
+        eq(taskDependencies.successorId, parentId),
+        eq(taskDependencies.predecessorId, parentId)
+      )
+    );
+  if (links.length)
+    await tx.delete(taskDependencies).where(
+      inArray(
+        taskDependencies.id,
+        links.map(l => l.id)
+      )
+    );
+  await tx
+    .update(tasks)
+    .set({ kind: "task" })
+    .where(and(eq(tasks.id, parentId), eq(tasks.kind, "milestone")));
+  return links.length;
 }

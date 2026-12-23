@@ -16,11 +16,18 @@ import {
 } from "@/features/tasks/AssignPopover";
 import { useTaskOps } from "@/features/tasks/useTaskOps";
 import { useWbsDrag } from "@/features/tasks/useWbsDrag";
-import { errMsg } from "@/lib/format";
+import { whyContextOf } from "@/features/gantt/why";
+import { errMsg, fmtDate } from "@/lib/format";
+import { explainTask } from "@shared/scheduleWhy";
 import { useRefData } from "@/lib/ref";
 import { trpc } from "@/lib/trpc";
 import { SCHEDULE_HEALTH, TASK_STATUSES } from "@shared/domain";
-import { leafIds } from "@shared/taskOps";
+import {
+  leafIds,
+  structureBlock,
+  structureMoves,
+  type StructureAction,
+} from "@shared/taskOps";
 import { useJobInvalidate } from "../../pages/job/JobContext";
 import { sortRows, VIEW_COLUMNS } from "@shared/views";
 import { useSavedViews } from "@/features/views/useSavedViews";
@@ -73,16 +80,6 @@ export function useTasksPage({
   };
   const onError = (e: unknown) => toast.error(errMsg(e));
   const update = trpc.tasks.update.useMutation({ onSuccess: changed, onError });
-  const dates = trpc.tasks.moveDates.useMutation({
-    onSuccess: changed,
-    onError,
-  });
-  const move = trpc.tasks.move.useMutation({ onSuccess: changed, onError });
-  const indent = trpc.tasks.indent.useMutation({ onSuccess: changed, onError });
-  const outdent = trpc.tasks.outdent.useMutation({
-    onSuccess: changed,
-    onError,
-  });
   const remove = trpc.tasks.delete.useMutation({
     onSuccess: async () => {
       toast.success("Task deleted.");
@@ -210,6 +207,13 @@ export function useTasksPage({
     tasks: all,
     dependencies: q.data?.dependencies ?? [],
     onChanged: changed,
+    onNest: parentId =>
+      setCollapsed(prev => {
+        if (!prev.has(parentId)) return prev;
+        const next = new Set(prev);
+        next.delete(parentId);
+        return next;
+      }),
   });
   const rollups = useMemo(() => buildRollups(all), [all]);
   useEffect(() => {
@@ -285,18 +289,64 @@ export function useTasksPage({
       lastChecked.current = t.id;
       return;
     }
-    if (!event.altKey || !canEdit || structurePending || ops.pending) return;
-    const sibs = siblings(t);
-    const index = sibs.findIndex(x => x.id === t.id);
-    if (event.key === "ArrowUp" && index > 0) moveRow(t, -1);
-    else if (event.key === "ArrowDown" && index < sibs.length - 1)
-      moveRow(t, 1);
-    else if (event.key === "ArrowRight" && index > 0)
-      indent.mutate({ id: t.id });
-    else if (event.key === "ArrowLeft" && t.parentId)
-      outdent.mutate({ id: t.id });
-    else return;
+    if (!event.altKey || !canEdit) return;
+    const action = (
+      {
+        ArrowUp: "up",
+        ArrowDown: "down",
+        ArrowRight: "indent",
+        ArrowLeft: "outdent",
+      } as const
+    )[event.key as "ArrowUp"];
+    if (!action) return;
     event.preventDefault();
+    structure(action, t);
+  }
+  /** Save a typed start or finish, and say why when the schedule lands on another day. */
+  async function setDate(
+    t: Task,
+    field: "startDate" | "finishDate",
+    day: string
+  ) {
+    await update.mutateAsync({ id: t.id, [field]: day || null });
+    if (!day) return;
+    const data = await utils.tasks.list.fetch({ projectId });
+    const shown = data.tasks.find(x => x.id === t.id)?.[field];
+    if (!shown || shown === day) return;
+    const why = explainTask(t.id, whyContextOf(data)).steps[0]?.text;
+    toast.warning(
+      `"${t.name}" ${field === "startDate" ? "starts" : "finishes"} ${fmtDate(shown)}, not ${fmtDate(day)}.`,
+      {
+        description: why
+          ? `Work days only. ${why.charAt(0).toUpperCase()}${why.slice(1)}.`
+          : "Dates land on work days only.",
+        duration: 10000,
+      }
+    );
+  }
+  /** Indent, outdent or reorder a row, or every checked row when it is one of them. Says why when it cannot. */
+  function structure(action: StructureAction, t: Task) {
+    if (structurePending) return;
+    if (mode === "flat") {
+      toast.message("Switch to the tree view to change the outline.");
+      return;
+    }
+    const ids = checked.has(t.id) ? Array.from(checked) : [t.id];
+    if (filtering && (action === "up" || action === "down")) {
+      toast.message(
+        "Rows cannot be reordered while the list is filtered. Clear the search and filters first."
+      );
+      return;
+    }
+    const shown = filtering ? new Set(rows.map(r => r.task.id)) : null;
+    const moves = structureMoves(
+      all,
+      ids,
+      action,
+      shown ? id => shown.has(id) : undefined
+    );
+    if (moves.length) ops.moveMany(moves);
+    else toast.message(structureBlock(all, ids, action));
   }
   function toggle(id: number) {
     setCollapsed(prev => {
@@ -320,21 +370,7 @@ export function useTasksPage({
       kind,
     });
   }
-  function siblings(t: Task) {
-    return all
-      .filter(s => (s.parentId ?? null) === (t.parentId ?? null))
-      .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
-  }
-  function moveRow(t: Task, delta: number) {
-    const index = siblings(t).findIndex(s => s.id === t.id);
-    move.mutate({
-      id: t.id,
-      parentId: t.parentId,
-      position: Math.max(0, index + delta),
-    });
-  }
-  const structurePending =
-    move.isPending || indent.isPending || outdent.isPending || remove.isPending;
+  const structurePending = ops.pending || remove.isPending;
   return {
     showFilters,
     setShowFilters,
@@ -373,7 +409,6 @@ export function useTasksPage({
     allVisibleChecked,
     someVisibleChecked,
     columnIds,
-    siblings,
     value,
     taskId,
     drag,
@@ -383,14 +418,12 @@ export function useTasksPage({
     collapsed,
     toggle,
     update,
-    dates,
     rollups,
     canProgress,
     structurePending,
+    structure,
+    setDate,
     add,
-    indent,
-    outdent,
-    moveRow,
     remove,
     creating,
     changed,

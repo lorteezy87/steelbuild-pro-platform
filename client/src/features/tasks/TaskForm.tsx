@@ -122,15 +122,7 @@ export function TaskForm({
         .filter(key => draft[key] !== data.task[key])
         .map(key => [key, draft[key]])
     ) as Partial<Draft>;
-    // Auto dates are governed by constraints; a changed start creates a SNET constraint.
-    if (
-      draft.schedulingMode === "auto" &&
-      edits.startDate &&
-      draft.constraintType === "asap"
-    ) {
-      edits.constraintType = "snet";
-      edits.constraintDate = edits.startDate;
-    }
+    // The server turns a changed start or finish into what the scheduler reads. A constraint set here as well wins.
     const { budgetCost, ...ordinary } = edits;
     update.mutate({
       id: data.task.id,
@@ -247,30 +239,15 @@ export function TaskForm({
         <Field label="Start">
           <DateInput
             value={draft.startDate}
-            onChange={v =>
-              setDraft(d => ({
-                ...d,
-                startDate: v,
-                ...(d.schedulingMode === "auto"
-                  ? {
-                      constraintType: v ? "snet" : "asap",
-                      constraintDate: v,
-                    }
-                  : {}),
-              }))
-            }
+            onChange={v => set("startDate", v)}
             disabled={!canEdit || summary}
           />
         </Field>
-        <Field
-          label={
-            draft.schedulingMode === "auto" ? "Finish (calculated)" : "Finish"
-          }
-        >
+        <Field label="Finish">
           <DateInput
             value={draft.finishDate}
             onChange={v => set("finishDate", v)}
-            disabled={!canEdit || summary || draft.schedulingMode === "auto"}
+            disabled={!canEdit || summary}
           />
         </Field>
         <Field label="Constraint">

@@ -5,6 +5,9 @@ import {
   planMove,
   planShift,
   resolveDrop,
+  restoreMoves,
+  structureBlock,
+  structureMoves,
   topLevelSelection,
   wbsOrder,
   zoneFor,
@@ -308,5 +311,88 @@ describe("mergeAssignments", () => {
     expect(mergeAssignments(once, [{ crewId: 5 }], "add")).toHaveLength(3);
     expect(mergeAssignments(once, [{ crewId: 6 }], "add")).toHaveLength(4);
     expect(mergeAssignments(once, [{ crewId: 5 }], "remove")).toEqual(current);
+  });
+});
+
+describe("indent, outdent and reorder", () => {
+  /** Make the moves the way the server does, so the test reads the resulting outline. */
+  const apply = (
+    from: WbsNode[],
+    moves: ReturnType<typeof structureMoves>
+  ): WbsNode[] =>
+    moves.reduce((tree, m) => {
+      const plan = planMove(tree, m.ids, m.parentId, m.beforeId);
+      if (!plan.ok) throw new Error(plan.error);
+      const order = new Map(plan.order.map((id, i) => [id, i * 10]));
+      return tree.map(n => ({
+        ...n,
+        parentId: plan.moved.includes(n.id) ? plan.parentId : n.parentId,
+        sortOrder: order.get(n.id) ?? n.sortOrder,
+      }));
+    }, from);
+  const outline = (tree: WbsNode[]) => {
+    const parent = new Map(tree.map(n => [n.id, n.parentId]));
+    return wbsOrder(tree).map(id => `${parent.get(id) ?? "-"}/${id}`);
+  };
+  const flat: WbsNode[] = [1, 2, 3, 4, 5].map((id, i) => ({
+    id,
+    parentId: null,
+    sortOrder: i * 10,
+  }));
+
+  it("indents neighbouring rows together under the row above them", () => {
+    const moves = structureMoves(flat, [2, 3], "indent");
+    expect(moves).toEqual([{ ids: [2, 3], parentId: 1, beforeId: null }]);
+    expect(outline(apply(flat, moves))).toEqual([
+      "-/1",
+      "1/2",
+      "1/3",
+      "-/4",
+      "-/5",
+    ]);
+  });
+  it("handles rows picked apart from each other, each under its own neighbour", () => {
+    expect(
+      outline(apply(flat, structureMoves(flat, [2, 5], "indent")))
+    ).toEqual(["-/1", "1/2", "-/3", "-/4", "4/5"]);
+  });
+  it("outdents a selection in order, right after its parent", () => {
+    expect(
+      outline(apply(nodes, structureMoves(nodes, [5, 6], "outdent")))
+    ).toEqual(["-/1", "1/2", "1/3", "-/4", "-/5", "-/6", "-/7"]);
+  });
+  it("moves a selection up and down one place", () => {
+    const up = apply(flat, structureMoves(flat, [3, 4], "up"));
+    expect(outline(up)).toEqual(["-/1", "-/3", "-/4", "-/2", "-/5"]);
+    const down = apply(flat, structureMoves(flat, [3, 4], "down"));
+    expect(outline(down)).toEqual(["-/1", "-/2", "-/5", "-/3", "-/4"]);
+  });
+  it("indents under the row shown above when the list is filtered", () => {
+    expect(
+      structureMoves(flat, [4], "indent", id => [1, 4].includes(id))
+    ).toEqual([{ ids: [4], parentId: 1, beforeId: null }]);
+  });
+  it("puts every row back for undo", () => {
+    for (const [ids, action] of [
+      [[2, 3], "indent"],
+      [[2, 5], "indent"],
+      [[3, 4], "up"],
+      [[2, 4], "down"],
+    ] as const) {
+      const after = apply(flat, structureMoves(flat, ids, action));
+      expect(outline(apply(after, restoreMoves(flat, ids)))).toEqual(
+        outline(flat)
+      );
+    }
+    const out = apply(nodes, structureMoves(nodes, [5, 6], "outdent"));
+    expect(outline(apply(out, restoreMoves(nodes, [5, 6])))).toEqual(
+      outline(nodes)
+    );
+  });
+  it("says why a row cannot move", () => {
+    const named = flat.map(n => ({ ...n, name: `Task ${n.id}` }));
+    expect(structureMoves(flat, [1], "indent")).toEqual([]);
+    expect(structureBlock(named, [1], "indent")).toMatch(/no row above/);
+    expect(structureBlock(named, [1], "outdent")).toMatch(/top level/);
   });
 });
