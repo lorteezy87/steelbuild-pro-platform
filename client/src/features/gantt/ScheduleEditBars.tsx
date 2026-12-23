@@ -20,7 +20,8 @@ export function CellEditBar({
   if (!editor.state.draft) return null;
   return (
     <div
-      className="mb-2 flex flex-wrap items-center gap-2 rounded-md border border-[var(--ks-rule)] bg-[var(--ks-rule-soft)] p-2 text-xs"
+      data-cell-editor
+      className="sticky bottom-0 z-40 mt-2 flex flex-wrap items-center gap-2 rounded-md border border-[var(--ks-rule)] bg-[var(--ks-rule-soft)] p-2 text-xs"
       aria-live="polite"
     >
       <span className="font-medium">
@@ -30,7 +31,7 @@ export function CellEditBar({
       </span>
       <Input
         aria-label="Retained draft value"
-        className="h-11 min-w-24 flex-1"
+        className="h-11 min-w-24 max-w-md flex-1"
         value={editor.state.draft.text}
         readOnly={editor.pending}
         onChange={event => editor.change(event.target.value)}
@@ -55,7 +56,11 @@ export function CellEditBar({
         size="sm"
         className="min-h-11"
         disabled={editor.pending}
-        onClick={() => void editor.save("down", !!editor.state.draft?.conflict)}
+        onClick={() =>
+          void editor.save("down", {
+            overwrite: !!editor.state.draft?.conflict,
+          })
+        }
       >
         {editor.pending
           ? "Saving…"
@@ -210,7 +215,6 @@ export function LinkEditor({
 
 export function QuickAddBar({
   busy,
-  editor,
   quick,
   quickAdd,
   quickBusy,
@@ -221,7 +225,6 @@ export function QuickAddBar({
   setQuickError,
 }: {
   busy: boolean;
-  editor: ReturnType<typeof useGridEditor>;
   quick: string;
   quickAdd: (text: string) => Promise<void>;
   quickBusy: boolean;
@@ -288,7 +291,7 @@ export function QuickAddBar({
         type="submit"
         size="sm"
         className="h-9 [@media(pointer:coarse)]:h-11"
-        disabled={!quick.trim() || quickBusy || busy || !!editor.state.draft}
+        disabled={!quick.trim() || quickBusy || busy}
       >
         {quickBusy ? "Adding…" : "Add"}
       </Button>

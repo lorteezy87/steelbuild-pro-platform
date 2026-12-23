@@ -77,6 +77,7 @@ export function rowShortcut(event: {
     return event.altKey ? "subtask" : event.shiftKey ? "milestone" : "below";
   if (event.key === "Delete" && !event.altKey && !event.shiftKey)
     return "delete";
+  // On a Mac, Option with an arrow moves the cursor by word, so inside an editor it is left alone (see EditorInput).
   if (event.altKey)
     return (
       (
@@ -92,18 +93,11 @@ export function rowShortcut(event: {
 }
 type Props = {
   task: GanttTask;
-  disabled: boolean;
   editable: boolean;
   onAction: (action: RowAction, task: GanttTask) => void;
   available: (action: RowAction, task: GanttTask) => boolean;
 };
-export function RowMenu({
-  task,
-  disabled,
-  editable,
-  onAction,
-  available,
-}: Props) {
+export function RowMenu({ task, editable, onAction, available }: Props) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -112,7 +106,6 @@ export function RowMenu({
           size="icon"
           className="h-10 w-10 shrink-0"
           aria-label={`Actions for ${task.name}`}
-          disabled={disabled}
         >
           <MoreHorizontal className="size-4" />
         </Button>
@@ -144,7 +137,6 @@ export function RowMenu({
 export function RowContext({
   children,
   task,
-  disabled,
   editable,
   onAction,
   available,
@@ -158,7 +150,7 @@ export function RowContext({
             <ContextMenuItem
               key={item.action}
               className="min-h-11 gap-5"
-              disabled={disabled || !available(item.action, task)}
+              disabled={!available(item.action, task)}
               onSelect={() => onAction(item.action, task)}
             >
               {item.label}
@@ -223,9 +215,9 @@ export function KeyboardShortcuts() {
           ))}
         </dl>
         <p className="mt-3 text-muted-foreground">
-          Row shortcuts apply in the grid, not inside an editor. Failed edits
-          keep the typed value; use Save / Retry or Revert. Automatic finish
-          edits adjust working duration; scheduling logic may move dates.
+          Clicking away from a cell saves it. A failed edit keeps the typed
+          value; use Retry save or Revert. A new finish changes the duration.
+          Clear a start to hand the task back to its links.
         </p>
       </PopoverContent>
     </Popover>

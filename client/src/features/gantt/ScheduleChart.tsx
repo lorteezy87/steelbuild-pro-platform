@@ -201,7 +201,6 @@ export function ScheduleChart({
             <WbsGrid
               editable={editable}
               progressable={progressable}
-              busy={busy}
               editor={editor}
               columns={columns}
               selected={selected}
@@ -323,7 +322,7 @@ export function ScheduleChart({
               showBaseline={showBaseline && activeBaseline}
               editable={editable}
               progressable={progressable}
-              busy={busy || !!editor.state.draft}
+              busy={busy || editor.dirty}
               preview={gestures.preview}
               bodyRef={bodyRef}
               onOpen={openTask}
@@ -350,7 +349,7 @@ export function ScheduleChart({
           count={selected.size}
           editable={editable}
           progressable={progressable}
-          disabled={busy || !!editor.state.draft}
+          disabled={busy || editor.dirty}
           onShift={() => {
             setDialogIds([...selected]);
             setBulkDialog("shift");

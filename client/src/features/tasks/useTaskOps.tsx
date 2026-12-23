@@ -10,7 +10,13 @@ import {
 } from "@/components/ui/alert-dialog";
 import { errMsg } from "@/lib/format";
 import { trpc } from "@/lib/trpc";
-import { planMove, type ResourceRef } from "@shared/taskOps";
+import {
+  planMove,
+  restoreMoves,
+  topLevelSelection,
+  type ResourceRef,
+  type StructureMove,
+} from "@shared/taskOps";
 import { useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
@@ -22,6 +28,8 @@ export type OpsTask = {
   wbs: string | null;
   kind: string;
   isSummary: boolean;
+  durationDays: number;
+  percentComplete: number;
 };
 export type OpsDependency = { predecessorId: number; successorId: number };
 export type AssignResource = ResourceRef & { allocationPct?: number };
@@ -37,11 +45,21 @@ export function useTaskOps({
   tasks,
   dependencies,
   onChanged,
+  onUndoable,
+  onNest,
 }: {
   projectId: number;
   tasks: OpsTask[];
   dependencies: OpsDependency[];
   onChanged: () => Promise<unknown> | void;
+  /** Called after a move that can be put back, for the page's undo. */
+  onUndoable?: (entry: {
+    label: string;
+    undo: () => Promise<unknown>;
+    redo: () => Promise<unknown>;
+  }) => void;
+  /** Called with the row that tasks were moved under, so the page can open it. */
+  onNest?: (parentId: number) => void;
 }) {
   const byId = useMemo(() => new Map(tasks.map(t => [t.id, t])), [tasks]);
   const [confirm, setConfirm] = useState<{
@@ -53,8 +71,13 @@ export function useTaskOps({
   const bulkMove = trpc.tasks.bulkMove.useMutation();
   const bulkAssign = trpc.tasks.bulkAssign.useMutation();
   const shiftDates = trpc.tasks.shiftDates.useMutation();
+  const restore = trpc.tasks.update.useMutation();
+  const [moving, setMoving] = useState(false);
   const pending =
-    bulkMove.isPending || bulkAssign.isPending || shiftDates.isPending;
+    moving ||
+    bulkMove.isPending ||
+    bulkAssign.isPending ||
+    shiftDates.isPending;
 
   const label = (id: number) => {
     const t = byId.get(id);
@@ -72,52 +95,103 @@ export function useTaskOps({
       if (plan.error !== "Already in that position") toast.error(plan.error);
       return false;
     }
-    const parent = parentId != null ? byId.get(parentId) : null;
-    const links =
-      parentId != null
-        ? dependencies.filter(
-            d => d.predecessorId === parentId || d.successorId === parentId
-          ).length
-        : 0;
-    const what =
-      plan.moved.length === 1
-        ? label(plan.moved[0])
-        : plural(plan.moved.length, "task");
-    const where = parent ? `into "${parent.name}"` : "to the top level";
+    moveMany([{ ids: plan.moved, parentId, beforeId }]);
+    return true;
+  }
+
+  /** Make several moves in order as one step: one confirmation, one message, one undo. */
+  function moveMany(moves: StructureMove[]) {
+    if (!moves.length || moving) return;
+    const ids = moves.flatMap(m => m.ids);
+    const top = topLevelSelection(tasks, ids);
+    const parents = [...new Set(moves.map(m => m.parentId))]
+      .filter((id): id is number => id != null)
+      .map(id => byId.get(id))
+      .filter((t): t is OpsTask => !!t);
+    const turned = parents.filter(
+      t =>
+        !tasks.some(k => k.parentId === t.id) &&
+        ids.some(id => byId.get(id)?.parentId !== t.id)
+    );
+    const linked = turned.filter(t =>
+      dependencies.some(d => d.predecessorId === t.id || d.successorId === t.id)
+    );
+    const links = dependencies.filter(d =>
+      linked.some(t => d.predecessorId === t.id || d.successorId === t.id)
+    ).length;
+    const what = top.length === 1 ? label(top[0]) : plural(top.length, "task");
+    const sameParent = moves.every(m =>
+      m.ids.every(id => (byId.get(id)?.parentId ?? null) === m.parentId)
+    );
+    const where = sameParent
+      ? ""
+      : moves.some(m => m.parentId !== moves[0].parentId)
+        ? " to their new levels"
+        : parents.length
+          ? ` into "${parents[0].name}"`
+          : " to the top level";
+    const back = restoreMoves(tasks, ids);
+    const send = async (list: StructureMove[]) => {
+      let removed = 0;
+      for (const m of list)
+        removed += (await bulkMove.mutateAsync({ projectId, ...m }))
+          .removedLinks;
+      return removed;
+    };
     const run = async () => {
+      setMoving(true);
       try {
-        const res = await bulkMove.mutateAsync({
-          projectId,
-          ids: plan.moved,
-          parentId,
-          beforeId,
-        });
+        const removed = await send(moves);
+        for (const t of parents) onNest?.(t.id);
         await onChanged();
-        toast.success(`Moved ${what} ${where}.`, {
-          description: res.removedLinks
-            ? `${plural(res.removedLinks, "dependency link")} on "${parent?.name}" removed — summary rows roll up from their tasks.`
+        // Links that were removed cannot be put back by moving the rows, so that step is not offered as an undo.
+        if (!removed && !turned.some(t => t.kind === "milestone"))
+          onUndoable?.({
+            label: `move of ${what}`,
+            undo: async () => {
+              await send(back);
+              // As a summary the row took its dates and progress from below; give it back its own.
+              for (const t of turned)
+                await restore.mutateAsync({
+                  id: t.id,
+                  durationDays: t.durationDays,
+                  percentComplete: t.percentComplete,
+                });
+            },
+            redo: () => send(moves),
+          });
+        toast.success(`Moved ${what}${where}.`, {
+          description: removed
+            ? `${plural(removed, "dependency link")} on ${linked.map(t => `"${t.name}"`).join(", ")} removed. Summary rows roll up from their tasks.`
             : "WBS renumbered and schedule recalculated.",
         });
       } catch (error) {
+        await onChanged();
         toast.error(errMsg(error));
+      } finally {
+        setMoving(false);
       }
     };
-    if (parent && links > 0 && plan.parentBecomesSummary) {
+    if (links)
       setConfirm({
-        title: `Turn "${parent.name}" into a summary?`,
+        title:
+          linked.length === 1
+            ? `Turn "${linked[0].name}" into a summary?`
+            : `Turn ${linked.length} tasks into summaries?`,
         body: (
           <>
-            Moving {what} under it makes it a summary row. Summary dates roll up
-            from their detail tasks and can't carry logic, so its{" "}
-            <b>{plural(links, "dependency link")}</b> will be removed. Re-link
-            the detail tasks afterward if the sequence logic still applies.
+            Moving {what} makes{" "}
+            {linked.length === 1 ? "it a summary row" : "them summary rows"}.
+            Summary dates roll up from their detail tasks and can't carry logic,
+            so <b>{plural(links, "dependency link")}</b> will be removed.
+            Re-link the detail tasks afterward if the sequence logic still
+            applies.
           </>
         ),
         action: "Move and remove links",
         run,
       });
-    } else void run();
-    return true;
+    else void run();
   }
 
   async function assign(
@@ -219,7 +293,7 @@ export function useTaskOps({
     </AlertDialog>
   );
 
-  return { moveTasks, assign, shift, pending, dialog };
+  return { moveTasks, moveMany, assign, shift, pending, dialog };
 }
 
 export type TaskOps = ReturnType<typeof useTaskOps>;

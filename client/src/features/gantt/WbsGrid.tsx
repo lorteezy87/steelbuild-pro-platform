@@ -1,10 +1,11 @@
 import { ScheduleHealth } from "@/components/ks/Status";
-import { fmtDateShort, fmtNum } from "@/lib/format";
+import { fmtDate, fmtDateShort, fmtNum } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
   ChevronDown,
   ChevronRight,
   AlertTriangle,
+  CalendarDays,
   GripVertical,
   ExternalLink,
   Copy,
@@ -12,7 +13,8 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
-import { type ReactNode, type RefObject } from "react";
+import { useRef, type ReactNode, type RefObject } from "react";
+import { toast } from "sonner";
 import type { useWbsDrag } from "@/features/tasks/useWbsDrag";
 import {
   HEADER_HEIGHT,
@@ -101,32 +103,99 @@ export function WbsHeader({
     </div>
   );
 }
-function EditorInput({ editor, label }: { editor: GridEditor; label: string }) {
+const MAC =
+  typeof navigator !== "undefined" &&
+  /Mac|iPhone|iPad/.test(navigator.platform);
+function EditorInput({
+  editor,
+  label,
+  onShortcut,
+}: {
+  editor: GridEditor;
+  label: string;
+  onShortcut: (action: RowAction) => void;
+}) {
   const draft = editor.state.draft!;
+  const picker = useRef<HTMLInputElement>(null);
+  const isDate =
+    draft.cell.column === "startDate" || draft.cell.column === "finishDate";
   return (
-    <input
-      aria-label={label}
-      aria-invalid={!!draft.error}
-      aria-describedby={draft.error ? "gantt-edit-error" : undefined}
-      className="h-9 w-full min-w-0 rounded border border-[var(--ks-accent)] bg-[var(--ks-paper)] px-1 text-xs text-[var(--ks-ink)] outline-none focus:ring-2 focus:ring-[var(--ks-accent)]"
-      value={draft.text}
-      readOnly={draft.saving}
-      onChange={event => editor.change(event.target.value)}
-      onClick={event => event.stopPropagation()}
-      onKeyDown={event => {
-        event.stopPropagation();
-        if (event.nativeEvent.isComposing) return;
-        if (event.key === "Escape") {
-          event.preventDefault();
-          editor.cancel();
-        } else if (event.key === "Enter" || event.key === "Tab") {
-          event.preventDefault();
-          void editor.save(
-            event.key === "Enter" ? "down" : event.shiftKey ? "backtab" : "tab"
-          );
-        }
-      }}
-    />
+    <span data-cell-editor className="relative flex items-center">
+      <input
+        aria-label={label}
+        aria-invalid={!!draft.error}
+        aria-describedby={draft.error ? "gantt-edit-error" : undefined}
+        className={cn(
+          "h-9 w-full min-w-0 rounded border border-[var(--ks-accent)] bg-[var(--ks-paper)] px-1 text-xs text-[var(--ks-ink)] outline-none focus:ring-2 focus:ring-[var(--ks-accent)]",
+          isDate && "pr-6"
+        )}
+        value={draft.text}
+        readOnly={draft.saving}
+        onChange={event => editor.change(event.target.value)}
+        onClick={event => event.stopPropagation()}
+        onKeyDown={event => {
+          event.stopPropagation();
+          if (event.nativeEvent.isComposing) return;
+          // Alt with an arrow is the browser's Back on Windows, so it never falls through. On a Mac it moves by word.
+          const action =
+            !MAC && event.altKey && event.key.startsWith("Arrow")
+              ? rowShortcut(event)
+              : null;
+          if (action) {
+            event.preventDefault();
+            onShortcut(action);
+          } else if (event.key === "Escape") {
+            event.preventDefault();
+            editor.cancel();
+          } else if (event.key === "Enter" || event.key === "Tab") {
+            event.preventDefault();
+            void editor.save(
+              event.key === "Enter"
+                ? "down"
+                : event.shiftKey
+                  ? "backtab"
+                  : "tab"
+            );
+          }
+        }}
+      />
+      {isDate && (
+        <>
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label="Pick a date"
+            data-hint="Pick a date"
+            className="absolute right-0 flex h-9 w-6 items-center justify-center text-muted-foreground hover:text-[var(--ks-accent-ink)]"
+            onClick={event => {
+              event.stopPropagation();
+              try {
+                picker.current?.showPicker();
+              } catch {
+                /* No picker in this browser: the date is typed. */
+              }
+            }}
+          >
+            <CalendarDays className="size-3.5" />
+          </button>
+          <input
+            ref={picker}
+            type="date"
+            tabIndex={-1}
+            aria-hidden
+            className="pointer-events-none absolute bottom-0 right-0 h-px w-px opacity-0"
+            defaultValue={
+              draft.original[draft.cell.column as "startDate"] ?? ""
+            }
+            onChange={event => {
+              if (!event.target.value) return;
+              editor.change(fmtDate(event.target.value, { year: true }));
+              editor.focus(draft.cell, false);
+            }}
+          />
+        </>
+      )}
+    </span>
   );
 }
 const QUICK: {
@@ -141,8 +210,8 @@ const QUICK: {
   { action: "delete", label: "Delete", icon: Trash2, danger: true },
 ];
 /**
- * Open is always there. Add, subtask, duplicate and delete appear over the end of the name while the pointer is on the row,
- * so they cost no column width; the row menu and the keyboard reach the same actions without a pointer.
+ * Open is always there. Add, subtask, duplicate and delete slide out over the end of the name when the pointer is on Open,
+ * so they cost no column width and a click on the name always edits it, never adds or deletes a row; the row menu and the keyboard reach the same actions without a pointer.
  */
 function RowQuickActions({
   task,
@@ -160,9 +229,9 @@ function RowQuickActions({
   const button =
     "flex h-8 w-7 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-[var(--ks-rule-soft)] hover:text-[var(--ks-ink)] disabled:opacity-40";
   return (
-    <span className="relative flex shrink-0 items-center">
+    <span className="group/quick relative flex shrink-0 items-center">
       {editable && (
-        <span className="absolute right-full top-1/2 z-10 hidden -translate-y-1/2 items-center rounded border border-[var(--ks-rule)] bg-[var(--ks-paper)] px-0.5 font-normal shadow-[0_1px_3px_rgba(16,24,40,0.12)] group-hover/row:flex [@media(hover:none)]:!hidden">
+        <span className="absolute right-full top-1/2 z-10 hidden -translate-y-1/2 items-center rounded border border-[var(--ks-rule)] bg-[var(--ks-paper)] px-0.5 font-normal shadow-[0_1px_3px_rgba(16,24,40,0.12)] group-hover/quick:flex [@media(hover:none)]:!hidden">
           {QUICK.map(item => (
             <button
               key={item.action}
@@ -216,7 +285,6 @@ export function WbsGrid({
   onOpen,
   editable,
   progressable,
-  busy,
   drag,
   crew,
   ready,
@@ -230,7 +298,6 @@ export function WbsGrid({
 }: {
   editable: boolean;
   progressable: boolean;
-  busy: boolean;
   drag: ReturnType<typeof useWbsDrag>;
   crew: (task: GanttTask) => ReactNode;
   /** The readiness chips for a task, and whether it is blocked (shown beside its name). */
@@ -305,7 +372,6 @@ export function WbsGrid({
               .map(({ task, depth, summary }, offset) => {
                 const menuProps = {
                   task,
-                  disabled: busy || !!editor.state.draft,
                   editable,
                   onAction,
                   available,
@@ -339,12 +405,7 @@ export function WbsGrid({
                         const action = rowShortcut(event);
                         if (action) {
                           event.preventDefault();
-                          if (
-                            !busy &&
-                            !editor.state.draft &&
-                            available(action, task)
-                          )
-                            onAction(action, task);
+                          if (available(action, task)) onAction(action, task);
                         }
                       }}
                     >
@@ -369,7 +430,6 @@ export function WbsGrid({
                             type="checkbox"
                             aria-label={`Select ${task.name}`}
                             checked={selected.has(task.id)}
-                            disabled={!!editor.state.draft}
                             onChange={() => {}}
                             onClick={event => onSelect(task.id, event.shiftKey)}
                           />
@@ -392,6 +452,19 @@ export function WbsGrid({
                         const active =
                           currentActive?.taskId === task.id &&
                           currentActive.column === key;
+                        const explainReadOnly = () => {
+                          if (summary && editable)
+                            toast.message(
+                              "A summary row takes its dates, days and % from the tasks under it.",
+                              {
+                                id: "schedule-summary",
+                                action: {
+                                  label: "Shift dates",
+                                  onClick: () => onAction("shift", task),
+                                },
+                              }
+                            );
+                        };
                         let value: ReactNode = null;
                         if (key === "name")
                           value = (
@@ -511,8 +584,14 @@ export function WbsGrid({
                             }}
                             onClick={() => {
                               if (!isEditColumn(key) || editing) return;
-                              editor.activate({ taskId: task.id, column: key });
-                              if (canEdit && !busy) editor.begin(task, key);
+                              if (canEdit) void editor.open(task, key);
+                              else {
+                                editor.activate({
+                                  taskId: task.id,
+                                  column: key,
+                                });
+                                explainReadOnly();
+                              }
                             }}
                             onKeyDown={event => {
                               if (
@@ -562,7 +641,8 @@ export function WbsGrid({
                                 event.key === "F2"
                               ) {
                                 event.preventDefault();
-                                if (canEdit && !busy) editor.begin(task, key);
+                                if (canEdit) void editor.open(task, key);
+                                else explainReadOnly();
                               } else if (
                                 event.key.length === 1 &&
                                 !event.ctrlKey &&
@@ -574,8 +654,8 @@ export function WbsGrid({
                                 )
                               ) {
                                 event.preventDefault();
-                                if (canEdit && !busy)
-                                  editor.begin(task, key, event.key);
+                                if (canEdit)
+                                  void editor.open(task, key, event.key);
                               }
                             }}
                           >
@@ -583,6 +663,7 @@ export function WbsGrid({
                               <EditorInput
                                 editor={editor}
                                 label={`Edit ${column.label} for ${task.name}`}
+                                onShortcut={action => onAction(action, task)}
                               />
                             ) : (
                               value

@@ -1,5 +1,5 @@
 import { lockProductionParent } from "../../services/taskProductionGuard";
-import { eq, inArray, or } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import {
   companies,
@@ -25,6 +25,7 @@ import {
   resourceKey,
 } from "@shared/taskOps";
 import { bad, getProjectOr404, getTaskOr404, zId } from "../_util";
+import { becomeSummary } from "./shared";
 
 /** bulk: spread into tasksRouter; procedure names are part of the API. */
 export const bulkProcedures = {
@@ -77,23 +78,7 @@ export const bulkProcedures = {
         );
         if (plan.parentId != null) {
           // A task that becomes a summary cannot keep dependencies (same rule as create/move/indent).
-          const links = await tx
-            .select({ id: taskDependencies.id })
-            .from(taskDependencies)
-            .where(
-              or(
-                eq(taskDependencies.successorId, plan.parentId),
-                eq(taskDependencies.predecessorId, plan.parentId)
-              )
-            );
-          removedLinks = links.length;
-          if (links.length)
-            await tx.delete(taskDependencies).where(
-              inArray(
-                taskDependencies.id,
-                links.map(l => l.id)
-              )
-            );
+          removedLinks = await becomeSummary(tx, plan.parentId);
         }
         await tx
           .update(tasks)

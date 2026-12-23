@@ -11,6 +11,7 @@ import {
   type GridColumn,
   type ScheduleFilter,
 } from "@/features/gantt/editing";
+import { dateFields } from "@shared/taskDates";
 import { useGridEditor } from "@/features/gantt/useGridEditor";
 import { useTaskOps } from "@/features/tasks/useTaskOps";
 import {
@@ -335,20 +336,30 @@ export function useScheduleState({
       toast.success("Dependency updated.");
     },
   });
+  const history = useUndoStack(() => invalidate(projectId), projectId);
+  const undoUpdate = trpc.tasks.update.useMutation();
   const ops = useTaskOps({
     projectId,
     tasks: allTasks ?? [],
     dependencies: query.data?.dependencies ?? [],
     onChanged: () => invalidate(projectId),
+    onUndoable: history.push,
+    // A row moved under a collapsed one would vanish from the screen.
+    onNest: parentId =>
+      setCollapsed(current => {
+        if (!current.has(parentId)) return current;
+        const next = new Set(current);
+        next.delete(parentId);
+        return next;
+      }),
   });
   const updateCell = trpc.tasks.update.useMutation();
   const createTask = trpc.tasks.create.useMutation();
   const removeTask = trpc.tasks.delete.useMutation();
-  const history = useUndoStack(() => invalidate(projectId), projectId);
-  const undoUpdate = trpc.tasks.update.useMutation();
   const undoDelete = trpc.tasks.delete.useMutation();
   const [packageOpen, setPackageOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const busyRef = useRef(false);
   const editor = useGridEditor({
     rows,
     columns: columns.filter(isEditColumn),
@@ -358,14 +369,21 @@ export function useScheduleState({
     refresh: () => invalidate(projectId),
     scrollRef,
     today,
+    jobStart: job.project.startDate,
+    busy: busyRef,
     onCommitted: (before, patch) => {
-      // Undo puts back exactly the fields this edit sent; redo sends them again.
-      const previous = Object.fromEntries(
-        Object.keys(patch).map(key => [
-          key,
-          (before as unknown as Record<string, unknown>)[key] ?? null,
-        ])
-      );
+      // Undo puts back everything this edit touched, including what the server sets with it (status, actual dates).
+      const previous =
+        "name" in patch
+          ? { name: before.name }
+          : "percentComplete" in patch
+            ? {
+                percentComplete: before.percentComplete,
+                status: before.status,
+                actualStart: before.actualStart,
+                actualFinish: before.actualFinish,
+              }
+            : dateFields(before);
       history.push({
         label: `edit of ${before.name}`,
         undo: () => undoUpdate.mutateAsync({ id: before.id, ...previous }),
@@ -386,11 +404,12 @@ export function useScheduleState({
     addLink.isPending ||
     removeLink.isPending ||
     updateLink.isPending;
+  busyRef.current = busy;
   const gestures = useBarGestures({
     data: query.data,
     editable,
     progressable,
-    blocked: busy || !!editor.state.draft,
+    blocked: busy || editor.dirty,
     busy,
     summaryIds,
     dayWidth,
@@ -424,6 +443,17 @@ export function useScheduleState({
           id: task.id,
           startDate: draft.start,
           ...(draft.mode === "resize" ? { durationDays: draft.duration } : {}),
+        });
+        const dates = {
+          id: task.id,
+          startDate: draft.start,
+          ...(draft.mode === "resize" ? { durationDays: draft.duration } : {}),
+        };
+        history.push({
+          label: `move of ${task.name}`,
+          undo: () =>
+            undoUpdate.mutateAsync({ id: task.id, ...dateFields(task) }),
+          redo: () => move.mutateAsync(dates),
         });
         await invalidate(projectId);
         const result = await query.refetch();

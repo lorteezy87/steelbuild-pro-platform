@@ -119,6 +119,14 @@ vi.mock("./services/calendars", () => ({
   getCalendar: async () => ({
     nextWorkDay: (s: string) => s,
     addWorkDays: () => "2026-11-13",
+    workDaysBetween: () => 6,
+  }),
+}));
+vi.mock("./services/readiness", () => ({
+  loadReadiness: async () => ({
+    records: [],
+    byTask: new Map(),
+    taskIdsByRecord: new Map(),
   }),
 }));
 vi.mock("./services/recompute", () => ({
@@ -340,7 +348,11 @@ describe("Atomic field-level expectations (mock SELECT FOR UPDATE)", () => {
       startDate: "2026-11-09",
       expect: { startDate: null },
     });
-    expect(h.writes).toHaveBeenCalledWith({ startDate: "2026-11-09" });
+    // An automatic task's start is written where the scheduler reads it, or the next recalculation would undo it.
+    expect(h.writes).toHaveBeenCalledWith({
+      constraintType: "snet",
+      constraintDate: "2026-11-09",
+    });
   });
   it("uses locked progress state for status and actual rules instead of a stale pre-lock read", async () => {
     h.grants = new Set(["task.progress"]);

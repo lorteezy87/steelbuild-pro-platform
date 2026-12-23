@@ -1,8 +1,15 @@
 import type { Prefs } from "@shared/prefs";
-import { addDays, fmtDate } from "@/lib/format";
+import { diffDays, addDays, fmtDate } from "@/lib/format";
+import {
+  durationEdit,
+  finishEdit,
+  startEdit,
+  type DateContext,
+  type DatePatch,
+} from "@shared/taskDates";
+import { structureMoves } from "@shared/taskOps";
 import {
   durationThrough,
-  finishFor,
   isWorkDay,
   nextWorkDay,
   type GanttTask,
@@ -28,8 +35,8 @@ export const COLUMNS: { key: GridColumn; label: string; width: number }[] = [
   { key: "wbs", label: "WBS", width: 56 },
   { key: "name", label: "Task / sequence", width: 250 },
   { key: "durationDays", label: "Days", width: 58 },
-  { key: "startDate", label: "Start", width: 92 },
-  { key: "finishDate", label: "Finish", width: 92 },
+  { key: "startDate", label: "Start", width: 108 },
+  { key: "finishDate", label: "Finish", width: 108 },
   { key: "percentComplete", label: "%", width: 56 },
   { key: "preds", label: "Predecessors", width: 120 },
   { key: "ready", label: "Ready", width: 92 },
@@ -92,6 +99,8 @@ const MONTHS = [
   "nov",
   "dec",
 ];
+/** Spanish short months that differ from English: the screens show them, so the grid has to read them back. */
+const MESES: Record<string, number> = { ene: 1, abr: 4, ago: 8, dic: 12 };
 /** No Date.parse: plain days must never shift in the user's time zone. */
 export function parseDate(
   text: string,
@@ -117,7 +126,8 @@ export function parseDate(
     if (numeric[3])
       y = Number(numeric[3]) + (numeric[3].length === 2 ? 2000 : 0);
   } else if (named) {
-    m = MONTHS.indexOf((named[2] ?? named[3]).toLowerCase().slice(0, 3)) + 1;
+    const month = (named[2] ?? named[3]).toLowerCase().slice(0, 3);
+    m = MESES[month] ?? MONTHS.indexOf(month) + 1;
     d = Number(named[1] ?? named[4]);
     if (named[5]) y = Number(named[5]);
   }
@@ -156,14 +166,8 @@ export function editorValue(task: GanttTask, column: EditColumn): string {
 }
 export type CellPatch = {
   name?: string;
-  durationDays?: number;
-  startDate?: string;
-  finishDate?: string;
   percentComplete?: number;
-  constraintType?: string;
-  constraintDate?: string;
-  datesTbd?: boolean;
-};
+} & DatePatch;
 /** "TBD" typed where a date goes: the dates are not known yet. */
 export const isTbdEntry = (text: string) =>
   /^(?:tbd|tba|to be determined)\.?$/i.test(text.trim());
@@ -209,7 +213,52 @@ export function parseDateEntry(
       context.calendar
     );
   }
-  return parseDate(text, format, Number(context.today.slice(0, 4)));
+  // "1/5" typed in late December means next month, not last January: take the year that lands nearest the cell's date.
+  const near = context.current ?? context.today;
+  const year = Number(near.slice(0, 4));
+  let best: string | null = null;
+  let failure: unknown;
+  for (const y of [year + 1, year, year - 1]) {
+    try {
+      const day = parseDate(text, format, y);
+      if (
+        !best ||
+        Math.abs(diffDays(near, day)) < Math.abs(diffDays(near, best))
+      )
+        best = day;
+    } catch (error) {
+      failure = error; // Feb 29 exists in only one of the three years.
+    }
+  }
+  if (!best) throw failure;
+  return best;
+}
+export function dateContext(
+  calendar: WorkCalendar,
+  today: string,
+  place: Pick<DateContext, "floor" | "held"> = {}
+): DateContext {
+  return {
+    today,
+    ...place,
+    nextWorkDay: day => nextWorkDay(day, calendar),
+    addWorkDays: (day, n) => shiftWorkDays(day, n, calendar),
+    workDaysThrough: (a, b) => durationThrough(a, b, calendar),
+  };
+}
+/** The day before which only a date of its own can place a task: the job start, or the earliest task without one. */
+export function scheduleFloor(
+  tasks: Pick<GanttTask, "startDate">[],
+  jobStart: string | null | undefined
+): string | null {
+  return (
+    jobStart ??
+    tasks
+      .map(t => t.startDate)
+      .filter((d): d is string => !!d)
+      .sort()[0] ??
+    null
+  );
 }
 export function cellPatch(
   task: GanttTask,
@@ -217,8 +266,14 @@ export function cellPatch(
   text: string,
   calendar: WorkCalendar,
   dateFormat: Prefs["formats"]["dateFormat"],
-  today?: string
+  today?: string,
+  place: Pick<DateContext, "floor" | "held"> = {}
 ): CellPatch {
+  const context = dateContext(
+    calendar,
+    today ?? new Date().toISOString().slice(0, 10),
+    place
+  );
   if (column === "name") {
     const name = text.trim();
     if (!name || name.length > 255)
@@ -233,17 +288,7 @@ export function cellPatch(
       throw new Error(
         "A milestone has zero duration. Change its kind in task details first."
       );
-    return {
-      durationDays,
-      ...(task.schedulingMode === "manual" && task.startDate
-        ? {
-            finishDate:
-              task.kind === "milestone"
-                ? task.startDate
-                : finishFor(task.startDate, durationDays, calendar),
-          }
-        : {}),
-    };
+    return durationEdit(task, durationDays, context);
   }
   if (isTbdEntry(text)) {
     if (task.isSummary)
@@ -256,6 +301,19 @@ export function cellPatch(
   }
   // An emptied cell on a TBD task puts it back on the schedule, placed by its links.
   if (task.datesTbd && !text.trim()) return { datesTbd: false };
+  // An emptied Start hands the task back to its links and the job start.
+  if (
+    column === "startDate" &&
+    !text.trim() &&
+    task.schedulingMode === "auto"
+  ) {
+    if (task.percentComplete > 0)
+      throw new Error("This task has started. Enter the day it started.");
+    return {
+      constraintType: "asap",
+      ...(task.actualStart ? { actualStart: null, status: "not_started" } : {}),
+    };
+  }
   const date = today
     ? parseDateEntry(text, dateFormat, {
         today,
@@ -263,45 +321,9 @@ export function cellPatch(
         calendar,
       })
     : parseDate(text, dateFormat);
-  if (column === "startDate") {
-    const start = nextWorkDay(date, calendar);
-    const off = task.datesTbd ? { datesTbd: false } : {};
-    // Match moveDates: manual dates shift; automatic dates are SNET, never a bypass of dependency logic.
-    return task.schedulingMode === "manual"
-      ? {
-          startDate: start,
-          finishDate:
-            task.kind === "milestone"
-              ? start
-              : finishFor(start, task.durationDays, calendar),
-          ...off,
-        }
-      : { constraintType: "snet", constraintDate: start, ...off };
-  }
-  if (!task.startDate)
-    throw new Error(
-      task.datesTbd
-        ? "This task is TBD. Type its start date first."
-        : "Set the task start before editing its finish."
-    );
-  let finish = date;
-  for (let i = 0; i < 370 && !isWorkDay(finish, calendar); i++)
-    finish = addDays(finish, -1);
-  if (finish < task.startDate)
-    throw new Error("Finish cannot be before the scheduled start.");
-  if (task.kind === "milestone") {
-    return task.schedulingMode === "manual"
-      ? {
-          startDate: nextWorkDay(date, calendar),
-          finishDate: nextWorkDay(date, calendar),
-        }
-      : { constraintType: "snet", constraintDate: nextWorkDay(date, calendar) };
-  }
-  const durationDays = durationThrough(task.startDate, finish, calendar);
-  return {
-    durationDays,
-    ...(task.schedulingMode === "manual" ? { finishDate: finish } : {}),
-  };
+  return column === "startDate"
+    ? startEdit(task, date, context)
+    : finishEdit(task, date, context);
 }
 
 /** Keep the original WBS order and all ancestors of matches; collapsed ancestors are expanded by the caller. */
@@ -433,7 +455,14 @@ export function topSelected(tasks: GanttTask[], ids: Iterable<number>) {
 }
 
 export type Cell = { taskId: number; column: EditColumn };
-export type Navigation = "up" | "down" | "left" | "right" | "tab" | "backtab";
+export type Navigation =
+  | "up"
+  | "down"
+  | "left"
+  | "right"
+  | "tab"
+  | "backtab"
+  | "stay";
 export function navigateCell(
   cell: Cell,
   action: Navigation,
@@ -564,32 +593,8 @@ export function rowMoveTarget(
   task: GanttTask,
   action: "up" | "down" | "indent" | "outdent"
 ) {
-  const siblings = tasks
-    .filter(t => t.parentId === task.parentId)
-    .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
-  const index = siblings.findIndex(t => t.id === task.id);
-  if (action === "up" && index > 0)
-    return { parentId: task.parentId, beforeId: siblings[index - 1].id };
-  if (action === "down" && index < siblings.length - 1)
-    return {
-      parentId: task.parentId,
-      beforeId: siblings[index + 2]?.id ?? null,
-    };
-  if (action === "indent" && index > 0)
-    return { parentId: siblings[index - 1].id, beforeId: null };
-  if (action === "outdent" && task.parentId) {
-    const parent = tasks.find(t => t.id === task.parentId);
-    if (!parent) return null;
-    const uncles = tasks
-      .filter(t => t.parentId === parent.parentId)
-      .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
-    return {
-      parentId: parent.parentId,
-      beforeId:
-        uncles[uncles.findIndex(t => t.id === parent.id) + 1]?.id ?? null,
-    };
-  }
-  return null;
+  const [move] = structureMoves(tasks, [task.id], action);
+  return move ? { parentId: move.parentId, beforeId: move.beforeId } : null;
 }
 
 /** One line of quick entry: "Erect Building A, 5d, 12/1". Commas or tabs (a row pasted from a spreadsheet) separate the parts. */

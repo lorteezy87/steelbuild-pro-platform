@@ -117,6 +117,12 @@ jobs:
         env:
           POSTING_TEST_MYSQL: mysql://root@127.0.0.1:33079
           E2E_BROWSER_CHANNEL: chrome
+      # Real browser: dates, indents and saves in the schedule grid, and what it says when a date is held.
+      - name: Schedule entry end to end (browser)
+        run: node scripts/e2e-schedule-entry.mjs e2e-evidence
+        env:
+          POSTING_TEST_MYSQL: mysql://root@127.0.0.1:33079
+          E2E_BROWSER_CHANNEL: chrome
       # Real browser: an expense report from receipt to approval, its PDF read back, then marked reimbursed.
       - name: Expense report and PDF end to end (browser)
         run: node scripts/e2e-expense-report.mjs e2e-evidence

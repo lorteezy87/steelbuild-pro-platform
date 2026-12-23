@@ -167,6 +167,141 @@ export function planMove(
   return { ok: true, moved, order, parentId, parentBecomesSummary };
 }
 
+export type StructureAction = "indent" | "outdent" | "up" | "down";
+export type StructureMove = {
+  ids: number[];
+  parentId: number | null;
+  beforeId: number | null;
+};
+/**
+ * Indent, outdent or reorder one row or a whole selection. Neighbouring selected rows move together, so indenting
+ * three rows in a row puts all three under the row above them, not each under the last. Moves are to be made in order.
+ * `visible` limits "the row above" to rows on screen while the grid is filtered.
+ */
+export function structureMoves(
+  nodes: WbsNode[],
+  ids: Iterable<number>,
+  action: StructureAction,
+  visible: (id: number) => boolean = () => true
+): StructureMove[] {
+  let tree = nodes.map(n => ({
+    id: n.id,
+    parentId: n.parentId,
+    sortOrder: n.sortOrder,
+  }));
+  const chosen = topLevelSelection(tree, ids);
+  const picked = new Set(chosen);
+  const moves: StructureMove[] = [];
+  const runs: number[][] = [];
+  const kidsBefore = childrenOf(tree);
+  for (const siblings of kidsBefore.values()) {
+    let run: number[] = [];
+    for (const n of siblings.filter(s => visible(s.id) || picked.has(s.id))) {
+      if (picked.has(n.id)) run.push(n.id);
+      else if (run.length) {
+        runs.push(run);
+        run = [];
+      }
+    }
+    if (run.length) runs.push(run);
+  }
+  runs.sort((a, b) => chosen.indexOf(a[0]) - chosen.indexOf(b[0]));
+  // Each outdented run lands right after the same parent, so the last one goes first to keep their order.
+  if (action === "outdent" || action === "down") runs.reverse();
+  for (const run of runs) {
+    const kids = childrenOf(tree);
+    const byId = new Map(tree.map(n => [n.id, n]));
+    const own = byId.get(run[0])!.parentId;
+    const parent = own != null && byId.has(own) ? own : null;
+    const siblings = (kids.get(parent) ?? []).map(n => n.id);
+    const first = siblings.indexOf(run[0]);
+    const last = siblings.indexOf(run[run.length - 1]);
+    let move: StructureMove | null = null;
+    if (action === "indent") {
+      const above = siblings
+        .slice(0, first)
+        .reverse()
+        .find(id => visible(id));
+      if (above != null) move = { ids: run, parentId: above, beforeId: null };
+    } else if (action === "up") {
+      if (first > 0)
+        move = { ids: run, parentId: parent, beforeId: siblings[first - 1] };
+    } else if (action === "down") {
+      if (last < siblings.length - 1)
+        move = {
+          ids: run,
+          parentId: parent,
+          beforeId: siblings[last + 2] ?? null,
+        };
+    } else if (parent != null) {
+      const up = byId.get(parent)!.parentId;
+      const grand = up != null && byId.has(up) ? up : null;
+      const uncles = (kids.get(grand) ?? []).map(n => n.id);
+      move = {
+        ids: run,
+        parentId: grand,
+        beforeId: uncles[uncles.indexOf(parent) + 1] ?? null,
+      };
+    }
+    if (!move) continue;
+    const plan = planMove(tree, move.ids, move.parentId, move.beforeId);
+    if (!plan.ok) continue;
+    moves.push(move);
+    const order = new Map(plan.order.map((id, i) => [id, i * 10]));
+    const moved = new Set(plan.moved);
+    tree = tree.map(n => ({
+      ...n,
+      parentId: moved.has(n.id) ? plan.parentId : n.parentId,
+      sortOrder: order.get(n.id) ?? n.sortOrder,
+    }));
+  }
+  return moves;
+}
+/**
+ * The moves that put rows back where they are now, for undo. To be made in order: the last rows go back first, so the
+ * row each run belongs in front of is already in place.
+ */
+export function restoreMoves(
+  nodes: WbsNode[],
+  ids: Iterable<number>
+): StructureMove[] {
+  const picked = new Set(topLevelSelection(nodes, ids));
+  const known = new Set(nodes.map(n => n.id));
+  const back: StructureMove[] = [];
+  for (const siblings of childrenOf(nodes).values()) {
+    let run: number[] = [];
+    siblings.forEach((n, i) => {
+      if (!picked.has(n.id)) return;
+      run.push(n.id);
+      const next = siblings[i + 1];
+      if (next && picked.has(next.id)) return;
+      back.push({
+        ids: run,
+        parentId:
+          n.parentId != null && known.has(n.parentId) ? n.parentId : null,
+        beforeId: next?.id ?? null,
+      });
+      run = [];
+    });
+  }
+  return back.reverse();
+}
+/** Why a row cannot be moved that way, in words for the person who pressed the button. */
+export function structureBlock(
+  nodes: (WbsNode & { name: string })[],
+  ids: number[],
+  action: StructureAction
+): string {
+  const top = topLevelSelection(nodes, ids);
+  const row = nodes.find(n => n.id === top[0]);
+  const name = top.length > 1 ? "These rows" : `"${row?.name ?? "This row"}"`;
+  const verb = top.length > 1 ? "are" : "is";
+  if (action === "outdent") return `${name} ${verb} already at the top level.`;
+  if (action === "down") return `${name} ${verb} already last in the group.`;
+  if (action === "up") return `${name} ${verb} already first in the group.`;
+  return `${name} ${verb} first in the group, so there is no row above to indent under. Move ${top.length > 1 ? "them" : "it"} below another row first.`;
+}
+
 /**
  * Translate a drop on a visible row into (parentId, beforeId).
  * - before: same parent as the target, placed above it

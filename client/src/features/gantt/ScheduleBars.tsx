@@ -8,7 +8,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useGridEditor } from "@/features/gantt/useGridEditor";
 import { type RowAction } from "@/features/gantt/RowControls";
 import { useUndoStack } from "@/features/gantt/ScheduleTools";
 import { type GanttTask } from "@/features/gantt/model";
@@ -31,7 +30,6 @@ import {
 export function AddTools({
   addRow,
   busy,
-  editor,
   quickRef,
   setImportOpen,
   setPackageOpen,
@@ -43,7 +41,6 @@ export function AddTools({
     confirmed?: boolean
   ) => Promise<void>;
   busy: boolean;
-  editor: ReturnType<typeof useGridEditor>;
   quickRef: React.RefObject<HTMLInputElement | null>;
   setImportOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setPackageOpen: React.Dispatch<React.SetStateAction<boolean>>;
@@ -55,7 +52,7 @@ export function AddTools({
         <Button
           size="sm"
           className={cn(TOOL_HEIGHT, "rounded-r-none")}
-          disabled={busy || !!editor.state.draft}
+          disabled={busy}
           data-hint={
             targetTask
               ? `Add a task below ${targetTask.name} (Insert)`
@@ -75,7 +72,7 @@ export function AddTools({
                 TOOL_HEIGHT,
                 "rounded-l-none border-l border-white/25 px-1.5"
               )}
-              disabled={busy || !!editor.state.draft}
+              disabled={busy}
             >
               <ChevronDown className="size-4" />
             </Button>
@@ -149,8 +146,7 @@ export function EditTools({
   act,
   allTasks,
   busy,
-  can_,
-  editor,
+  blocked,
   history,
   selected,
   setBulkDelete,
@@ -158,8 +154,8 @@ export function EditTools({
   act: (action: RowAction) => void;
   allTasks: GanttTask[] | undefined;
   busy: boolean;
-  can_: (action: RowAction) => boolean;
-  editor: ReturnType<typeof useGridEditor>;
+  /** Why an action cannot be used on the current row or selection; null when it can. */
+  blocked: (action: RowAction) => string | null;
   history: ReturnType<typeof useUndoStack>;
   selected: Set<number>;
   setBulkDelete: import("react").Dispatch<
@@ -187,7 +183,7 @@ export function EditTools({
       <IconTool
         label="Outdent"
         shortcut="Alt+←"
-        disabled={!can_("outdent")}
+        blocked={blocked("outdent")}
         onClick={() => act("outdent")}
       >
         <IndentDecrease className="size-4" />
@@ -195,7 +191,7 @@ export function EditTools({
       <IconTool
         label="Indent"
         shortcut="Alt+→"
-        disabled={!can_("indent")}
+        blocked={blocked("indent")}
         onClick={() => act("indent")}
       >
         <IndentIncrease className="size-4" />
@@ -203,7 +199,7 @@ export function EditTools({
       <IconTool
         label="Move up"
         shortcut="Alt+↑"
-        disabled={!can_("up")}
+        blocked={blocked("up")}
         onClick={() => act("up")}
       >
         <ArrowUp className="size-4" />
@@ -211,7 +207,7 @@ export function EditTools({
       <IconTool
         label="Move down"
         shortcut="Alt+↓"
-        disabled={!can_("down")}
+        blocked={blocked("down")}
         onClick={() => act("down")}
       >
         <ArrowDown className="size-4" />
@@ -219,7 +215,7 @@ export function EditTools({
       <IconTool
         label="Duplicate"
         shortcut="Ctrl+D"
-        disabled={!can_("duplicate")}
+        blocked={blocked("duplicate")}
         onClick={() => act("duplicate")}
       >
         <Copy className="size-4" />
@@ -230,9 +226,8 @@ export function EditTools({
         }
         shortcut="Delete"
         danger
-        disabled={
-          selected.size > 1 ? busy || !!editor.state.draft : !can_("delete")
-        }
+        disabled={busy}
+        blocked={selected.size > 1 ? null : blocked("delete")}
         onClick={() =>
           selected.size > 1
             ? setBulkDelete(topSelected(allTasks ?? [], selected))

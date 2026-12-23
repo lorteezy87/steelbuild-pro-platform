@@ -51,17 +51,15 @@ export function ReadinessButton({
 /** Pick which grid columns show; Name always stays. */
 export function ColumnPicker({
   columns,
-  disabled,
   onChange,
 }: {
   columns: GridColumn[];
-  disabled: boolean;
   onChange: (next: GridColumn[]) => void;
 }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <IconTool label="Choose columns" disabled={disabled}>
+        <IconTool label="Choose columns">
           <Columns3 className="size-4" />
         </IconTool>
       </PopoverTrigger>

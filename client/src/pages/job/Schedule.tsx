@@ -45,7 +45,7 @@ import { addDays, diffDays, fmtDate } from "@/lib/format";
 import { useRefData } from "@/lib/ref";
 import { cn } from "@/lib/utils";
 import { Search } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useJob } from "./JobContext";
 import { useScheduleQuery } from "../../features/gantt/useScheduleQuery";
 import { useScheduleRows } from "../../features/gantt/useScheduleRows";
@@ -95,7 +95,6 @@ export default function Schedule() {
   }, [st.columnKey, st.user.data?.id]);
 
   function changeColumns(next: GridColumn[]) {
-    if (st.editor.state.draft) return;
     st.setColumns(next);
     if (st.user.data?.id)
       try {
@@ -261,7 +260,7 @@ export default function Schedule() {
 
   const rowDrag = useWbsDrag({
     tasks: st.allTasks ?? [],
-    enabled: st.editable && !st.busy && !st.filtered && !st.editor.state.draft,
+    enabled: st.editable && !st.busy && !st.filtered && !st.editor.dirty,
     selection: st.selected,
     expanded: id => !st.collapsed.has(id),
     onDrop: (ids, parentId, beforeId) => {
@@ -270,7 +269,6 @@ export default function Schedule() {
   });
 
   function selectRow(id: number, rangeSelection: boolean) {
-    if (st.editor.state.draft) return;
     st.setSelected(current => {
       const next = new Set(current);
       const from = st.rows.findIndex(
@@ -289,6 +287,7 @@ export default function Schedule() {
   }
   const {
     rowAvailable,
+    rowBlock,
     rowAction,
     addRow,
     why,
@@ -400,17 +399,46 @@ export default function Schedule() {
     st.rows.length > 0,
   ]);
 
+  // Whichever row was touched last, in the grid or on the chart. The open task alone would send Indent to the wrong row.
+  const [cursorId, setCursorId] = useState<number | null>(null);
+  const activeId = st.editor.state.active?.taskId ?? null;
+  useEffect(() => {
+    if (activeId != null) setCursorId(activeId);
+  }, [activeId]);
+  useEffect(() => {
+    if (st.taskId != null) setCursorId(st.taskId);
+  }, [st.taskId]);
+  // Leaving a cell saves it, wherever the click lands.
+  const { flush } = st.editor;
+  const flushRef = useRef(flush);
+  flushRef.current = flush;
+  useEffect(() => {
+    const click = (event: MouseEvent) => {
+      // The path as it was at the click: a re-render may already have replaced the target.
+      const inside = event
+        .composedPath()
+        .some(
+          node =>
+            node instanceof HTMLElement && node.dataset.cellEditor !== undefined
+        );
+      if (!inside) void flushRef.current();
+    };
+    // Before the click reaches a button or cell, so what it does next runs on the saved row.
+    document.addEventListener("click", click, true);
+    return () => document.removeEventListener("click", click, true);
+  }, []);
+
   if (query.isLoading) return <Loading label="Loading job schedule…" />;
   if (query.error || !query.data) return <ErrorState error={query.error} />;
-  // The row the Edit buttons act on: the one checked row, else the open task, else the cell the cursor is in.
-  const targetId =
-    st.selected.size === 1
-      ? [...st.selected][0]
-      : (st.taskId ?? st.editor.state.active?.taskId ?? null);
+  // The row the Edit buttons act on: the checked rows, else the row last clicked in the grid or opened.
+  const checkedRows = st.rows.filter(row => st.selected.has(row.task.id));
+  const targetId = st.selected.size
+    ? (checkedRows[checkedRows.length - 1]?.task.id ?? [...st.selected][0])
+    : cursorId;
   const targetTask =
     (targetId != null && query.data.tasks.find(t => t.id === targetId)) || null;
-  const can_ = (action: RowAction) =>
-    !!targetTask && rowAvailable(action, targetTask);
+  const blocked = (action: RowAction) =>
+    targetTask ? rowBlock(action, targetTask) : "Click a row first.";
   const act = (action: RowAction) => {
     if (targetTask) rowAction(action, targetTask);
   };
@@ -441,14 +469,12 @@ export default function Schedule() {
         shown={st.rows.length}
         filter={st.filter}
         onFilter={st.setFilter}
-        disabled={!!st.editor.state.draft}
       />
       <ToolbarShell>
         {st.editable && (
           <AddTools
             addRow={addRow}
             busy={st.busy}
-            editor={st.editor}
             quickRef={st.quickRef}
             setImportOpen={st.setImportOpen}
             setPackageOpen={st.setPackageOpen}
@@ -460,8 +486,7 @@ export default function Schedule() {
             act={act}
             allTasks={st.allTasks}
             busy={st.busy}
-            can_={can_}
-            editor={st.editor}
+            blocked={blocked}
             history={st.history}
             selected={st.selected}
             setBulkDelete={st.setBulkDelete}
@@ -500,11 +525,7 @@ export default function Schedule() {
             readiness={query.data?.readiness}
             onOpen={() => st.setReadinessOpen({ taskId: null })}
           />
-          <ColumnPicker
-            columns={st.columns}
-            disabled={!!st.editor.state.draft}
-            onChange={changeColumns}
-          />
+          <ColumnPicker columns={st.columns} onChange={changeColumns} />
           <ExportMenu
             disabled={!query.data?.tasks.length}
             pdfBusy={st.pdfBusy}
@@ -536,25 +557,19 @@ export default function Schedule() {
             placeholder="Search tasks, WBS, location…"
             className="h-8 w-64 pl-8 [@media(pointer:coarse)]:h-11"
             value={st.search}
-            disabled={!!st.editor.state.draft}
             onChange={event => st.setSearch(event.target.value)}
           />
         </div>
-        <FilterChips
-          filter={st.filter}
-          onFilter={st.setFilter}
-          disabled={!!st.editor.state.draft}
-        />
+        <FilterChips filter={st.filter} onFilter={st.setFilter} />
         {st.filtered && (
           <span className="text-muted-foreground">
-            Parents kept. Reorder is off while filtered.
+            Parents kept. Move up and down are off while filtered.
           </span>
         )}
         <span className="num ml-auto text-xs text-muted-foreground">
           {st.rows.length} of {st.allTasks?.length ?? 0} rows
         </span>
       </div>
-      {st.editor.state.draft && <CellEditBar editor={st.editor} />}
       {st.importOpen && (
         <ImportDialog
           open
@@ -711,10 +726,11 @@ export default function Schedule() {
           viewport={st.viewport}
         />
       )}
+      {/* Under the grid, so opening a cell never moves the rows under the pointer. */}
+      {st.editor.state.draft && <CellEditBar editor={st.editor} />}
       {st.editable && (
         <QuickAddBar
           busy={st.busy}
-          editor={st.editor}
           quick={st.quick}
           quickAdd={quickAdd}
           quickBusy={st.quickBusy}
