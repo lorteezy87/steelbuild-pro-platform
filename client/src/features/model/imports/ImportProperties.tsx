@@ -5,6 +5,11 @@ import { toast } from "sonner";
 import { importPieceLabel, type ImportedPiece } from "@shared/modelImport";
 import { MODEL_HANDOFF_KEY } from "@/features/lift/model";
 import { lenText } from "../lengthText";
+import { elevText } from "../domain";
+import type { ModelBox } from "./uploadFilters";
+
+/** Heights within 1/32 inch of zero read as zero, never as "-0'-0". */
+const level = (feet: number) => (Math.abs(feet) < 1 / 384 ? 0 : feet);
 
 export function ImportProperties({
   piece,
@@ -12,7 +17,10 @@ export function ImportProperties({
   projectId,
   onClose,
   canPlan = true,
+  box,
 }: {
+  /** The piece's drawn box in model feet (z up), when its geometry is loaded. */
+  box?: ModelBox | null;
   piece?: ImportedPiece;
   nodeName?: string | null;
   projectId: number;
@@ -60,6 +68,22 @@ export function ImportProperties({
                   : fmtTons(piece.weightLb / 2000),
               ],
               ["Storey", piece.storey],
+              [
+                "Extents",
+                box
+                  ? [0, 1, 2]
+                      .map(i => lenText(box.max[i] - box.min[i]))
+                      .join(" × ")
+                  : null,
+              ],
+              [
+                "Bottom / top",
+                box
+                  ? elevText(level(box.min[2])) +
+                    " / " +
+                    elevText(level(box.max[2]))
+                  : null,
+              ],
               ["GlobalId", piece.guid],
             ].map(([label, value]) => (
               <div className="contents" key={label}>

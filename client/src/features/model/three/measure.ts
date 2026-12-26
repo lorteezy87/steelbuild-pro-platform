@@ -152,3 +152,31 @@ export function measurementLine(
   const extra = componentsText(parts, format);
   return `${index + 1}. ${format(parts.total)}${extra ? ` (${extra})` : ""}`;
 }
+
+/**
+ * Uploaded geometry is stored as 32-bit numbers in the file's own coordinates, so a corner far from the
+ * file's origin sits on a coarser grid. This is the spacing of that grid, in feet, at the farthest
+ * coordinate of the model (`farthest` in file units, `toFeet` the upload's scale).
+ */
+export function storageStepFt(farthest: number, toFeet: number): number {
+  const reach = Math.abs(farthest);
+  if (!Number.isFinite(reach) || reach === 0) return 0;
+  return Math.pow(2, Math.floor(Math.log2(reach)) - 23) * Math.abs(toFeet);
+}
+/** A length between two stored corners can be off by about two grid steps. */
+export const measureDoubtFt = (farthest: number, toFeet: number) =>
+  2 * storageStepFt(farthest, toFeet);
+/** Past this (1/32 inch) the measuring panel says how far off a length can be. */
+export const MEASURE_DOUBT_WARN_FT = 1 / 384;
+/** "3/16 in": a small doubt rounded up to the next sixteenth of an inch. */
+export const sixteenthsText = (feet: number) => {
+  let n = Math.max(1, Math.ceil(feet * 12 * 16 - 1e-9)),
+    d = 16;
+  const whole = Math.floor(n / 16);
+  n -= whole * 16;
+  while (n && n % 2 === 0) {
+    n /= 2;
+    d /= 2;
+  }
+  return [whole || "", n ? `${n}/${d}` : ""].filter(Boolean).join(" ") + " in";
+};
