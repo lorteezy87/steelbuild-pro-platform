@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getPrefs } from "@/lib/prefs";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -13,7 +13,10 @@ import { viewerKeyAction } from "./shortcuts";
 import { PieceLabels, type LabelMode } from "./labels";
 import { MeasureOverlay } from "./measureOverlay";
 import {
+  MEASURE_DOUBT_WARN_FT,
   MIN_MEASURE_FT,
+  measureDoubtFt,
+  sixteenthsText,
   measurementLine,
   measureParts,
   componentsText,
@@ -32,6 +35,9 @@ type Transition = {
   fromTarget: THREE.Vector3;
   toTarget: THREE.Vector3;
 };
+
+/** How fast a wheel zoom closes on its stop: about 90% of the way in a sixth of a second. */
+const ZOOM_EASE_PER_SECOND = 14;
 
 export class SteelViewer {
   readonly renderer: THREE.WebGLRenderer;
@@ -76,6 +82,10 @@ export class SteelViewer {
   private sceneRadius = 5;
   private zoomStep = 0.1;
   private pinchSpread = 0;
+  /** Eased zoom: camera and pivot travel the frame loop still has to apply (model feet). */
+  private zoomEye = new THREE.Vector3();
+  private zoomPivot = new THREE.Vector3();
+  private lastDraw = 0;
   private initialQuality = getPrefs().appearance.modelQuality;
   private qualityRatio = () =>
     this.initialQuality === "low"
@@ -209,6 +219,7 @@ export class SteelViewer {
     this.noGL();
   };
   private controlStart = () => {
+    this.dropZoom();
     this.interacting = true;
     this.resolution.setMoving(true);
     this.invalidate();
@@ -265,7 +276,9 @@ export class SteelViewer {
     }
     const pending = this.motionPending;
     this.motionPending = false;
-    const moving = this.updateControls();
+    const zooming = this.stepZoom(time);
+    this.lastDraw = time;
+    const moving = this.updateControls() || zooming;
     const inMotion = this.interacting || moving || !!this.animation || pending;
     const motion = this.motionWindow.sample(inMotion, time);
     // Coalesce discrete wheel events; wait one quiet interval rather than reallocating each tick.
@@ -400,6 +413,7 @@ export class SteelViewer {
     target: THREE.Vector3,
     animate: boolean
   ) {
+    this.dropZoom();
     // Clear existing damping momentum before a preset to prevent its tail from fighting the animation.
     this.controls.enableDamping = false;
     this.updateControls();
@@ -498,7 +512,10 @@ export class SteelViewer {
     // Trackpad pinch arrives as ctrl+wheel with small deltas.
     if (e.ctrlKey && Math.abs(delta) < 50) delta *= 6;
     const notches = THREE.MathUtils.clamp(-delta / 100, -6, 6);
-    if (notches) this.zoomBy(notches, e.clientX, e.clientY);
+    // A mouse wheel arrives a notch at a time and glides. A trackpad already sends a smooth stream, so
+    // it is applied as it comes: easing it too would make the model trail the fingers.
+    if (notches)
+      this.zoomBy(notches, e.clientX, e.clientY, Math.abs(notches) >= 0.5);
   };
   /**
    * Zoom toward (notches > 0) or away from the point under the cursor.
@@ -509,7 +526,12 @@ export class SteelViewer {
    * nothing jumps), travel per notch never drops below a scene-scaled minimum, and at the pivot the camera keeps
    * going (dolly-through) with a short look-ahead pivot that re-anchors on the next surface.
    */
-  private zoomBy(notches: number, clientX: number, clientY: number) {
+  private zoomBy(
+    notches: number,
+    clientX: number,
+    clientY: number,
+    glide = false
+  ) {
     const now = performance.now(),
       fresh = now - this.lastWheel > 220;
     this.lastWheel = now;
@@ -520,8 +542,9 @@ export class SteelViewer {
       this.steel.setHover(null);
       this.hover(null);
     }
-    const cam = this.camera.position,
-      target = this.controls.target,
+    // Work from where a glide still in flight will end, so quick notches add up instead of restarting.
+    const cam = this.camera.position.clone().add(this.zoomEye),
+      target = this.controls.target.clone().add(this.zoomPivot),
       view = this.camera.getWorldDirection(new THREE.Vector3()),
       ray = this.cursorRay(clientX, clientY),
       along = ray.dot(view),
@@ -530,7 +553,8 @@ export class SteelViewer {
     let depth = Math.max(min, target.clone().sub(cam).dot(view));
     if (fresh || depth < min * 2) {
       const hit = this.steel.surfaceAt(clientX, clientY, this.camera),
-        hitDepth = hit ? hit.distance * along : null;
+        // The hit is measured from where the camera is now; the glide's remaining travel is already spent.
+        hitDepth = hit ? hit.distance * along - this.zoomEye.dot(view) : null;
       if (notches > 0) {
         if (hitDepth != null && hitDepth > min * 1.5) depth = hitDepth;
       } else depth = Math.max(depth, hitDepth ?? 0, this.sceneRadius * 0.08);
@@ -561,8 +585,47 @@ export class SteelViewer {
     if (nextDepth < min) nextDepth = Math.max(min, this.zoomStep * 3);
     cam.add(move);
     target.copy(cam).addScaledVector(view, nextDepth);
+    if (glide && !this.reducedMotion()) {
+      // The pivot stays on the view axis the whole way, so the picture only moves forward or back.
+      this.zoomEye.subVectors(cam, this.camera.position);
+      this.zoomPivot.subVectors(target, this.controls.target);
+    } else {
+      this.dropZoom();
+      this.camera.position.copy(cam);
+      this.controls.target.copy(target);
+    }
     this.motionPending = true;
     this.invalidate();
+  }
+  private reducedMotion() {
+    return (
+      getPrefs().appearance.reduceMotion ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    );
+  }
+  /** Forget a zoom glide still in flight (a drag, a view preset or a new focus takes over). */
+  private dropZoom() {
+    this.zoomEye.set(0, 0, 0);
+    this.zoomPivot.set(0, 0, 0);
+  }
+  /** Close part of the remaining zoom travel this frame. True while a glide is still in flight. */
+  private stepZoom(time: number) {
+    if (!this.zoomEye.lengthSq() && !this.zoomPivot.lengthSq()) return false;
+    const dt = this.lastDraw
+      ? THREE.MathUtils.clamp((time - this.lastDraw) / 1000, 1 / 240, 0.05)
+      : 1 / 60;
+    const done =
+      this.zoomEye.length() < this.zoomStep * 0.004 &&
+      this.zoomPivot.length() < this.zoomStep * 0.004;
+    const share = done ? 1 : 1 - Math.exp(-dt * ZOOM_EASE_PER_SECOND);
+    const eye = this.zoomEye.clone().multiplyScalar(share),
+      pivot = this.zoomPivot.clone().multiplyScalar(share);
+    this.camera.position.add(eye);
+    this.controls.target.add(pivot);
+    this.zoomEye.sub(eye);
+    this.zoomPivot.sub(pivot);
+    if (done) this.dropZoom();
+    return !done;
   }
   private pinchCenter() {
     const [a, b] = [...this.pointers.values()];
@@ -751,7 +814,8 @@ export class SteelViewer {
       this.zoomBy(
         action === "zoomIn" ? 2 : -2,
         rect.left + rect.width / 2,
-        rect.top + rect.height / 2
+        rect.top + rect.height / 2,
+        true
       );
     } else return;
     e.preventDefault();
@@ -915,6 +979,19 @@ export default function Viewer3D(props: ViewerProps) {
     focusDone.current = request.n;
     engine.current.focus(request.key);
   }, [props.focus]);
+  // Uploaded corners are stored as 32-bit numbers: far from the file's origin they sit on a coarser grid.
+  const doubt = useMemo(() => {
+    let worst = 0;
+    for (const layer of props.imports ?? []) {
+      if (!layer.visible) continue;
+      let farthest = 0;
+      for (const [, b] of layer.parsed.pieceBounds)
+        for (const v of [...b.min, ...b.max])
+          farthest = Math.max(farthest, Math.abs(v));
+      worst = Math.max(worst, measureDoubtFt(farthest, layer.transform.scale));
+    }
+    return worst;
+  }, [props.imports]);
   const member = hover
     ? props.model.pieces.find(q => q.key === hover.key) ||
       props.model.cols.find(q => q.key === hover.key)
@@ -939,6 +1016,7 @@ export default function Viewer3D(props: ViewerProps) {
       {(props.measuring || measurements.length > 0) && (
         <MeasurePanel
           measuring={!!props.measuring}
+          doubt={doubt}
           list={measurements}
           onRemove={id =>
             setMeasurements(list => list.filter(m => m.id !== id))
@@ -979,12 +1057,15 @@ export default function Viewer3D(props: ViewerProps) {
 /** Measurement list over the model's top-left corner: each length, its plan and vertical legs, copy and clear. */
 function MeasurePanel({
   measuring,
+  doubt,
   list,
   onRemove,
   onClear,
   onDone,
 }: {
   measuring: boolean;
+  /** How far off a length on the uploaded model can be (feet); 0 when there is no upload in view. */
+  doubt: number;
   list: Measurement[];
   onRemove: (id: number) => void;
   onClear: () => void;
@@ -1021,6 +1102,13 @@ function MeasurePanel({
         <p className="mt-1 text-xs text-muted-foreground">
           Click two points. Corners and edges snap. Esc drops a half-placed
           point.
+        </p>
+      )}
+      {doubt > MEASURE_DOUBT_WARN_FT && (
+        <p role="note" className="mt-1 text-xs text-[var(--ks-amber)]">
+          The uploaded model sits far from its file origin, so a length measured
+          on it can be off by up to {sixteenthsText(doubt)}. Ask for an export
+          placed near the project origin.
         </p>
       )}
       {list.length > 0 && (

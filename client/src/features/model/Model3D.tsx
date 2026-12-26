@@ -43,6 +43,13 @@ import {
 } from "./combinedModel";
 import { ImportedModelsPanel } from "./imports/ImportedModelsPanel";
 import { ImportProperties } from "./imports/ImportProperties";
+import { UploadedModelControls } from "./imports/UploadedModelControls";
+import {
+  NO_UPLOAD_FILTER,
+  placedBox,
+  uploadVisibleKeys,
+  type UploadFilter,
+} from "./imports/uploadFilters";
 
 export function Model3D({
   projectId,
@@ -76,6 +83,9 @@ export function Model3D({
     multi: boolean;
   }>({ keys: [], multi: false });
   const [cam, setCam] = useState<CamView | null>(null);
+  const [focus, setFocus] = useState<{ key: string; n: number } | null>(null);
+  // Level and piece-type choices for the uploaded model. Kept on this device for this visit only.
+  const [upFilter, setUpFilter] = useState<UploadFilter>(NO_UPLOAD_FILTER);
   const [noGL, setNoGL] = useState(
     () => typeof document === "undefined" || !webglOk()
   );
@@ -130,9 +140,32 @@ export function Model3D({
     () => (source === "uploaded" ? { ...built, pieces: [], cols: [] } : built),
     [built, source]
   );
-  const layers = useMemo(
+  const loadedLayers = useMemo(
     () => (source === "built" ? [] : imports.layers),
     [imports.layers, source]
+  );
+  // The indexed pieces of the uploads in view, and what the level and piece-type choices leave showing.
+  const uploadPieces = useMemo(() => {
+    const shown = new Set(loadedLayers.filter(l => l.visible).map(l => l.id));
+    return imports.pieces.filter(p => shown.has(p.importId));
+  }, [imports.pieces, loadedLayers]);
+  const uploadKeys = useMemo(
+    () =>
+      uploadVisibleKeys(
+        uploadPieces,
+        loadedLayers
+          .filter(l => l.visible)
+          .flatMap(l => l.parsed.pieceBounds.map(([key]) => key)),
+        upFilter
+      ),
+    [uploadPieces, loadedLayers, upFilter]
+  );
+  const layers = useMemo(
+    () =>
+      uploadKeys
+        ? loadedLayers.map(l => ({ ...l, keys: uploadKeys }))
+        : loadedLayers,
+    [loadedLayers, uploadKeys]
   );
   // An uploaded model that is switched on but not drawn yet is still being read in the browser.
   const uploadLoading =
@@ -147,7 +180,11 @@ export function Model3D({
         ...m.cols.map(c => c.key),
         ...layers
           .filter(l => l.visible)
-          .flatMap(l => l.parsed.pieceBounds.map(([key]) => key)),
+          .flatMap(l =>
+            l.parsed.pieceBounds
+              .map(([key]) => key)
+              .filter(key => !l.keys || l.keys.has(key))
+          ),
       ]),
     [m, layers]
   );
@@ -170,6 +207,15 @@ export function Model3D({
     sel && source !== "built"
       ? imports.pieces.find(p => p.key === sel)
       : undefined;
+  // The selected uploaded piece's drawn box, placed in model feet by its upload's saved placement.
+  const importedBox = useMemo(() => {
+    if (!sel) return null;
+    for (const l of layers) {
+      const hit = l.parsed.pieceBounds.find(([key]) => key === sel);
+      if (hit) return placedBox(hit[1], l.transform);
+    }
+    return null;
+  }, [sel, layers]);
   const importedNode = sel
     ? layers.find(l => l.visible && l.parsed.nodes[sel])?.parsed.nodes[sel]
     : null;
@@ -198,6 +244,29 @@ export function Model3D({
     [available, clear]
   );
   const failGL = useCallback(() => setNoGL(true), []);
+  const changeUploadFilter = useCallback((next: UploadFilter) => {
+    setUpFilter(next);
+    setSelection({ keys: [], multi: false });
+    // A new level is a new picture: bring what is left into view.
+    setCam({ v: "fit", n: Date.now() });
+  }, []);
+  /** A found piece is selected and brought into view, even if a level or type choice was hiding it. */
+  const findUploaded = useCallback(
+    (key: string) => {
+      if (uploadKeys && !uploadKeys.has(key)) setUpFilter(NO_UPLOAD_FILTER);
+      setSelection({ keys: [key], multi: false });
+      setFocus({ key, n: Date.now() });
+    },
+    [uploadKeys]
+  );
+  const selectFound = useCallback(
+    (keys: string[]) => {
+      if (uploadKeys && keys.some(key => !uploadKeys.has(key)))
+        setUpFilter(NO_UPLOAD_FILTER);
+      setSelection({ keys, multi: keys.length > 1 });
+    },
+    [uploadKeys]
+  );
   const chip = (
     on: boolean,
     label: string,
@@ -448,6 +517,7 @@ export function Model3D({
               measuring={measuring}
               onMeasuringChange={setMeasuring}
               view={cam}
+              focus={focus}
               onPick={pick}
               onNoGL={failGL}
               label={
@@ -457,6 +527,15 @@ export function Model3D({
                 plural(m.cols.length, "column")
               }
             />
+            {source !== "built" && uploadPieces.length > 0 && (
+              <UploadedModelControls
+                pieces={uploadPieces}
+                filter={upFilter}
+                onFilter={changeUploadFilter}
+                onFind={findUploaded}
+                onSelectAll={selectFound}
+              />
+            )}
           </>
         ) : (
           <PlanView
@@ -474,6 +553,7 @@ export function Model3D({
           >
             <ImportProperties
               piece={importedPiece}
+              box={importedBox}
               nodeName={importedNode}
               projectId={projectId}
               canPlan={canEdit}
